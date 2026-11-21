@@ -67,6 +67,18 @@ executables:
   canon:
     main:                Main.hs
     source-dirs:         app
+    other-modules:       []
+    ghc-options:
+    - -threaded
+    - -rtsopts
+    - '"-with-rtsopts=-N -qg"'
+    dependencies:
+    - canon
+
+  canon-replay:
+    main:                Replay.hs
+    source-dirs:         app
+    other-modules:       []
     ghc-options:
     - -threaded
     - -rtsopts

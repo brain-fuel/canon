@@ -993,3 +993,16 @@ DEC-haskell-field-haddock:
   opened: 0.2.3
   decided: 0.2.3
   refs: [REQ-haskell-support, DEC-haskell-dialect, DEC-haskell-constructor-haddock, DEC-canon-patch-compatibility]
+
+DEC-replay-tuning:
+  status: decided
+  question: How are the refactor matcher's thresholds, the similarity T of 0.5 and the ambiguity margin epsilon of 0.05, tuned, and how is the matcher tested against real refactors rather than invented ones?
+  answer: |
+    Against a replay harness, canon-replay, that reads a repository's history through git alone, never its working tree, and gives each commit's changed files, before and after, to a matcher of type [Unit] -> [Unit] -> Matching, the interface the 0.3 matcher will fill. Units come from the extraction canon runs today, with the current grammars for every revision, cached by blob hash. Two baselines are measured beside any matcher: path, kind, and name, which is canon's behaviour today, and exact match on whitespace-normalised text. A similarity probe stands in for the matcher until it exists, so the sweep is exercised now.
+
+    Truth is a hand-confirmed file, test/replay/truth.yaml, each entry carrying confirmed-by: harness-author so the owner can re-check it, drawn from candidates mined automatically: text identical once the unit's own name is masked, files git reports renamed, helpers whose body came out of a function that still calls them, and commit messages that name a refactor. Precision is the share of links the matcher made for a confirmed refactor that were right, recall the share of confirmed refactors it linked correctly, and a refusal on a tie counts as neither right nor wrong, so a matcher is not rewarded for guessing.
+
+    T and epsilon move only by a sweep over the truth: the starting points stand until a setting raises recall without lowering precision on the truth and without raising the count of ambiguous units on the replayed ranges beyond what the baselines show, and a change is recorded here with the numbers that justified it. The replay is a separate executable and stays out of stack test, which tests the harness only on a synthetic repository. Extraction, mining, and the matcher are pure Haskell and git runs through runGit.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-extraction-cache]

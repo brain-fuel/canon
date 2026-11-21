@@ -8,6 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- `canon-replay`, a separate executable that replays a repository's git history
+  to measure refactor matchers: `report` classifies every unit of each commit's
+  changed files under the baselines (path, kind and name; exact text) and
+  scores them against a hand-confirmed truth file, `mine` writes reviewable
+  refactor candidates, and `promote` confirms them. Nothing runs in
+  `stack test` beyond a synthetic repository.
+
 ## [0.2.5] - 2026-11-20
 
 ### Changed
