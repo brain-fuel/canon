@@ -58,6 +58,7 @@ library:
   - filepath
   - directory
   - vector
+  - primitive
   - mtl
   - async
   - cryptohash-sha256
@@ -105,3 +106,15 @@ tests:
     - time
     - directory
     - filepath
+
+benchmarks:
+  canon-memory:
+    main:                Memory.hs
+    source-dirs:         app
+    other-modules:       []
+    ghc-options:
+    - -threaded
+    - -rtsopts
+    - '"-with-rtsopts=-N -qg -T"'
+    dependencies:
+    - canon

@@ -7,6 +7,7 @@ module Canon.IR.GreenTest (tests, corpusProjects) where
 import Canon.Antlr4.Interpret (Interpreter, readSourceFile)
 import Canon.Config (Config (..))
 import Canon.IR.Build (Built (..), UnitSpan (..))
+import Canon.IR.Edn (printIr)
 import Canon.IR.Green
 import Canon.IR.Load (greenOfText)
 import Canon.IR.Red
@@ -15,6 +16,9 @@ import Canon.Profile (Profile, profileForPath)
 import Canon.Walk (Walked (..), findSupportedFiles)
 import Control.Monad (filterM, forM)
 import Control.Exception (evaluate)
+import Canon.Blake3 (blake3, hexOf)
+import qualified Data.Text.Encoding as TE
+import System.Environment (lookupEnv)
 import Data.List (nub, sort, sortOn)
 import System.CPUTime (getCPUTime)
 import qualified Data.Map.Strict as Map
@@ -44,6 +48,7 @@ tests =
     , testProperty "a unit goes to the innermost node that holds it, not to the module above it" prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt
     , testProperty "a unit's semantic hash and node kind do not depend on what else is in the file" prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile
     , testProperty "the red view finds every leaf at its offset and every unit's parents" prop_theRedViewFindsEveryLeafAtItsOffsetAndEveryUnitsParents
+    , testProperty "a tree built by hand has the view, the width and the text its parts give it" prop_aTreeBuiltByHandHasTheViewTheWidthAndTheTextItsPartsGiveIt
     ]
 
 -- | The projects the round trip reads: canon itself and each language sample.
@@ -159,6 +164,43 @@ prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile = withTests 1
       assert (all isJust addresses)
       length (nub addresses) === 1
 
+-- | The compact tree must show what was put into it: labels, a unit, children in order, a token with its
+-- trivia and role, an error with its message, a branch of one child and a branch of none, the width
+-- of each node in characters, and the text back. ref:DEC-parser-memory
+prop_aTreeBuiltByHandHasTheViewTheWidthAndTheTextItsPartsGiveIt :: Property
+prop_aTreeBuiltByHandHasTheViewTheWidthAndTheTextItsPartsGiveIt = withTests 1 . property $ do
+  let name = leaf ["what"] "ID" "f" [Trivia Whitespace "  "] Identifier
+      eq = leaf [] "EQ" "=" [] Code
+      pragma = leaf [] "PRAGMA" "{-# INLINE f #-}" [Trivia Skipped "-- c", Trivia Whitespace "\n"] Directive
+      single = node [] "chain" Nothing [eq]
+      none = node [] "nothing" Nothing []
+      bad = errorNode ["oops"] "expected ID" [eq, pragma]
+      unit = Unit "function" "f"
+      top = node ["why"] "decl" (Just unit) [name, single, none, bad]
+  greenLabels top === ["why"]
+  greenLabels name === ["what"]
+  greenLabels single === []
+  case greenBody top of
+    Node kind u kids -> do
+      kind === "decl"
+      u === Just unit
+      length kids === 4
+      map greenWidth kids === [3, 1, 0, 22]
+    other -> annotate (show other) >> failure
+  greenBody name === Leaf "ID" "f" [Trivia Whitespace "  "] Identifier
+  greenBody single === Node "chain" Nothing [eq]
+  greenBody none === Node "nothing" Nothing []
+  case greenBody bad of
+    Error message kids -> message === "expected ID" >> length kids === 2
+    other -> annotate (show other) >> failure
+  greenWidth top === 26
+  render top === "  f==-- c\n{-# INLINE f #-}"
+  map fst (units top) === [unit]
+  length (leaves top) === 4
+  top === node ["why"] "decl" (Just unit) [name, single, none, bad]
+  assert (top /= node ["why"] "decl" (Just unit) [name, single, none])
+  assert (top /= node [] "decl" (Just unit) [name, single, none, bad])
+
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte :: Property
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . property $ do
   projects <- evalIO corpusProjects
@@ -175,6 +217,24 @@ prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . prope
   annotate (unlines (take 20 differ))
   differ === []
   assert (length parsed > 100)
+  -- Memory work must change no hash. With CANON_HASH_DIGESTS_OUT set the digest lines are written
+  -- there; with CANON_HASH_DIGESTS_BASELINE set they must equal that file, which was written by an
+  -- earlier build. ref:DEC-parser-memory
+  let digests = [corpusDigest p b | (p, _, b) <- parsed]
+  out <- evalIO (lookupEnv "CANON_HASH_DIGESTS_OUT")
+  evalIO (maybe (pure ()) (\f -> writeFile f (unlines digests)) out)
+  baseline <- evalIO (lookupEnv "CANON_HASH_DIGESTS_BASELINE")
+  expected <- evalIO (traverse (fmap lines . readFile) baseline)
+  evalIO (putStrLn ("hash digests: " ++ show (length digests) ++ " files" ++ maybe "" (const ", compared with the baseline") baseline))
+  maybe (pure ()) (\e -> e === digests) expected
+
+-- | One line for a parsed file: its path, the root's three hashes and the BLAKE3 of the file's whole
+-- EDN view, which holds every node's semantic and presentation hash and every unit's shape hash, so
+-- that any change to a hash or to the tree's shape changes the line.
+corpusDigest :: FilePath -> Built -> String
+corpusDigest path built = unwords [path, hashHex (semanticHash g), hashHex (presentationHash g), hashHex (shapeHash (identifierCounts g) g), hexOf (blake3 (TE.encodeUtf8 (printIr Utf8 g)))]
+  where
+    g = builtGreen built
 
 -- | The Haskell files the hash properties edit, small enough to parse many times.
 haskellSources :: [FilePath]

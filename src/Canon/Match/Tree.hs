@@ -21,7 +21,15 @@ module Canon.Match.Tree
   , plainName
   , Forest (..)
   , Node (..)
+  , Info (..)
+  , nodeKind
+  , nodeText
+  , nodeWord
+  , nodeUnit
+  , nodeEnd
   , forestOf
+  , forestOfRaw
+  , kidsOf
   , nodeAt
   , forestSize
   , isLeaf
@@ -43,6 +51,9 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Vector as V
+import qualified Data.Vector.Mutable as MV
+import Control.Monad.ST (ST)
+import Data.STRef (STRef, modifySTRef', newSTRef, readSTRef)
 import Data.Word (Word64)
 
 -- | A tree as a reader builds it, before hashing: a node's kind, its token text when it is a
@@ -51,13 +62,13 @@ import Data.Word (Word64)
 -- green node's semantic hash as lower-case hexadecimal, which is the unit's address and is empty
 -- for a unit read from text. A node without children is a leaf.
 data Raw = Raw
-  { rawKind :: Text
-  , rawText :: Text
-  , rawWord :: Bool
-  , rawUnit :: Maybe (Text, Text)
-  , rawTag :: Int
+  { rawKind :: !Text
+  , rawText :: !Text
+  , rawWord :: !Bool
+  , rawUnit :: !(Maybe (Text, Text))
+  , rawTag :: !Int
   , rawKids :: [Raw]
-  , rawAddr :: Text
+  , rawAddr :: !Text
   }
   deriving (Eq, Show)
 
@@ -72,7 +83,8 @@ branchRaw kind kids = Raw kind T.empty False Nothing (-1) kids T.empty
 -- | A hashed tree. The semantic hash covers kind, token text and children, with each unit's own
 -- name already masked, so a rename or a reformat leaves it alone. The shape hash also renames
 -- every name that occurs only inside the node, given the file's counts, so an alpha-renamed
--- subtree keeps it. The shape hash is lazy, because only nodes the matcher indexes ask for it.
+-- subtree keeps it. The shape hash is strict, because the matcher indexes every branch by it and a
+-- lazy one would hold the raw tree it is made from alive for as long as the tree. ref:DEC-parser-memory
 data Tree = Tree
   { treeKind :: !Text
   , treeText :: !Text
@@ -80,7 +92,7 @@ data Tree = Tree
   , treeUnit :: !(Maybe (Text, Text))
   , treeTag :: !Int
   , treeSem :: !Word64
-  , treeShape :: Word64
+  , treeShape :: !Word64
   , treeSize :: !Int
   , treeHeight :: !Int
   , treeKids :: [Tree]
@@ -200,32 +212,59 @@ rawOfGreen start g0 = case convert start g0 of
           node = Raw (maybe "node" id kind) T.empty False (fmap (\u -> (unitKind u, unitName u)) unit) tagged children (maybe T.empty (const (T.pack (hashHex (G.semanticHash x)))) unit)
        in if null children then (Nothing, n2) else (Just node, n2)
 
--- | One node of a forest, numbered in pre-order, with its parent, its children, the last number
--- inside it, the file it is in, the nearest unit at or above it, and the hashes and sizes of its
--- tree.
+-- | What a node is apart from where it stands and what is under it: its kind, its token text, whether
+-- that token is a name, and the unit it is. Nodes of one kind and text, which tokens repeat endlessly,
+-- share one of these, so a node holds a pointer and not four fields. ref:DEC-parser-memory
+data Info = Info
+  { infoKind :: !Text
+  , infoText :: !Text
+  , infoWord :: !Bool
+  , infoUnit :: !(Maybe (Text, Text))
+  }
+  deriving (Eq, Ord)
+
+-- | One node of a forest, numbered in pre-order, with its parent, its size, the file it is in, the
+-- nearest unit at or above it, and the hashes and sizes of its tree. Its children are the nodes that
+-- follow it in order, each next one after the last number of the one before, which 'kidsOf' walks,
+-- so no node holds a list of them, and the last number inside it is its own plus its size less one.
 data Node = Node
   { nodeId :: !Int
-  , nodeKind :: !Text
-  , nodeText :: !Text
-  , nodeWord :: !Bool
-  , nodeUnit :: !(Maybe (Text, Text))
+  , nodeInfo :: !Info
   , nodeTag :: !Int
   , nodeSem :: !Word64
-  , nodeShape :: Word64
+  , nodeShape :: !Word64
   , nodeSize :: !Int
   , nodeHeight :: !Int
   , nodeParent :: !Int
-  , nodeKids :: [Int]
-  , nodeEnd :: !Int
   , nodeFile :: !Int
   , nodeEncl :: !Int
   }
 
+-- | The kind of a node.
+nodeKind :: Node -> Text
+nodeKind = infoKind . nodeInfo
+
+-- | The token text of a node, empty for a branch.
+nodeText :: Node -> Text
+nodeText = infoText . nodeInfo
+
+-- | Whether a node is a token that is a name the language lets a program rename.
+nodeWord :: Node -> Bool
+nodeWord = infoWord . nodeInfo
+
+-- | The unit a node is, with its kind and name.
+nodeUnit :: Node -> Maybe (Text, Text)
+nodeUnit = infoUnit . nodeInfo
+
+-- | The number of the last node inside a node.
+nodeEnd :: Node -> Int
+nodeEnd n = nodeId n + nodeSize n - 1
+
 -- | Every file of one side of a change as one tree, files in path order under a root numbered zero,
 -- so that a match can cross files and so that the order the files were given in changes nothing.
 data Forest = Forest
-  { forestNodes :: V.Vector Node
-  , forestFiles :: V.Vector FilePath
+  { forestNodes :: !(V.Vector Node)
+  , forestFiles :: !(V.Vector FilePath)
   }
 
 -- | The forest of a side's files.
@@ -243,30 +282,82 @@ forestOf files = Forest (V.fromList (nodes [])) (V.fromList (map fst sorted))
         fileOf i
           | n == 0 = i + 1
           | otherwise = file
-        (kidNodes, next, kidIds) = goKids (n + 1) (zip [0 ..] (treeKids t))
-        goKids m [] = (id, m, [])
+        (kidNodes, next) = goKids (n + 1) (zip [0 ..] (treeKids t))
+        goKids m [] = (id, m)
         goKids m ((i, k) : ks) =
-          let (ns, m', kid) = number n (fileOf i) here m k
-              (ns', m'', rest) = goKids m' ks
-           in (ns . ns', m'', kid : rest)
+          let (ns, m', _) = number n (fileOf i) here m k
+              (ns', m'') = goKids m' ks
+           in (ns . ns', m'')
         node =
           Node
             { nodeId = n
-            , nodeKind = treeKind t
-            , nodeText = treeText t
-            , nodeWord = treeWord t
-            , nodeUnit = treeUnit t
+            , nodeInfo = Info (treeKind t) (treeText t) (treeWord t) (treeUnit t)
             , nodeTag = treeTag t
             , nodeSem = treeSem t
             , nodeShape = treeShape t
             , nodeSize = treeSize t
             , nodeHeight = treeHeight t
             , nodeParent = parent
-            , nodeKids = kidIds
-            , nodeEnd = next - 1
             , nodeFile = file
             , nodeEncl = here
             }
+
+-- | The forest of a side's raw trees, hashed and numbered in one pass: it gives the forest 'forestOf'
+-- gives for the trees 'treeOfRaw' makes of them, but never holds a tree of hashes beside the raw
+-- tree and the forest, and fills a vector of the size it counted first. The hashes are the same.
+-- ref:DEC-parser-memory
+forestOfRaw :: [(FilePath, Raw)] -> Forest
+forestOfRaw files = Forest nodes (V.fromList [path | (path, _) <- sorted])
+  where
+    sorted = sortOn fst files
+    total = 1 + sum [rawSize r | (_, r) <- sorted]
+    nodes = V.create $ do
+      v <- MV.new total
+      table <- newSTRef Map.empty
+      heights <- files' v table 1 (zip [1 :: Int ..] sorted)
+      MV.write v 0 $! Node 0 (Info "forest" T.empty False Nothing) (-1) 0 0 total (1 + maximum (0 : heights)) (-1) 0 (-1)
+      pure v
+    -- Numbers each file's tree after the one before, returning the heights of the trees.
+    files' _ _ _ [] = pure []
+    files' v table n ((fileNo, (_, raw)) : rest) = do
+      let counts = Map.fromListWith (+) [(w, 1 :: Int) | w <- wordsOf raw]
+      R _ _ size height <- fill v table counts 0 fileNo (-1) n raw
+      more <- files' v table (n + size) rest
+      pure (height : more)
+    fill :: MV.MVector s Node -> STRef s (Map.Map Info Info) -> Map.Map Text Int -> Int -> Int -> Int -> Int -> Raw -> ST s R
+    fill v table counts parent file encl n r = do
+      let here = maybe encl (const n) (rawUnit r)
+          leaf = null (rawKids r)
+          step (acc, m, hs) k = do
+            R s _ size h <- fill v table counts n file here m k
+            pure ((s : acc), m + size, h `max` hs)
+      (revSems, next, kidHeight) <- case rawKids r of
+        [] -> pure ([], n + 1, 0)
+        kids -> foldM' step ([], n + 1, 0) kids
+      let sems = reverse revSems
+          sem
+            | leaf = mix (mix tagLeaf (hashText (rawKind r))) (hashText (rawText r))
+            | otherwise = foldl' mix (mix tagBranch (hashText (rawKind r))) sems
+          unitMark = maybe 0 (const tagUnit) (rawUnit r)
+          semFinal = mix sem unitMark
+          shape = if leaf then sem else shapeOf counts r
+          size = next - n
+      info <- shared table (Info (rawKind r) (rawText r) (rawWord r) (rawUnit r))
+      MV.write v n $! Node n info (rawTag r) semFinal shape size (1 + kidHeight) parent file here
+      pure (R semFinal shape size (1 + kidHeight))
+    -- The one node information of every node that is alike, so that a token that occurs a thousand
+    -- times is held once.
+    shared table info = do
+      known <- readSTRef table
+      case Map.lookup info known of
+        Just found -> pure found
+        Nothing -> modifySTRef' table (Map.insert info info) >> pure info
+    foldM' f z xs = case xs of
+      [] -> pure z
+      (x : more) -> f z x >>= \z' -> foldM' f z' more
+
+-- What filling a node reports to its parent: its semantic and shape hashes, its size and its height.
+data R = R !Word64 !Word64 !Int !Int
 
 -- | The node with a number.
 nodeAt :: Forest -> Int -> Node
@@ -278,7 +369,16 @@ forestSize = V.length . forestNodes
 
 -- | Whether a node has no children.
 isLeaf :: Node -> Bool
-isLeaf = null . nodeKids
+isLeaf n = nodeEnd n == nodeId n
+
+-- | The numbers of a node's children, in order: the first is the node's number plus one, and each
+-- next one follows the last number inside the one before.
+kidsOf :: Forest -> Node -> [Int]
+kidsOf f n = go (nodeId n + 1)
+  where
+    go i
+      | i > nodeEnd n = []
+      | otherwise = i : go (nodeEnd (nodeAt f i) + 1)
 
 -- | Whether the first node is the second or inside it.
 contains :: Node -> Int -> Bool
@@ -331,7 +431,9 @@ escape = T.concatMap (\c -> case c of
   _ -> T.singleton c)
 
 unescape :: Text -> Text
-unescape = T.pack . go . T.unpack
+unescape t
+  | T.any (== '\\') t = T.pack (go (T.unpack t))
+  | otherwise = t
   where
     go s = case s of
       ('\\' : 't' : rest) -> '\t' : go rest
@@ -341,21 +443,34 @@ unescape = T.pack . go . T.unpack
       (c : rest) -> c : go rest
       [] -> []
 
--- | Reads what 'renderRaw' wrote, or nothing if it is not that.
+-- | Reads what 'renderRaw' wrote, or nothing if it is not that. Every kind, token text and unit name
+-- is read once and shared by the nodes that hold it, and none is a slice of the text read, so the
+-- tree does not keep that text alive. ref:DEC-parser-memory
 parseRaw :: Text -> Maybe Raw
 parseRaw text = do
-  rows <- mapM row (T.lines text)
+  rows <- rowsOf Map.empty (T.lines text)
   case kids 0 rows of
     ([r], []) -> Just r
     _ -> Nothing
   where
-    row l = case T.splitOn "\t" l of
+    rowsOf _ [] = Just []
+    rowsOf table (l : ls) = do
+      (table', depth, r) <- row table l
+      rest <- rowsOf table' ls
+      Just ((depth, r) : rest)
+    row table l = case T.splitOn "\t" l of
       [d, flags, kind, txt, uk, un, addr] -> do
         depth <- case reads (T.unpack d) of
           [(n, "")] -> Just (n :: Int)
           _ -> Nothing
-        let unitOf = if T.index flags 1 == 'u' then Just (unescape uk, unescape un) else Nothing
-        Just (depth, Raw (unescape kind) (unescape txt) (T.index flags 0 == 'w') unitOf (-1) [] addr)
+        let (t1, kind') = intern table (unescape kind)
+            (t2, txt') = intern t1 (unescape txt)
+        (t3, unitOf) <- if T.index flags 1 == 'u'
+          then let (ta, k) = intern t2 (unescape uk)
+                   (tb, n) = intern ta (unescape un)
+                in Just (tb, Just (k, n))
+          else Just (t2, Nothing)
+        Just (t3, depth, Raw kind' txt' (T.index flags 0 == 'w') unitOf (-1) [] (if T.null addr then T.empty else T.copy addr))
       _ -> Nothing
     kids d rows = case rows of
       ((d', r) : rest)
@@ -364,6 +479,9 @@ parseRaw text = do
                 (more, afterMore) = kids d afterInner
              in (r {rawKids = inner} : more, afterMore)
       _ -> ([], rows)
+    intern table t = case Map.lookup t table of
+      Just shared -> (table, shared)
+      Nothing -> let copy = T.copy t in (Map.insert copy copy table, copy)
 
 -- | The number of nodes in a raw tree.
 rawSize :: Raw -> Int

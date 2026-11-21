@@ -1,3 +1,5 @@
+{-# LANGUAGE BangPatterns #-}
+
 -- | Building the green tree from a parse recovers what the parser never saw. The lexer skips
 -- whitespace and comments and the parser keeps only the tokens it reads, but every token has its
 -- offsets, so the bytes between two tokens are known: each gap becomes trivia on the token that
@@ -19,7 +21,7 @@ import Canon.Antlr4.Token (Token (..), defaultChannelName, eofTokenName, isEofTo
 import Canon.IR.Green
 import Control.Monad.State.Strict (State, get, put, runState)
 import Data.Char (isAlpha, isAlphaNum, isSpace)
-import Data.List (mapAccumL, sortOn)
+import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
@@ -61,46 +63,58 @@ data Built = Built
 -- | A leaf as read from the source before it is tied into a tree: its token type, its role, its
 -- trivia, the source text it covers, and where its token lay, which is nothing for the end of file
 -- and for a hidden token, so that a pragma beside a unit never moves the unit's extent.
-data Spec = Spec Name Role [Trivia] Text (Maybe (Int, Int))
+--
+-- A spec is strict and holds its extent as two integers, with a start of minus one for none, as a
+-- builder of a million nodes holds a million of them and a boxed pair of boxed integers in a
+-- maybe is nine words. The flag marks a hidden token the parser never read. ref:DEC-parser-memory
+data Spec = Spec !Bool !Name !Role [Trivia] !Text !Int !Int
+
+specExtent :: Spec -> Maybe (Int, Int)
+specExtent (Spec _ _ _ _ _ s e) = if s < 0 then Nothing else Just (s, e)
+
+specText :: Spec -> Text
+specText (Spec _ _ _ _ text _ _) = text
 
 -- | A tree under construction: it still knows where its tokens lie, which tagging needs and the
 -- finished green tree must not hold.
 data Raw
-  = RBranch [Text] Text (Maybe Unit) [Raw] (Maybe (Int, Int))
-  | RLeaf [Text] Spec
+  = RBranch [Text] !Text !(Maybe Unit) [Raw] !Int !Int
+  | RLeaf [Text] !Spec
 
 -- | Builds the green tree of a parse over its source. Units are tagged where a node's tokens are
 -- exactly the unit's; a unit that spans several siblings, as a function's signature and clauses do,
 -- is wrapped in a node of kind unit. A tree without an end-of-file token is given one, so that the
 -- last bytes of the file always have a leaf to belong to. ref:DEC-lossless-green-tree
 buildGreen :: BuildOptions -> Text -> ParseTree -> Built
-buildGreen options source tree = Built (finish (addEof wrapped)) untagged
+buildGreen options source tree = hasEof `seq` Built (finish (addEof wrapped)) untagged
   where
     tokens = treeTokens tree
+    -- Asked first and once, so that the end of the parse tree is not held by a thunk that asks later.
+    hasEof = any isEofToken tokens
     merged = mergeHidden (buildHidden options) tokens
-    (rest, specs) = mapAccumL (readToken (roleOf options)) (0, source) merged
+    (rest, specs) = readTokens (roleOf options) (0, source) merged
     (rawNodes, leftover) = runState (convert (buildErrorMessage options) tree) specs
     raw = case rawNodes of
       [single] -> single
-      many -> RBranch [] "root" Nothing many (hull many)
+      many -> branch [] "root" Nothing many
     -- Where units may start and end is read off the text the tokens cover, not off their types: a
     -- layout grammar's virtual tokens can be laid over the whitespace after the last real token.
-    extents = [e | (False, Spec _ _ _ _ (Just e)) <- specs]
+    extents = [(s, e) | Spec False _ _ _ _ s e <- specs, s >= 0]
     starts = Set.fromList (map fst extents)
     ends = Set.fromList (map snd extents)
     spans = sortOn (\u -> (unitSpanStart u, negate (unitSpanEnd u))) (mapMaybe (normalise starts ends) (buildUnits options))
     (wrapped, untagged) = tag spans (appendLeft raw leftover)
     addEof r
-      | any isEofToken tokens = r
+      | hasEof = r
       | otherwise = case r of
-          RBranch ls k u kids ext -> RBranch ls k u (kids ++ [eofLeaf]) ext
-          RLeaf {} -> RBranch [] "root" Nothing [r, eofLeaf] Nothing
-    eofLeaf = RLeaf [] (Spec eofTokenName Code (splitTrivia (snd rest)) T.empty Nothing)
+          RBranch ls k u kids s e -> RBranch ls k u (kids ++ [eofLeaf]) s e
+          RLeaf {} -> branch [] "root" Nothing [r, eofLeaf]
+    eofLeaf = RLeaf [] (Spec False eofTokenName Code (splitTrivia (snd rest)) T.empty (-1) (-1))
     finish r = case r of
-      RBranch ls k u kids _
+      RBranch ls k u kids _ _
         | k == nameText errorTokenName -> errorNode [] (T.concat ls) (map finish kids)
         | otherwise -> node ls k u (map finish kids)
-      RLeaf ls (Spec ty role trivia text _) -> leaf ls (nameText ty) text trivia role
+      RLeaf ls (Spec _ ty role trivia text _ _) -> leaf ls (nameText ty) text trivia role
 
 -- | Puts the hidden tokens the tree lacks among the tree's tokens by offset, each before the first
 -- real token that starts at or after it, so a hidden token takes the place it has in the source.
@@ -127,12 +141,12 @@ roleOf options t text
 
 -- | Adds the specs the tree did not consume, which are hidden tokens after the last token, before
 -- the end of file the builder adds.
-appendLeft :: Raw -> [(Bool, Spec)] -> Raw
-appendLeft r left = case [RLeaf [] spec | (_, spec@(Spec _ _ _ text _)) <- left, not (T.null text)] of
+appendLeft :: Raw -> [Spec] -> Raw
+appendLeft r left = case [RLeaf [] spec | spec <- left, not (T.null (specText spec))] of
   [] -> r
   extras -> case r of
-    RBranch ls k u kids e -> RBranch ls k u (kids ++ extras) e
-    RLeaf {} -> RBranch [] "root" Nothing (r : extras) Nothing
+    RBranch ls k u kids s e -> RBranch ls k u (kids ++ extras) s e
+    RLeaf {} -> RBranch [] "root" Nothing (r : extras) (-1) (-1)
 
 -- | A token that holds source text and not only whitespace: virtual tokens a layout hook inserts
 -- hold none, and the newline and space tokens a layout grammar reads are whitespace wherever the
@@ -140,18 +154,30 @@ appendLeft r left = case [RLeaf [] spec | (_, spec@(Spec _ _ _ text _)) <- left,
 realToken :: Token -> Bool
 realToken t = not (isEofToken t) && tokenEnd t > tokenStart t && not (T.all isSpace (tokenText t))
 
+-- | Lays every token over the source, one after another, returning the cursor at the end and a spec
+-- for each token. The loop is strict in the cursor and the spec, so no thunk holds the text that
+-- is left.
+readTokens :: (Token -> Text -> Role) -> (Int, Text) -> [(Bool, Token)] -> ((Int, Text), [Spec])
+readTokens roleFor start tokens = go start tokens []
+  where
+    go !st ts acc = case ts of
+      [] -> (st, reverse acc)
+      (t : more) -> case readToken roleFor st t of
+        (!st', !spec) -> go st' more (spec : acc)
+
 -- | Lays a token over the source: the gap before it becomes its trivia and its own bytes its text.
 -- A token that starts before the cursor, or holds nothing, is a virtual token and takes no bytes, so
 -- the gap stays for the real token after it. The end-of-file token takes everything that is left.
-readToken :: (Token -> Text -> Role) -> (Int, Text) -> (Bool, Token) -> ((Int, Text), (Bool, Spec))
+readToken :: (Token -> Text -> Role) -> (Int, Text) -> (Bool, Token) -> ((Int, Text), Spec)
 readToken roleFor (cursor, remaining) (extra, t)
-  | isEofToken t = ((cursor + T.length remaining, T.empty), (extra, Spec ty Code (splitTrivia remaining) T.empty Nothing))
+  | isEofToken t = ((cursor + T.length remaining, T.empty), Spec extra ty Code (splitTrivia remaining) T.empty (-1) (-1))
   | tokenStart t >= cursor && tokenEnd t > tokenStart t =
       let (gap, afterGap) = T.splitAt (tokenStart t - cursor) remaining
           (text, afterText) = T.splitAt (tokenEnd t - tokenStart t) afterGap
-          extent' = if extra || tokenChannel t /= defaultChannelName || T.all isSpace text then Nothing else Just (tokenStart t, tokenEnd t)
-       in ((cursor + T.length gap + T.length text, afterText), (extra, Spec ty (roleFor t text) (splitTrivia gap) text extent'))
-  | otherwise = ((cursor, remaining), (extra, Spec ty Code [] T.empty Nothing))
+          hiddenOrSpace = extra || tokenChannel t /= defaultChannelName || T.all isSpace text
+          (from, to) = if hiddenOrSpace then (-1, -1) else (tokenStart t, tokenEnd t)
+       in ((cursor + T.length gap + T.length text, afterText), Spec extra ty (roleFor t text) (splitTrivia gap) text from to)
+  | otherwise = ((cursor, remaining), Spec extra ty Code [] T.empty (-1) (-1))
   where
     ty = tokenType t
 
@@ -169,7 +195,7 @@ splitTrivia gap
 -- | Turns a parse tree into a raw tree, consuming one spec per token in source order. An error node
 -- of the resilient parse (Canon.Antlr4.Resilient) becomes a raw branch that finish turns into an
 -- error node of the green tree, with its message. ref:DEC-resilient-recovery
-convert :: (Int -> Text) -> ParseTree -> State [(Bool, Spec)] [Raw]
+convert :: (Int -> Text) -> ParseTree -> State [Spec] [Raw]
 convert errorMessage = go []
   where
     go labels t = case t of
@@ -182,36 +208,37 @@ convert errorMessage = go []
       -- An error node keeps its message in the labels of its raw branch, where finish reads it.
       RuleNode name i kids | name == errorTokenName -> do
         children <- concat <$> mapM (go []) kids
-        pure [RBranch [errorMessage i] (nameText name) Nothing children (hull children)]
+        pure [branch [errorMessage i] (nameText name) Nothing children]
       RuleNode name _ kids -> do
         children <- concat <$> mapM (go []) kids
-        pure [RBranch labels (nameText name) Nothing children (hull children)]
+        pure [branch labels (nameText name) Nothing children]
       TokenNode _ -> do
         extras <- hiddenBefore
         specs <- get
         case specs of
-          ((_, spec) : more) -> put more >> pure (extras ++ [RLeaf labels spec])
+          (spec : more) -> put more >> pure (extras ++ [RLeaf labels spec])
           [] -> error "convert: fewer specs than tokens"
     -- The hidden tokens that stand before the next token of the tree become leaves beside it.
     hiddenBefore = do
       specs <- get
       case specs of
-        ((True, spec@(Spec _ _ _ text _)) : more) -> do
+        (spec@(Spec True _ _ _ text _ _) : more) -> do
           put more
           rest <- hiddenBefore
           pure ([RLeaf [] spec | not (T.null text)] ++ rest)
         _ -> pure []
 
--- | The first start and the last end of a list of raw trees that have tokens.
-hull :: [Raw] -> Maybe (Int, Int)
-hull rs = case mapMaybe extent rs of
-  [] -> Nothing
-  es@((s, _) : _) -> Just (s, snd (last es))
+-- | A branch with the extent of its children, the first start and the last end of those that have
+-- tokens.
+branch :: [Text] -> Text -> Maybe Unit -> [Raw] -> Raw
+branch ls k u kids = case [e | kid <- kids, Just e <- [extent kid]] of
+  [] -> RBranch ls k u kids (-1) (-1)
+  es@((s, _) : _) -> RBranch ls k u kids s (snd (last es))
 
 extent :: Raw -> Maybe (Int, Int)
 extent r = case r of
-  RBranch _ _ _ _ e -> e
-  RLeaf _ (Spec _ _ _ _ e) -> e
+  RBranch _ _ _ _ s e -> if s < 0 then Nothing else Just (s, e)
+  RLeaf _ spec -> specExtent spec
 
 -- | Moves a unit's span onto real tokens: a span extraction took may end at a virtual token or
 -- start before one, so it starts at the first real token at or after it and ends at the last real
@@ -229,13 +256,13 @@ tag :: [UnitSpan] -> Raw -> (Raw, [UnitSpan])
 tag [] r = (r, [])
 tag us r = case r of
   RLeaf _ _
-    | (u : _) <- exactly us -> (RBranch [] "unit" (Just (unitSpanUnit u)) [r] (extent r), filter (/= u) us)
+    | (u : _) <- exactly us -> (branch [] "unit" (Just (unitSpanUnit u)) [r], filter (/= u) us)
     | otherwise -> (r, us)
-  RBranch ls k existing kids e ->
+  RBranch ls k existing kids s e ->
     let (own, others) = case existing of
           Nothing | (u : _) <- filter (\v -> not (inOneChild v || listLike)) (exactly us) -> (Just u, filter (/= u) us)
           _ -> (Nothing, us)
-     in settle (RBranch ls k (maybe existing (Just . unitSpanUnit) own) kids e) others
+     in settle (RBranch ls k (maybe existing (Just . unitSpanUnit) own) kids s e) others
   where
     exactly = filter (\u -> Just (unitSpanStart u, unitSpanEnd u) == extent r)
     -- A unit goes to the innermost node that holds it: while one child holds all of its tokens it
@@ -247,12 +274,12 @@ tag us r = case r of
     -- declaration of several nodes, such as a signature and its equations, is the same wrapper
     -- whether it stands alone in a file, where the list's extent is its own, or among others.
     listLike = case r of
-      RBranch _ _ _ kids _ ->
-        let kinds = [k | RBranch _ k _ _ (Just _) <- kids]
+      RBranch _ _ _ kids _ _ ->
+        let kinds = [k | RBranch _ k _ _ s _ <- kids, s >= 0]
          in length kinds /= length (Set.fromList kinds)
       RLeaf {} -> False
     inOneChild u = case r of
-      RBranch _ _ _ kids _ -> any (\kid -> maybe False (\(s, e) -> s <= unitSpanStart u && unitSpanEnd u <= e) (extent kid)) kids
+      RBranch _ _ _ kids _ _ -> any (\kid -> maybe False (\(s, e) -> s <= unitSpanStart u && unitSpanEnd u <= e) (extent kid)) kids
       RLeaf {} -> False
 
 -- | Places the units a node does not own into its children, wrapping runs of children where one
@@ -260,10 +287,10 @@ tag us r = case r of
 settle :: Raw -> [UnitSpan] -> (Raw, [UnitSpan])
 settle r us = case r of
   RLeaf _ _ -> (r, us)
-  RBranch ls k existing kids ext -> loop kids us []
+  RBranch ls k existing kids s0 e0 -> loop kids us []
     where
       loop ks pending lost = case pending of
-        [] -> (RBranch ls k existing ks ext, lost)
+        [] -> (RBranch ls k existing ks s0 e0, lost)
         (u : more) -> case overlapping u ks of
           [] -> loop ks more (u : lost)
           [(i, kid)]
@@ -278,7 +305,7 @@ settle r us = case r of
                     run = take (j - i + 1) (drop i ks)
                     inside = [v | v <- more, spanWithin v u]
                     outside = [v | v <- more, not (spanWithin v u)]
-                    wrapper = RBranch [] "unit" (Just (unitSpanUnit u)) run (hull run)
+                    wrapper = branch [] "unit" (Just (unitSpanUnit u)) run
                     (wrapper', lost') = settle wrapper inside
                  in loop (take i ks ++ [wrapper'] ++ drop (j + 1) ks) outside (lost' ++ lost)
           _ -> loop ks more (u : lost)

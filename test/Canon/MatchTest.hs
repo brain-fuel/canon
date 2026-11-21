@@ -20,13 +20,14 @@ import qualified Canon.IR.Green as G
 import Canon.Match (Result (..), matchTrees)
 import Canon.Match.Gum (defaultThresholds)
 import Canon.Match.Refactor
-import Canon.Match.Replay (matcher, matcherAt)
+import Canon.Match.Replay (matcher, matcherAt, rawOfUnits)
 import Canon.Match.Tree
 import Canon.Replay.Corpus (Candidate (..), Ref (..), Truth (..))
 import Canon.Replay.Match (Edge (..), Matching (..), Unit (..))
 import Canon.Replay.Report (Outcome (..), judge)
 import qualified Canon.Replay.Match as R
-import Data.List (sort)
+import Data.Foldable (toList)
+import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -55,6 +56,8 @@ tests =
     , testProperty "refactor names follow the table and the signature" prop_names
     , testProperty "the green tree reader drops comments and tags units" prop_greenReader
     , testProperty "real files read from their green trees match themselves, and a renamed unit continues" prop_realFiles
+    , testProperty "the forest built from raw trees in one pass is the forest of their hashed trees, node for node" prop_forestOfRaw
+    , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
     ]
 
 body :: [Text] -> Text
@@ -187,6 +190,44 @@ prop_greenReader = withTests 1 $ property $ do
   treeSem r1 === treeSem r2
   let result = matchTrees defaultThresholds Map.empty [("a", r1)] [("b", r2)]
   resContinued result === [(0, 0)]
+
+-- | The forest made of raw trees directly has the nodes, hashes, numbers and files of the forest made
+-- of their hashed trees, and each node's children are the nodes the numbers give. ref:DEC-parser-memory
+prop_forestOfRaw :: Property
+prop_forestOfRaw = withTests 1 $ property $ do
+  let tok ty text = leaf [] ty text [] Code
+      ident ty text = leaf [] ty text [] Identifier
+      decl name = node [] "decl" (Just (G.Unit "function" name)) [ident "ID" name, tok "EQ" "=", ident "ID" "x", tok "PLUS" "+", ident "ID" "x"]
+      file = node [] "module" Nothing [decl "double", tok "NL" "\n", decl "twice", node [] "group" Nothing [tok "OPEN" "(", ident "ID" "y", tok "CLOSE" ")"]]
+      green = maskOwnNames (fst (rawOfGreen 0 file))
+      texts = rawOfUnits [fn "b.hs" "render" render 1, fn "b.hs" "other" ["other x = x + 1"] 10, fn "a.hs" "f" ["f x = x"] 1]
+      files = ("z.hs", green) : texts
+      fast = forestOfRaw files
+      slow = forestOf [(path, treeOfRaw raw) | (path, raw) <- files]
+      view n = (nodeId n, nodeKind n, nodeText n, nodeWord n, nodeUnit n, nodeTag n, nodeSem n, nodeShape n, nodeSize n, nodeHeight n, nodeParent n, nodeEnd n, nodeFile n, nodeEncl n)
+      everyNode f = [nodeAt f i | i <- [0 .. forestSize f - 1]]
+      childCounts r = length (rawKids r) : concatMap childCounts (rawKids r)
+  assert (forestSize fast > 30)
+  toList (forestFiles fast) === toList (forestFiles slow)
+  map view (everyNode fast) === map view (everyNode slow)
+  length (kidsOf fast (nodeAt fast 0)) === length files
+  map (length . kidsOf fast) (drop 1 (everyNode fast)) === concatMap (childCounts . snd) (sortOn fst files)
+  assert (and [nodeParent (nodeAt fast k) == nodeId n | n <- everyNode fast, k <- kidsOf fast n])
+  assert (and [sum [nodeSize (nodeAt fast k) | k <- kidsOf fast n] == nodeSize n - 1 | n <- everyNode fast])
+
+-- | What a stored raw tree reads back as is what was written, with tokens that hold the characters the
+-- text format escapes and a unit with its address. ref:DEC-parser-memory
+prop_rawRoundTrip :: Property
+prop_rawRoundTrip = withTests 1 $ property $ do
+  let raw =
+        (branchRaw "unit" [leafRaw "id" "a\tb" True, leafRaw "str" "line\nbreak\\" False, branchRaw "group" [leafRaw "sym" "->" False, leafRaw "id" "a\tb" True]])
+          { rawUnit = Just ("function", "f\\g")
+          , rawAddr = "0123abcd"
+          }
+  fmap renderRaw (parseRaw (renderRaw raw)) === Just (renderRaw raw)
+  fmap rawKids (parseRaw (renderRaw raw)) === Just (rawKids raw)
+  fmap rawUnit (parseRaw (renderRaw raw)) === Just (rawUnit raw)
+  fmap rawAddr (parseRaw (renderRaw raw)) === Just "0123abcd"
 
 prop_distinct :: Property
 prop_distinct = withTests 1 $ property $ do

@@ -30,7 +30,8 @@ import Canon.Project (Project (..), grammarFingerprint, loadProject, projectInte
 import Canon.Replay.Match (Unit (..))
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (canonVersion)
-import Control.Exception (IOException, evaluate, try)
+import Control.Concurrent.QSemN (QSemN, newQSemN, signalQSemN, waitQSemN)
+import Control.Exception (IOException, bracket_, evaluate, try)
 import Crypto.Hash.SHA256 (hash, hashlazy)
 import qualified Data.Aeson as Aeson
 import qualified Data.Aeson.Key as Aeson.Key
@@ -58,7 +59,22 @@ data Extractor = Extractor
   , extractorCache :: Maybe FilePath
   , extractorSalt :: Text
   , extractorSeconds :: Int
+  , extractorMemory :: QSemN
   }
+
+-- | How many characters of source the replay parses at once. A parse costs about a quarter of a
+-- kilobyte of resident memory for each character at its peak, so the limit holds the parses running
+-- together to under a gigabyte however many cores there are; a file longer than the limit parses
+-- alone. ref:DEC-parser-memory
+parseCharacters :: Int
+parseCharacters = 4000000
+
+-- | Runs a parse that needs a file's source, after the memory it will use is free: the characters of
+-- the source, up to the whole allowance, are taken from the allowance while it runs.
+withParseMemory :: Extractor -> Text -> IO a -> IO a
+withParseMemory extractor source = bracket_ (waitQSemN (extractorMemory extractor) weight) (signalQSemN (extractorMemory extractor) weight)
+  where
+    weight = max 1 (min parseCharacters (T.length source))
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
@@ -82,7 +98,8 @@ loadExtractor directory cache seconds = do
       engine <- engineFingerprint directory
       let digest = TE.decodeUtf8 . Base16.encode . hashlazy
           salt = T.intercalate ":" [T.pack canonVersion, T.pack (show replayExtractVersion), digest grammars, digest engine]
-      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds))
+      memory <- newQSemN parseCharacters
+      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds memory))
 
 -- | The source of what turns text into a tree, as it is on disk in the project directory when the
 -- directory holds canon's own source: the interpreter, the green tree and the extraction. A change
@@ -129,7 +146,7 @@ extractUnitsLazy extractor path blob sourceOrError = do
       case sourceOrError of
         Left err -> pure (Left err)
         Right source -> do
-          fresh <- timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force)
+          fresh <- withParseMemory extractor source (timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force))
           let result = fromMaybe (Left (T.pack path <> ": timed out")) fresh
           maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
           pure result
@@ -266,7 +283,7 @@ extractTreeLazy extractor path blob sourceOrError
                 Right source
                   | T.length source > treeSizeLimit -> pure Nothing
                   | otherwise -> do
-                      fresh <- timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile source))
+                      fresh <- withParseMemory extractor source (timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile source)))
                       let result = fromMaybe Nothing fresh
                       maybe (pure ()) (\f -> storeTree f result) file
                       pure result
