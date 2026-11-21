@@ -29,6 +29,12 @@ and this project adheres to
   a trailing newline does not change a unit's tag or its hash.
 - `Canon.Blake3`, a pure Haskell BLAKE3 ported from LawSpec with the official test vectors, so
   hashes agree on the native and WebAssembly builds.
+- `canon-replay`, a separate executable that replays a repository's git history
+  to measure refactor matchers: `report` classifies every unit of each commit's
+  changed files under the baselines (path, kind and name; exact text) and
+  scores them against a hand-confirmed truth file, `mine` writes reviewable
+  refactor candidates, and `promote` confirms them. Nothing runs in
+  `stack test` beyond a synthetic repository.
 
 ## [0.2.5] - 2026-11-20
 

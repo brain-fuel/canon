@@ -1,0 +1,206 @@
+-- | The replay needs the units of a file as a commit held it, from text git supplies, using the
+-- extraction canon runs today so that what is replayed is what the check would have seen. Results
+-- are cached by blob hash because history repeats blobs endlessly and the grammar interpreter is
+-- the slow part. ref:DEC-replay-tuning ref:DEC-extraction-cache
+module Canon.Replay.Extract
+  ( Extractor (..)
+  , loadExtractor
+  , supportedPath
+  , extractUnits
+  , ledgerUnits
+  , sectionUnits
+  , replayExtractVersion
+  ) where
+
+import Canon.Antlr4.Interpret (Interpreter, InterpretError, interpretText, renderInterpretError)
+import Canon.Config (Config (..))
+import Canon.Extract.Folio (pageExtraction)
+import Canon.Extract.Grammar (Extraction (..), extractWithProfileText, renderGrammarExtractError)
+import Canon.Folio (Document (..), Element (ElementHeading), scanDocument)
+import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
+import Canon.Git.Shell (runGit)
+import Canon.Model
+import Canon.Profile (Profile (..), profileForPath)
+import Canon.Project (Project (..), loadProject, projectInterpreters, renderProjectError)
+import Canon.Replay.Match (Unit (..))
+import Canon.Span (Position (..), Span (..))
+import Canon.Version (canonVersion)
+import Control.Exception (IOException, evaluate, try)
+import Crypto.Hash.SHA256 (hash)
+import qualified Data.Aeson as Aeson
+import qualified Data.Aeson.Key as Aeson.Key
+import qualified Data.Aeson.KeyMap as Aeson.KeyMap
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Base16 as Base16
+import qualified Data.ByteString.Lazy as LBS
+import Data.Char (isAlphaNum)
+import Data.List (isPrefixOf, isSuffixOf)
+import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe, isJust)
+import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import System.Directory (createDirectoryIfMissing, doesFileExist)
+import System.FilePath ((</>), takeFileName)
+import System.Timeout (timeout)
+
+-- | What a replay extracts with: the project whose grammars and profiles are used, the interpreters
+-- loaded once, where results are cached, and a digest of what the extraction depends on, so a
+-- change to a grammar invalidates the cache and an unrelated commit does not.
+data Extractor = Extractor
+  { extractorConfig :: Config
+  , extractorInterpreters :: Map.Map Text (Either InterpretError Interpreter)
+  , extractorCache :: Maybe FilePath
+  , extractorSalt :: Text
+  , extractorSeconds :: Int
+  }
+
+-- | Bumped whenever this module changes what it derives from a file, so an older cache is not
+-- trusted. ref:DEC-replay-tuning
+replayExtractVersion :: Int
+replayExtractVersion = 1
+
+-- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
+-- reads, whatever repository is replayed: a history is read with today's grammars so that every
+-- revision is read the same way. The cache directory, when given, holds the extractions.
+loadExtractor :: FilePath -> Maybe FilePath -> Int -> IO (Either Text Extractor)
+loadExtractor directory cache seconds = do
+  loaded <- loadProject directory
+  case loaded of
+    Left err -> pure (Left (renderProjectError err))
+    Right project -> do
+      interpreters <- projectInterpreters project
+      parts <- mapM (\spec -> either (const "") T.strip <$> runGit directory ["rev-parse", spec]) ["HEAD:grammars", "HEAD:src/Canon/Extract", "HEAD:canon.yaml"]
+      let salt = T.intercalate ":" (T.pack canonVersion : T.pack (show replayExtractVersion) : parts)
+      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds))
+
+-- | Whether a path is one the replay reads: a file a profile owns, a canonical ledger, or a page.
+supportedPath :: Extractor -> FilePath -> Bool
+supportedPath extractor path = isJust (profileForPath (configLanguages (extractorConfig extractor)) path) || isLedger path
+
+isLedger :: FilePath -> Bool
+isLedger path = "canonical_" `isPrefixOf` takeFileName path && ".yaml" `isSuffixOf` path
+
+-- | The units of a file as its text reads, found in the cache by the blob's hash or extracted and
+-- stored. A file that does not parse or takes longer than the limit is an error, cached too,
+-- because the answer holds until the grammar changes.
+extractUnits :: Extractor -> FilePath -> Text -> Text -> IO (Either Text [Unit])
+extractUnits extractor path blob source = do
+  let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" [extractorSalt extractor, blob, T.pack path]))))
+  cached <- maybe (pure Nothing) (`lookupUnits` key) (extractorCache extractor)
+  case cached of
+    Just hit -> pure hit
+    Nothing -> do
+      fresh <- timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force)
+      let result = fromMaybe (Left (T.pack path <> ": timed out")) fresh
+      maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
+      pure result
+  where
+    force result = do
+      _ <- evaluate (either T.length (sum . map (\u -> T.length (unitText u) + T.length (unitName u))) result)
+      pure result
+
+extractFresh :: Extractor -> FilePath -> Text -> IO (Either Text [Unit])
+extractFresh extractor path source
+  | isLedger path = pure (Right (ledgerUnits path source))
+  | otherwise = case profileForPath (configLanguages config) path of
+      Nothing -> pure (Left (T.pack path <> ": no language profile matches this path"))
+      Just (lang, profile) -> case Map.lookup lang (extractorInterpreters extractor) of
+        Just (Right interpreter)
+          | lang == "folio" -> pure (folioUnits config profile interpreter path source)
+          | otherwise -> do
+              result <- extractWithProfileText noGit config lang profile interpreter path path source
+              pure $ case result of
+                Left err -> Left (renderGrammarExtractError err)
+                Right (Extraction model _) -> Right (map (toUnit source) (modelAllUnits model))
+        Just (Left err) -> pure (Left (renderInterpretError err))
+        Nothing -> pure (Left (T.pack path <> ": language not loaded"))
+  where
+    config = extractorConfig extractor
+    noGit = (staticGitProvider []) {blameOf = \_ _ -> pure (Left GitNotFound)}
+
+folioUnits :: Config -> Profile -> Interpreter -> FilePath -> Text -> Either Text [Unit]
+folioUnits config profile interpreter path source = case interpretText interpreter (profileStart profile) path source of
+  Left err -> Left (renderInterpretError err)
+  Right tree ->
+    let doc = scanDocument path tree
+        Extraction model _ = pageExtraction config doc
+     in Right (map (toUnit source) (modelAllUnits model) ++ sectionUnits path source [(n, depth, title) | ElementHeading n depth title <- docElements doc])
+
+toUnit :: Text -> CodeUnit ev -> Unit
+toUnit source u =
+  Unit
+    { unitPath = wherePath w
+    , unitKind = unitKindText (whatKind what)
+    , unitName = whatName what
+    , unitChain = whereChain w
+    , unitText = slice source from to
+    , unitSpan = (from, to)
+    }
+  where
+    what = answerValue (unitWhat u)
+    w = answerValue (unitWhere u)
+    Span (Position from _) (Position lastLine lastColumn) = whereSpan w
+    to = if lastColumn <= 1 && lastLine > from then lastLine - 1 else lastLine
+
+slice :: Text -> Int -> Int -> Text
+slice source from to = T.unlines (take (to - from + 1) (drop (from - 1) (T.lines source)))
+
+-- | The sections of a page, one unit per heading, running to the next heading of the same or a
+-- shallower depth and named by its title under the headings above it, so a section is a unit the
+-- matcher can follow when it is renamed or moved. ref:DEC-replay-tuning
+sectionUnits :: FilePath -> Text -> [(Int, Int, Text)] -> [Unit]
+sectionUnits path source headings = go [] headings
+  where
+    total = length (T.lines source)
+    go _ [] = []
+    go trail ((line, depth, title) : rest) =
+      let kept = filter ((< depth) . fst) trail
+          end = case [n | (n, d, _) <- rest, d <= depth] of
+            (n : _) -> n - 1
+            [] -> total
+       in Unit path "section" title (map snd kept) (slice source line end) (line, end) : go (kept ++ [(depth, title)]) rest
+
+-- | The entries of a canonical ledger or registry, one unit per top-level key, running to the
+-- next key, so a decision or reference is a unit that history can follow. ref:DEC-replay-tuning
+ledgerUnits :: FilePath -> Text -> [Unit]
+ledgerUnits path source = zipWith entry keyed (map Just (drop 1 (map fst keyed)) ++ [Nothing])
+  where
+    numbered = zip [1 :: Int ..] (T.lines source)
+    keyed = [(n, key) | (n, l) <- numbered, Just key <- [topKey l]]
+    topKey l = case T.uncons l of
+      Just (c, _) | isAlphaNum c, (key, rest) <- T.break (== ':') l, not (T.null rest), T.all (\x -> isAlphaNum x || x `elem` ("-_." :: String)) key -> Just key
+      _ -> Nothing
+    entry (n, key) next =
+      let end = maybe (length numbered) (subtract 1) next
+       in Unit path "ledger" key [] (slice source n end) (n, end)
+
+lookupUnits :: FilePath -> Text -> IO (Maybe (Either Text [Unit]))
+lookupUnits directory key = do
+  let path = cachePath directory key
+  present <- doesFileExist path
+  if not present
+    then pure Nothing
+    else do
+      bytes <- try (BS.readFile path)
+      pure $ case bytes of
+        Left (_ :: IOException) -> Nothing
+        Right content -> case Aeson.eitherDecodeStrict content of
+          Right (Aeson.Object o) | Just (Aeson.String message) <- lookupKey "failed" o -> Just (Left message)
+          Right v -> case Aeson.fromJSON v of
+            Aeson.Success units -> Just (Right units)
+            Aeson.Error _ -> Nothing
+          Left _ -> Nothing
+  where
+    lookupKey k = Aeson.KeyMap.lookup (Aeson.Key.fromText k)
+
+storeUnits :: FilePath -> Text -> Either Text [Unit] -> IO ()
+storeUnits directory key result = do
+  createDirectoryIfMissing True (directory </> "replay")
+  outcome <- try (LBS.writeFile (cachePath directory key) (Aeson.encode (either (\m -> Aeson.object ["failed" Aeson..= m]) Aeson.toJSON result)))
+  case outcome of
+    Left (_ :: IOException) -> pure ()
+    Right () -> pure ()
+
+cachePath :: FilePath -> Text -> FilePath
+cachePath directory key = directory </> "replay" </> (T.unpack key ++ ".json")

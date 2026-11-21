@@ -18,6 +18,7 @@ import qualified Canon.ExemptionsTest
 import qualified Canon.IgnoreTest
 import qualified Canon.ProjectTest
 import qualified Canon.ParityTest
+import qualified Canon.ReplayTest
 import qualified Canon.TangleTest
 import qualified Canon.HighlightTest
 import qualified Canon.Extract.GrammarTest
@@ -78,6 +79,7 @@ main =
             , Canon.IgnoreTest.tests
             , Canon.ProjectTest.tests
             , Canon.ParityTest.tests
+            , Canon.ReplayTest.tests
             , Canon.TangleTest.tests
             , Canon.HighlightTest.tests
             , Canon.Blake3Test.tests
