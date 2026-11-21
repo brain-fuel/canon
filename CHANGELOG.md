@@ -10,6 +10,15 @@ and this project adheres to
 
 ### Added
 
+- Operator tables. A grammar declares a table for a rule whose operators are a flat chain in a
+  comment block, `// canon-pratt: infixexp` followed by indented lines naming the operands and
+  operators and listing `infixl`, `infixr`, `infix`, `prefix` and `postfix` fixities by level, which
+  ANTLR ignores, and the parser groups that rule's children with a Pratt loop, so `a + b * c - d`
+  nests by the fixities rather than reading as one flat chain. The Haskell grammar declares the
+  fixities of the Report and the base library for `infixexp`, and the C# grammar its single-loop
+  left-associative levels. Recognition and failure positions are unchanged; the trees of chains of
+  two or more operators, and the semantic hashes of the units holding them, change, and the replay's
+  extraction version is 2. ref:DEC-pratt-tables
 - A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.3's checks. It
   reads Soufflé-style rules with recursion, stratified negation, comparisons and optional `.decl`
   types, rejects unsafe, ill-typed, arity-inconsistent or unstratifiable programs with a line and

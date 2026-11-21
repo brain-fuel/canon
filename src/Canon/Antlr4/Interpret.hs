@@ -19,7 +19,9 @@ module Canon.Antlr4.Interpret
 import Canon.Antlr4.Lex
 import Canon.Antlr4.Lex.Adaptor (directiveSyntax, hooksForGrammarWith, preprocesses)
 import Canon.Antlr4.Parse
+import qualified Canon.Antlr4.Grammar as G4
 import Canon.Antlr4.Predicate (predicateHookFor)
+import Canon.Antlr4.Pratt (prattDeclarations)
 import Canon.Antlr4.Read (ReadError (..), readGrammarFile, readResultGrammar, renderReadError)
 import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
 import Canon.Antlr4.Syntax
@@ -36,6 +38,7 @@ import qualified Data.ByteString as BS
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import qualified Data.Text.IO as TIO
 
 -- | Holds the compiled lexer and parser for one grammar pair, so that a language is loaded once and
 -- reused across files.
@@ -94,15 +97,21 @@ readGrammarWithImports path = go [] path
           case result of
             Left err -> pure (Left (InterpretReadError err))
             Right read' -> do
-              let grammar = readResultGrammar read'
-                  imported = [n | PrequelImports names <- grammarPrequel grammar, Import _ (Name n) <- toList names]
-              merged <- mapM (\n -> go (file : seen) (takeDirectory file </> (T.unpack n ++ ".g4"))) imported
-              pure (foldr (\g acc -> acc >>= \main -> fmap (merge main) g) (Right grammar) merged)
+              declared <- prattDeclarations <$> TIO.readFile file
+              case declared of
+                Left (line, message) -> pure (Left (InterpretReadError (ReadParseError file (G4.ParseError (Position line 1) [] message))))
+                Right tables -> do
+                  let parsed = readResultGrammar read'
+                      grammar = parsed {grammarPrequel = grammarPrequel parsed ++ tables}
+                      imported = [n | PrequelImports names <- grammarPrequel grammar, Import _ (Name n) <- toList names]
+                  merged <- mapM (\n -> go (file : seen) (takeDirectory file </> (T.unpack n ++ ".g4"))) imported
+                  pure (foldr (\g acc -> acc >>= \main -> fmap (merge main) g) (Right grammar) merged)
     merge main extra =
       let names = [ruleName r | r <- grammarRules main]
        in main
             { grammarRules = grammarRules main ++ [r | r <- grammarRules extra, ruleName r `notElem` names]
             , grammarModes = grammarModes main ++ grammarModes extra
+            , grammarPrequel = grammarPrequel main ++ [p | p@(PrequelAction (Just (Name "canon")) _) <- grammarPrequel extra]
             }
     ruleName r = case r of
       RuleParser pr -> parserRuleName pr

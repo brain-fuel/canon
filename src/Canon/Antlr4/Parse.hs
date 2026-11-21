@@ -30,6 +30,7 @@ module Canon.Antlr4.Parse
   ) where
 
 import Canon.Antlr4.Escape (decodeStringLiteral)
+import Canon.Antlr4.Pratt (PrattTable (..), infixPower, postfixPower, prattTablesOf, prefixPower, spellingOf)
 import Canon.Antlr4.Query (allRules, undefinedRuleReferences)
 import Canon.Antlr4.RuleGraph (leftCornerGraph, stronglyConnectedRuleGroups)
 import Canon.Antlr4.Syntax
@@ -229,6 +230,7 @@ data CompiledRule = CompiledRule
   { ruleName' :: Name
   , ruleAlternatives :: [CompiledAlternative]
   , ruleShapes :: Maybe [(Int, Shape, Int)]
+  , rulePratt :: Maybe PrattTable
   }
 
 isExtension :: Shape -> Bool
@@ -347,7 +349,13 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     ruleCount = length sourceRules
 
     firstTable = computeFirst sourceRules ruleIndex
-    (_, numbered) = numberLoops (map (compileRule admitsOf ruleIndex firstTable) sourceRules)
+    (_, numbered) = numberLoops (map (withTable . compileRule admitsOf ruleIndex firstTable) sourceRules)
+    -- A rule with a declared operator table that is not left recursive is read as a Pratt loop.
+    -- ref:DEC-pratt-tables
+    tables = Map.fromList [(prattRule t, t) | t <- prattTablesOf grammar]
+    withTable r = case ruleShapes r of
+      Nothing -> r {rulePratt = Map.lookup (ruleName' r) tables}
+      Just _ -> r
     compiled = BV.fromList numbered
     loops = BV.fromList (concatMap ruleLoops numbered)
     -- The memo key of a rule at a precedence level: a left-recursive rule has an entry per level.
@@ -560,7 +568,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
 
         evalRuleB cached look r p =
           let rule = compiled BV.! r
-           in oneTreePerEnd [(node (ruleName' rule) i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
+           in oneTreePerEnd [(ruleNode rule i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
 
         evalAlternativeB cached look alt p = evalAlternativeFromB cached p look alt p
 
@@ -644,6 +652,64 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           ShapeSuffix rest -> evalAlternativeB True entryOfB rest q
           _ -> []
 
+-- | A rule's node, its children grouped by the rule's operator table when it has one.
+ruleNode :: CompiledRule -> Int -> [ParseTree] -> ParseTree
+ruleNode rule i children = case rulePratt rule of
+  Just table -> prattNode table (ruleName' rule) i children
+  Nothing -> node (ruleName' rule) i children
+
+-- | What a child of a rule with an operator table is: an operand, or an operator with its spelling.
+data PrattItem = PrattOperand ParseTree | PrattOperator Text ParseTree
+
+-- | Groups a rule's children by its operator table, as a Pratt loop does: an operand is read, and
+-- then, while the next operator binds at least as tightly as the loop's power, the operator and the
+-- operand after it are read at the operator's right power and the two are joined under a node of
+-- the rule, so a left-associative chain nests to the left and a right-associative one to the
+-- right. A prefix operator takes the operand after it at its own power and a postfix operator the
+-- operand before it. Children that are not operands and operators, a chain the table cannot read,
+-- or a rule with no operator among its children are left as the grammar read them, so no tree that
+-- was right changes. ref:DEC-pratt-tables
+prattNode :: PrattTable -> Name -> Int -> [ParseTree] -> ParseTree
+prattNode table name i children = case traverse classify children of
+  Just items
+    | any isOperator items, Just (tree, []) <- expression 0 items -> tree
+  _ -> node name i children
+  where
+    classify child = case child of
+      RuleNode n _ _
+        | maybe False (n `elem`) (prattOperators table) -> Just (PrattOperator (spellingOf (map tokenText (treeTokens child))) child)
+        | n `elem` prattOperands table -> Just (PrattOperand child)
+      TokenNode tok
+        | tokenType tok `elem` prattOperands table -> Just (PrattOperand child)
+        | Nothing <- prattOperators table -> Just (PrattOperator (spellingOf [tokenText tok]) child)
+      _ -> Nothing
+    isOperator item = case item of
+      PrattOperator _ _ -> True
+      PrattOperand _ -> False
+    join kids = node name i kids
+    expression minPower items = do
+      (left, rest) <- prefixOrOperand items
+      climb minPower left rest
+    prefixOrOperand items = case items of
+      PrattOperand t : rest -> Just (t, rest)
+      PrattOperator spelling t : rest
+        | Just power <- prefixPower table spelling -> do
+            (operand, rest') <- expression power rest
+            Just (join [t, operand], rest')
+      _ -> Nothing
+    climb minPower left items = case items of
+      PrattOperator spelling t : rest
+        | Just power <- postfixPower table spelling, power >= minPower, endsOperand rest -> climb minPower (join [left, t]) rest
+        | Just (leftPower, rightPower) <- infixPower table spelling, leftPower >= minPower -> do
+            (right, rest') <- expression rightPower rest
+            climb minPower (join [left, t, right]) rest'
+      _ -> Just (left, items)
+    -- An operator after an operand is postfix when no operand or prefix operator follows it.
+    endsOperand rest = case rest of
+      PrattOperand _ : _ -> False
+      PrattOperator spelling _ : _ -> Nothing == prefixPower table spelling
+      [] -> True
+
 -- | The first result reaching an end; the builder asks only for ends the recognizer found.
 pick :: Int -> [(a, Int)] -> a
 pick e results = case [x | (x, e') <- results, e' == e] of
@@ -711,7 +777,7 @@ computeFirst rules ruleIndex = go (BV.replicate (length rules) (emptyFirst, Fals
       _ -> False
 
 compileRule :: (FirstSet -> V.Vector Bool) -> Map Name Int -> BV.Vector (FirstSet, Bool) -> ParserRule () -> CompiledRule
-compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName rule) alternatives shapes
+compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName rule) alternatives shapes Nothing
   where
     self = parserRuleName rule
     sourceAlts = toList (parserRuleAlternatives rule)

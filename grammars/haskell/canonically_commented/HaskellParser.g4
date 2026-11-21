@@ -1310,7 +1310,32 @@ exp
     | infixexp
     ;
 
-/** An expression built from operands and infix operators; precedence is not resolved here because fixities are declared. */
+// canon-pratt: infixexp
+//   operands exp10 exp10p
+//   operators qop
+//   infixr 9 .
+//   infixl 9 ! !! //
+//   infixr 8 ^ ^^ **
+//   infixl 7 * / `div` `mod` `rem` `quot` `divMod` `quotRem` %
+//   infixl 6 + -
+//   infixr 6 <>
+//   infixr 5 : ++
+//   infix 5 \\
+//   infix 4 == /= < <= >= > `elem` `notElem`
+//   infixl 4 <$> <$ $> <*> <* *> <**> <&>
+//   infixr 3 &&
+//   infixl 3 <|>
+//   infixr 2 ||
+//   infixl 1 >> >>=
+//   infixr 1 =<< >=> <=<
+//   infixl 1 &
+//   infixr 0 $ $! `seq`
+//   infixl 0 `on`
+//   infixl 9 default
+// A declared table groups the flat chain by the fixities of the Haskell Report and the base library;
+// a fixity a program declares for its own operator is not known here, so an operator the table does
+// not name takes the Report's default, infixl 9. ref:DEC-pratt-tables
+/** An expression built from operands and infix operators; the operators are grouped by their fixities, those of the Report and the base library, from the table above. */
 infixexp
     : exp10 (qop exp10p)*
     ;

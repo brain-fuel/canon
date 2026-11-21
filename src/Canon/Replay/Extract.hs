@@ -60,9 +60,10 @@ data Extractor = Extractor
   }
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
--- trusted. ref:DEC-replay-tuning
+-- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
+-- changes the trees and the semantic hashes of the files they hold. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 1
+replayExtractVersion = 2
 
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
@@ -74,7 +75,7 @@ loadExtractor directory cache seconds = do
     Left err -> pure (Left (renderProjectError err))
     Right project -> do
       interpreters <- projectInterpreters project
-      parts <- mapM (\spec -> either (const "") T.strip <$> runGit directory ["rev-parse", spec]) ["HEAD:grammars", "HEAD:src/Canon/Extract", "HEAD:canon.yaml"]
+      parts <- mapM (\spec -> either (const "") T.strip <$> runGit directory ["rev-parse", spec]) ["HEAD:grammars", "HEAD:src/Canon/Extract", "HEAD:src/Canon/Antlr4", "HEAD:src/Canon/IR", "HEAD:canon.yaml"]
       let salt = T.intercalate ":" (T.pack canonVersion : T.pack (show replayExtractVersion) : parts)
       pure (Right (Extractor (projectConfig project) interpreters cache salt seconds))
 
