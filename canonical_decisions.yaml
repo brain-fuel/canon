@@ -1083,6 +1083,21 @@ DEC-ir-hash-encoding:
   decided: 0.3.0
   refs: [unison-hashing, blake3-spec, DEC-blake3-port, DEC-lossless-green-tree]
 
+DEC-ir-edn-encoding:
+  status: decided
+  question: What is the plain-text form of the lossless tree, so that a person can read it, a tool can diff it and a reader can load it back, without putting a second copy of any file into the repository?
+  answer: |
+    Canonical EDN, written and read by Canon.IR.Edn, which is hand-written pure Haskell over the part of EDN the view uses (strings, keywords, integers, vectors, maps and tagged elements) and adds no dependency, so it builds wherever the tree does, the WebAssembly build included. EDN is the form the design page already uses for the registry, it has tagged elements for the node kinds and the hashes, and a Clojure or Datomic reader reads it without a new grammar; JSON would have no tags, and a binary form would not be readable. canon spit --view ir <file> prints it to standard output and canon slurp --view ir <file.edn> reads it back, checks it and prints the file; nothing is ever written into the repository, so the text is a view and the source file stays the one copy.
+
+    A document is #canon/ir with :version, the format version 1, and :root. A branch is #canon/node with :kind (the rule name), :labels (the grammar labels, omitted when there are none), :unit (a map of :kind and :name, only on a unit), :sem and :pres (#blake3 elements holding the semantic and the presentation hash), :shape (the shape hash, only on a unit) and :children. The hashes are written on the root and on every unit and error node, not on every branch, because the hash of a branch nobody asks for is derived and would make the text a hundred times the source. A leaf is #canon/leaf with :labels, :type, :text, :role (:code, :identifier, :comment or :directive) and :trivia, a vector of #canon/trivia elements with :kind (:whitespace or :skipped) and :text, omitted when empty. An error is #canon/error with :message, :labels, :sem, :pres and :children. Keys are always in this order, and kinds, names and types are strings, not symbols, so a rule name never has to be a legal symbol, and a hash is #blake3 followed by 64 lower-case hexadecimal digits.
+
+    The text is a function of the tree alone. A node, an error and the document are laid out over several lines, a map's pairs one to a line, a node's children one to a line, each nesting indented by one column past its opener and the value of a key that holds a block on the line after the key; a leaf and its trivia are on one line, and the text ends with a newline. A string escapes the quote, the backslash, newline, carriage return and tab by their names and writes every other control character, DEL, the C1 controls, U+2028, U+2029 and the byte order mark as a four-digit hexadecimal escape, and everything else as itself, so source stays readable and one string has one spelling. The reader skips white space, commas and line comments, so a hand-edited document reads, but only the printer's layout is canonical.
+
+    The reader rebuilds the tree with the same constructors the builder uses, so every width and hash is computed, never taken on trust, then prints the rebuilt tree as a value and compares it with the one it read. A hash that does not match, a key it does not know, a missing field, an unsupported version and text after the document are all errors that name the path of the difference. The laws are: reading what the printer wrote gives the tree back, printing a tree read from canonical text gives the text back, the file's bytes come out of the read-back tree unchanged, and its hashes equal the printed ones. They are properties over random trees with hostile text and a test over every file the corpus parses. The text of a file that was not UTF-8 is the Latin-1 reading the tree was built from.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-lossless-green-tree, DEC-ir-hash-encoding]
+
 DEC-replay-tuning:
   status: decided
   question: How are the refactor matcher's thresholds, the similarity T of 0.5 and the ambiguity margin epsilon of 0.05, tuned, and how is the matcher tested against real refactors rather than invented ones?

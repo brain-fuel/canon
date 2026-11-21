@@ -26,6 +26,8 @@ import Canon.Model.Yaml (encodeModel)
 import Canon.Project
 import Canon.Folio (Block (..), Document (..))
 import Canon.Registry (Reference (..), Registry (..))
+import Canon.IR.Edn (printIr, readIr)
+import Canon.IR.Green (render)
 import Canon.Highlight (classifierFor, highlightLines, plainLines)
 import Canon.Profile (Embedding (..), Profile (..))
 import Canon.Weave (Highlight, pagePath, renderIndex, renderPage)
@@ -39,6 +41,7 @@ import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import qualified Data.Text.IO as TIO
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
@@ -60,6 +63,8 @@ data Command
   | CommandVet
   | CommandTangle Bool Bool [FilePath]
   | CommandSite FilePath
+  | CommandSpit FilePath
+  | CommandSlurp FilePath
   | CommandUsage
   deriving (Eq, Show)
 
@@ -84,6 +89,8 @@ parseCommand arguments = case arguments of
   ["vet"] -> CommandVet
   ("tangle" : rest) | all known (filter isFlag rest) -> CommandTangle ("--check" `elem` rest) ("--manifest" `elem` rest) (filter (not . isFlag) rest)
   ["site", out] -> CommandSite out
+  ["spit", "--view", "ir", path] -> CommandSpit path
+  ["slurp", "--view", "ir", path] -> CommandSlurp path
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
@@ -114,6 +121,8 @@ usage =
     , "  canon ingest                                          record every canonical comment of the project as pending in the vetting file"
     , "  canon vet                                             list the canonical comments that need a human verdict, with their text"
     , "  canon tangle [--check] [--manifest] [<page>...]       write every source the project's Folio pages tangle to, or with --check report the stale ones; --manifest lists the blocks"
+    , "  canon spit --view ir <file>                           print the file's lossless tree as canonical EDN, to standard output only"
+    , "  canon slurp --view ir <file.edn>                      read that EDN back, check its hashes, and print the file it holds"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
 
@@ -176,6 +185,18 @@ runCommand command = case command of
           else do
             stale <- mapM (writeTangled project check) tangled
             pure (if null findings && not (or stale) then ExitSuccess else ExitFailure 1)
+  CommandSpit path -> withProject $ \project -> do
+    result <- greenOfProjectFile project path
+    case result of
+      Left err -> report err >> pure (ExitFailure 1)
+      Right (_, green) -> BS.putStr (TE.encodeUtf8 (printIr green)) >> pure ExitSuccess
+  CommandSlurp path -> do
+    bytes <- BS.readFile path
+    case TE.decodeUtf8' bytes of
+      Left err -> report (T.pack (path ++ ": not UTF-8: " ++ show err)) >> pure (ExitFailure 1)
+      Right text -> case readIr text of
+        Left err -> report (T.pack path <> ": " <> err) >> pure (ExitFailure 1)
+        Right green -> BS.putStr (TE.encodeUtf8 (render green)) >> pure ExitSuccess
   CommandSite out -> withProject $ \project -> do
     here <- getCurrentDirectory
     result <- renderSite project (T.pack (takeFileName here)) out

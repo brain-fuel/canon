@@ -29,25 +29,42 @@ double :: Int -> Int
 double x = x * 2
 ```
 
-Its green tree, printed by `canon spit --view ir` (abridged):
+Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar reads layout whitespace as tokens, so here the gaps are leaves rather than trivia, and this small file is one unit):
 
 ```clojure
-#canon/node
-{:kind haskell/module
- :sem  #blake3 "9c1e…"
- :pres #blake3 "41aa…"
- :children
- [#canon/node
-  {:kind haskell/function            ; a canon unit (the grammar's `# function` label)
-   :name "double"
-   :sem  #blake3 "e07b…"
-   :pres #blake3 "77d0…"
-   :children
-   [#canon/trivia {:kind comment/doc :text "-- | Doubles a number.\n"}
-    #canon/node {:kind haskell/signature :children [#canon/token {:type VARID :text "double"} …]}
-    #canon/trivia {:kind whitespace :text "\n"}
-    #canon/node {:kind haskell/equation :children […]}]}]}
+#canon/ir
+{:version 1
+ :root
+ #canon/node
+ {:kind "module"
+  :unit {:kind "function" :name "double"}
+  :sem #blake3 "c3bc…"
+  :pres #blake3 "c6d8…"
+  :shape #blake3 "34fb…"
+  :children
+  [#canon/node
+   {:kind "body"
+    :children
+    [#canon/node
+     {:kind "canonicalComment"
+      :labels ["why"]
+      :children
+      [#canon/leaf {:type "DOC_OPEN" :text "-- |" :role :code}
+       #canon/node
+       {:kind "docPart"
+        :children
+        [#canon/leaf {:type "DOC_WORD" :text "Doubles" :role :identifier :trivia [#canon/trivia {:kind :whitespace :text " "}]}]}
+       …]}
+     …]}
+   #canon/leaf {:type "NEWLINE" :text "\n" :role :code}
+   #canon/leaf {:type "EOF" :text "" :role :code}]}}
 ```
+
+The shape is fixed, and the encoding is `DEC-ir-edn-encoding`:
+
+- A branch is `#canon/node` with `:kind`, `:labels` (the grammar labels, when there are any), `:unit` (on a unit), the hashes and `:children`. A leaf is `#canon/leaf` with `:type`, `:text`, `:role` and its `:trivia`. Trivia is `#canon/trivia` with `:kind` (`:whitespace` or `:skipped`, the latter being a comment the lexer skipped) and `:text`. There is no separate token tag: a leaf is the token.
+- The hashes are printed on the root and on every unit, not on every branch, which would make the text a hundred times the source. The reader recomputes them all and refuses a document where one differs.
+- The text is canonical: fixed key order, fixed indentation, one spelling for every string. `canon slurp --view ir` reads it back and prints the file. Nothing is ever written into the repository; the view is output only.
 
 A green node has no position and no parent. Identical subtrees are one value, hash-consed by their presentation hash. The red layer (positions, parents, file path) is computed on demand.
 

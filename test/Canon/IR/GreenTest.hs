@@ -2,7 +2,7 @@
 -- a reader changes from what a reformatter does: reformatting and renaming a unit leave the semantic
 -- hash alone, an alpha-rename of a local leaves the shape hash alone, and each changes the
 -- presentation hash. ref:DEC-lossless-green-tree ref:DEC-ir-hash-encoding
-module Canon.IR.GreenTest (tests) where
+module Canon.IR.GreenTest (tests, Read' (..), corpusProjects, readProject) where
 
 import Canon.Antlr4.Interpret (Interpreter, readSourceFile)
 import Canon.Config (Config (..))

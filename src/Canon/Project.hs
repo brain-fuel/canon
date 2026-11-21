@@ -14,6 +14,7 @@ module Canon.Project
   , exemptFinding
   , lockstepFindings
   , extractFile
+  , greenOfProjectFile
   , extractAll
   , projectAssessments
   , projectMaterials
@@ -51,6 +52,9 @@ import qualified Data.Set as Set
 import Canon.Model.Yaml (encodeSorted)
 import Canon.Extract.Folio (blockDefinitionFindings, duplicateIdFindings, frontMatterFindings, pageExtraction, relocate)
 import Canon.Folio (Block (..), Document (..), scanDocument)
+import Canon.IR.Build (Built (..))
+import Canon.IR.Green (Green)
+import Canon.IR.Load (greenOfFile)
 import Canon.Tangle (Tangled (..), assemble)
 import Canon.Profile
 import Canon.Signature (linkSignatures)
@@ -449,6 +453,18 @@ extractFile project path = do
       case loaded of
         Left err -> pure (Left (renderInterpretError err))
         Right interpreter -> either (Left . renderGrammarExtractError) Right <$> extractWithProfile shellGitProvider config lang profile interpreter (idPathOf project path) path
+
+-- | Reads a file through the profile that owns it and builds its lossless tree, for the spit
+-- subcommand, returning the tree with the text it was read as. A Folio page is read by its page
+-- grammar, as the tree does not tangle. ref:DEC-lossless-green-tree
+greenOfProjectFile :: Project -> FilePath -> IO (Either Text (Text, Green))
+greenOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
+  Nothing -> pure (Left (T.pack path <> ": no language profile matches this path"))
+  Just (lang, profile) -> do
+    loaded <- loadProfileInterpreter (resolveProfile project profile)
+    case loaded of
+      Left err -> pure (Left (renderInterpretError err))
+      Right interpreter -> fmap (fmap (fmap builtGreen)) (greenOfFile interpreter lang profile (idPathOf project path) path)
 
 extractCached :: Project -> Map.Map Text (Either InterpretError Interpreter) -> Map.Map Text LBS.ByteString -> [LBS.ByteString] -> FilePath -> IO (Either Text Extraction)
 extractCached project interpreters grammarBytes projectParts path = do
