@@ -1,0 +1,123 @@
+canon replay holdout report
+
+DO NOT TUNE ON THIS FILE'S ENTRIES. test/replay/holdout.yaml is for measuring only (DEC-replay-holdout).
+
+Produced with
+  canon-replay report --truth test/replay/holdout.yaml --limit 1 --repo canon=... --repo lawspec=...
+    --repo ricestax=... --repo ironframe=... --repo lawtwin=... --repo your-word-is-truth-interactive-atlas=...
+at canon 3912f2a plus this change, matcher code untouched. The --truth option already worked with a file
+other than the default and needed no change; a truth whose repository is not named by a --repo flag is silently
+skipped, so the repositories of the holdout must all be passed.
+
+The holdout: 86 entries, 46 refactors and 40 negatives, from commits in neither truth.yaml nor candidates.yaml.
+  by kind        move 9, rename 6, rename-move 1, extract 10, signature-change 11, file-move 4, file-rename 3,
+                 file-rename-move 2, negative 40 (all distinct), inline 0, ambiguous 0
+  by repository  lawspec 64 (34 refactors, 30 negatives), ironframe 10 (5, 5), canon 6 (2, 4), lawtwin 4 (4, 0),
+                 ricestax 1 (0, 1), your-word-is-truth-interactive-atlas 1 (1, 0)
+  negatives by token similarity with names masked (the builder's own computation)
+                 below 0.6: 10, 0.6-0.7: 3, 0.7-0.8: 5, 0.8-0.9: 14, 0.9 and above: 8
+  refactors by that similarity where it is the evidence: identical text 28, 0.9 and above 12, 0.8-0.9 5, 0.7-0.8 1
+  The nine file-level entries (file-move, file-rename, file-rename-move) have no unit to locate and are
+  unlocated for every matcher, as the five in truth.yaml are. 37 refactors are locatable.
+
+Per-kind scores on the holdout
+truth: 86 entries, 40 of them negative
+  matcher exact-text  correct 9  wrong 0  refused 0  missed 28  unlocated 9  rejected 40  linked 0  precision 1.000  recall 0.243  rejection 1.000
+    extract  correct 0  wrong 0  refused 0  missed 10  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename-move  correct 0  wrong 0  refused 0  missed 0  unlocated 2  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 40  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 0  wrong 0  refused 0  missed 6  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    rename-move  correct 0  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    signature-change  correct 0  wrong 0  refused 0  missed 11  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+  matcher node-passes  correct 32  wrong 2  refused 1  missed 2  unlocated 9  rejected 40  linked 0  precision 0.941  recall 0.865  rejection 1.000
+    extract  correct 8  wrong 0  refused 1  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.800  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename-move  correct 0  wrong 0  refused 0  missed 0  unlocated 2  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 8  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.889  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 40  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 5  wrong 1  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 0.833  recall 0.833  rejection 1.000
+    rename-move  correct 1  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    signature-change  correct 10  wrong 1  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 0.909  recall 0.909  rejection 1.000
+  matcher path-kind-name  correct 11  wrong 1  refused 0  missed 25  unlocated 9  rejected 40  linked 0  precision 0.917  recall 0.297  rejection 1.000
+    extract  correct 0  wrong 0  refused 0  missed 10  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename-move  correct 0  wrong 0  refused 0  missed 0  unlocated 2  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 0  wrong 0  refused 0  missed 9  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 40  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 0  wrong 1  refused 0  missed 5  unlocated 0  rejected 0  linked 0  precision 0.000  recall 0.000  rejection 1.000
+    rename-move  correct 0  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    signature-change  correct 11  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+  matcher similarity-probe  correct 26  wrong 1  refused 0  missed 10  unlocated 9  rejected 40  linked 0  precision 0.963  recall 0.703  rejection 1.000
+    extract  correct 0  wrong 0  refused 0  missed 10  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename-move  correct 0  wrong 0  refused 0  missed 0  unlocated 2  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 40  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 5  wrong 1  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 0.833  recall 0.833  rejection 1.000
+    rename-move  correct 1  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    signature-change  correct 11  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+
+Comparison with the tuning truth (truth.yaml, 80 entries, 29 refactors and 51 negatives, matcher tuned on it)
+                          recall            precision         rejection of negatives
+  matcher               truth  holdout    truth  holdout    truth  holdout
+  path-kind-name        0.000  0.297      1.000  0.917      1.000  1.000
+  exact-text            0.375  0.243      1.000  1.000      1.000  1.000
+  similarity-probe      0.542  0.703      0.867  0.963      0.961  1.000
+  node-passes           1.000  0.865      0.960  0.941      0.980  1.000
+  node-passes on the holdout: 32 correct, 2 wrong, 1 refused, 2 missed of 37 locatable refactors; 0 of 40
+  negatives linked. On truth.yaml: 24 of 24 correct, 50 of 51 negatives rejected.
+
+Reading the comparison
+  - node-passes is still the best matcher on recall, 0.865 against 0.375 for exact-text and 0.703 for the
+    similarity probe, but the 1.000 on truth.yaml was a tuned score. The holdout loses 13.5 points of recall and
+    gets two links wrong where truth.yaml had none.
+  - Rejection is 1.000 on the holdout for every matcher. That is weak evidence: all 40 negatives are copies or
+    siblings whose original survives at its own path and name, so every matcher continues the original in place.
+    The holdout has no ambiguous entry and no negative made of a deleted unit and an unrelated new one, which are
+    the only negative kinds that have moved a score in truth.yaml. The history of the harness-readable repositories
+    holds few of them. Rejection of the harder kinds is therefore not measured by this set.
+  - path-kind-name and similarity-probe score higher on the holdout than on truth.yaml because the holdout has
+    many signature changes (11 of 37 locatable), which never change a unit's path, kind or name, and truth.yaml had
+    two. The baselines' rows are not evidence about the matchers' relative merit beyond that.
+  - exact-text finds only the nine moves. node-passes does the work on extract (8 of 10 correct) and rename.
+
+Mix and gaps in the holdout
+  - The harness reads only the languages canon.yaml configures: Haskell, Folio pages, Makefiles and ANTLR grammars.
+    Rust, Go, Python and Java units of lawtwin, ironframe, atlas and lawspec's runtimes are not read, so the
+    candidates mined from them (a good many, including all of the Go repository refine) were dropped, and the
+    unused repositories contribute through their Haskell only: ironframe (63 Haskell files) and the Haskell
+    of the interactive atlas repository, whose history has almost no Haskell changes. lawtwin appears only through
+    four file-level entries.
+  - lawspec dominates (64 of 86). canon's own history, small and already used, gave only six entries.
+  - No inline refactor was found. A search of the Haskell history for a removed helper whose body appears in a
+    function that used to call it, at 99 percent and then at 75 percent line coverage, found none.
+  - The ambiguous kind is absent. One candidate was found and dropped because the old unit's fate was disputable.
+  - extract entries are mostly the lawspec idiom of a name kept as a wrapper over a new NameWith helper that now
+    holds the body, which is a real refactor but one idiom.
+
+Entries node-passes gets wrong (and the other unresolved ones), as the report lists them
+  Missed  extract  lawspec  emitRustWithBindings (src/LawSpec/RustEmit.hs) -> emitRustWithBindingsAt (src/LawSpec/RustEmit.hs)
+  Missed  move  lawspec  sealFrame (runtime/LawSpecRuntime.hs) -> sealFrame (runtime/LawSpecNetwork.hs)
+  Refused  extract  lawspec  collectionsSource (src/LawSpec/Collections.hs) -> collectionSourceParts (src/LawSpec/Collections.hs)
+  Wrong  rename  canon  suffixed (src/Canon/Antlr4/Parse.hs) -> suffixedR (src/Canon/Antlr4/Parse.hs)
+  Wrong  signature-change  lawspec  codecDocUsingOwner (src/LawSpec/KotlinData.hs) -> codecDocUsingOwner (src/LawSpec/KotlinData.hs)
+
+  The report does not say why. What can be seen from the entries and not from the matcher:
+  - suffixed -> suffixedR (canon, b8fb78cb40): the same commit renames altStep, manyStep and suffixed together and
+    rewrites the parser around them; the old unit continues to a different new unit.
+  - codecDocUsingOwner (lawspec, KotlinData.hs, 26c306c0ea): a signature change beside the near-identical
+    ScalaData.hs and JavaData.hs functions of the same name that the same commit also edits; the old unit
+    continues to one of them or to a unit of another name.
+  - collectionsSource -> collectionSourceParts (extract, refused) and emitRustWithBindings -> emitRustWithBindingsAt
+    (extract, missed): a wrapper whose body moved wholesale into the new unit, so the old unit keeps only a call.
+  - sealFrame (runtime/LawSpecRuntime.hs -> runtime/LawSpecNetwork.hs, move, missed): the commit moves some thirty
+    definitions between two runtime files at once.
+  These are readings of the entries, not findings about the matcher's code; nobody has traced them.
+
+Nothing here has been used to change the matcher, thresholds or scoring.

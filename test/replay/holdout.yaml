@@ -1,0 +1,2424 @@
+truths:
+- commit: fc2149b6eb67ae8569bd333cc581fe9d0f833ebe
+  confirmed-by: harness-author
+  evidence:
+  - quotedValue is defined in src/LawSpec/WebExpr.hs at 05dd59db and no longer there at fc2149b6; quotedValue
+    is defined in src/LawSpec/WebLegacy.hs at fc2149b6 and was not there at 05dd59db
+  - text identical once the unit's own name is masked and whitespace collapsed (185 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 05dd59db and fc2149b6
+  id: 007680767bf1
+  kind: move
+  new:
+    kind: function
+    name: quotedValue
+    path: src/LawSpec/WebLegacy.hs
+    span:
+    - 24
+    - 26
+  note: The string-quoting helper moved from the new Prettier-laid-out WebExpr to WebLegacy, text identical.
+  old:
+    kind: function
+    name: quotedValue
+    path: src/LawSpec/WebExpr.hs
+    span:
+    - 23
+    - 25
+  relation: continues
+  repo: lawspec
+  subject: Generate readable JavaScript and TypeScript, laid out as Prettier lays it out
+- commit: 0983af8ea8ba451d6ff89f3b7d6ac9092e876c8b
+  confirmed-by: harness-author
+  evidence:
+  - sealFrame is defined in runtime/LawSpecRuntime.hs at 26d930a8 and no longer there at 0983af8e; sealFrame
+    is defined in runtime/LawSpecNetwork.hs at 0983af8e and was not there at 26d930a8
+  - text identical once the unit's own name is masked and whitespace collapsed (306 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 26d930a8 and 0983af8e
+  id: 05f8f7e05fb6
+  kind: move
+  new:
+    kind: function
+    name: sealFrame
+    path: runtime/LawSpecNetwork.hs
+    span:
+    - 319
+    - 323
+  note: The Haskell runtime split its network module apart; sealFrame moved unchanged.
+  old:
+    kind: function
+    name: sealFrame
+    path: runtime/LawSpecRuntime.hs
+    span:
+    - 4466
+    - 4470
+  relation: continues
+  repo: lawspec
+  subject: 'Haskell: network module apart, explicit real clock, receive within on a virtual clock'
+- commit: 24513d8afb4f9fa77e9bac3992a0da5c656fea89
+  confirmed-by: harness-author
+  evidence:
+  - call exists in src/LawSpec/Core/Smt.hs at 639a8480 and is absent at 24513d8a; inlineCall exists in
+    src/LawSpec/Core/Smt.hs at 24513d8a and is absent at 639a8480
+  - token Jaccard 1.00 with each unit's own name masked, the measure the similarity probe uses; read at
+    both commits
+  - the new unit has a different name and the same role, signature and layout
+  - read both at 639a8480 and 24513d8a
+  id: 083deb6adf38
+  kind: rename
+  new:
+    kind: function
+    name: inlineCall
+    path: src/LawSpec/Core/Smt.hs
+    span:
+    - 848
+    - 872
+  note: The SMT call encoder renamed inlineCall; signature and opening lines are the same apart from the
+    name.
+  old:
+    kind: function
+    name: call
+    path: src/LawSpec/Core/Smt.hs
+    span:
+    - 652
+    - 676
+  relation: continues
+  repo: lawspec
+  subject: Unfold recursive definitions in Z3 tasks
+- commit: b8fb78cb40eeec8680dafdb5a02a9c74fa3e0a5b
+  confirmed-by: harness-author
+  evidence:
+  - suffixed exists in src/Canon/Antlr4/Parse.hs at c59fa720 and is absent at b8fb78cb; suffixedR exists
+    in src/Canon/Antlr4/Parse.hs at b8fb78cb and is absent at c59fa720
+  - token Jaccard 0.88 with each unit's own name masked, the measure the similarity probe uses; read at
+    both commits
+  - the new unit has a different name and the same role, signature and layout
+  - read both at c59fa720 and b8fb78cb
+  id: 0f30e639a5b5
+  kind: rename
+  new:
+    kind: function
+    name: suffixedR
+    path: src/Canon/Antlr4/Parse.hs
+    span:
+    - 1062
+    - 1070
+  note: suffixed renamed suffixedR when the parser was rewritten to recognise first.
+  old:
+    kind: function
+    name: suffixed
+    path: src/Canon/Antlr4/Parse.hs
+    span:
+    - 612
+    - 620
+  relation: continues
+  repo: canon
+  subject: Recognise first, then build the one tree; turn off parallel GC
+- commit: 8a8149eb6cd8011e71130e76a658c749dfd5e9fd
+  confirmed-by: harness-author
+  evidence:
+  - elaborateWithFormalValues (src/LawSpec/Frontend.hs) is pulled out of elaborateWithSourceDeclarationsWithScopes
+    (src/LawSpec/Frontend.hs); elaborateWithFormalValues is not defined at 033a71c1
+  - 'share of the helper''s body lines found in the old host: 96%'
+  - elaborateWithSourceDeclarationsWithScopes now calls elaborateWithFormalValues
+  - read both at 033a71c1 and 8a8149eb
+  id: 11243546d0af
+  kind: extract
+  new:
+    kind: function
+    name: elaborateWithFormalValues
+    path: src/LawSpec/Frontend.hs
+    span:
+    - 123
+    - 509
+  note: The elaborator became a wrapper passing M.empty to the new elaborateWithFormalValues that holds
+    the body.
+  old:
+    kind: function
+    name: elaborateWithSourceDeclarationsWithScopes
+    path: src/LawSpec/Frontend.hs
+    span:
+    - 116
+    - 496
+  relation: derives
+  repo: lawspec
+  subject: Bind formal law values in checked template correspondence
+- commit: f10b9477266f62c4d4ed6888fbaec0e14496b69e
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at d63b53ad: checkVocabField :: Text -> (GraphVocab -> [Text])
+    -> Text -> World -> IO (Either Text World)'
+  - 'first line at f10b9477: checkVocabField :: Text -> World -> IO (Either Text World)'
+  - token Jaccard 0.77 between the two bodies; the body is otherwise the same function
+  - read both at d63b53ad and f10b9477
+  id: 13d44201449b
+  kind: signature-change
+  new:
+    kind: function
+    name: checkVocabField
+    path: contracts/runner/src/Steps.hs
+    span:
+    - 264
+    - 278
+  note: checkVocabField lost its what and pick parameters; the field check is the same.
+  old:
+    kind: function
+    name: checkVocabField
+    path: contracts/runner/src/Steps.hs
+    span:
+    - 221
+    - 236
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'feat(contracts): CDC-1 -- the graph-primary suite, the recorded pact, and map-generator''s
+    expectations of us running in OUR build'
+- commit: 2939f2cb26a1a72674ca96101bac5286c7bfe5d1
+  confirmed-by: harness-author
+  evidence:
+  - condition exists in src/LawSpec/Typed/Swift.hs at e96caf81 and is absent at 2939f2cb; unwrapped exists
+    in src/LawSpec/Typed/Swift.hs at 2939f2cb and is absent at e96caf81
+  - token Jaccard 1.00 with each unit's own name masked, the measure the similarity probe uses; read at
+    both commits
+  - the new unit has a different name and the same role, signature and layout
+  - read both at e96caf81 and 2939f2cb
+  id: 13fb17cde185
+  kind: rename
+  new:
+    kind: function
+    name: unwrapped
+    path: src/LawSpec/Typed/Swift.hs
+    span:
+    - 181
+    - 200
+  note: condition renamed unwrapped; the body is unchanged.
+  old:
+    kind: function
+    name: condition
+    path: src/LawSpec/Typed/Swift.hs
+    span:
+    - 168
+    - 186
+  relation: continues
+  repo: lawspec
+  subject: Break Swift operators, conditions, closure headers and long names as swift-format does
+- commit: 03b421a3f7693ac9cc35d46889c6e96cdfeed127
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.80: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 1fe3c364 and 03b421a3
+  id: 1a9240006569
+  kind: negative
+  new:
+    kind: function
+    name: stopService
+    path: src/Ironframe/Effect.hs
+    span:
+    - 266
+    - 269
+  note: Two Eff wrappers around different process effects, one idiom; removeTree stays.
+  old:
+    kind: function
+    name: removeTree
+    path: src/Ironframe/Effect.hs
+    span:
+    - 144
+    - 148
+  relation: distinct
+  repo: ironframe
+  subject: Connect CALM components and own native integration lifecycles
+- commit: 841c7cde3b27d738ec8de0a4b21f3df43192dd55
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at a1c88f4b: testManifestWithContext :: Bool -> Bool -> S.Set
+    String -> String -> Maybe String -> Program -> [TestEntry]'
+  - 'first line at 841c7cde: testManifestWithContext :: Bool -> Bool -> S.Set String -> S.Set String ->
+    String -> Maybe String -> Program -'
+  - token Jaccard 0.86 between the two bodies; the body is otherwise the same function
+  - read both at a1c88f4b and 841c7cde
+  id: 1b9f1cc8b8fe
+  kind: signature-change
+  new:
+    kind: function
+    name: testManifestWithContext
+    path: src/LawSpec/TestManifest.hs
+    span:
+    - 90
+    - 265
+  note: testManifestWithContext gained a set-of-generators parameter.
+  old:
+    kind: function
+    name: testManifestWithContext
+    path: src/LawSpec/TestManifest.hs
+    span:
+    - 89
+    - 240
+  relation: continues
+  repo: lawspec
+  subject: Resolve native generator dependencies from selected input draws
+- commit: 5eab0671c6acd97d0d977a82e939a976d5a9048e
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at fe6e0184: generators :: Int -> Plan -> (X.Context -> C.Expr
+    -> [Expr] -> Either String Expr) -> (C.Id -> String) -> Plan'
+  - 'first line at 5eab0671: generators :: (V.Value -> Either String Expr) -> Int -> Plan -> (X.Context
+    -> C.Expr -> [Expr] -> Either Strin'
+  - token Jaccard 0.99 between the two bodies; the body is otherwise the same function
+  - read both at fe6e0184 and 5eab0671
+  id: 1c1c0a022a62
+  kind: signature-change
+  new:
+    kind: function
+    name: generators
+    path: src/LawSpec/Swift/Properties.hs
+    span:
+    - 352
+    - 487
+  note: generators gained a leading literal-factory parameter; the body is otherwise the same.
+  old:
+    kind: function
+    name: generators
+    path: src/LawSpec/Swift/Properties.hs
+    span:
+    - 347
+    - 481
+  relation: continues
+  repo: lawspec
+  subject: Share Swift sampled boundary values through fresh root factories
+- commit: cb83796aa14508c8d745cf437e29f108d4b23ab4
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at 5f9924da: scalaHelper :: Env -> String -> Int -> Type ->
+    M D.Doc'
+  - 'first line at cb83796a: scalaHelper :: Env -> String -> Type -> M D.Doc'
+  - token Jaccard 0.94 between the two bodies; the body is otherwise the same function
+  - read both at 5f9924da and cb83796a
+  id: 29e246c82e75
+  kind: signature-change
+  new:
+    kind: function
+    name: scalaHelper
+    path: src/LawSpec/Typed/Jvm.hs
+    span:
+    - 1279
+    - 1291
+  note: scalaHelper lost its index parameter.
+  old:
+    kind: function
+    name: scalaHelper
+    path: src/LawSpec/Typed/Jvm.hs
+    span:
+    - 1178
+    - 1190
+  relation: continues
+  repo: lawspec
+  subject: Cache independent structured JVM definitions and conversion requests
+- commit: 05895bbbbad06197694b359737f178a2d7d8d735
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 91
+  - runtime/defaults/go/log.go exists at 05895bbb^ and runtime/defaults/go/logging.go at 05895bbb
+  id: 2a0c304daca1
+  kind: file-rename
+  new:
+    kind: file
+    name: logging.go
+    path: runtime/defaults/go/logging.go
+    span:
+    - 0
+    - 0
+  note: log.go renamed logging.go in the same directory.
+  old:
+    kind: file
+    name: log.go
+    path: runtime/defaults/go/log.go
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawspec
+  subject: Built-in units lawspec.randomness, lawspec.logging and lawspec.host
+- commit: 1de2da78a76ec56c6c1f4df3f1e41718f4dec40e
+  confirmed-by: harness-author
+  evidence:
+  - Token is defined in src/LawSpec/SourceText.hs at 6a06e28f and no longer there at 1de2da78; Token is
+    defined in src/LawSpec/SourceTokens.hs at 1de2da78 and was not there at 6a06e28f
+  - text identical once the unit's own name is masked and whitespace collapsed (105 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 6a06e28f and 1de2da78
+  id: 2ae7e5df5f36
+  kind: move
+  new:
+    kind: data
+    name: Token
+    path: src/LawSpec/SourceTokens.hs
+    span:
+    - 8
+    - 9
+  note: The Token record moved with the scanner to SourceTokens; text identical.
+  old:
+    kind: data
+    name: Token
+    path: src/LawSpec/SourceText.hs
+    span:
+    - 14
+    - 15
+  relation: continues
+  repo: lawspec
+  subject: Require named endings for every language block
+- commit: 1cdac153da5781cccb5a15284902e24540e0c1de
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.82: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at ca8bf97d and 1cdac153
+  id: 2c2731cef612
+  kind: negative
+  new:
+    kind: function
+    name: inputsWithLiteralHelpers
+    path: src/LawSpec/BeamGenerators.hs
+    span:
+    - 26
+    - 29
+  note: Sibling wrappers of buildInputs with different parameter lists; inputsWithHelpers stays.
+  old:
+    kind: function
+    name: inputsWithHelpers
+    path: src/LawSpec/BeamGenerators.hs
+    span:
+    - 21
+    - 23
+  relation: distinct
+  repo: lawspec
+  subject: Share BEAM case and generator literal factories across each unit
+- commit: f87d111017ab0b7c49c53bd5c71290ba4b05367c
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.65: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at e72c9606 and f87d1110
+  id: 2c2eb6e7574a
+  kind: negative
+  new:
+    kind: function
+    name: prop_pulumiDialectReadsQuotedKeysFlowInterpolationsAndTemplateConfig
+    path: test/Canon/Extract/PulumiTest.hs
+    span:
+    - 232
+    - 253
+  note: Tests of two dialects with the same scaffold; the HCL test stays.
+  old:
+    kind: function
+    name: prop_hclDialectBindsACommentOnlyToTheBlockDirectlyBelowIt
+    path: test/Canon/Extract/HCLTest.hs
+    span:
+    - 240
+    - 262
+  relation: distinct
+  repo: canon
+  subject: 'Fix the HCL and Pulumi YAML limits: Terraform JSON, names, templates, quotes, fast failure'
+- commit: e332d9bf68129f933bfc63d4d255c9ac49cb2d75
+  confirmed-by: harness-author
+  evidence:
+  - caseFoldOperation is defined in src/LawSpec/CaseFold.hs at 668650a0 and no longer there at e332d9bf;
+    caseFoldOperation is defined in src/LawSpec/CaseFoldNames.hs at e332d9bf and was not there at 668650a0
+  - text identical once the unit's own name is masked and whitespace collapsed (179 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 668650a0 and e332d9bf
+  id: 31b54d6c4b7b
+  kind: move
+  new:
+    kind: function
+    name: caseFoldOperation
+    path: src/LawSpec/CaseFoldNames.hs
+    span:
+    - 11
+    - 14
+  note: The operation-name table moved to CaseFoldNames; text identical.
+  old:
+    kind: function
+    name: caseFoldOperation
+    path: src/LawSpec/CaseFold.hs
+    span:
+    - 17
+    - 20
+  relation: continues
+  repo: lawspec
+  subject: Admit the portable text provider in Gleam emission
+- commit: 9a04a896f9530b90d77f7f05dabdfd7682bfc4b3
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.03: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at eff6d7af and 9a04a896
+  id: 35a8be8675d5
+  kind: negative
+  new:
+    kind: function
+    name: parseSourcesWithCanonical
+    path: src/LawSpec/Parser.hs
+    span:
+    - 2030
+    - 2031
+  note: The canonical-profile entry beside the original parseSourcesWith, which stays.
+  old:
+    kind: function
+    name: parseSourcesWith
+    path: src/LawSpec/Parser.hs
+    span:
+    - 1400
+    - 1487
+  relation: distinct
+  repo: lawspec
+  subject: Add RC1 authoring and scoped verification foundations
+- commit: c848131eaf5d7f9d46f7074c0352a3fc2eed3929
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at 36a0394c: handlerConstructionWith :: Maybe String -> [C.Unit]
+    -> C.Unit -> (String -> C.HandlerRef -> Maybe String) -> C'
+  - 'first line at c848131e: handlerConstructionWith :: Maybe String -> [C.Unit] -> C.Unit -> (String
+    -> C.HandlerRef -> Maybe L.Expr) -> C'
+  - token Jaccard 1.00 between the two bodies; the body is otherwise the same function
+  - read both at 36a0394c and c848131e
+  id: 38314a2647e9
+  kind: signature-change
+  new:
+    kind: function
+    name: handlerConstructionWith
+    path: src/LawSpec/AbilityEmit/Rust.hs
+    span:
+    - 32
+    - 67
+  note: 'handlerConstructionWith: the made-handler callback now returns Maybe L.Expr instead of Maybe
+    String.'
+  old:
+    kind: function
+    name: handlerConstructionWith
+    path: src/LawSpec/AbilityEmit/Rust.hs
+    span:
+    - 32
+    - 67
+  relation: continues
+  repo: lawspec
+  subject: Lay out Rust resources, handler bindings, types and default handlers as rustfmt does
+- commit: 03b421a3f7693ac9cc35d46889c6e96cdfeed127
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.85: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 1fe3c364 and 03b421a3
+  id: 3d0742c4d5a8
+  kind: negative
+  new:
+    kind: data
+    name: Contract
+    path: src/Ironframe/Component.hs
+    span:
+    - 22
+    - 28
+  note: A reference record and the component contract record; the reference stays.
+  old:
+    kind: data
+    name: ContractRef
+    path: src/Ironframe/Attestation.hs
+    span:
+    - 111
+    - 112
+  relation: distinct
+  repo: ironframe
+  subject: Connect CALM components and own native integration lifecycles
+- commit: bae746f44c1a5ba132faa2cd53025c8f8f77030b
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.86: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 19070549 and bae746f4
+  id: 4161c2706998
+  kind: negative
+  new:
+    kind: function
+    name: emitTestsWith
+    path: src/LawSpec/ScalaProperties.hs
+    span:
+    - 109
+    - 109
+  note: The Kotlin and the Scala test emitters, written from one template; the Kotlin one stays.
+  old:
+    kind: function
+    name: emitTests
+    path: src/LawSpec/KotlinProperties.hs
+    span:
+    - 98
+    - 100
+  relation: distinct
+  repo: lawspec
+  subject: Scala tests over 20,000 lines get a file per law, so indexed needs no formatter exemption;
+    draw helpers live in LawSpecDraws, emitted with the harness; Java definitions flatten lets before
+    freshening names
+- commit: 37c192f0168fb1bfd88127e23322a568edb92561
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.52: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 66b0dfb6 and 37c192f0
+  id: 459521fcdbf9
+  kind: negative
+  new:
+    kind: function
+    name: expressionWithBlock
+    path: src/LawSpec/RustLayout.hs
+    span:
+    - 136
+    - 144
+  note: Two predicates over the layout Expr; blocky survives and expressionWithBlock tests different constructors.
+  old:
+    kind: function
+    name: blocky
+    path: src/LawSpec/RustLayout.hs
+    span:
+    - 335
+    - 341
+  relation: distinct
+  repo: lawspec
+  subject: Group Rust block-like operator operands before statement parsing
+- commit: 157c1ea3a979f78b99daa295cb03575fae7b0730
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 100
+  - crates/lawtwin-kafka/tests/clients/franz-go/main.go exists at 157c1ea3^ and twins/kafka/conformance/clients/franz-go/main.go
+    at 157c1ea3
+  id: 4999a433238b
+  kind: file-move
+  new:
+    kind: file
+    name: main.go
+    path: twins/kafka/conformance/clients/franz-go/main.go
+    span:
+    - 0
+    - 0
+  note: The franz-go conformance client moved with the Kafka twin restructure; content identical.
+  old:
+    kind: file
+    name: main.go
+    path: crates/lawtwin-kafka/tests/clients/franz-go/main.go
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawtwin
+  subject: Structure the Kafka twin for a core per LawSpec target, with a black-box core conformance kit
+- commit: a3fd44143e57832b4bc365894b2b2b3eb985618b
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.86: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 1f3dd473 and a3fd4414
+  id: 4ba6c3b03044
+  kind: negative
+  new:
+    kind: function
+    name: scalaSource
+    path: src/LawSpec/Actors/Scala.hs
+    span:
+    - 39
+    - 176
+  note: The Kotlin and the new Scala actor source builders from one template.
+  old:
+    kind: function
+    name: kotlinSource
+    path: src/LawSpec/Actors/Jvm.hs
+    span:
+    - 247
+    - 387
+  relation: distinct
+  repo: lawspec
+  subject: Scala actors and supervisors, sessions, mailboxes and remote evaluation over the shared JVM
+    runtime
+- commit: 853e48ac87e21078b83eeff65bc047148fc05712
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.84: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at db9020af and 853e48ac
+  id: 4bc6982e7d5c
+  kind: negative
+  new:
+    kind: function
+    name: kotlinNativeCodecDocIn
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 347
+    - 351
+  note: The Scala and the Kotlin native codec builders; the Scala one is untouched.
+  old:
+    kind: function
+    name: scalaNativeCodecDoc
+    path: src/LawSpec/ScalaData.hs
+    span:
+    - 334
+    - 338
+  relation: distinct
+  repo: lawspec
+  subject: Name JVM anonymous records by where they are used; lay out Kotlin bindings and data supertypes
+    as ktfmt does
+- commit: 541aa355ce35414596a00270741b19d4ded385a7
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.85: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at ea1641f3 and 541aa355
+  id: 5885f28ca766
+  kind: negative
+  new:
+    kind: function
+    name: compileWithSourceSyntax
+    path: src/LawSpec/Compile.hs
+    span:
+    - 332
+    - 333
+  note: Two compile entry points with different captures; the first stays.
+  old:
+    kind: function
+    name: compileCanonicalWithReferenceUnits
+    path: src/LawSpec/Compile.hs
+    span:
+    - 322
+    - 325
+  relation: distinct
+  repo: lawspec
+  subject: 'feat: inventory checked source syntax for project migration'
+- commit: 73841ef0e135fa77b2488439abd0429bd0d06c33
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 1.00: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 853e48ac and 73841ef0
+  id: 598bb2605d26
+  kind: negative
+  new:
+    kind: function
+    name: scalaNativeCodecDocIn
+    path: src/LawSpec/ScalaData.hs
+    span:
+    - 371
+    - 375
+  note: Kotlin and Scala builders identical but for names.
+  old:
+    kind: function
+    name: kotlinNativeCodecDocIn
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 347
+    - 351
+  relation: distinct
+  repo: lawspec
+  subject: Lay out Kotlin chains, casts, operators and templates as ktfmt does; start Scala's scalafmt
+    layout
+- commit: 4ba85f5290f860477a49ecb3fd7109b129e7c31f
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 1.00: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at d40ea24c and 4ba85f52
+  id: 5a29f181e0e9
+  kind: negative
+  new:
+    kind: function
+    name: rustIdentifier
+    path: src/LawSpec/Typed/Rust.hs
+    span:
+    - 728
+    - 732
+  note: Keyword-escaping helpers of the old Rust emitter and the new typed one.
+  old:
+    kind: function
+    name: rawKeyword
+    path: src/LawSpec/RustDefinitions.hs
+    span:
+    - 291
+    - 294
+  relation: distinct
+  repo: lawspec
+  subject: Typed native definitions and spec handlers on Rust, Go, Java and Kotlin
+- commit: b8fb78cb40eeec8680dafdb5a02a9c74fa3e0a5b
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at c59fa720: compileRule :: Map Name Int -> BV.Vector (FirstSet,
+    Bool) -> ParserRule () -> CompiledRule'
+  - 'first line at b8fb78cb: compileRule :: (FirstSet -> V.Vector Bool) -> Map Name Int -> BV.Vector (FirstSet,
+    Bool) -> ParserRule () -> C'
+  - token Jaccard 0.98 between the two bodies; the body is otherwise the same function
+  - read both at c59fa720 and b8fb78cb
+  id: 5c05eeeb2e66
+  kind: signature-change
+  new:
+    kind: function
+    name: compileRule
+    path: src/Canon/Antlr4/Parse.hs
+    span:
+    - 713
+    - 783
+  note: compileRule gained a leading admitsOf function parameter.
+  old:
+    kind: function
+    name: compileRule
+    path: src/Canon/Antlr4/Parse.hs
+    span:
+    - 419
+    - 489
+  relation: continues
+  repo: canon
+  subject: Recognise first, then build the one tree; turn off parallel GC
+- commit: f09d590df9e1979ab0e8a59361860beccca5509b
+  confirmed-by: harness-author
+  evidence:
+  - runOwnedCommandIn exists in src/Ironframe/Calm/Run.hs at 03b421a3 and is absent at f09d590d; runLawSpecTestIn
+    exists in src/Ironframe/Calm/Run.hs at f09d590d and is absent at 03b421a3
+  - token Jaccard 1.00 with each unit's own name masked, the measure the similarity probe uses; read at
+    both commits
+  - the new unit has a different name and the same role, signature and layout
+  - read both at 03b421a3 and f09d590d
+  id: 5ff85450d205
+  kind: rename
+  new:
+    kind: function
+    name: runLawSpecTestIn
+    path: src/Ironframe/Calm/Run.hs
+    span:
+    - 299
+    - 300
+  note: runOwnedCommandIn renamed runLawSpecTestIn with the same type and body.
+  old:
+    kind: function
+    name: runOwnedCommandIn
+    path: src/Ironframe/Calm/Run.hs
+    span:
+    - 286
+    - 287
+  relation: continues
+  repo: ironframe
+  subject: Harden owned integration runs and preserve legacy parity
+- commit: 03b421a3f7693ac9cc35d46889c6e96cdfeed127
+  confirmed-by: harness-author
+  evidence:
+  - runInheritedWith (src/Ironframe/Effect.hs) is pulled out of runInherited (src/Ironframe/Effect.hs);
+    runInheritedWith is not defined at 1fe3c364
+  - 'share of the helper''s body lines found in the old host: 70%'
+  - runInherited now calls runInheritedWith
+  - read both at 1fe3c364 and 03b421a3
+  id: 6077b4c75e2c
+  kind: extract
+  new:
+    kind: function
+    name: runInheritedWith
+    path: src/Ironframe/Effect.hs
+    span:
+    - 230
+    - 246
+  note: runInherited = runInheritedWith False; the body moved to the new helper.
+  old:
+    kind: function
+    name: runInherited
+    path: src/Ironframe/Effect.hs
+    span:
+    - 218
+    - 235
+  relation: derives
+  repo: ironframe
+  subject: Connect CALM components and own native integration lifecycles
+- commit: 79e8f321094cf123baf49c02ea2e5bfcc9332aed
+  confirmed-by: harness-author
+  evidence:
+  - ModelFunction exists in runtime/LawSpecRuntime.hs at 6857a4cd and is absent at 79e8f321; Uncurried
+    exists in runtime/LawSpecRuntime.hs at 79e8f321 and is absent at 6857a4cd
+  - token Jaccard 1.00 with each unit's own name masked, the measure the similarity probe uses; read at
+    both commits
+  - the new unit has a different name and the same role, signature and layout
+  - read both at 6857a4cd and 79e8f321
+  id: 63b4bc755b33
+  kind: rename
+  new:
+    kind: class
+    name: Uncurried
+    path: runtime/LawSpecRuntime.hs
+    span:
+    - 2619
+    - 2624
+  note: The class ModelFunction renamed Uncurried with the same method.
+  old:
+    kind: class
+    name: ModelFunction
+    path: runtime/LawSpecRuntime.hs
+    span:
+    - 2619
+    - 2624
+  relation: continues
+  repo: lawspec
+  subject: Lay out the Haskell data, codec, schema, typed, remote, session and model modules as ormolu
+    does
+- commit: b7499494c1f72f7c47c6bce5c4948abe0834aa93
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.89: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 16e7d4f8 and b7499494
+  id: 6640546523c7
+  kind: negative
+  new:
+    kind: function
+    name: cstmt
+    path: src/LawSpec/Typed/Web.hs
+    span:
+    - 312
+    - 341
+  note: The Python statement compiler and the Web one, written to one shape for different targets.
+  old:
+    kind: function
+    name: cstmt
+    path: src/LawSpec/Typed/Python.hs
+    span:
+    - 262
+    - 291
+  relation: distinct
+  repo: lawspec
+  subject: Typed JavaScript and TypeScript for checked definitions and spec handlers; type arguments never
+    take a trailing comma
+- commit: adf72d119d75ad71fe99874072ce4a7ece2d465e
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.82: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 372a76c1 and adf72d11
+  id: 6d4a9a6394fa
+  kind: negative
+  new:
+    kind: function
+    name: compileWithMigrationCapture
+    path: src/LawSpec/Compile.hs
+    span:
+    - 338
+    - 339
+  note: Two compile entry points with different captures; the first stays.
+  old:
+    kind: function
+    name: compileCanonicalWithReferenceUnits
+    path: src/LawSpec/Compile.hs
+    span:
+    - 323
+    - 326
+  relation: distinct
+  repo: lawspec
+  subject: Capture checked generic templates in migration correspondence
+- commit: 0c45dd9bcd312e93cd53ebcb949048044dc80089
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.56: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at b0497301 and 0c45dd9b
+  id: 721e10c85ae7
+  kind: negative
+  new:
+    kind: function
+    name: closeWhile
+    path: src/Canon/Antlr4/Lex/Haskell.hs
+    span:
+    - 599
+    - 609
+  note: Two layout-closing helpers in the Haskell lexer base; closeToIndent stays.
+  old:
+    kind: function
+    name: closeToIndent
+    path: src/Canon/Antlr4/Lex/Haskell.hs
+    span:
+    - 170
+    - 181
+  relation: distinct
+  repo: canon
+  subject: Read the Haskell LawSpec had to reshape, and ghc's compiler, through the parse-error rule
+- commit: d1b6c26cbd9b08b76532b02390543122c3ed8829
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.23: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at b97a33d5 and d1b6c26c
+  id: 744b7990c31c
+  kind: negative
+  new:
+    kind: function
+    name: allocatedHelperName
+    path: src/LawSpec/Typed/Beam.hs
+    span:
+    - 887
+    - 888
+  note: helperName calls the new pure allocatedHelperName and keeps recording the name; different units.
+  old:
+    kind: function
+    name: helperName
+    path: src/LawSpec/Typed/Beam.hs
+    span:
+    - 797
+    - 807
+  relation: distinct
+  repo: lawspec
+  subject: Cache independent Swift and BEAM function documents with helper deltas
+- commit: 05895bbbbad06197694b359737f178a2d7d8d735
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 96
+  - runtime/defaults/go/system.go exists at 05895bbb^ and runtime/defaults/go/host.go at 05895bbb
+  id: 74e1ec07f4f8
+  kind: file-rename
+  new:
+    kind: file
+    name: host.go
+    path: runtime/defaults/go/host.go
+    span:
+    - 0
+    - 0
+  note: system.go renamed host.go in the same directory.
+  old:
+    kind: file
+    name: system.go
+    path: runtime/defaults/go/system.go
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawspec
+  subject: Built-in units lawspec.randomness, lawspec.logging and lawspec.host
+- commit: 4bba79b9cee4dd04dac86f5d893f8e9c6fad496d
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.94: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at d7092107 and 4bba79b9
+  id: 7cb8338f2f5e
+  kind: negative
+  new:
+    kind: function
+    name: kotlinCodecReceiverIn
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 348
+    - 355
+  note: The Doc-returning codec builder stays; the new one returns a layout Receiver.
+  old:
+    kind: function
+    name: kotlinCodecDocIn
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 335
+    - 343
+  relation: distinct
+  repo: lawspec
+  subject: Keep Kotlin chained receivers structured through layout
+- commit: 03c5f2b1ef40c02067e4c0985a0f45fd6dfab780
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.96: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 81f2ae5a and 03c5f2b1
+  id: 7cd4b31c2e7f
+  kind: negative
+  new:
+    kind: function
+    name: removeTree
+    path: src/Ironframe/Effect.hs
+    span:
+    - 144
+    - 148
+  note: Sibling file-system effects; each stays.
+  old:
+    kind: function
+    name: removeFileE
+    path: src/Ironframe/Effect.hs
+    span:
+    - 138
+    - 141
+  relation: distinct
+  repo: ironframe
+  subject: 'Port the core: manifest, resolution, exports, CALM, attestation, operations, CLI'
+- commit: 10bed215cad5919e791e5e0c07b81b6b2c3bd2d0
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.87: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 2bd5f2c1 and 10bed215
+  id: 8313b94387fc
+  kind: negative
+  new:
+    kind: function
+    name: instantiateSymbolicDefinitions
+    path: src/LawSpec/SpecializeDefinitions.hs
+    span:
+    - 41
+    - 43
+  note: Two specialisation entry points, one for plain and one for symbolic migration; the first stays.
+  old:
+    kind: function
+    name: specializeDefinitions
+    path: src/LawSpec/SpecializeDefinitions.hs
+    span:
+    - 28
+    - 32
+  relation: distinct
+  repo: lawspec
+  subject: Support symbolic source migration and typed payload field rewrites
+- commit: d70921074f63d0224cb719945b39297af4137395
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.71: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 4259305c and d7092107
+  id: 83a87d2490b0
+  kind: negative
+  new:
+    kind: function
+    name: scalaCodecReceiverIn
+    path: src/LawSpec/ScalaData.hs
+    span:
+    - 402
+    - 408
+  note: 'The Scala twin of the Kotlin pair: Doc-returning builder stays, Receiver-returning builder is
+    new.'
+  old:
+    kind: function
+    name: scalaCodecDocIn
+    path: src/LawSpec/ScalaData.hs
+    span:
+    - 374
+    - 382
+  relation: distinct
+  repo: lawspec
+  subject: Carry Scala receiver structure through layout
+- commit: 1b29fe2bef6e0f130366e5b4da7782a759cd649e
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.50: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at a8ffec5d and 1b29fe2b
+  id: 86fe2a3f0028
+  kind: negative
+  new:
+    kind: function
+    name: scalaTypedDoc
+    path: src/LawSpec/Typed/Jvm.hs
+    span:
+    - 1199
+    - 1217
+  note: Both case over the Type constructors with the same scaffold but build codec expressions and Scala
+    type documents.
+  old:
+    kind: function
+    name: codecExpression
+    path: src/LawSpec/Typed/Jvm.hs
+    span:
+    - 278
+    - 303
+  relation: distinct
+  repo: lawspec
+  subject: Keep typed JVM definitions and model callbacks structured through emission
+- commit: 1b29fe2bef6e0f130366e5b4da7782a759cd649e
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at a8ffec5d: prepare :: Int -> [C.DataDeclaration] -> [(C.Id,
+    String)] -> C.Unit -> (String -> Int -> String) -> Machine C.'
+  - 'first line at 1b29fe2b: prepare :: Int -> [C.DataDeclaration] -> [(C.Id, String)] -> C.Unit -> Machine
+    C.Id -> Either [Diagnostic] (St'
+  - token Jaccard 0.97 between the two bodies; the body is otherwise the same function
+  - read both at a8ffec5d and 1b29fe2b
+  id: 8802586c47f8
+  kind: signature-change
+  new:
+    kind: function
+    name: prepare
+    path: src/LawSpec/ModelTests.hs
+    span:
+    - 74
+    - 96
+  note: prepare lost its wrap callback parameter; the body is otherwise the same.
+  old:
+    kind: function
+    name: prepare
+    path: src/LawSpec/ModelTests.hs
+    span:
+    - 71
+    - 93
+  relation: continues
+  repo: lawspec
+  subject: Keep typed JVM definitions and model callbacks structured through emission
+- commit: 38e2130ee07b61e3841b7eb5b304c395a3c295fb
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.57: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 1cea6a8a and 38e2130e
+  id: 89f4fde2da94
+  kind: negative
+  new:
+    kind: function
+    name: selectedDeclarationNames
+    path: src/LawSpec/Typed/EmissionContext.hs
+    span:
+    - 89
+    - 94
+  note: Two projections of the emission context, one pattern; declarationContext stays.
+  old:
+    kind: function
+    name: declarationContext
+    path: src/LawSpec/Typed/EmissionContext.hs
+    span:
+    - 83
+    - 89
+  relation: distinct
+  repo: lawspec
+  subject: Reuse public Python Web Go and Haskell type and codec chunks
+- commit: f09d590df9e1979ab0e8a59361860beccca5509b
+  confirmed-by: harness-author
+  evidence:
+  - resolveWith (test/Ironframe/ComponentSpec.hs) is pulled out of resolve (test/Ironframe/ComponentSpec.hs);
+    resolveWith is not defined at 03b421a3
+  - 'share of the helper''s body lines found in the old host: 82%'
+  - resolve now calls resolveWith
+  - read both at 03b421a3 and f09d590d
+  id: 8afbab63f680
+  kind: extract
+  new:
+    kind: function
+    name: resolveWith
+    path: test/Ironframe/ComponentSpec.hs
+    span:
+    - 57
+    - 75
+  note: The spec helper resolve delegates to resolveWith, which takes a decorator change.
+  old:
+    kind: function
+    name: resolve
+    path: test/Ironframe/ComponentSpec.hs
+    span:
+    - 53
+    - 71
+  relation: derives
+  repo: ironframe
+  subject: Harden owned integration runs and preserve legacy parity
+- commit: d1067c337b431c2cc3c7b19f7393e5b3e89b48cc
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.58: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at b9280967 and d1067c33
+  id: 8ec6ae8333eb
+  kind: negative
+  new:
+    kind: function
+    name: withLockstepScratch
+    path: test/Corpus.hs
+    span:
+    - 721
+    - 743
+  note: Two scratch-directory wrappers for different tests; withScratch stays.
+  old:
+    kind: function
+    name: withScratch
+    path: test/Corpus.hs
+    span:
+    - 397
+    - 455
+  relation: distinct
+  repo: ricestax
+  subject: Lockstep with canon 0.2.0, review of an adopted backlog, and decisions without re-reading
+- commit: 3815ace5e6012da2fd25ce3485d20456a56f5496
+  confirmed-by: harness-author
+  evidence:
+  - read both at 9cf9ab1e and 3815ace5
+  id: 97f7ee9d773e
+  kind: rename-move
+  new:
+    kind: function
+    name: jvmScopedNames
+    path: src/LawSpec/JvmNames.hs
+    span:
+    - 167
+    - 215
+  note: 'Java local allocation shared with Kotlin: scopedNames moved to JvmNames as jvmScopedNames, with
+    its types qualified by C.'
+  old:
+    kind: function
+    name: scopedNames
+    path: src/LawSpec/JavaExpr.hs
+    span:
+    - 335
+    - 383
+  relation: continues
+  repo: lawspec
+  subject: Share lexical JVM local allocation with Kotlin after let hoisting
+- commit: 6611b879b40eaf24a798eb75a930b70312467f30
+  confirmed-by: harness-author
+  evidence:
+  - bindingProposalWithRequest (src/LawSpec/MigrationBindings.hs) is pulled out of bindingProposal (src/LawSpec/MigrationBindings.hs);
+    bindingProposalWithRequest is not defined at a8085d8e
+  - 'share of the helper''s body lines found in the old host: 95%'
+  - bindingProposal now calls bindingProposalWithRequest
+  - read both at a8085d8e and 6611b879
+  id: 988672a01ae2
+  kind: extract
+  new:
+    kind: function
+    name: bindingProposalWithRequest
+    path: src/LawSpec/MigrationBindings.hs
+    span:
+    - 34
+    - 137
+  note: bindingProposal keeps its result and calls the new bindingProposalWithRequest that also returns
+    the request.
+  old:
+    kind: function
+    name: bindingProposal
+    path: src/LawSpec/MigrationBindings.hs
+    span:
+    - 27
+    - 129
+  relation: derives
+  repo: lawspec
+  subject: Check both migration generation plans and artifact receipts
+- commit: b7499494c1f72f7c47c6bce5c4948abe0834aa93
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 1.00: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 16e7d4f8 and b7499494
+  id: 99165a7ab239
+  kind: negative
+  new:
+    kind: function
+    name: hasTailSelf
+    path: src/LawSpec/Typed/Web.hs
+    span:
+    - 299
+    - 306
+  note: The Python typed emitter and the new Web one share a tail-recursion check by copy; the Python
+    one stays.
+  old:
+    kind: function
+    name: hasTailSelf
+    path: src/LawSpec/Typed/Python.hs
+    span:
+    - 249
+    - 256
+  relation: distinct
+  repo: lawspec
+  subject: Typed JavaScript and TypeScript for checked definitions and spec handlers; type arguments never
+    take a trailing comma
+- commit: ae5e2a71dc1127efd27b61e90ef9bad85a9ddca4
+  confirmed-by: harness-author
+  evidence:
+  - collectionSourceParts (src/LawSpec/Collections.hs) is pulled out of collectionsSource (src/LawSpec/Collections.hs);
+    collectionSourceParts is not defined at 98c5cf79
+  - 'share of the helper''s body lines found in the old host: 97%'
+  - collectionsSource now calls collectionSourceParts
+  - read both at 98c5cf79 and ae5e2a71
+  id: 9f61f3512f50
+  kind: extract
+  new:
+    kind: function
+    name: collectionSourceParts
+    path: src/LawSpec/Collections.hs
+    span:
+    - 170
+    - 558
+  note: The tables of collectionsSource moved into collectionSourceParts; collectionsSource now concatenates
+    the parts.
+  old:
+    kind: function
+    name: collectionsSource
+    path: src/LawSpec/Collections.hs
+    span:
+    - 156
+    - 545
+  relation: derives
+  repo: lawspec
+  subject: Resolve collection providers from scoped dependencies
+- commit: ebbc0e04cbd0e1cc70f8adaf686a0a99d853de89
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.84: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 5984c9d2 and ebbc0e04
+  id: a03500b29166
+  kind: negative
+  new:
+    kind: function
+    name: dataTable
+    path: src/LawSpec/BeamData.hs
+    span:
+    - 28
+    - 29
+  note: Two persistent memo tables for different caches, created by one idiom.
+  old:
+    kind: function
+    name: helperTable
+    path: src/LawSpec/Typed/Beam.hs
+    span:
+    - 907
+    - 908
+  relation: distinct
+  repo: lawspec
+  subject: Cache independent public BEAM schema and native type documents
+- commit: f09d590df9e1979ab0e8a59361860beccca5509b
+  confirmed-by: harness-author
+  evidence:
+  - splitEndpoint is defined in src/Ironframe/Settings.hs at 03b421a3 and no longer there at f09d590d;
+    splitEndpoint is defined in src/Ironframe/Endpoint.hs at f09d590d and was not there at 03b421a3
+  - token Jaccard 0.92 with the unit's own name masked, bodies equal up to indentation or small edits
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 03b421a3 and f09d590d
+  id: a174b13025ce
+  kind: move
+  new:
+    kind: function
+    name: splitEndpoint
+    path: src/Ironframe/Endpoint.hs
+    span:
+    - 10
+    - 34
+  note: splitEndpoint moved from Settings to a new Endpoint module, text identical.
+  old:
+    kind: function
+    name: splitEndpoint
+    path: src/Ironframe/Settings.hs
+    span:
+    - 196
+    - 220
+  relation: continues
+  repo: ironframe
+  subject: Harden owned integration runs and preserve legacy parity
+- commit: 2943db52e4f043ed0c7597244c290ff9cb0d883a
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.87: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 04cb786d and 2943db52
+  id: a4605747949a
+  kind: negative
+  new:
+    kind: function
+    name: parseSourcesWithOrigins
+    path: src/LawSpec/Parser.hs
+    span:
+    - 2416
+    - 2417
+  note: Two Parser entry points with different arguments; the first stays.
+  old:
+    kind: function
+    name: parseSourcesWithBuiltinsAndSyntax
+    path: src/LawSpec/Parser.hs
+    span:
+    - 2359
+    - 2360
+  relation: distinct
+  repo: lawspec
+  subject: Preserve authored positions through package version resolution
+- commit: b8fb78cb40eeec8680dafdb5a02a9c74fa3e0a5b
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.51: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at c59fa720 and b8fb78cb
+  id: aa1027e84cc3
+  kind: negative
+  new:
+    kind: function
+    name: compiledFirstSets
+    path: src/Canon/Antlr4/Parse.hs
+    span:
+    - 653
+    - 665
+  note: Two analyses over compiled rules; ruleLoops is untouched.
+  old:
+    kind: function
+    name: ruleLoops
+    path: src/Canon/Antlr4/Parse.hs
+    span:
+    - 571
+    - 585
+  relation: distinct
+  repo: canon
+  subject: Recognise first, then build the one tree; turn off parallel GC
+- commit: d59637f0a8ea6cc53c256b37ad3d00dc3572e722
+  confirmed-by: harness-author
+  evidence:
+  - nativeRequestView is defined in src/LawSpec/MigrationBindings.hs at 6611b879 and no longer there at
+    d59637f0; nativeRequestView is defined in src/LawSpec/NativeRequestView.hs at d59637f0 and was not
+    there at 6611b879
+  - text identical once the unit's own name is masked and whitespace collapsed (2317 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 6611b879 and d59637f0
+  id: af7573fcc46b
+  kind: move
+  new:
+    kind: function
+    name: nativeRequestView
+    path: src/LawSpec/NativeRequestView.hs
+    span:
+    - 13
+    - 40
+  note: The JSON view of a native request moved to its own module, text identical.
+  old:
+    kind: function
+    name: nativeRequestView
+    path: src/LawSpec/MigrationBindings.hs
+    span:
+    - 169
+    - 196
+  relation: continues
+  repo: lawspec
+  subject: Preserve native migration interfaces and argument order
+- commit: 88d73c3517111d235afce9401720499571431b33
+  confirmed-by: harness-author
+  evidence:
+  - knownFailing exists in runtime/LawSpecHarness.hs at 618825a0 and is absent at 88d73c35; knownDiscrepancy
+    exists in runtime/LawSpecHarness.hs at 88d73c35 and is absent at 618825a0
+  - token Jaccard 0.92 with each unit's own name masked, the measure the similarity probe uses; read at
+    both commits
+  - the new unit has a different name and the same role, signature and layout
+  - read both at 618825a0 and 88d73c35
+  id: b5dd54571cd2
+  kind: rename
+  new:
+    kind: function
+    name: knownDiscrepancy
+    path: runtime/LawSpecHarness.hs
+    span:
+    - 179
+    - 191
+  note: Haskell harness entry renamed from knownFailing to knownDiscrepancy; the outcome label and messages
+    changed with it.
+  old:
+    kind: function
+    name: knownFailing
+    path: runtime/LawSpecHarness.hs
+    span:
+    - 179
+    - 191
+  relation: continues
+  repo: lawspec
+  subject: Use known discrepancy for acknowledged law mismatches
+- commit: 157c1ea3a979f78b99daa295cb03575fae7b0730
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 100
+  - crates/lawtwin-kafka/tests/clients/java/src/main/java/dev/lawtwin/scenarios/Scenarios.java exists
+    at 157c1ea3^ and twins/kafka/conformance/clients/java/src/main/java/dev/lawtwin/scenarios/Scenarios.java
+    at 157c1ea3
+  id: b949cada87fa
+  kind: file-move
+  new:
+    kind: file
+    name: Scenarios.java
+    path: twins/kafka/conformance/clients/java/src/main/java/dev/lawtwin/scenarios/Scenarios.java
+    span:
+    - 0
+    - 0
+  note: The Java conformance scenarios moved with the Kafka twin restructure; content identical.
+  old:
+    kind: file
+    name: Scenarios.java
+    path: crates/lawtwin-kafka/tests/clients/java/src/main/java/dev/lawtwin/scenarios/Scenarios.java
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawtwin
+  subject: Structure the Kafka twin for a core per LawSpec target, with a black-box core conformance kit
+- commit: 8ab2fbce9bc8da30ae333ee91e4eca7ff35d65f1
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.50: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at d9f7a3d4 and 8ab2fbce
+  id: bb0944f08bb1
+  kind: negative
+  new:
+    kind: function
+    name: holdsLambda
+    path: src/LawSpec/Swift/Code.hs
+    span:
+    - 612
+    - 618
+  note: isLambda tests one constructor; holdsLambda also looks inside tuples and lists.
+  old:
+    kind: function
+    name: isLambda
+    path: src/LawSpec/Swift/Code.hs
+    span:
+    - 594
+    - 597
+  relation: distinct
+  repo: lawspec
+  subject: Keep Swift closures' names to their scopes; record reviewed Swift stubs
+- commit: 2a2bed51750200a56ee9aaae5ed5b72dbfbaf86c
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.93: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 1f2be943 and 2a2bed51
+  id: bb8689a6c3a4
+  kind: negative
+  new:
+    kind: function
+    name: conjunctionStatement
+    path: src/LawSpec/ScalaLayout.hs
+    span:
+    - 138
+    - 141
+  note: Sibling layouts of && chains, one indented and one not; conjunction stays.
+  old:
+    kind: function
+    name: conjunction
+    path: src/LawSpec/ScalaLayout.hs
+    span:
+    - 131
+    - 134
+  relation: distinct
+  repo: lawspec
+  subject: 'Scala: casts, statement conjunctions, trait headers, shuffled order, typed method arguments'
+- commit: 8c4879fa789df8f53aef3a67ade10cf4a6853c3c
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.55: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 73841ef0 and 8c4879fa
+  id: bf23473eaabc
+  kind: negative
+  new:
+    kind: function
+    name: piece
+    path: src/LawSpec/ScalaText.hs
+    span:
+    - 43
+    - 50
+  note: A Kotlin layout helper and a Scala text piece printer written to a similar shape.
+  old:
+    kind: function
+    name: callWith
+    path: src/LawSpec/KotlinLayout.hs
+    span:
+    - 49
+    - 53
+  relation: distinct
+  repo: lawspec
+  subject: Kotlin ktfmt fixes (casts, receivers, if-else, keyword names), Scala scalafmt layout progress,
+    Java session and definition line widths
+- commit: a8ffec5d89b7556746dc012944fa01023bd51219
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.62: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 146e105a and a8ffec5d
+  id: c8c7a692e8e1
+  kind: negative
+  new:
+    kind: function
+    name: kotlinDataName
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 62
+    - 66
+  note: The Java and the Kotlin name resolvers, one pattern in two target modules.
+  old:
+    kind: function
+    name: javaDataName
+    path: src/LawSpec/JavaData.hs
+    span:
+    - 85
+    - 91
+  relation: distinct
+  repo: lawspec
+  subject: Expose planned JVM type names without rendering type text
+- commit: 9797a0d7e5eeb6d5b19fcd796271e8a27fdc5df9
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.63: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 9d723828 and 9797a0d7
+  id: ca4721c97e1f
+  kind: negative
+  new:
+    kind: function
+    name: extractDialect
+    path: test/Canon/Extract/CSharpTest.hs
+    span:
+    - 412
+    - 418
+  note: A test helper in the F# test module and a new helper in the C# one.
+  old:
+    kind: function
+    name: extractAt
+    path: test/Canon/Extract/FSharpTest.hs
+    span:
+    - 250
+    - 257
+  relation: distinct
+  repo: canon
+  subject: Add canonically commented dialects of Rust, C#, and F#
+- commit: 1de2da78a76ec56c6c1f4df3f1e41718f4dec40e
+  confirmed-by: harness-author
+  evidence:
+  - sourceTokens is defined in src/LawSpec/SourceText.hs at 6a06e28f and no longer there at 1de2da78;
+    sourceTokens is defined in src/LawSpec/SourceTokens.hs at 1de2da78 and was not there at 6a06e28f
+  - text identical once the unit's own name is masked and whitespace collapsed (2191 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at 6a06e28f and 1de2da78
+  id: cb50c004b654
+  kind: move
+  new:
+    kind: function
+    name: sourceTokens
+    path: src/LawSpec/SourceTokens.hs
+    span:
+    - 10
+    - 47
+  note: The token scanner moved out of SourceText into its own SourceTokens module with the body unchanged.
+  old:
+    kind: function
+    name: sourceTokens
+    path: src/LawSpec/SourceText.hs
+    span:
+    - 16
+    - 53
+  relation: continues
+  repo: lawspec
+  subject: Require named endings for every language block
+- commit: d9e51310775e1095e7a670fa0633920e249238de
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at 605ff253: arguments :: Maybe Int -> String -> String -> Int
+    -> [Expr] -> D.Doc'
+  - 'first line at d9e51310: arguments :: String -> Maybe Int -> String -> String -> Int -> [Expr] ->
+    D.Doc'
+  - token Jaccard 0.88 between the two bodies; the body is otherwise the same function
+  - read both at 605ff253 and d9e51310
+  id: ce91ce5ab429
+  kind: signature-change
+  new:
+    kind: function
+    name: arguments
+    path: src/LawSpec/RustLayout.hs
+    span:
+    - 396
+    - 478
+  note: arguments gained a leading callee String parameter.
+  old:
+    kind: function
+    name: arguments
+    path: src/LawSpec/RustLayout.hs
+    span:
+    - 394
+    - 465
+  relation: continues
+  repo: lawspec
+  subject: Follow rustfmt on chains as arguments, ? as chain links and match braces
+- commit: 068d2f157ef11cd348a7b7a279933b3304fac853
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at b09d2ba4: tcpProbe :: Text -> Int -> Int -> Eff Bool'
+  - 'first line at 068d2f15: tcpProbe :: Text -> Text -> Int -> Int -> Eff Bool'
+  - token Jaccard 0.87 between the two bodies; the body is otherwise the same function
+  - read both at b09d2ba4 and 068d2f15
+  id: d6513cf81262
+  kind: signature-change
+  new:
+    kind: function
+    name: tcpProbe
+    path: src/Ironframe/Effect.hs
+    span:
+    - 290
+    - 305
+  note: tcpProbe gained an endpoint Text parameter so the probe names the endpoint.
+  old:
+    kind: function
+    name: tcpProbe
+    path: src/Ironframe/Effect.hs
+    span:
+    - 290
+    - 300
+  relation: continues
+  repo: ironframe
+  subject: Name the probed endpoint in the TCP probe effect
+- commit: aed5257b3a168c807cb9a2eab0b1a6874e5ed9a9
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 100
+  - acceptance/beam-mailbox-api/elixir/files/src/beam_mailbox_probe.erl exists at aed5257b^ and acceptance/beam-mailbox-api/elixir/native/src/beam_mailbox_probe.erl
+    at aed5257b
+  id: d9a4aac8cfa3
+  kind: file-move
+  new:
+    kind: file
+    name: beam_mailbox_probe.erl
+    path: acceptance/beam-mailbox-api/elixir/native/src/beam_mailbox_probe.erl
+    span:
+    - 0
+    - 0
+  note: The probe moved from files/ to native/, content identical.
+  old:
+    kind: file
+    name: beam_mailbox_probe.erl
+    path: acceptance/beam-mailbox-api/elixir/files/src/beam_mailbox_probe.erl
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawspec
+  subject: Release LawSpec 0.22.0
+- commit: 2939f2cb26a1a72674ca96101bac5286c7bfe5d1
+  confirmed-by: harness-author
+  evidence:
+  - cexprWith (src/LawSpec/Typed/Swift.hs) is pulled out of cexpr (src/LawSpec/Typed/Swift.hs); cexprWith
+    is not defined at e96caf81
+  - 'share of the helper''s body lines found in the old host: 85%'
+  - cexpr now calls cexprWith
+  - read both at e96caf81 and 2939f2cb
+  id: d9ca3980d9d0
+  kind: extract
+  new:
+    kind: function
+    name: cexprWith
+    path: src/LawSpec/Typed/Swift.hs
+    span:
+    - 299
+    - 509
+  note: cexpr became cexprWith Inner; the body took a Position argument.
+  old:
+    kind: function
+    name: cexpr
+    path: src/LawSpec/Typed/Swift.hs
+    span:
+    - 274
+    - 478
+  relation: derives
+  repo: lawspec
+  subject: Break Swift operators, conditions, closure headers and long names as swift-format does
+- commit: a5c3d0e78eb29fcd865151d3894a16f0fa82a542
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 98
+  - twins/http/rust/src/laws.rs exists at a5c3d0e7^ and crates/lawtwin-wire/src/laws.rs at a5c3d0e7
+  id: da05e462f7d6
+  kind: file-move
+  new:
+    kind: file
+    name: laws.rs
+    path: crates/lawtwin-wire/src/laws.rs
+    span:
+    - 0
+    - 0
+  note: laws.rs moved into the new lawtwin-wire crate with small edits.
+  old:
+    kind: file
+    name: laws.rs
+    path: twins/http/rust/src/laws.rs
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawtwin
+  subject: Add the OpenAPI client twin, conformance, and record and replay for HTTP
+- commit: 73841ef0e135fa77b2488439abd0429bd0d06c33
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.88: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 853e48ac and 73841ef0
+  id: da35745c9a1d
+  kind: negative
+  new:
+    kind: function
+    name: rootQualifiedDoc
+    path: src/LawSpec/ScalaData.hs
+    span:
+    - 61
+    - 76
+  note: A String pass and a Doc pass doing the same qualification; the String one stays.
+  old:
+    kind: function
+    name: rootQualified
+    path: src/LawSpec/ScalaData.hs
+    span:
+    - 41
+    - 58
+  relation: distinct
+  repo: lawspec
+  subject: Lay out Kotlin chains, casts, operators and templates as ktfmt does; start Scala's scalafmt
+    layout
+- commit: c03fbccc058a70be2d52e823f789aad33a06a4f6
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.86: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 037a4c97 and c03fbccc
+  id: dae6460be31c
+  kind: negative
+  new:
+    kind: function
+    name: builtinKey
+    path: src/LawSpec/ScalaUnitEmit.hs
+    span:
+    - 248
+    - 252
+  note: The key helper copied into the new Scala unit emitter, the original unchanged.
+  old:
+    kind: function
+    name: builtinKey
+    path: src/LawSpec/CoreNativeScalarEmit.hs
+    span:
+    - 49
+    - 53
+  relation: distinct
+  repo: lawspec
+  subject: 'Scala target: data as case classes and enums, codecs, ScalaTest suites with ScalaCheck properties,
+    abilities as traits, definitions over the shared JVM bodies; scalar suite with mutants'
+- commit: cd087240e51b7984950d250e7fde0f6a8dbd7c3f
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.90: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 9afac37f and cd087240
+  id: db564638609a
+  kind: negative
+  new:
+    kind: function
+    name: observe
+    path: test/SelectionAdmissionSpec.hs
+    span:
+    - 39
+    - 43
+  note: Test helpers in two spec files that observe a compile result alike.
+  old:
+    kind: function
+    name: observePosition
+    path: test/SourceTupleSpec.hs
+    span:
+    - 41
+    - 45
+  relation: distinct
+  repo: lawspec
+  subject: Type-check discarded case guards and bodies in their branch scopes
+- commit: 207a78f1cf82709bb8c4c1af6f1707a5ad1890d9
+  confirmed-by: harness-author
+  evidence:
+  - callWithSuffix (src/LawSpec/KotlinLayout.hs) is pulled out of callThen (src/LawSpec/KotlinLayout.hs);
+    callWithSuffix is not defined at 8c4879fa
+  - 'share of the helper''s body lines found in the old host: 83%'
+  - callThen now calls callWithSuffix
+  - read both at 8c4879fa and 207a78f1
+  id: dd0e1bec5b23
+  kind: extract
+  new:
+    kind: function
+    name: callWithSuffix
+    path: src/LawSpec/KotlinLayout.hs
+    span:
+    - 43
+    - 70
+  note: callThen kept its name and became callWithSuffix True; the body moved to callWithSuffix with an
+    inside flag.
+  old:
+    kind: function
+    name: callThen
+    path: src/LawSpec/KotlinLayout.hs
+    span:
+    - 38
+    - 63
+  relation: derives
+  repo: lawspec
+  subject: 'Kotlin: casts after broken qualified calls, flat draw chains, stub parameter types; formatted
+    fixture adapters'
+- commit: aed5257b3a168c807cb9a2eab0b1a6874e5ed9a9
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.73: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 96efc7f2 and aed5257b
+  id: e057ee181008
+  kind: negative
+  new:
+    kind: function
+    name: nodeType
+    path: src/LawSpec/BeamRemote.hs
+    span:
+    - 107
+    - 108
+  note: Same-named type helper in a new BEAM module beside the original in BeamMailboxes.
+  old:
+    kind: function
+    name: nodeType
+    path: src/LawSpec/BeamMailboxes.hs
+    span:
+    - 89
+    - 91
+  relation: distinct
+  repo: lawspec
+  subject: Release LawSpec 0.22.0
+- commit: 8b072db8467b0603851f3c966f227245ddd225cb
+  confirmed-by: harness-author
+  evidence:
+  - emitRustWithBindingsAt (src/LawSpec/RustEmit.hs) is pulled out of emitRustWithBindings (src/LawSpec/RustEmit.hs);
+    emitRustWithBindingsAt is not defined at 5a65cbae
+  - 'share of the helper''s body lines found in the old host: 98%'
+  - emitRustWithBindings now calls emitRustWithBindingsAt
+  - read both at 5a65cbae and 8b072db8
+  id: e18193cd3db0
+  kind: extract
+  new:
+    kind: function
+    name: emitRustWithBindingsAt
+    path: src/LawSpec/RustEmit.hs
+    span:
+    - 206
+    - 207
+  note: emitRustWithBindings now calls emitRustWithBindingsAt "../src"; the body moved with a source-root
+    argument.
+  old:
+    kind: function
+    name: emitRustWithBindings
+    path: src/LawSpec/RustEmit.hs
+    span:
+    - 201
+    - 203
+  relation: derives
+  repo: lawspec
+  subject: Build Rust source mounts from resolved layout paths
+- commit: 4bf7fe5ed1c8ada7f72ee3a50b6d23b087343636
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 60
+  - src/LawSpec/ScalarEmit.hs exists at 4bf7fe5e^ and src/LawSpec/CoreScalarEmit.hs at 4bf7fe5e
+  id: e303278343b0
+  kind: file-rename
+  new:
+    kind: file
+    name: CoreScalarEmit.hs
+    path: src/LawSpec/CoreScalarEmit.hs
+    span:
+    - 0
+    - 0
+  note: ScalarEmit renamed CoreScalarEmit; git sees only about 60 percent of it unchanged.
+  old:
+    kind: file
+    name: ScalarEmit.hs
+    path: src/LawSpec/ScalarEmit.hs
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawspec
+  subject: Release v0.8.0 with typed core and Rust support
+- commit: 7cff5d6506741fa13baab2fa74b44a2da799740c
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at f981a6bd: constant :: Type -> Scalar -> M ([Stmt], F)'
+  - 'first line at 7cff5d65: constant :: Env -> Type -> Scalar -> M ([Stmt], F)'
+  - token Jaccard 0.98 between the two bodies; the body is otherwise the same function
+  - read both at f981a6bd and 7cff5d65
+  id: e306c0c20b6d
+  kind: signature-change
+  new:
+    kind: function
+    name: constant
+    path: src/LawSpec/Typed/FSharp.hs
+    span:
+    - 533
+    - 546
+  note: constant gained an Env parameter.
+  old:
+    kind: function
+    name: constant
+    path: src/LawSpec/Typed/FSharp.hs
+    span:
+    - 462
+    - 475
+  relation: continues
+  repo: lawspec
+  subject: Cache FSharp function layout with independent literal requests
+- commit: d61678dbe2ea51ee21a9a1d8046af7b8032bea8b
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.72: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at f1470306 and d61678db
+  id: e7927451d266
+  kind: negative
+  new:
+    kind: function
+    name: nativeTy
+    path: src/LawSpec/Swift/Data.hs
+    span:
+    - 44
+    - 63
+  note: Both walk a C.Type to a Swift form with the same scaffold; codec builds codec values, nativeTy
+    native types.
+  old:
+    kind: function
+    name: codec
+    path: src/LawSpec/Swift/Data.hs
+    span:
+    - 82
+    - 103
+  relation: distinct
+  repo: lawspec
+  subject: Keep Swift native types and closure signatures structured through layout
+- commit: bbca67c4973d81c33caf470b30ef77557c1a9a0d
+  confirmed-by: harness-author
+  evidence:
+  - specializeDefinitionsWithContext (src/LawSpec/SpecializeDefinitions.hs) is pulled out of specializeDefinitions
+    (src/LawSpec/SpecializeDefinitions.hs); specializeDefinitionsWithContext is not defined at 5f990656
+  - 'share of the helper''s body lines found in the old host: 98%'
+  - specializeDefinitions now calls specializeDefinitionsWithContext
+  - read both at 5f990656 and bbca67c4
+  id: e8008db3c30e
+  kind: extract
+  new:
+    kind: function
+    name: specializeDefinitionsWithContext
+    path: src/LawSpec/SpecializeDefinitions.hs
+    span:
+    - 33
+    - 312
+  note: specializeDefinitions now passes an empty context to specializeDefinitionsWithContext, which holds
+    the body.
+  old:
+    kind: function
+    name: specializeDefinitions
+    path: src/LawSpec/SpecializeDefinitions.hs
+    span:
+    - 26
+    - 307
+  relation: derives
+  repo: lawspec
+  subject: Support structural records in nominal payload contexts
+- commit: 26c306c0eaf232e0e2e3db24dfd71922477eb2c2
+  confirmed-by: harness-author
+  evidence:
+  - 'same path, kind and name; first line at 5e81999e: codecDocUsingOwner :: String -> Maybe D.Doc ->
+    Names -> [(C.Id, (String, String))] -> C.Type -> Either String '
+  - 'first line at 26c306c0: codecDocUsingOwner :: (String, String) -> String -> Maybe D.Doc -> Names
+    -> [(C.Id, (String, String))] -> C.Ty'
+  - token Jaccard 0.87 between the two bodies; the body is otherwise the same function
+  - read both at 5e81999e and 26c306c0
+  id: eb33f1e27e81
+  kind: signature-change
+  new:
+    kind: function
+    name: codecDocUsingOwner
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 250
+    - 250
+  note: codecDocUsingOwner gained a leading scope pair of names.
+  old:
+    kind: function
+    name: codecDocUsingOwner
+    path: src/LawSpec/KotlinData.hs
+    span:
+    - 252
+    - 282
+  relation: continues
+  repo: lawspec
+  subject: Generate Kotlin tests as ktfmt lays them out, their boilerplate in the runtime
+- commit: 03c5f2b1ef40c02067e4c0985a0f45fd6dfab780
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.76: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 81f2ae5a and 03c5f2b1
+  id: ec37d740d1ef
+  kind: negative
+  new:
+    kind: function
+    name: removeTree
+    path: src/Ironframe/Effect.hs
+    span:
+    - 144
+    - 148
+  note: Sibling file-system effects; each stays.
+  old:
+    kind: function
+    name: createDirE
+    path: src/Ironframe/Effect.hs
+    span:
+    - 143
+    - 146
+  relation: distinct
+  repo: ironframe
+  subject: 'Port the core: manifest, resolution, exports, CALM, attestation, operations, CLI'
+- commit: ae9ad2f480b31e8770a8d4cd5f1b7269d337c320
+  confirmed-by: harness-author
+  evidence:
+  - entries is defined in src/LawSpec/BeamDefinitions.hs at aa7db995 and no longer there at ae9ad2f4;
+    entries is defined in src/LawSpec/BeamEffects.hs at ae9ad2f4 and was not there at aa7db995
+  - text identical once the unit's own name is masked and whitespace collapsed (162 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at aa7db995 and ae9ad2f4
+  id: ecbb500491ba
+  kind: move
+  new:
+    kind: function
+    name: entries
+    path: src/LawSpec/BeamEffects.hs
+    span:
+    - 15
+    - 17
+  note: entries moved from BeamDefinitions to the new BeamEffects module, text identical.
+  old:
+    kind: function
+    name: entries
+    path: src/LawSpec/BeamDefinitions.hs
+    span:
+    - 18
+    - 20
+  relation: continues
+  repo: lawspec
+  subject: Generate BEAM ability interfaces and scoped handlers
+- commit: a6f7117d38c4a46b57c84d21f5b8bea9ddb25c89
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 94
+  - src/LawSpec/Gen.hs exists at a6f7117d^ and dev/Gen/Api.hs at a6f7117d
+  id: f1fa54321dad
+  kind: file-rename-move
+  new:
+    kind: file
+    name: Api.hs
+    path: dev/Gen/Api.hs
+    span:
+    - 0
+    - 0
+  note: Gen.hs moved out of the library into the dev tool as Gen/Api.hs.
+  old:
+    kind: file
+    name: Gen.hs
+    path: src/LawSpec/Gen.hs
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawspec
+  subject: 'Release LawSpec 0.15.1: documentation, lessons and generated JavaScript'
+- commit: a3fd44143e57832b4bc365894b2b2b3eb985618b
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.91: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 1f3dd473 and a3fd4414
+  id: f6481494315e
+  kind: negative
+  new:
+    kind: function
+    name: scalaSupervisor
+    path: src/LawSpec/Actors/Scala.hs
+    span:
+    - 178
+    - 206
+  note: The Kotlin and the new Scala supervisor emitters from one template.
+  old:
+    kind: function
+    name: kotlinSupervisor
+    path: src/LawSpec/Actors/Jvm.hs
+    span:
+    - 434
+    - 464
+  relation: distinct
+  repo: lawspec
+  subject: Scala actors and supervisors, sessions, mailboxes and remote evaluation over the shared JVM
+    runtime
+- commit: 157c1ea3a979f78b99daa295cb03575fae7b0730
+  confirmed-by: harness-author
+  evidence:
+  - git diff-tree -M reports the file renamed at similarity 83
+  - crates/lawtwin-kafka/tests/determinism.rs exists at 157c1ea3^ and twins/kafka/conformance/src/session.rs
+    at 157c1ea3
+  id: f74433815e56
+  kind: file-rename-move
+  new:
+    kind: file
+    name: session.rs
+    path: twins/kafka/conformance/src/session.rs
+    span:
+    - 0
+    - 0
+  note: The determinism test became the conformance crate session module, renamed and moved with edits.
+  old:
+    kind: file
+    name: determinism.rs
+    path: crates/lawtwin-kafka/tests/determinism.rs
+    span:
+    - 0
+    - 0
+  relation: continues
+  repo: lawtwin
+  subject: Structure the Kafka twin for a core per LawSpec target, with a black-box core conformance kit
+- commit: 03c5f2b1ef40c02067e4c0985a0f45fd6dfab780
+  confirmed-by: harness-author
+  evidence:
+  - 'similarity 0.76: token Jaccard of the two units with each unit''s own name masked (computed by the
+    holdout builder, the same measure the similarity probe uses)'
+  - the old unit still has its own path, kind and name in the new commit, so it continues there and the
+    new unit cannot also be its continuation
+  - read both units at 81f2ae5a and 03c5f2b1
+  id: f92a305e4dcc
+  kind: negative
+  new:
+    kind: function
+    name: removeTree
+    path: src/Ironframe/Effect.hs
+    span:
+    - 144
+    - 148
+  note: Sibling file-system effects; each stays.
+  old:
+    kind: function
+    name: writeFileE
+    path: src/Ironframe/Effect.hs
+    span:
+    - 132
+    - 136
+  relation: distinct
+  repo: ironframe
+  subject: 'Port the core: manifest, resolution, exports, CALM, attestation, operations, CLI'
+- commit: ac21d5631c0c6b24079ec7f23490bc1ca44593af
+  confirmed-by: harness-author
+  evidence:
+  - elaborateDefinitionUnitUncached (src/LawSpec/Elaboration.hs) is pulled out of elaborateDefinitionUnit
+    (src/LawSpec/Elaboration.hs); elaborateDefinitionUnitUncached is not defined at 18c22279
+  - 'share of the helper''s body lines found in the old host: 97%'
+  - elaborateDefinitionUnit now calls elaborateDefinitionUnitUncached
+  - read both at 18c22279 and ac21d563
+  id: fdad2f565050
+  kind: extract
+  new:
+    kind: function
+    name: elaborateDefinitionUnitUncached
+    path: src/LawSpec/Elaboration.hs
+    span:
+    - 451
+    - 514
+  note: elaborateDefinitionUnit became a cache wrapper; the elaboration body is now elaborateDefinitionUnitUncached.
+  old:
+    kind: function
+    name: elaborateDefinitionUnit
+    path: src/LawSpec/Elaboration.hs
+    span:
+    - 424
+    - 489
+  relation: derives
+  repo: lawspec
+  subject: Audits and unit elaboration are done once per program, not once per stage
+- commit: a0f3f1ad4c129ceea93ec63502bffd90a72ab1cb
+  confirmed-by: harness-author
+  evidence:
+  - entryCall is defined in src/LawSpec/DotNet/Definitions.hs at d10c2747 and no longer there at a0f3f1ad;
+    entryCall is defined in src/LawSpec/DotNet/Entries.hs at a0f3f1ad and was not there at d10c2747
+  - text identical once the unit's own name is masked and whitespace collapsed (251 characters)
+  - the commit moves the file or section the unit sits in; read at both commits
+  - read both at d10c2747 and a0f3f1ad
+  id: ff6f62a0d1ac
+  kind: move
+  new:
+    kind: function
+    name: entryCall
+    path: src/LawSpec/DotNet/Entries.hs
+    span:
+    - 19
+    - 21
+  note: entryCall moved with the Entry type to a new Entries module, text identical.
+  old:
+    kind: function
+    name: entryCall
+    path: src/LawSpec/DotNet/Definitions.hs
+    span:
+    - 32
+    - 34
+  relation: continues
+  repo: lawspec
+  subject: 'F#: abilities as .NET interfaces with bridges to logical handlers, spec and recording handlers,
+    typed failures as Result; abilities suite with mutants'

@@ -1164,3 +1164,16 @@ DEC-replay-negatives:
   opened: 0.3.0
   decided: 0.3.0
   refs: [DEC-replay-tuning]
+
+DEC-replay-holdout:
+  status: decided
+  question: How is the matcher measured on cases it was not tuned on?
+  answer: |
+    test/replay/holdout.yaml is a second truth file in exactly the format of truth.yaml, mined from commits that appear in neither truth.yaml nor candidates.yaml, from the three histories the harness replays and from one repository it had never read. It is for measuring only: the matcher, its thresholds T and epsilon, the sweep grids and the report's scoring must never be tuned against it, and an entry must never be added to truth.yaml because the matcher gets it wrong or removed from holdout.yaml because it gets it right. Fixing a miss means finding the cause in a tuning case or a synthetic test, and a holdout failure is recorded in test/replay/holdout-report.txt as a finding and left standing.
+
+    The truth.yaml scores are optimistic by construction, because the matcher was fixed and tuned against exactly those 80 entries. The holdout is the estimate of what it does on new history. Its entries were chosen from the code and the history alone, by reading both units at both commits, before any matcher was run on them, and spread over the kinds of refactor and over similarity bands; they were not chosen for being easy or hard for the matcher. canon-replay report --truth test/replay/holdout.yaml scores it with the same judge as the tuning truth, and the committed report sets the two side by side.
+
+    Precedent: the held-out test set of any learned or tuned system, and RefactoringMiner's evaluation on oracles built independently of the tool. When the holdout has been used to choose between matchers or settings it is spent and a new one has to be mined; a new holdout takes commits that appear in neither file.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-replay-negatives, DEC-replay-tuning, DEC-matcher-node-passes]

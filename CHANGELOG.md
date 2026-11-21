@@ -10,6 +10,10 @@ and this project adheres to
 
 ### Added
 
+- A held-out evaluation set for the matcher, `test/replay/holdout.yaml`, in the format of `truth.yaml` and mined from commits
+  that appear in neither `truth.yaml` nor `candidates.yaml`, with `test/replay/holdout-report.txt` comparing its scores with the
+  tuning truth's. It exists to measure the matcher and must never be used for tuning it. ref:DEC-replay-holdout
+
 - A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.3's checks. It
   reads Soufflé-style rules with recursion, stratified negation, comparisons and optional `.decl`
   types, rejects unsafe, ill-typed, arity-inconsistent or unstratifiable programs with a line and
