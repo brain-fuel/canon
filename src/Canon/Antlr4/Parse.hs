@@ -79,9 +79,9 @@ import qualified Data.Vector.Unboxed.Mutable as UMV
 -- | A tree of rule nodes, tokens, and labeled subtrees; labels are kept because the extraction rules
 -- are labels. ref:DEC-grammar-carries-extraction-rules
 data ParseTree
-  = RuleNode Name Int [ParseTree]
-  | TokenNode Token
-  | Labeled Text ParseTree
+  = RuleNode !Name {-# UNPACK #-} !Int [ParseTree]
+  | TokenNode !Token
+  | Labeled !Text !ParseTree
   deriving (Eq, Show)
 
 -- | Where a parse failed and what it expected, for the message a user sees.

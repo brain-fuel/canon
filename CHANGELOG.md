@@ -59,6 +59,19 @@ and this project adheres to
   cannot be resolved, or an operator nothing fixes, takes the Report's default, `infixl 9`, and is
   never found to disagree with another operator. The imported fixities are part of the extraction
   cache's key. ref:DEC-pratt-tables
+- A splice is a `$` or `$$` tight to a name or an opening parenthesis and not tight to an operand
+  before it; elsewhere `$` is the application operator, which now nests by the table (`f a $ g b $ h c`
+  is `f a $ (g b $ h c)`) where it was read into the function application as a splice.
+  ref:DEC-pratt-tables
+- Qualified operators (`Q.<+>`, `` `Q.f` ``) take the fixity of the module their import alias names,
+  and a fixity declared in a `where`, `let` or instance block holds in its declaration only, where one
+  in a class or at the top holds for the file. ref:DEC-pratt-tables
+- The replay reads each side of a commit with the fixities of that commit's own modules, found from
+  its tree with each module's facts cached by blob and part of the cache key, so a unit has one
+  address through the replay and through `canon spit`. ref:DEC-pratt-tables
+- An unclosed bracket in Python and an unterminated template in JavaScript and TypeScript are closed
+  at the next declaration at the left margin, as an error, and the declarations after it are units
+  with their normal hashes. ref:DEC-resilient-recovery
 - Resilient recovery keeps the declarations apart. A repair does not take a span across the start
   of a declaration (a token that can start a unit rule, first of its line and no deeper than the
   span's start) or a brace without its partner, so a broken function is one small error node and

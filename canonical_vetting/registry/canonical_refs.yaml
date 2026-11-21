@@ -91,6 +91,15 @@ registry/antlr-haskell:
 registry/apache-groovy-grammar:
   digest: sha256:6cef08c0ef75fc98
   verdict: pending
+registry/apt-blair-walker-1988:
+  digest: sha256:6959dcdf101f6d86
+  verdict: pending
+registry/blake3-spec:
+  digest: sha256:709796dddbfee677
+  verdict: pending
+registry/blake3sum:
+  digest: sha256:3680529658652bee
+  verdict: pending
 registry/calm-1-2:
   digest: sha256:f51df67c3be0489f
   verdict: pending
@@ -148,6 +157,12 @@ registry/erlang-source-encoding:
 registry/eslint-jsdoc-require-jsdoc:
   digest: sha256:3177020462c90fa2
   verdict: pending
+registry/foundations-of-databases:
+  digest: sha256:e2d231dc06d75c5d
+  verdict: pending
+registry/fowler-refactoring:
+  digest: sha256:4bc029ef8d2ab4a2
+  verdict: pending
 registry/fsharp-offside-rule:
   digest: sha256:e1bae2f61cb25a23
   verdict: pending
@@ -156,6 +171,9 @@ registry/fsharp-signature-files:
   verdict: pending
 registry/fsharp-xml-documentation:
   digest: sha256:6c711e1ca7960e35
+  verdict: pending
+registry/ghc-renamer:
+  digest: sha256:ae63580d2f37c7ae
   verdict: pending
 registry/gleam-compiler-parser:
   digest: sha256:79212005b0205b33
@@ -202,6 +220,12 @@ registry/grampa-2017:
 registry/groovydoc:
   digest: sha256:4f0750ef11ed35c1
   verdict: pending
+registry/gumtree-2014:
+  digest: sha256:82121f117eb1c1e2
+  verdict: pending
+registry/haskell-report-2010:
+  digest: sha256:83c1bd8e4b2a785b
+  verdict: pending
 registry/hcl-native-syntax-spec:
   digest: sha256:0b64513e70b043f5
   verdict: pending
@@ -220,6 +244,12 @@ registry/kotlin-explicit-api:
 registry/kotlin-kdoc:
   digest: sha256:a3f592fdda1e2795
   verdict: pending
+registry/matklad-pratt:
+  digest: sha256:c89181579811bdf6
+  verdict: pending
+registry/matklad-resilient-ll:
+  digest: sha256:9d1c6de6565d463f
+  verdict: pending
 registry/pep-257:
   digest: sha256:f1e899b517a23fd4
   verdict: pending
@@ -229,17 +259,26 @@ registry/pep-8:
 registry/pldb-scala:
   digest: sha256:d0c0716e801b8564
   verdict: pending
+registry/pratt-1973:
+  digest: sha256:4492f34c980c6a07
+  verdict: pending
 registry/pulumi-project-file:
   digest: sha256:66a08405c083062c
   verdict: pending
 registry/pulumi-yaml-reference:
   digest: sha256:1fb987ea4ccf6ac7
   verdict: pending
+registry/refactoringminer:
+  digest: sha256:67f242418545203d
+  verdict: pending
 registry/revive-exported:
   digest: sha256:6bb680eb423f1011
   verdict: pending
 registry/rices-tax:
   digest: sha256:514692452c1b52ca
+  verdict: pending
+registry/roslyn-red-green-trees:
+  digest: sha256:54ae9f4a12890559
   verdict: pending
 registry/rust-missing-docs:
   digest: sha256:24682ad693e3ed1e
@@ -264,6 +303,9 @@ registry/scaladoc:
   verdict: pending
 registry/semver-2:
   digest: sha256:7ef7fa24c6809d32
+  verdict: pending
+registry/souffle-docs:
+  digest: sha256:e8ced62bbb37b2b0
   verdict: pending
 registry/swi-prolog-pldoc:
   digest: sha256:9a33a93087bac054
@@ -300,6 +342,9 @@ registry/tsdoc:
   verdict: pending
 registry/tsdoc-package-documentation:
   digest: sha256:3e66b451fbe0365c
+  verdict: pending
+registry/unison-hashing:
+  digest: sha256:c2fdf1dbe4dec9fb
   verdict: pending
 registry/warth-2008:
   digest: sha256:68507085ad4dcaee

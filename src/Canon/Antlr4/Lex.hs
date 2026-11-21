@@ -537,7 +537,10 @@ data LexState s = LexState
   , stateModes :: [Name]
   , stateMoreStart :: Maybe Int
   , stateHooks :: !s
-  , stateEntry :: Maybe (Int, [Token], [LexRepair], LexState s)
+  , stateTexts :: !(Map Text Text)
+  -- ^ The short texts of the tokens made so far, so a token that reads as an earlier one shares its
+  -- text rather than holding a copy. ref:DEC-parser-memory
+  , stateEntry :: !(Maybe (Int, [Token], [LexRepair], LexState s))
   -- ^ Where the lexer left its base mode, with what it had made and its state then, for a recovery
   -- that closes a construct still open at the end.
   }
@@ -574,7 +577,7 @@ tokenizeResilientWith hooks table source = case tokenizeCore True hooks table so
   Left err -> ([], [LexRepair 0 (T.length source) err])
 
 tokenizeCore :: Bool -> LexerHooks s -> LexerTable -> Text -> Either LexError ([Token], [LexRepair])
-tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks) Nothing)
+tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks) Map.empty Nothing)
   where
     input = V.fromList (T.unpack source)
     env = Env input (tableRules table) (tableCaseInsensitive table) (\_ _ -> True)
@@ -674,13 +677,15 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
             Left err@(LexEmptyMatch _ _) -> fault acc repairs st err (stateOffset st + 1) st
             Left err -> fault acc repairs st err end st
             Right applied ->
-              let text = T.pack (V.toList (V.slice start (end - start) input))
+              let fresh = T.pack (V.toList (V.slice start (end - start) input))
+                  text = Map.findWithDefault fresh fresh (stateTexts st)
+                  texts' = if T.length fresh <= 24 && not (Map.member fresh (stateTexts st)) then Map.insert fresh fresh (stateTexts st) else stateTexts st
                   token = mkToken lines' input (appliedType applied) start end (appliedChannel applied)
                   entryAfter = case (length (stateModes st) > 1, length (appliedModes applied) > 1) of
                     (False, True) -> Just (start, acc, repairs, st)
                     (_, False) -> Nothing
                     _ -> stateEntry st
-                  next more hookS = LexState end (appliedModes applied) more hookS entryAfter
+                  next more hookS = LexState end (appliedModes applied) more hookS texts' entryAfter
                in if appliedSkip applied
                     then go acc repairs (next Nothing hookState)
                     else
@@ -688,7 +693,7 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
                         then go acc repairs (next (Just start) hookState)
                         else
                           let (emitted, hookState') = hooksOnEmit hooks token {tokenText = text} hookState
-                           in hookState' `seq` go (foldl' (flip (:)) acc emitted) repairs (next Nothing hookState')
+                           in hookState' `seq` go (foldl' (\a t -> t `seq` (t : a)) acc emitted) repairs (next Nothing hookState')
 
     commandEffect rule command = case knownLexerCommand command of
       Just LexerSkip -> Right EffectSkip

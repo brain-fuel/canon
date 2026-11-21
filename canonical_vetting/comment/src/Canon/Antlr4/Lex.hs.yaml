@@ -10,6 +10,9 @@ decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/data/HookEffect
 decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/data/LexError:
   digest: sha256:b8fe8591f5298ec2
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/data/LexRepair:
+  digest: sha256:4f3c59ced3f732da
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/data/LexerHooks:
   digest: sha256:cc27ef837fb90793
   verdict: pending
@@ -46,6 +49,9 @@ decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/proper
 decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/renderLexError:
   digest: sha256:ff0a15d9c09c255b
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/resyncOption:
+  digest: sha256:c76d9494411324bb
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/startPredicate:
   digest: sha256:9f782bafdff4b90b
   verdict: pending
@@ -54,6 +60,9 @@ decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/starte
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/tokenize:
   digest: sha256:df34b90b04bc5225
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/tokenizeResilientWith:
+  digest: sha256:cc0c7f0650b37959
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Lex.hs/module/Canon.Antlr4.Lex/function/tokenizeWith:
   digest: sha256:53ac0f2bfe878171

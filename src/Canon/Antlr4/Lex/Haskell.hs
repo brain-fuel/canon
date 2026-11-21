@@ -160,13 +160,15 @@ enqueue t = modify (\s -> s {queue = queue s ++ [t]})
 takeQueue :: Layout [Token]
 takeQueue = do
   s <- get
+  let tokens = queue s
   put s {queue = []}
-  pure (queue s)
+  tokens `seq` pure tokens
 
 createToken :: Text -> Token -> Layout Token
 createToken kind next = do
   s <- get
-  pure $ case initialIndent s of
+  -- Built now, so the token does not hold the whole state it was made from until it is read.
+  pure $! case initialIndent s of
     Just first -> Token (Name kind) kind (tokenStart first) (tokenStart next) defaultChannelName (tokenPosition first)
     Nothing -> Token (Name kind) kind (tokenStart next) (tokenStart next) defaultChannelName (tokenPosition next)
 
@@ -241,8 +243,9 @@ isDocToken ty = "DOC_" `T.isPrefixOf` ty
 takeHeld :: Layout [Token]
 takeHeld = do
   s <- get
+  let docs = heldDocs s
   put s {heldDocs = []}
-  pure (heldDocs s)
+  docs `seq` pure docs
 
 step :: Token -> Layout [Token]
 step next = do
@@ -677,8 +680,11 @@ closeDocs toks = case toks of
 -- @f $ $(g)@ have a splice where the dollar is tight to its argument. Only the type changes, not
 -- the text, so every byte is where it was. ref:DEC-haskell-grammar-fixes
 retagSplices :: [Token] -> [Token]
-retagSplices tokens = zipWith3 retag (Nothing : map Just tokens) tokens (drop 1 (map Just tokens) ++ [Nothing])
+retagSplices tokens
+  | not (any isDollar tokens) = tokens
+  | otherwise = zipWith3 retag (Nothing : map Just tokens) tokens (drop 1 (map Just tokens) ++ [Nothing])
   where
+    isDollar t = tokenType t == Name "Dollar" || tokenType t == Name "DDollar"
     retag previous token next
       | tokenType token `elem` [Name "Dollar", Name "DDollar"], tightAfter token next, not (tightBefore previous token) =
           token {tokenType = Name (if tokenType token == Name "Dollar" then "PrefixDollar" else "PrefixDDollar")}

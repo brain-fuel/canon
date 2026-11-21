@@ -19,3 +19,6 @@ decision/haskell/src/Canon/Antlr4/Token.hs/module/Canon.Antlr4.Token/function/is
 decision/haskell/src/Canon/Antlr4/Token.hs/module/Canon.Antlr4.Token/function/renderToken:
   digest: sha256:f1c3e23a4c88b63c
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Token.hs/module/Canon.Antlr4.Token/function/unlexableTokenName:
+  digest: sha256:a7ab74f4d4c78800
+  verdict: pending

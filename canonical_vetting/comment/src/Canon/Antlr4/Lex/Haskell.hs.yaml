@@ -70,6 +70,9 @@ decision/haskell/src/Canon/Antlr4/Lex/Haskell.hs/module/Canon.Antlr4.Lex.Haskell
 decision/haskell/src/Canon/Antlr4/Lex/Haskell.hs/module/Canon.Antlr4.Lex.Haskell/function/pushed:
   digest: sha256:8c4f660a39b7a894
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Lex/Haskell.hs/module/Canon.Antlr4.Lex.Haskell/function/retagSplices:
+  digest: sha256:97562a5c91ec714c
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Lex/Haskell.hs/module/Canon.Antlr4.Lex.Haskell/function/rhsState:
   digest: sha256:2a1471bd4f910d7e
   verdict: pending

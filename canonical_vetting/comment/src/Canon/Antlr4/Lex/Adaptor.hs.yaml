@@ -19,3 +19,6 @@ decision/haskell/src/Canon/Antlr4/Lex/Adaptor.hs/module/Canon.Antlr4.Lex.Adaptor
 decision/haskell/src/Canon/Antlr4/Lex/Adaptor.hs/module/Canon.Antlr4.Lex.Adaptor/function/preprocesses:
   digest: sha256:6025b09d41fa402d
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Lex/Adaptor.hs/module/Canon.Antlr4.Lex.Adaptor/function/retokenizerFor:
+  digest: sha256:7d63a8cb0d5b5698
+  verdict: pending
