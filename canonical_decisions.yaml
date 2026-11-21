@@ -993,3 +993,53 @@ DEC-haskell-field-haddock:
   opened: 0.2.3
   decided: 0.2.3
   refs: [REQ-haskell-support, DEC-haskell-dialect, DEC-haskell-constructor-haddock, DEC-canon-patch-compatibility]
+
+DEC-datalog-syntax:
+  status: decided
+  question: What does the language of canon's rules look like, so that rules written in documentation can run over facts derived from a repository, and which existing Datalog does it follow?
+  answer: |
+    Soufflé's language, trimmed to what canon's checks need. Constants are lowercase identifiers (symbols), double-quoted strings, single-quoted symbols for text that is not an identifier, and integers; variables start with an uppercase letter; _ is the wildcard; not negates an atom; the comparison built-ins are =, !=, <, <=, >, and >=. A rule is head :- body. and a fact is head. A query is ?- atom. and a declaration is .decl name(column: type, …) with the types symbol, string, and number, as in Soufflé, optional, with undeclared predicates typed from their use. Comments run from % or // to the end of the line, so the Prolog and Soufflé habits both work.
+
+    Symbols, strings, and numbers are distinct kinds of value, as in Soufflé, because a symbol such as a status is not the string with the same letters and a declared type must be able to say which a column holds. Soufflé's records, subtypes, functors, and aggregates are left out; canon's checks need joins, recursion, negation, and comparison. Unlike Soufflé, = does not bind a variable: every variable of a comparison must be bound by a positive atom, which keeps range restriction a single rule.
+
+    The parser is hand-written and has no dependency that would have to build to WebAssembly; every error carries the line and column and what was expected there. The printer writes the same syntax in one fixed layout and the parser reads it back to the same program.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [souffle-docs, foundations-of-databases]
+
+DEC-datalog-stratification:
+  status: decided
+  question: Which programs does the rules engine accept, and what happens to negation inside recursion?
+  answer: |
+    Safe, arity-consistent, well-typed, stratifiable programs. A rule is range-restricted, or safe, when every variable of its head, of each negated atom, and of each comparison occurs in a positive body atom, as Abiteboul, Hull and Vianu require of safe rules in chapter 5 and of stratified programs in chapter 15; a wildcard is allowed in a body atom and a negated atom, where it means some value, and nowhere in a head. A predicate has one arity wherever it appears. Column types are unified across declarations, constants, and the variables that join columns, so a conflict is reported at the later of the two places.
+
+    The stratification is Apt, Blair and Walker's: the dependency graph has an edge from each head to each body predicate, marked negative for a negated atom, and a program is stratifiable exactly when no strongly connected component contains a negative edge. The components are taken in dependency order and each is one stratum, so every negated predicate is complete before it is read, which gives the standard (perfect) model of chapter 15 and not a well-founded or stable one. A program with recursion through negation is rejected with the position of the negated atom and the cycle named, as in p -> not r -> p, found by a breadth-first search over the component in sorted order so the message does not vary between runs. canon's checks do not need unstratified negation; that would call for the well-founded semantics of chapter 15, which the engine does not implement.
+
+    Soufflé stratifies the same way and rejects the same programs with a cycle through a negated relation.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [souffle-docs, foundations-of-databases, apt-blair-walker-1988, DEC-datalog-syntax]
+
+DEC-datalog-evaluation:
+  status: decided
+  question: How does the rules engine compute a model fast enough for a repository's facts, and how is it known to be right?
+  answer: |
+    Semi-naive evaluation, stratum by stratum, as in Abiteboul, Hull and Vianu chapter 13 and as Soufflé does, in pure Haskell over containers, since canon builds to WebAssembly and no foreign code may come along; Soufflé itself, being C++, stays an optional external cross-check and is not a dependency. Relations are Map Predicate (Set Tuple), so results are sets and nothing depends on derivation order, and printed output is sorted by predicate and then tuple.
+
+    Within a stratum the first round runs every rule over everything known. Each later round runs a rule once for each body atom over a predicate of the same stratum, with that atom reading only the tuples new in the previous round, until a round adds nothing; a tuple derived twice is deduplicated by the set. A negated atom always reads a lower stratum, so it is complete.
+
+    Each rule is planned once per stratum. The delta atom is joined first, then the positive atom with the most columns already bound, never a cross product while a joined atom exists, the smaller relation breaking ties, and a negation or comparison runs as soon as its variables are bound. Every relation read in a join is indexed on the bound columns it is probed by, an index is built once and kept across strata, and new tuples are added to the indexes as each round absorbs them. A transitive closure over a 2,000-node chain, 1,999,000 tuples, takes about six seconds.
+
+    A naive evaluator is kept beside it, with no indexes and no delta, and a property test checks that the two agree on random positive and random stratified programs; transitive closure is also checked against a reference closure. Facts supplied by the caller are checked against the arity and types the program fixes, so a misshapen relation is an error rather than a rule that never fires. Query answers and facts have a JSON form (DEC-datalog-json).
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [souffle-docs, foundations-of-databases, DEC-datalog-syntax, DEC-datalog-stratification]
+
+DEC-datalog-json:
+  status: decided
+  question: How are facts and query answers written as JSON for canon query --json?
+  answer: |
+    Facts are an object from predicate to an array of tuples, each an array of values, sorted. A number is a JSON number and a symbol is a bare JSON string, because symbols carry the kinds and statuses a consumer branches on; a string is {"string": s}, so the two kinds cannot collide. Query answers are an array of objects from variable to value, sorted. Facts read back from the same form, so a tool that writes facts as JSON can feed the engine.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-datalog-syntax]
