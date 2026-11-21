@@ -52,6 +52,9 @@ ledger/DEC-csharp-dialect:
 ledger/DEC-csharp-grammar:
   digest: sha256:b6a9fe5be1a79af9
   verdict: pending
+ledger/DEC-data-oriented-tree:
+  digest: sha256:dc1bbd640970fb18
+  verdict: pending
 ledger/DEC-datalog-evaluation:
   digest: sha256:3c5763acadc827bd
   verdict: pending

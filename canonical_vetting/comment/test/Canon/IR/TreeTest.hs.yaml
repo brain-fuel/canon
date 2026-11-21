@@ -1,0 +1,24 @@
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest:
+  digest: sha256:8d0c64b250776e8f
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/byteLaws:
+  digest: sha256:4bbf2cd608a59783
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/genText:
+  digest: sha256:bcf05fee8e22750c
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/prop_theCorpusTreesSatisfyTheLaws:
+  digest: sha256:602a019e0a1e02fc
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/refSemantic:
+  digest: sha256:ee2c57ebb99bcbbf
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/referenceLaws:
+  digest: sha256:98254c5c050b2013
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/tests:
+  digest: sha256:1b696bdd90d4f5c2
+  verdict: pending
+decision/haskell/test/Canon/IR/TreeTest.hs/module/Canon.IR.TreeTest/function/viewSource:
+  digest: sha256:ae819031b05dc975
+  verdict: pending

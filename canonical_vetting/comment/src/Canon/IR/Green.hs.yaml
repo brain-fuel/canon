@@ -1,0 +1,60 @@
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green:
+  digest: sha256:93dcbacce37d540e
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/data/Body:
+  digest: sha256:dd3e6ab623704713
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/data/Green:
+  digest: sha256:40382796bc0363e9
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/errorNode:
+  digest: sha256:fabb4a1901e770fc
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/greenBody:
+  digest: sha256:7c4c1b7ad1f1b032
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/greenLabels:
+  digest: sha256:4f8b52d491219b3c
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/greenOfTree:
+  digest: sha256:b8b0d6996dc1fe86
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/greenOfView:
+  digest: sha256:4beb3e75f80d9b22
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/greenWidth:
+  digest: sha256:ab60c8ef61cca724
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/identifierCounts:
+  digest: sha256:cba78e1d636bb929
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/isComment:
+  digest: sha256:33bf4783e082a1c3
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/leaf:
+  digest: sha256:e77d345dd3f6996f
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/leaves:
+  digest: sha256:2712d8641538b56b
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/node:
+  digest: sha256:3495644c86f4c412
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/ownName:
+  digest: sha256:0d4ed434ef6a58fa
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/presentationHash:
+  digest: sha256:2ee6e7b98401730b
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/render:
+  digest: sha256:ca1fe66658581aec
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/semanticHash:
+  digest: sha256:30209ade97345cf0
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/shapeHash:
+  digest: sha256:77b54300d1c38441
+  verdict: pending
+decision/haskell/src/Canon/IR/Green.hs/module/Canon.IR.Green/function/units:
+  digest: sha256:87433f4aa9fd4b15
+  verdict: pending
