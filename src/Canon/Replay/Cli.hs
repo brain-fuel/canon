@@ -236,14 +236,18 @@ unresolvedTruths extractor options truths = do
 sweepTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [((Double, Double), Tally)])]
 sweepTruths extractor options truths = do
   deltas <- truthDeltas extractor options truths
-  let family name make =
+  let family name ts es make =
         ( name
         , [ ((t, e), tally [judge (make t e (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | (d, xs) <- deltas, x <- xs])
-          | t <- [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
-          , e <- [0, 0.05, 0.1, 0.2]
+          | t <- ts
+          , e <- es
           ]
         )
-  pure [family "similarity-probe" (\t e -> similarity (Thresholds t e)), family "node-passes" matcherAt]
+  -- The node passes cost seconds per commit, so their grid is coarser than the probe's.
+  pure
+    [ family "similarity-probe" [0.3, 0.4, 0.5, 0.6, 0.7, 0.8] [0, 0.05, 0.1, 0.2] (\t e -> similarity (Thresholds t e))
+    , family "node-passes" [0.3, 0.5, 0.7] [0, 0.05, 0.2] matcherAt
+    ]
 
 mine :: Extractor -> Options -> IO ExitCode
 mine extractor options = do
