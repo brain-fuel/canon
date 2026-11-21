@@ -18,7 +18,8 @@ import System.FilePath (makeRelative)
 import Canon.IR.Green (Role (..), leaf, node, units)
 import qualified Canon.IR.Green as G
 import Canon.Match (Named (..), Result (..), matchTrees)
-import Canon.Match.Gum (defaultThresholds)
+import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPairs, partnerOf)
+import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
 import Canon.Match.Replay (matcher, matcherAt, rawOfUnits, withTextIdentity)
 import Canon.Match.Tree
@@ -61,6 +62,7 @@ tests =
     , testProperty "a unit left holding a call to its extracted body continues, and the helper beside a caller is an edge" prop_extractLeavesCall
     , testProperty "units of identical text on the two sides pair whatever tree they were read into" prop_textIdentity
     , testProperty "parameters are counted from the green tree of each language that groups them" prop_parameterCounts
+    , testProperty "the forest's questions agree with the tree of hashes they replace, and a mapping answers the same both ways, on real files" prop_forestQuestions
     , testProperty "the forest built from raw trees in one pass is the forest of their hashed trees, node for node" prop_forestOfRaw
     , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
     ]
@@ -386,3 +388,53 @@ prop_parameterCounts = withTests 1 $ property $ do
           _ -> pure Nothing
   mapM_ (\(path, before, after) -> named path before after >>= \r -> r === Just ["Change Function Declaration"]) cases
   mapM_ (\(path, before, after) -> named path before after >>= \r -> r === Just []) unchanged
+
+-- | On real files of this repository, every question the forest answers is what the tree of hashes it
+-- replaces says: kinds, tokens, names, units, tags, both hashes, sizes, heights, parents, children,
+-- descendants, enclosing units and files; and a mapping of a file against a renamed copy of itself
+-- answers partnerOf the same way from either side and agrees with the list of its pairs.
+-- ref:DEC-matcher-forest
+prop_forestQuestions :: Property
+prop_forestQuestions = withTests 1 $ property $ do
+  loaded <- evalIO (loadProject ".")
+  project <- either (const failure) pure loaded
+  interpreters <- evalIO (projectInterpreters project)
+  let paths = ["src/Canon/Match.hs", "src/Canon/Match/Gum.hs", "src/Canon/Replay/Report.hs", "src/Canon/Span.hs"]
+  raws <- evalIO . fmap catMaybes . forM paths $ \path -> do
+    source <- readSourceFile path
+    pure $ case profileForPath (configLanguages (projectConfig project)) path of
+      Just (lang, profile)
+        | Just (Right interpreter) <- Map.lookup lang interpreters
+        , Right built <- greenOfText interpreter lang profile path path source ->
+            Just (path, maskOwnNames (fst (rawOfGreen 0 (builtGreen built))))
+      _ -> Nothing
+  length raws === length paths
+  let fast = F.fromRaw raws
+      model = forestOf [(path, treeOfRaw raw) | (path, raw) <- raws]
+      ids = F.nodes fast
+      position = Map.fromList (zip ids [0 :: Int ..])
+      at' n = position Map.! n
+      nodeOf n = nodeAt model (at' n)
+      view n =
+        ( F.kindText (F.kind fast n), F.tokenText (F.token fast n), F.isName fast n
+        , fmap (\(k, name) -> (F.unitKindOf k, F.unitNameText name)) (F.unit fast n)
+        , F.tag fast n, F.semanticHash fast n, F.shapeHash fast n, F.subtreeSize fast n, F.height fast n
+        , F.fileOf fast n, F.isLeaf fast n )
+      expected n =
+        let m = nodeOf n
+         in ( nodeKind m, nodeText m, nodeWord m, nodeUnit m, nodeTag m, nodeSem m, nodeShape m, nodeSize m, nodeHeight m, filePath model m, isLeaf m )
+  F.size fast === forestSize model
+  map view (take 20000 ids) === map expected (take 20000 ids)
+  let sample = take 3000 ids
+      idx = map at' sample
+  map (fmap (at') . F.parent fast) sample === [if nodeParent (nodeAt model i) < 0 then Nothing else Just (nodeParent (nodeAt model i)) | i <- idx]
+  map (map at' . F.children fast) sample === [kidsOf model (nodeAt model i) | i <- idx]
+  map (length . F.descendants fast) sample === [length (descendantsOf (nodeAt model i)) | i <- idx]
+  map (fmap at' . F.enclosingUnit fast) sample === [if nodeEncl (nodeAt model i) < 0 then Nothing else Just (nodeEncl (nodeAt model i)) | i <- idx]
+  F.parent fast F.root === Nothing
+  -- a mapping of each file against itself
+  let mapping = mapForests defaultThresholds (forestOfRaw raws) (forestOfRaw raws)
+      pairs = mappedPairs mapping
+  assert (not (null pairs))
+  assert (and [partnerOf Old mapping o == Just n && partnerOf New mapping n == Just o | (o, n) <- pairs])
+  assert (and [o == n | (o, n) <- pairs])

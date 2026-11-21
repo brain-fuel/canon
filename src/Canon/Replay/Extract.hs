@@ -38,6 +38,7 @@ import Canon.Replay.Match (Unit (..))
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (canonVersion)
 import Control.Concurrent.QSemN (QSemN, newQSemN, signalQSemN, waitQSemN)
+import Control.Monad (when)
 import Control.Exception (IOException, bracket_, evaluate, try)
 import Crypto.Hash.SHA256 (hash, hashlazy)
 import qualified Data.Aeson as Aeson
@@ -232,7 +233,8 @@ extractUnitsLazy extractor path blob sourceOrError = do
         Right source -> do
           fresh <- withParseMemory extractor source (timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force))
           let result = fromMaybe (Left (T.pack path <> ": timed out")) fresh
-          maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
+          -- A timeout says how busy the machine was, not what the file is, so it is not kept.
+          when (isJust fresh) (maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor))
           pure result
   where
     force result = do
@@ -369,7 +371,7 @@ extractTreeLazy extractor path blob sourceOrError
                   | otherwise -> do
                       fresh <- withParseMemory extractor source (timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile source)))
                       let result = fromMaybe Nothing fresh
-                      maybe (pure ()) (\f -> storeTree f result) file
+                      when (isJust fresh) (maybe (pure ()) (\f -> storeTree f result) file)
                       pure result
       _ -> pure Nothing
   where

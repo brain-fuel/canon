@@ -189,6 +189,8 @@ and this project adheres to
 
 ### Fixed
 
+- The replay report's peak memory is under 2 GB for the truth and the held-out reports (it was 2.9 and 3.8 GB, 5.8 GB at worst): the green matcher no longer builds a hashed tree beside the forest, forests are columns of unboxed arrays (`Canon.Match.Forest` asks about them without saying how they are held), the executable runs under a 1,700 MB heap limit, and an extraction that timed out is no longer cached as the answer for its file. ref:DEC-matcher-forest
+
 - A Haskell function whose equations began with an as-pattern, a record wildcard, a bang, a lazy or a view pattern lost its
   equations to the unit: the extraction read the pattern's operator as the definition of an infix operator, so the unit stopped
   at the signature, in its span and in the green tree. ref:DEC-binding-label

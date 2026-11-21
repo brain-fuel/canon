@@ -64,8 +64,8 @@ greenMatchersAt :: [(Double, Double)] -> [(FilePath, Raw)] -> [(FilePath, Raw)] 
 greenMatchersAt points oldTrees newTrees olds news = [withTextIdentity olds news (matchSides t margin oldForest newForest) | (t, margin) <- points]
   where
     (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
-    oldForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- oldRaws]
-    newForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- newRaws]
+    oldForest = forestOfRaw oldRaws
+    newForest = forestOfRaw newRaws
 
 -- | What the matcher derived for a commit, before it is reduced to a matching: every score, decider
 -- and ambiguity, in the indices of the units given. It is what the replay's explain command prints.

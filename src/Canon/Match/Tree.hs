@@ -20,6 +20,7 @@ module Canon.Match.Tree
   , parseRaw
   , plainName
   , Forest (..)
+  , forestNodes
   , Node (..)
   , Info (..)
   , nodeKind
@@ -52,7 +53,10 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Vector as V
 import qualified Data.Vector.Mutable as MV
-import Control.Monad.ST (ST)
+import qualified Data.Vector.Unboxed as UV
+import qualified Data.Vector.Unboxed.Mutable as UMV
+import Data.Int (Int32)
+import Control.Monad.ST (runST)
 import Data.STRef (STRef, modifySTRef', newSTRef, readSTRef)
 import Data.Word (Word64)
 
@@ -263,13 +267,42 @@ nodeEnd n = nodeId n + nodeSize n - 1
 -- | Every file of one side of a change as one tree, files in path order under a root numbered zero,
 -- so that a match can cross files and so that the order the files were given in changes nothing.
 data Forest = Forest
-  { forestNodes :: !(V.Vector Node)
+  { forestInfos :: !(V.Vector Info)
+  , forestTags :: !(UV.Vector Int32)
+  , forestSems :: !(UV.Vector Word64)
+  , forestShapes :: !(UV.Vector Word64)
+  , forestSizes :: !(UV.Vector Int32)
+  , forestHeights :: !(UV.Vector Int32)
+  , forestParents :: !(UV.Vector Int32)
+  , forestFileNos :: !(UV.Vector Int32)
+  , forestEncls :: !(UV.Vector Int32)
   , forestFiles :: !(V.Vector FilePath)
   }
 
+-- The forest of nodes given in order, whose numbers are their places. Every field but the node
+-- information is held unboxed, so a node costs a pointer and a few words, not a record; 'nodeAt' makes
+-- the record when it is asked for. ref:DEC-parser-memory
+forestFromNodes :: [Node] -> V.Vector FilePath -> Forest
+forestFromNodes ns files =
+  Forest
+    (V.fromList (map nodeInfo ns))
+    (UV.fromList (map (fromIntegral . nodeTag) ns))
+    (UV.fromList (map nodeSem ns))
+    (UV.fromList (map nodeShape ns))
+    (UV.fromList (map (fromIntegral . nodeSize) ns))
+    (UV.fromList (map (fromIntegral . nodeHeight) ns))
+    (UV.fromList (map (fromIntegral . nodeParent) ns))
+    (UV.fromList (map (fromIntegral . nodeFile) ns))
+    (UV.fromList (map (fromIntegral . nodeEncl) ns))
+    files
+
+-- | The nodes of a forest, in order.
+forestNodes :: Forest -> [Node]
+forestNodes f = [nodeAt f i | i <- [0 .. forestSize f - 1]]
+
 -- | The forest of a side's files.
 forestOf :: [(FilePath, Tree)] -> Forest
-forestOf files = Forest (V.fromList (nodes [])) (V.fromList (map fst sorted))
+forestOf files = forestFromNodes (nodes []) (V.fromList (map fst sorted))
   where
     sorted = sortOn fst files
     root = Tree "forest" T.empty False Nothing (-1) 0 0 (1 + sum (map (treeSize . snd) sorted)) (1 + maximum (0 : map (treeHeight . snd) sorted)) (map snd sorted)
@@ -307,29 +340,46 @@ forestOf files = Forest (V.fromList (nodes [])) (V.fromList (map fst sorted))
 -- tree and the forest, and fills a vector of the size it counted first. The hashes are the same.
 -- ref:DEC-parser-memory
 forestOfRaw :: [(FilePath, Raw)] -> Forest
-forestOfRaw files = Forest nodes (V.fromList [path | (path, _) <- sorted])
+forestOfRaw files = runST $ do
+  infos <- MV.new total
+  tags <- UMV.new total
+  sems <- UMV.new total
+  shapes <- UMV.new total
+  sizes <- UMV.new total
+  heights <- UMV.new total
+  parents <- UMV.new total
+  fileNos <- UMV.new total
+  encls <- UMV.new total
+  table <- newSTRef Map.empty
+  let put n info tag sem shape size height parent file encl = do
+        MV.write infos n info
+        UMV.write tags n (fromIntegral tag)
+        UMV.write sems n sem
+        UMV.write shapes n shape
+        UMV.write sizes n (fromIntegral size)
+        UMV.write heights n (fromIntegral height)
+        UMV.write parents n (fromIntegral parent)
+        UMV.write fileNos n (fromIntegral file)
+        UMV.write encls n (fromIntegral encl)
+      -- Numbers each file's tree after the one before, returning the heights of the trees.
+      numbered _ [] = pure []
+      numbered n ((fileNo, (_, raw)) : rest) = do
+        let counts = Map.fromListWith (+) [(w, 1 :: Int) | w <- wordsOf raw]
+        R _ _ size height <- fill put table counts 0 fileNo (-1) n raw
+        more <- numbered (n + size) rest
+        pure (height : more)
+  heightsOf <- numbered 1 (zip [1 :: Int ..] sorted)
+  put 0 (Info "forest" T.empty False Nothing) (-1) 0 0 total (1 + maximum (0 : heightsOf)) (-1) 0 (-1)
+  Forest <$> V.unsafeFreeze infos <*> UV.unsafeFreeze tags <*> UV.unsafeFreeze sems <*> UV.unsafeFreeze shapes <*> UV.unsafeFreeze sizes <*> UV.unsafeFreeze heights <*> UV.unsafeFreeze parents <*> UV.unsafeFreeze fileNos <*> UV.unsafeFreeze encls <*> pure paths
   where
     sorted = sortOn fst files
     total = 1 + sum [rawSize r | (_, r) <- sorted]
-    nodes = V.create $ do
-      v <- MV.new total
-      table <- newSTRef Map.empty
-      heights <- files' v table 1 (zip [1 :: Int ..] sorted)
-      MV.write v 0 $! Node 0 (Info "forest" T.empty False Nothing) (-1) 0 0 total (1 + maximum (0 : heights)) (-1) 0 (-1)
-      pure v
-    -- Numbers each file's tree after the one before, returning the heights of the trees.
-    files' _ _ _ [] = pure []
-    files' v table n ((fileNo, (_, raw)) : rest) = do
-      let counts = Map.fromListWith (+) [(w, 1 :: Int) | w <- wordsOf raw]
-      R _ _ size height <- fill v table counts 0 fileNo (-1) n raw
-      more <- files' v table (n + size) rest
-      pure (height : more)
-    fill :: MV.MVector s Node -> STRef s (Map.Map Info Info) -> Map.Map Text Int -> Int -> Int -> Int -> Int -> Raw -> ST s R
-    fill v table counts parent file encl n r = do
+    paths = V.fromList [path | (path, _) <- sorted]
+    fill put table counts parent file encl n r = do
       let here = maybe encl (const n) (rawUnit r)
           leaf = null (rawKids r)
           step (acc, m, hs) k = do
-            R s _ size h <- fill v table counts n file here m k
+            R s _ size h <- fill put table counts n file here m k
             pure ((s : acc), m + size, h `max` hs)
       (revSems, next, kidHeight) <- case rawKids r of
         [] -> pure ([], n + 1, 0)
@@ -343,7 +393,7 @@ forestOfRaw files = Forest nodes (V.fromList [path | (path, _) <- sorted])
           shape = if leaf then sem else shapeOf counts r
           size = next - n
       info <- shared table (Info (rawKind r) (rawText r) (rawWord r) (rawUnit r))
-      MV.write v n $! Node n info (rawTag r) semFinal shape size (1 + kidHeight) parent file here
+      put n info (rawTag r) semFinal shape size (1 + kidHeight) parent file here
       pure (R semFinal shape size (1 + kidHeight))
     -- The one node information of every node that is alike, so that a token that occurs a thousand
     -- times is held once.
@@ -360,12 +410,25 @@ forestOfRaw files = Forest nodes (V.fromList [path | (path, _) <- sorted])
 data R = R !Word64 !Word64 !Int !Int
 
 -- | The node with a number.
+{-# INLINE nodeAt #-}
 nodeAt :: Forest -> Int -> Node
-nodeAt f = (forestNodes f V.!)
+nodeAt f i =
+  Node
+    { nodeId = i
+    , nodeInfo = forestInfos f `V.unsafeIndex` i
+    , nodeTag = fromIntegral (forestTags f `UV.unsafeIndex` i)
+    , nodeSem = forestSems f `UV.unsafeIndex` i
+    , nodeShape = forestShapes f `UV.unsafeIndex` i
+    , nodeSize = fromIntegral (forestSizes f `UV.unsafeIndex` i)
+    , nodeHeight = fromIntegral (forestHeights f `UV.unsafeIndex` i)
+    , nodeParent = fromIntegral (forestParents f `UV.unsafeIndex` i)
+    , nodeFile = fromIntegral (forestFileNos f `UV.unsafeIndex` i)
+    , nodeEncl = fromIntegral (forestEncls f `UV.unsafeIndex` i)
+    }
 
 -- | How many nodes a forest has, its root included.
 forestSize :: Forest -> Int
-forestSize = V.length . forestNodes
+forestSize = V.length . forestInfos
 
 -- | Whether a node has no children.
 isLeaf :: Node -> Bool
@@ -398,7 +461,7 @@ filePath f n = case nodeFile n of
 
 -- | The unit nodes of a forest in pre-order.
 unitNodes :: Forest -> [Node]
-unitNodes = filter (\n -> nodeUnit n /= Nothing) . V.toList . forestNodes
+unitNodes = filter (\n -> nodeUnit n /= Nothing) . forestNodes
 
 -- | The numbers of the nodes strictly inside a node.
 descendantsOf :: Node -> [Int]

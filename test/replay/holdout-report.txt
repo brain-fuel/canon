@@ -11,8 +11,7 @@ Produced with canon-replay report --truth test/replay/holdout.yaml, the six defa
 The previous report of this file (canon 3912f2a, Haskell, Folio, Make and ANTLR only, matcher untouched) scored node-passes
   before the fixes   correct 32  wrong 2  refused 1  missed 2  unlocated 9   rejected 40  linked 0   precision 0.941  recall 0.865
   after the fixes    correct 37  wrong 0  refused 0  missed 0  unlocated 9   rejected 40  linked 0   precision 1.000  recall 1.000
-truth.yaml is unchanged at 24 of 24 locatable correct and 51 of 51 negatives rejected. Report cost on this machine, warm
-caches for the truth and cold for the rest: truth 253 s and 2.9 GB peak, holdout 673 s and 3.8 GB peak.
+truth.yaml is unchanged at 24 of 24 locatable correct and 51 of 51 negatives rejected. Report cost on this machine (see DEC-matcher-forest): truth 389 s and 1.37 GB peak, holdout 932 s and 1.84 GB peak.
 
 Causes of the five failures and the general fix of each (none names an entry)
   - suffixed -> suffixedR (canon, b8fb78cb40; wrong): several renames in one commit beside a rewrite and a twin. The

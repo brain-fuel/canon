@@ -16,7 +16,7 @@ stack run canon-replay -- report
 The six repositories the truth names (canon, lawspec, ricestax, ironframe, lawtwin and the interactive atlas) are known by their paths under `~/para/projects`, so the plain command scores everything. A `--repo NAME=PATH` flag points a name at another checkout, or adds one. A truth entry that names a repository nobody passed is not skipped quietly: the report opens with a `WARNING` that counts the entries it did not score, per repository, and so does standard error, as it does for a commit git cannot read.
 
 By default it reads only the truth's commits, through the per-blob caches in `.canon-cache`, so a
-warm run of the truth takes about eight minutes on a laptop and peaks near 4 GB of memory (the held-out set, whose commits are bigger, about 6 GB), and the first run fills the caches. It prints:
+warm run of the truth takes about six minutes on a laptop and peaks near 1.4 GB of memory (the held-out set, whose commits are bigger, about fifteen minutes and 1.8 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
 
 - the score of each matcher on the truth, by kind of refactor;
 - the name `node-passes` gave each confirmed refactor;

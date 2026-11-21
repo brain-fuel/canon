@@ -25,7 +25,7 @@ import Canon.Match.Refactor
 import Canon.Match.Tree
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
-import Data.List (nub, sortOn)
+import Data.List (foldl', nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Ord (Down (..))
@@ -115,20 +115,25 @@ shared a b = sum (Map.elems (Map.intersectionWith min a b))
 -- nested units, the multiset of the semantic hashes of those nodes, and the words they hold.
 data Side = Side
   { sideForest :: Forest
-  , sideUnits :: [Node]
-  , sideOwn :: IntMap.IntMap Int
-  , sideBag :: IntMap.IntMap Bag
-  , sideWords :: IntMap.IntMap (Set.Set Text)
+  , sideUnits :: ![Node]
+  , sideOwn :: !(IntMap.IntMap Int)
+  , sideBag :: !(IntMap.IntMap Bag)
+  , sideWords :: !(IntMap.IntMap (Set.Set Text))
   }
 
 sideOf :: Forest -> Side
 sideOf f = Side f units own bags wordsOf
   where
     units = unitNodes f
-    owned = [n | n <- foldr (:) [] (forestNodes f), nodeEncl n >= 0]
-    own = IntMap.fromListWith (+) [(nodeEncl n, 1) | n <- owned]
-    bags = IntMap.fromListWith (Map.unionWith (+)) [(nodeEncl n, Map.singleton (nodeSem n) 1) | n <- owned, nodeId n /= nodeEncl n]
-    wordsOf = IntMap.fromListWith Set.union [(nodeEncl n, Set.singleton (nodeText n)) | n <- owned, isLeaf n, nodeWord n]
+    -- The nodes that stand in a unit, taken afresh by each of the three maps below, so that no list of
+    -- them is held between the passes over the forest. ref:DEC-parser-memory
+    -- (the argument is only there so that the three lists are never merged into one that is held)
+    owned :: Int -> [Node]
+    owned k = [n | n <- forestNodes f, nodeEncl n >= 0 || k < 0]
+    {-# NOINLINE owned #-}
+    own = foldl' (\acc n -> IntMap.insertWith (+) (nodeEncl n) 1 acc) IntMap.empty (owned 1)
+    bags = foldl' (\acc n -> if nodeId n /= nodeEncl n then IntMap.insertWith (Map.unionWith (+)) (nodeEncl n) (Map.singleton (nodeSem n) 1) acc else acc) IntMap.empty (owned 2)
+    wordsOf = foldl' (\acc n -> if isLeaf n && nodeWord n then IntMap.insertWith Set.union (nodeEncl n) (Set.singleton (nodeText n)) acc else acc) IntMap.empty (owned 3)
 
 ownOf :: Side -> Int -> Int
 ownOf s u = IntMap.findWithDefault 0 u (sideOwn s)
@@ -201,7 +206,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     blockedNew = IntSet.unions [pinnedJoinNew, pinnedFreshNew]
     so = sideOf fo
     sn = sideOf fn
-    votes = Map.fromListWith (+) [((eo, en), 1 :: Int) | (o, n) <- IntMap.toList (mapOld m), let eo = nodeEncl (nodeAt fo o), let en = nodeEncl (nodeAt fn n), eo >= 0, en >= 0]
+    votes = Map.fromListWith (+) [((eo, en), 1 :: Int) | (o, n) <- mappedPairs m, let eo = nodeEncl (nodeAt fo o), let en = nodeEncl (nodeAt fn n), eo >= 0, en >= 0]
     placeKey f n = (filePath f n, nodeUnit n)
     named' = Map.fromListWith (++) [(placeKey fo n, [nodeId n]) | n <- sideUnits so]
     namedN = Map.fromListWith (++) [(placeKey fn n, [nodeId n]) | n <- sideUnits sn]
@@ -240,7 +245,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- units that are both like an old one are told apart by which of them calls what the old one
     -- called, once the names of the units that were renamed beside it are carried over.
     (renamesSure, _, _) = select margin renameOptions
-    exactRenames = [(unitName' x, unitName' y) | (o, n) <- IntMap.toList (mapOld m), let x = nodeAt fo o, let y = nodeAt fn n, nodeUnit x /= Nothing, kindOf x == kindOf y, nodeSem x == nodeSem y, unitName' x /= unitName' y, not (T.null (unitName' x)), not (T.null (unitName' y))]
+    exactRenames = [(unitName' x, unitName' y) | (o, n) <- mappedPairs m, let x = nodeAt fo o, let y = nodeAt fn n, nodeUnit x /= Nothing, kindOf x == kindOf y, nodeSem x == nodeSem y, unitName' x /= unitName' y, not (T.null (unitName' x)), not (T.null (unitName' y))]
     nameSubstitution = Map.fromList (exactRenames ++ [(unitName' (nodeAt fo (candOld c)), unitName' (nodeAt fn (candNew c))) | c <- renamesSure] ++ [(unitName' (nodeAt fo o), unitName' (nodeAt fn n)) | (o, n) <- pinnedJoins])
     carried = Set.map (\w -> Map.findWithDefault w w nameSubstitution)
     affinity u v =

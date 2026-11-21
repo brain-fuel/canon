@@ -5,7 +5,10 @@
 -- descendants, found from the partners upwards. The third aligns what is left under each mapped
 -- pair by a longest common subsequence. ref:DEC-matcher-node-passes
 module Canon.Match.Gum
-  ( Mapping (..)
+  ( Mapping
+  , Revision (..)
+  , partnerOf
+  , mappedPairs
   , Thresholds (..)
   , defaultThresholds
   , emptyMapping
@@ -43,6 +46,20 @@ data Mapping = Mapping
   }
   deriving (Eq, Show)
 
+-- | Which revision of a change a node is in.
+data Revision = Old | New
+  deriving (Eq, Show)
+
+-- | The node on the other side that a node is mapped to, if it is: the question a pass asks, with no
+-- word of how the pairs are held. ref:DEC-matcher-forest
+partnerOf :: Revision -> Mapping -> Int -> Maybe Int
+partnerOf Old m = (`IntMap.lookup` mapOld m)
+partnerOf New m = (`IntMap.lookup` mapNew m)
+
+-- | Every mapped pair, old node first, in the order of the old nodes.
+mappedPairs :: Mapping -> [(Int, Int)]
+mappedPairs = IntMap.toAscList . mapOld
+
 -- | The mapping of nothing.
 emptyMapping :: Mapping
 emptyMapping = Mapping IntMap.empty IntMap.empty
@@ -56,7 +73,7 @@ mapForests :: Thresholds -> Forest -> Forest -> Mapping
 mapForests t old new = recoveryPass old new (containerPass t old new (exactPass old new))
 
 nodesOf :: Forest -> [Node]
-nodesOf = foldr (:) [] . forestNodes
+nodesOf = forestNodes
 
 -- A subtree is mapped together with everything under it, as far as the two have the same shape:
 -- nodes of equal kind with as many children each.
