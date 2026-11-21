@@ -14,6 +14,26 @@ and this project adheres to
   that appear in neither `truth.yaml` nor `candidates.yaml`, with `test/replay/holdout-report.txt` comparing its scores with the
   tuning truth's. It exists to measure the matcher and must never be used for tuning it. ref:DEC-replay-holdout
 
+- Resilient parsing. A file the grammar cannot read still has a tree: where the parse fails, the
+  tokens it cannot place are wrapped in an error node, from where a rule that had started to a
+  token that may follow it (FOLLOW sets), or at the failing token for a missing one, and the parse
+  goes on after them, so the declarations after an error are still units and the tree prints the
+  file's bytes back. Every error has its file, line and column, what was found and the terminals
+  expected there. `canon spit --view ir` builds such trees, with `#canon/error` nodes carrying
+  the message. ref:DEC-resilient-recovery
+- `canon fmt [--check] [<file or directory>...]` reads each file and reports every syntax error in
+  that form, failing if there is one. Nothing is formatted yet.
+- A syntax error that `canon check` reports now says what the grammar expected at the token, as
+  `file:1:20: syntax error at ";" (SEMI): expected ID`, in place of `no parse at token`.
+- Operator tables. A grammar declares a table for a rule whose operators are a flat chain in a
+  comment block, `// canon-pratt: infixexp` followed by indented lines naming the operands and
+  operators and listing `infixl`, `infixr`, `infix`, `prefix` and `postfix` fixities by level, which
+  ANTLR ignores, and the parser groups that rule's children with a Pratt loop, so `a + b * c - d`
+  nests by the fixities rather than reading as one flat chain. The Haskell grammar declares the
+  fixities of the Report and the base library for `infixexp`, and the C# grammar its single-loop
+  left-associative levels. Recognition and failure positions are unchanged; the trees of chains of
+  two or more operators, and the semantic hashes of the units holding them, change, and the replay's
+  extraction version is 2. ref:DEC-pratt-tables
 - A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.3's checks. It
   reads Soufflé-style rules with recursion, stratified negation, comparisons and optional `.decl`
   types, rejects unsafe, ill-typed, arity-inconsistent or unstratifiable programs with a line and
@@ -84,6 +104,12 @@ and this project adheres to
   `.gitignore` files and excludes, so generated files need not be listed again
   under `ignore` in `canon.yaml`. A file tracked despite a pattern is still
   checked, and outside a repository only canon's own patterns apply.
+- Reading a large file takes less memory and time. The Haskell layout lexer's state and every
+  token had lazy fields that each kept the state they were made from alive, and the lexer built its
+  token list through a recursion that held a frame per token, so a 2 MB module held every layout
+  state at once; the fields are strict and the loop is a tail call. A green tree is built from one
+  lexing of the file instead of two. The replay builds trees for files up to 1,000,000 characters,
+  not 150,000. ref:DEC-parser-memory
 
 ## [0.2.4] - 2026-11-20
 

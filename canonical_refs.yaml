@@ -453,3 +453,15 @@ refactoringminer:
   kind: paper
   title: "RefactoringMiner 2.0 (Tsantalis, Ketkar, Danilov; IEEE TSE 2022), detecting refactorings by comparing a method with the inlined form of the methods the change adds"
   locator: https://github.com/tsantalis/RefactoringMiner
+pratt-1973:
+  kind: paper
+  title: Top down operator precedence
+  locator: https://doi.org/10.1145/512927.512931
+matklad-pratt:
+  kind: article
+  title: Simple but Powerful Pratt Parsing
+  locator: https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html
+matklad-resilient-ll:
+  kind: article
+  title: Resilient LL Parsing Tutorial
+  locator: https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html

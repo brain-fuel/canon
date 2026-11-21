@@ -32,4 +32,9 @@ tests =
           parseCommand ["spit", "x.hs"] === CommandUsage
           parseCommand ["spit", "--view", "red", "x.hs"] === CommandUsage
           parseCommand ["slurp", "--view", "ir"] === CommandUsage
+    , testProperty "fmt takes files and a check flag" $
+        withTests 1 $ property $ do
+          parseCommand ["fmt"] === CommandFmt False []
+          parseCommand ["fmt", "--check", "a.hs", "src"] === CommandFmt True ["a.hs", "src"]
+          parseCommand ["fmt", "--write"] === CommandUsage
     ]

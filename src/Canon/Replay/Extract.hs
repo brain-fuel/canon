@@ -60,9 +60,10 @@ data Extractor = Extractor
   }
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
--- trusted. ref:DEC-replay-tuning
+-- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
+-- changes the trees and the semantic hashes of the files they hold. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 1
+replayExtractVersion = 2
 
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
@@ -74,7 +75,7 @@ loadExtractor directory cache seconds = do
     Left err -> pure (Left (renderProjectError err))
     Right project -> do
       interpreters <- projectInterpreters project
-      parts <- mapM (\spec -> either (const "") T.strip <$> runGit directory ["rev-parse", spec]) ["HEAD:grammars", "HEAD:src/Canon/Extract", "HEAD:canon.yaml"]
+      parts <- mapM (\spec -> either (const "") T.strip <$> runGit directory ["rev-parse", spec]) ["HEAD:grammars", "HEAD:src/Canon/Extract", "HEAD:src/Canon/Antlr4", "HEAD:src/Canon/IR", "HEAD:canon.yaml"]
       let salt = T.intercalate ":" (T.pack canonVersion : T.pack (show replayExtractVersion) : parts)
       pure (Right (Extractor (projectConfig project) interpreters cache salt seconds))
 
@@ -237,11 +238,13 @@ extractTree extractor path blob source
       _ <- evaluate (maybe 0 (T.length . renderRaw) r)
       pure r
 
--- | The longest file, in characters, whose green tree the replay builds: the parser's memory grows
--- with the file, a generated file of tens of thousands of lines takes gigabytes, and a file over the
--- limit is matched by the text of its units instead. ref:DEC-parser-memory
+-- | The longest file, in characters, whose green tree the replay builds. The parser's memory is
+-- linear in the file, about a kilobyte of resident memory for each character at the green tree
+-- and the matcher's tree together, so the limit bounds what one file costs: a file over it is
+-- matched by the text of its units instead. It was 150,000 when the lexer kept every layout
+-- state of a file alive and a 150,000-character file cost gigabytes. ref:DEC-parser-memory
 treeSizeLimit :: Int
-treeSizeLimit = 150000
+treeSizeLimit = 1000000
 
 -- A stored tree is a header line, none for a file with no tree or tree for one with, then the tree.
 readTree :: FilePath -> IO (Maybe (Maybe Raw))
