@@ -39,7 +39,10 @@ and this project adheres to
   `slurp` writes the file's own bytes even for a file that is not UTF-8. ref:DEC-ir-edn-encoding
 - A unit is tagged on the innermost node that holds it. A file that is one declaration used to have
   its unit on the module node, the outermost node with the same extent; the unit now goes down
-  through the chain of single-child nodes to the declaration. ref:DEC-lossless-green-tree
+  through the chain of single-child nodes to the declaration. A node that holds a sequence, with two
+  children of one kind, is never tagged itself, so a unit of several nodes, such as a signature and
+  its equations, is the same wrapper alone in a file and among neighbours and its semantic hash does
+  not depend on the rest of the file. ref:DEC-lossless-green-tree
 - `canon-replay`, a separate executable that replays a repository's git history
   to measure refactor matchers: `report` classifies every unit of each commit's
   changed files under the baselines (path, kind and name; exact text) and

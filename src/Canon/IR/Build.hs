@@ -224,7 +224,7 @@ tag us r = case r of
     | otherwise -> (r, us)
   RBranch ls k existing kids e ->
     let (own, others) = case existing of
-          Nothing | (u : _) <- filter (not . inOneChild) (exactly us) -> (Just u, filter (/= u) us)
+          Nothing | (u : _) <- filter (\v -> not (inOneChild v || listLike)) (exactly us) -> (Just u, filter (/= u) us)
           _ -> (Nothing, us)
      in settle (RBranch ls k (maybe existing (Just . unitSpanUnit) own) kids e) others
   where
@@ -232,6 +232,16 @@ tag us r = case r of
     -- A unit goes to the innermost node that holds it: while one child holds all of its tokens it
     -- goes down into that child, even when the node's own extent is the same, as it is for a file
     -- that is one unit and the chain of nodes above it.
+    --
+    -- A node whose children include two nodes of one kind, as a list of declarations does, holds a
+    -- sequence and is never a unit itself: a unit over those children is wrapped, so that a
+    -- declaration of several nodes, such as a signature and its equations, is the same wrapper
+    -- whether it stands alone in a file, where the list's extent is its own, or among others.
+    listLike = case r of
+      RBranch _ _ _ kids _ ->
+        let kinds = [k | RBranch _ k _ _ (Just _) <- kids]
+         in length kinds /= length (Set.fromList kinds)
+      RLeaf {} -> False
     inOneChild u = case r of
       RBranch _ _ _ kids _ -> any (\kid -> maybe False (\(s, e) -> s <= unitSpanStart u && unitSpanEnd u <= e) (extent kid)) kids
       RLeaf {} -> False

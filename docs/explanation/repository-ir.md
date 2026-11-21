@@ -29,7 +29,7 @@ double :: Int -> Int
 double x = x * 2
 ```
 
-Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar reads layout whitespace as tokens, so here the gaps are leaves rather than trivia, and the unit is on the innermost node that holds it, the declarations, not the module):
+Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar reads layout whitespace as tokens, so here the gaps are leaves rather than trivia, and the signature and equation together are one unit wrapper, placed the same whether the file holds other declarations or not, so a unit's semantic hash never depends on its neighbours):
 
 ```clojure
 #canon/ir
@@ -38,7 +38,7 @@ Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar
  :root
  #canon/node
  {:kind "module"
-  :sem #blake3 "0c8f…"
+  :sem #blake3 "c138…"
   :pres #blake3 "c6d8…"
   :children
   [#canon/node
@@ -46,26 +46,29 @@ Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar
     :children
     [#canon/node
      {:kind "topdecls"
-      :unit {:kind "function" :name "double"}   ; the unit sits on the innermost node that holds it
-      :sem #blake3 "2e8c…"
-      :pres #blake3 "fbb3…"
-      :shape #blake3 "0921…"
       :children
       [#canon/node
-       {:kind "topdecl"
+       {:kind "unit"                          ; a unit of several nodes: one wrapper, alone or among others
+        :unit {:kind "function" :name "double"}
+        :sem #blake3 "ab3e…"
+        :pres #blake3 "fbb3…"
+        :shape #blake3 "088b…"
         :children
         [#canon/node
-         {:kind "canonicalComment"
-          :labels ["why"]
+         {:kind "topdecl"
           :children
-          [#canon/leaf {:type "DOC_OPEN" :text "-- |" :role :code}
-           #canon/node
-           {:kind "docPart"
+          [#canon/node
+           {:kind "canonicalComment"
+            :labels ["why"]
             :children
-            [#canon/leaf {:type "DOC_WORD" :text "Doubles" :role :identifier :trivia [#canon/trivia {:kind :whitespace :text " "}]}]}
+            [#canon/leaf {:type "DOC_OPEN" :text "-- |" :role :code}
+             #canon/node
+             {:kind "docPart"
+              :children
+              [#canon/leaf {:type "DOC_WORD" :text "Doubles" :role :identifier :trivia [#canon/trivia {:kind :whitespace :text " "}]}]}
+             …]}
            …]}
-         …]}
-       …]}]}
+         …]}]}]}
    #canon/leaf {:type "NEWLINE" :text "\n" :role :code}
    #canon/leaf {:type "EOF" :text "" :role :code}]}}
 ```

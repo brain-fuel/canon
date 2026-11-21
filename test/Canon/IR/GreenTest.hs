@@ -42,6 +42,7 @@ tests =
     , testProperty "the hashes separate a rename and a reformat from an edit on the design page's example" prop_theHashesSeparateARenameAndAReformatFromAnEditOnTheDesignPagesExample
     , testProperty "a pragma changes the semantic hash and a comment does not" prop_aPragmaChangesTheSemanticHashAndACommentDoesNot
     , testProperty "a unit goes to the innermost node that holds it, not to the module above it" prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt
+    , testProperty "a unit's semantic hash and node kind do not depend on what else is in the file" prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile
     , testProperty "the red view finds every leaf at its offset and every unit's parents" prop_theRedViewFindsEveryLeafAtItsOffsetAndEveryUnitsParents
     ]
 
@@ -116,6 +117,47 @@ prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt = withTests 1 .
     greenKind g = case greenBody g of
       Node kind _ _ -> Just kind
       _ -> Nothing
+
+-- | A declaration's address must not depend on its neighbours, or moving it into a file that has
+-- some changes its hash and the matcher's exact pass misses the move. Each case is one declaration
+-- and the text a file needs around it; the declaration is placed alone, with neighbours before, after
+-- and on both sides, and in a file with different neighbours, and its unit must have one semantic
+-- hash and one node kind throughout. Haskell has a unit of several nodes, a signature and two
+-- equations; Go and Python have single-node units. ref:DEC-lossless-green-tree
+prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile :: Property
+prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile = withTests 1 . property $ do
+  mapM_ placed cases
+  where
+    -- directory of a project with the grammar, file name, header, the declaration's unit name, the
+    -- declaration, two neighbours
+    cases :: [(FilePath, FilePath, Text, Text, Text, Text, Text)]
+    cases =
+      [ (".", "x.hs", "", "double", "double :: Int -> Int\ndouble 0 = 0\ndouble x = x * 2\n", "incr :: Int -> Int\nincr x = x + 1\n", "-- | Negates.\nneg :: Int -> Int\nneg x = negate x\n")
+      , (".", "x.hs", "", "double", "-- | Doubles a number.\ndouble :: Int -> Int\ndouble x = x * 2\n", "incr :: Int -> Int\nincr x = x + 1\n", "neg :: Int -> Int\nneg x = negate x\n")
+      , ("lang_samples/go-uuid", "x.go", "package p\n\n", "Add", "// Add adds two numbers.\nfunc Add(a, b int) int {\n\treturn a + b\n}\n", "func Sub(a, b int) int {\n\treturn a - b\n}\n", "func Mul(a, b int) int {\n\treturn a * b\n}\n")
+      , ("lang_samples/python-itsdangerous", "x.py", "", "add", "def add(a, b):\n    return a + b\n", "def sub(a, b):\n    return a - b\n", "def mul(a, b):\n    return a * b\n")
+      ]
+    placed (dir, file, header, name, decl, n1, n2) = do
+      loaded <- evalIO (loadProject dir)
+      project <- either (const failure) pure loaded
+      interpreters <- evalIO (projectInterpreters project)
+      (lang, profile) <- maybe failure pure (profileForPath (configLanguages (projectConfig project)) file)
+      interpreter <- case Map.lookup lang interpreters of
+        Just (Right i) -> pure i
+        _ -> failure
+      let sep = "\n"
+          files = [header <> decl, header <> n1 <> sep <> decl, header <> decl <> sep <> n1, header <> n1 <> sep <> decl <> sep <> n2, header <> n2 <> sep <> n1 <> sep <> decl]
+          addressOf source = case greenOfText interpreter lang profile file file source of
+            Right built -> [(unitName u, (semanticHash g, nodeKind g)) | (u, g) <- units (builtGreen built)]
+            Left _ -> []
+          nodeKind g = case greenBody g of
+            Node kind _ _ -> kind
+            _ -> ""
+      let results = map addressOf files
+          addresses = map (lookup name) results
+      annotate (show (map (map fst) results))
+      assert (all isJust addresses)
+      length (nub addresses) === 1
 
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte :: Property
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . property $ do
