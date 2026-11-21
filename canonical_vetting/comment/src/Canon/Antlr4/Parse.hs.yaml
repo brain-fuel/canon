@@ -118,6 +118,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/pa
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/parseVisibleTokensWith:
   digest: sha256:dcc92c5b2885901e
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/pattern-RuleNode:
+  digest: sha256:5b42d7ac22f71fa4
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/pick:
   digest: sha256:0e6b541e0596d3da
   verdict: pending

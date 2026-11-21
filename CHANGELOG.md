@@ -76,7 +76,9 @@ and this project adheres to
   events (a rule's start, a token, a label, a finish), after rust-analyzer's parser and rowan; every
   consumer that wants a ParseTree has one derived from the events, and the builder of the green tree
   takes the events, so no tree, hash or output changes. The 100 bytes a character of peak is not met:
-  the extraction of units still reads a whole tree. ref:DEC-event-parser
+  the extraction of units still reads a whole tree. A node with one child is kept without a list, a
+  token holds its position unpacked, and the 300 KB Haskell module peaks at 61 MB (203 bytes a
+  character) where it peaked at 66, and StringUtils.java at 90. ref:DEC-event-parser
 - A splice is a `$` or `$$` tight to a name or an opening parenthesis and not tight to an operand
   before it; elsewhere `$` is the application operator, which now nests by the table (`f a $ g b $ h c`
   is `f a $ (g b $ h c)`) where it was read into the function application as a splice.

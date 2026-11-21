@@ -24,7 +24,7 @@ data Token = Token
   , tokenStart :: !Int
   , tokenEnd :: !Int
   , tokenChannel :: !Name
-  , tokenPosition :: !Position
+  , tokenPosition :: {-# UNPACK #-} !Position
   }
   deriving (Eq, Ord, Show)
 

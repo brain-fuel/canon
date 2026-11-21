@@ -21,6 +21,7 @@ import Canon.Model
 import Canon.Profile (Profile (..), UnitRule (..))
 import qualified Data.Text as T
 import Canon.Span (Located (..), Position (..), Span (..))
+import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
@@ -66,13 +67,16 @@ unitSpans interpreter language profile idPath path source tree
     parser = interpreterParser interpreter
     table = lineTable source
     tokens = [t | t <- treeTokens tree, not (isEofToken t)]
-    startOffsets = Map.fromList [(tokenPosition t, tokenStart t) | t <- reverse tokens]
-    endOffsets = Map.fromList [(positionAt table (tokenEnd t), tokenEnd t) | t <- reverse tokens]
+    -- A position as one number, a line and a column of at most sixteen million, so the maps of every
+    -- token's position are compact. ref:DEC-parser-memory
+    key (Position line column) = line * 16777216 + column
+    startOffsets = IntMap.fromList [(key (tokenPosition t), tokenStart t) | t <- reverse tokens]
+    endOffsets = IntMap.fromList [(key (positionAt table (tokenEnd t)), tokenEnd t) | t <- reverse tokens]
     spanOf u = do
       let Span from to = whereSpan (answerValue (unitWhere u))
           What name (UnitKind kind) _ = answerValue (unitWhat u)
-      s <- Map.lookup from startOffsets
-      e <- Map.lookup to endOffsets
+      s <- IntMap.lookup (key from) startOffsets
+      e <- IntMap.lookup (key to) endOffsets
       pure (UnitSpan (Unit kind name) s e)
 
 -- | The character ranges of a file's comments, from the scan canon uses to find comments under the

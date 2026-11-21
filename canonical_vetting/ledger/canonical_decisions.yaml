@@ -241,8 +241,14 @@ ledger/DEC-matcher-normal-form:
 ledger/DEC-matcher-refactor-names:
   digest: sha256:06e843bf652f1f4e
   verdict: pending
+ledger/DEC-matcher-renames:
+  digest: sha256:1618111e6a5b1f44
+  verdict: pending
 ledger/DEC-matcher-rivals:
   digest: sha256:9e443417bd153fac
+  verdict: pending
+ledger/DEC-matcher-text-identity:
+  digest: sha256:22c9fcced38278cf
   verdict: pending
 ledger/DEC-more-languages:
   digest: sha256:7328fc399b651ef5
@@ -300,6 +306,9 @@ ledger/DEC-python-grammar:
   verdict: pending
 ledger/DEC-replay-holdout:
   digest: sha256:6f54a7d8d771a9b1
+  verdict: pending
+ledger/DEC-replay-languages:
+  digest: sha256:9dff5e1b468483b1
   verdict: pending
 ledger/DEC-replay-negatives:
   digest: sha256:d04bc96a1531c9d1

@@ -1,8 +1,10 @@
+{-# LANGUAGE PatternSynonyms #-}
+{-# LANGUAGE ViewPatterns #-}
 -- | The parser interprets parser rules over tokens with memoisation, precedence climbing for left
 -- recursion, and one tree per rule and span, because the alternatives were exponential.
 -- ref:DEC-precedence-climbing ref:DEC-one-tree-per-span ref:DEC-parser-generation ref:DEC-parser-memory
 module Canon.Antlr4.Parse
-  ( ParseTree (..)
+  ( ParseTree (.., RuleNode)
   , ParseFailure (..)
   , ParseError (..)
   , Diagnosis (..)
@@ -88,10 +90,28 @@ import qualified Data.Vector.Unboxed.Mutable as UMV
 -- | A tree of rule nodes, tokens, and labeled subtrees; labels are kept because the extraction rules
 -- are labels. ref:DEC-grammar-carries-extraction-rules
 data ParseTree
-  = RuleNode !Name {-# UNPACK #-} !Int [ParseTree]
+  = RuleNodeN !Name {-# UNPACK #-} !Int [ParseTree]
+  | RuleNode1 !Name {-# UNPACK #-} !Int !ParseTree
   | TokenNode !Token
   | Labeled !Text !ParseTree
   deriving (Eq, Show)
+
+-- | A rule's node with its alternative and its children. A node with one child, which is most of a
+-- tree's nodes, is kept without a list, so it takes a third less; the two forms are the same tree and
+-- are told apart by nothing but how many words they take. ref:DEC-event-parser
+pattern RuleNode :: Name -> Int -> [ParseTree] -> ParseTree
+pattern RuleNode name alternative children <- (ruleView -> Just (name, alternative, children))
+  where
+    RuleNode name alternative [child] = RuleNode1 name alternative child
+    RuleNode name alternative children = RuleNodeN name alternative children
+
+{-# COMPLETE RuleNode, TokenNode, Labeled #-}
+
+ruleView :: ParseTree -> Maybe (Name, Int, [ParseTree])
+ruleView tree = case tree of
+  RuleNodeN name i children -> Just (name, i, children)
+  RuleNode1 name i child -> Just (name, i, [child])
+  _ -> Nothing
 
 -- | Where a parse failed and what it expected, for the message a user sees.
 data ParseFailure = ParseFailure
