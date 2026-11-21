@@ -1,0 +1,60 @@
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table:
+  digest: sha256:76b98e3c527e2ced
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/data/Arena:
+  digest: sha256:bd2a640017044654
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/data/Entry:
+  digest: sha256:67f2e35ede4db2a0
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/data/Positions:
+  digest: sha256:0e51d513f9f4aed2
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/data/Table:
+  digest: sha256:4855e7fa808e4cb2
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/allocate:
+  digest: sha256:0c9108db00ec4d20
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/codeFurthest:
+  digest: sha256:e38cace70a642907
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/decode:
+  digest: sha256:a64dfdf3872851be
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/encode:
+  digest: sha256:6e501740d7147225
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/entryEnds:
+  digest: sha256:e3470d9b8fdd7d08
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/entryFurthest:
+  digest: sha256:d182d4f9436fe0d8
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/inProgress:
+  digest: sha256:de7c12cbdde79a4b
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/maxClass:
+  digest: sha256:addffb174bbac1d7
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/memoise:
+  digest: sha256:9b5bcc873a14a1f4
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/newTable:
+  digest: sha256:4f8410fdb3b48273
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/obtain:
+  digest: sha256:a8138bb074655c70
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/release:
+  digest: sha256:57d15410102c0e05
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/seededTable:
+  digest: sha256:039dbbb7a20b8d06
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/slotOf:
+  digest: sha256:db32d3806181a289
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Table.hs/module/Canon.Antlr4.Table/function/toEntry:
+  digest: sha256:a7ef395a60de3cb9
+  verdict: pending

@@ -60,6 +60,7 @@ import Canon.Antlr4.Pratt (PrattConflict (..), PrattOps (..), PrattTable (..), D
 import Canon.Antlr4.Query (allRules, undefinedRuleReferences)
 import Canon.Antlr4.RuleGraph (leftCornerGraph, stronglyConnectedRuleGroups)
 import Canon.Antlr4.Syntax
+import Canon.Antlr4.Table (Entry (..), Table, entryEnds, entryFurthest, memoise, newTable, seededTable, toEntry)
 import Canon.Antlr4.Token
 import Data.Foldable (toList)
 import qualified Data.IntMap.Strict as IntMap
@@ -217,35 +218,6 @@ treeTokens tree = case tree of
 
 type Children = [ParseTree] -> [ParseTree]
 
--- | What the recognizer keeps of a rule at a position: the ends it reaches there, in preference
--- order, and the furthest index it reached. No tree is kept: the trees are built afterwards, along
--- the one parse that is returned, so a long file's table holds a few words per entry rather than
--- every tree of every rule tried at every token. Most entries reach one end or none, so those take
--- no vector, and every failure that reached no further than a position shares one entry.
--- ref:DEC-parser-memory ref:DEC-one-tree-per-span
-data Entry
-  = Failed {-# UNPACK #-} !Int
-  | Ended {-# UNPACK #-} !Int {-# UNPACK #-} !Int
-  | Ends !(V.Vector Int) {-# UNPACK #-} !Int
-
-toEntry :: ([Int], Int) -> Entry
-toEntry (es, f) = case es of
-  [] -> Failed f
-  [e] -> Ended e f
-  _ -> Ends (V.fromList es) f
-
-entryEnds :: Entry -> [Int]
-entryEnds entry = case entry of
-  Failed _ -> []
-  Ended e _ -> [e]
-  Ends es _ -> V.toList es
-
-entryFurthest :: Entry -> Int
-entryFurthest entry = case entry of
-  Failed f -> f
-  Ended _ f -> f
-  Ends _ f -> f
-
 -- | A recognizer's step: the ends reached from a position, in preference order, and the furthest
 -- index reached.
 type Step = Int -> ([Int], Int)
@@ -359,7 +331,7 @@ parseVisibleTokensWith hook grammar start visible = case preparedTokens prepared
 
 -- | The recognizer's table of a parse, handed to one later parse of the same tokens with some
 -- removed, which takes it over. ref:DEC-stray-comments
-newtype Recognized = Recognized Memo
+newtype Recognized = Recognized Table
 
 -- | Visible tokens with the class of each, as a prepared parser classes them, and class 0 past the
 -- last. ref:DEC-parser-memory
@@ -570,14 +542,14 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
 
         -- One table holds the rules' entries and the loops' walks, a loop's key following every rule's.
         memo = case earlier of
-          Nothing -> newMemo (n + 1)
-          Just (Recognized table, cut) -> seededMemo table (cut - predicateReach) (n + 1)
+          Nothing -> newTable (n + 1)
+          Just (Recognized table, cut) -> seededTable table (cut - predicateReach) (n + 1)
         loopKey i = ruleCount * precStride + i
 
         lookupR r prec p
           | p > n = Failed p
           | not (classCandidates BV.! (classOfPos V.! p) V.! r) = Failed p
-          | otherwise = memoised memo p (r * precStride + prec) (entryAt r prec p)
+          | otherwise = memoise memo p (r * precStride + prec) (entryAt r prec p)
 
         entryAt r prec p = case ruleShapes (compiled BV.! r) of
           Nothing -> case activePratt r of
@@ -718,7 +690,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
             CompiledNotSet predicates -> maybe False (\tok -> not (isEofToken tok) && not (any ($ tok) predicates)) (toks BV.!? p)
             CompiledAny -> maybe False (not . isEofToken) (toks BV.!? p)
 
-        loopEntryR i p = memoised memo p (loopKey i) (toEntry (manyR (loopGreedy i) (innerR (loopInner i)) p))
+        loopEntryR i p = memoise memo p (loopKey i) (toEntry (manyR (loopGreedy i) (innerR (loopInner i)) p))
 
         loopGreedy i = case loops BV.! i of
           (EbnfSuffix _ greediness, _) -> greediness /= NonGreedy
@@ -1161,176 +1133,6 @@ compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName ru
 -- ref:DEC-parser-memory
 node :: Name -> Int -> [ParseTree] -> ParseTree
 node name i children = foldr seq () children `seq` RuleNode name i children
-
--- | The recognizer's table. Each position has a row of (key, end, furthest) triples sorted by key,
--- in an unboxed array the collector does not scan, and the ends of an entry with more than one are
--- kept in one unboxed buffer shared by all positions. An entry is a few machine words, so a 31,000
--- line generated C# file, with seven million entries, keeps its table in a few hundred megabytes,
--- where a map per position of boxed entries took gigabytes. ref:DEC-parser-memory ref:DEC-loop-memo
-data Memo = Memo
-  { memoRows :: IORef (MV.IOVector (UMV.IOVector Int))
-  , memoReach :: IORef (UMV.IOVector Int)
-  , memoEnds :: IORef (UMV.IOVector Int)
-  , memoEndsUsed :: IORef Int
-  , memoEmptyRow :: UMV.IOVector Int
-  , memoTaken :: IORef Bool
-  }
-
--- | A table for a parse of the given number of positions, private to that parse. Every row starts as
--- one shared empty row, which is replaced, never written, when its first entry is made. Each
--- position also keeps the furthest index any of its entries reached, -1 for none.
-newMemo :: Int -> Memo
-{-# NOINLINE newMemo #-}
-newMemo size = unsafePerformIO $ do
-  emptyRow <- UMV.replicate 1 0
-  rows <- MV.replicate size emptyRow
-  reach <- UMV.replicate size (-1)
-  ends <- UMV.new 1024
-  Memo <$> newIORef rows <*> newIORef reach <*> newIORef ends <*> newIORef 0 <*> pure emptyRow <*> newIORef False
-
--- | The table of an earlier parse taken over for a parse of the given number of positions whose
--- tokens before an index are the earlier parse's: each entry at a position before the index that
--- reached no further than the index is kept, and the rest are dropped. Only the rows that reached the
--- index are read, by the furthest index each position keeps, so taking a table over costs the
--- entries around the change rather than the table. A table is taken over once; a second taking is a
--- misuse and fails. ref:DEC-stray-comments
-seededMemo :: Memo -> Int -> Int -> Memo
-{-# NOINLINE seededMemo #-}
-seededMemo old cut size = unsafePerformIO $ do
-  taken <- readIORef (memoTaken old)
-  if taken then error "canon: a recognizer table was taken over twice" else writeIORef (memoTaken old) True
-  rows0 <- readIORef (memoRows old)
-  reach0 <- readIORef (memoReach old)
-  let oldSize = MV.length rows0
-  (rows, reach) <-
-    if size <= oldSize
-      then pure (rows0, reach0)
-      else do
-        rows' <- MV.grow rows0 (size - oldSize)
-        reach' <- UMV.grow reach0 (size - oldSize)
-        forM_ [oldSize .. size - 1] $ \q -> MV.unsafeWrite rows' q (memoEmptyRow old) >> UMV.unsafeWrite reach' q (-1)
-        pure (rows', reach')
-  forM_ [0 .. MV.length rows - 1] $ \q -> do
-    furthest <- UMV.unsafeRead reach q
-    if furthest < cut
-      then pure ()
-      else
-        if q >= cut
-          then MV.unsafeWrite rows q (memoEmptyRow old) >> UMV.unsafeWrite reach q (-1)
-          else do
-            row <- MV.unsafeRead rows q
-            count <- UMV.unsafeRead row 0
-            let keep j i furthestKept
-                  | i >= count = pure (j, furthestKept)
-                  | otherwise = do
-                      end <- UMV.unsafeRead row (2 + 3 * i)
-                      f <- UMV.unsafeRead row (3 + 3 * i)
-                      if end /= inProgress && f < cut
-                        then do
-                          when (j /= i) $ forM_ [1 .. 3] $ \o -> UMV.unsafeRead row (o + 3 * i) >>= UMV.unsafeWrite row (o + 3 * j)
-                          keep (j + 1) (i + 1) (max furthestKept f)
-                        else keep j (i + 1) furthestKept
-            (count', furthest') <- keep 0 0 (-1)
-            UMV.unsafeWrite row 0 count'
-            UMV.unsafeWrite reach q furthest'
-  Memo <$> newIORef rows <*> newIORef reach <*> pure (memoEnds old) <*> pure (memoEndsUsed old) <*> pure (memoEmptyRow old) <*> newIORef False
-
--- | Appends an entry's ends to a table's buffer and returns the end field that points at them.
-appendEnds :: Memo -> V.Vector Int -> IO Int
-appendEnds memo es = do
-  used <- readIORef (memoEndsUsed memo)
-  buffer <- readIORef (memoEnds memo)
-  let len = V.length es
-  buffer' <-
-    if used + len + 1 <= UMV.length buffer
-      then pure buffer
-      else do
-        grown <- UMV.unsafeGrow buffer (max (len + 1) (UMV.length buffer))
-        writeIORef (memoEnds memo) grown
-        pure grown
-  UMV.unsafeWrite buffer' used len
-  V.imapM_ (\k e -> UMV.unsafeWrite buffer' (used + 1 + k) e) es
-  writeIORef (memoEndsUsed memo) (used + len + 1)
-  pure (negate used - 4)
-
--- | The end field of an entry being made, and of a failure.
-inProgress, noEnd :: Int
-inProgress = -3
-noEnd = -1
-
--- | The entry of a key at a position, made on first request and kept after. The entry is evaluated
--- when made, which reads the entries below it; a request for an entry while it is being made is a
--- left recursion the parser did not find, and fails as GHC's loop detection failed it when entries
--- were stored unevaluated. The table is private to one parse, which runs on one thread, and an
--- entry is the same however often it is made.
-memoised :: Memo -> Int -> Int -> Entry -> Entry
-memoised memo p key made = unsafePerformIO $ do
-  rows <- readIORef (memoRows memo)
-  row <- MV.unsafeRead rows p
-  count <- UMV.unsafeRead row 0
-  i <- rowSlot row count key
-  hit <- if i < count then (== key) <$> UMV.unsafeRead row (1 + 3 * i) else pure False
-  if hit
-    then readSlot row i
-    else do
-      insertSlot rows row count i
-      entry <- evaluate made
-      (end, furthest) <- encode entry
-      row' <- MV.unsafeRead rows p
-      count' <- UMV.unsafeRead row' 0
-      j <- rowSlot row' count' key
-      UMV.unsafeWrite row' (2 + 3 * j) end
-      UMV.unsafeWrite row' (3 + 3 * j) furthest
-      reach <- readIORef (memoReach memo)
-      previous <- UMV.unsafeRead reach p
-      when (furthest > previous) (UMV.unsafeWrite reach p furthest)
-      pure entry
-  where
-    readSlot row i = do
-      end <- UMV.unsafeRead row (2 + 3 * i)
-      furthest <- UMV.unsafeRead row (3 + 3 * i)
-      if end >= 0
-        then pure (Ended end furthest)
-        else
-          if end == noEnd
-            then pure (Failed furthest)
-            else
-              if end == inProgress
-                then error "canon: a rule was asked for at a position while its entry there was being made"
-                else do
-                  buffer <- readIORef (memoEnds memo)
-                  let offset = negate end - 4
-                  len <- UMV.unsafeRead buffer offset
-                  ends <- V.freeze (UMV.unsafeSlice (offset + 1) len buffer)
-                  pure (Ends ends furthest)
-    insertSlot rows row count i = do
-      row' <-
-        if 1 + 3 * (count + 1) <= UMV.length row
-          then pure row
-          else do
-            grown <- UMV.unsafeGrow row (max 12 (UMV.length row))
-            MV.unsafeWrite rows p grown
-            pure grown
-      UMV.unsafeMove (UMV.unsafeSlice (1 + 3 * (i + 1)) (3 * (count - i)) row') (UMV.unsafeSlice (1 + 3 * i) (3 * (count - i)) row')
-      UMV.unsafeWrite row' (1 + 3 * i) key
-      UMV.unsafeWrite row' (2 + 3 * i) inProgress
-      UMV.unsafeWrite row' (3 + 3 * i) 0
-      UMV.unsafeWrite row' 0 (count + 1)
-    encode entry = case entry of
-      Failed f -> pure (noEnd, f)
-      Ended e f -> pure (e, f)
-      Ends es f -> (\end -> (end, f)) <$> appendEnds memo es
-
--- | The index of the first triple of a row whose key is not below the given one.
-rowSlot :: UMV.IOVector Int -> Int -> Int -> IO Int
-rowSlot row count key = go 0 count
-  where
-    go lo hi
-      | lo >= hi = pure lo
-      | otherwise = do
-          let mid = (lo + hi) `div` 2
-          k <- UMV.unsafeRead row (1 + 3 * mid)
-          if k < key then go (mid + 1) hi else go lo mid
 
 -- | The id of an element that is not a loop.
 noLoop :: Int
