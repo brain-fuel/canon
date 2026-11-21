@@ -17,6 +17,8 @@ module Canon.IR.Green
   , Unit (..)
   , Hash (..)
   , Role (..)
+  , Encoding (..)
+  , encodeText
   , node
   , leaf
   , errorNode
@@ -47,6 +49,20 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Lazy as TL
 import qualified Data.Text.Lazy.Builder as TB
+
+-- | How a file's bytes were read into the text the tree holds: UTF-8, or Latin-1 when the file is not
+-- valid UTF-8, since every byte sequence is Latin-1. The tree keeps the text; the encoding is what
+-- turns it back into the file's bytes, so the view stays lossless for every file.
+-- ref:DEC-source-encoding
+data Encoding = Utf8 | Latin1
+  deriving (Eq, Show)
+
+-- | A text as the bytes of a file in an encoding, the inverse of how the file was read. A Latin-1
+-- text holds only characters up to U+00FF, because it was made from bytes.
+encodeText :: Encoding -> Text -> B.ByteString
+encodeText encoding text = case encoding of
+  Utf8 -> TE.encodeUtf8 text
+  Latin1 -> B.pack (map (fromIntegral . fromEnum) (T.unpack text))
 
 -- | A 32-byte BLAKE3 digest, kept apart from other byte strings so a hash is never confused with
 -- source bytes.

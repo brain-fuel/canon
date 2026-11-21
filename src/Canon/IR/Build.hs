@@ -214,7 +214,7 @@ normalise starts ends u = do
   if s < e then Just u {unitSpanStart = s, unitSpanEnd = e} else Nothing
 
 -- | Tags units onto a raw tree, outermost first. A unit whose span is exactly a node's tokens tags
--- that node; a unit inside one child goes down into it; a unit over several whole children wraps
+-- the innermost such node, going down while one child holds the whole span; a unit inside one child goes down into it; a unit over several whole children wraps
 -- them, and a unit that cuts across a child's boundary is returned untagged.
 tag :: [UnitSpan] -> Raw -> (Raw, [UnitSpan])
 tag [] r = (r, [])
@@ -224,11 +224,27 @@ tag us r = case r of
     | otherwise -> (r, us)
   RBranch ls k existing kids e ->
     let (own, others) = case existing of
-          Nothing | (u : _) <- exactly us -> (Just u, filter (/= u) us)
+          Nothing | (u : _) <- filter (\v -> not (inOneChild v || listLike)) (exactly us) -> (Just u, filter (/= u) us)
           _ -> (Nothing, us)
      in settle (RBranch ls k (maybe existing (Just . unitSpanUnit) own) kids e) others
   where
     exactly = filter (\u -> Just (unitSpanStart u, unitSpanEnd u) == extent r)
+    -- A unit goes to the innermost node that holds it: while one child holds all of its tokens it
+    -- goes down into that child, even when the node's own extent is the same, as it is for a file
+    -- that is one unit and the chain of nodes above it.
+    --
+    -- A node whose children include two nodes of one kind, as a list of declarations does, holds a
+    -- sequence and is never a unit itself: a unit over those children is wrapped, so that a
+    -- declaration of several nodes, such as a signature and its equations, is the same wrapper
+    -- whether it stands alone in a file, where the list's extent is its own, or among others.
+    listLike = case r of
+      RBranch _ _ _ kids _ ->
+        let kinds = [k | RBranch _ k _ _ (Just _) <- kids]
+         in length kinds /= length (Set.fromList kinds)
+      RLeaf {} -> False
+    inOneChild u = case r of
+      RBranch _ _ _ kids _ -> any (\kid -> maybe False (\(s, e) -> s <= unitSpanStart u && unitSpanEnd u <= e) (extent kid)) kids
+      RLeaf {} -> False
 
 -- | Places the units a node does not own into its children, wrapping runs of children where one
 -- unit covers several.

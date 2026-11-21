@@ -10,6 +10,7 @@ import qualified Canon.Antlr4.RoundTripTest
 import qualified Canon.Antlr4.VendoredTest
 import qualified Canon.AttachTest
 import qualified Canon.Blake3Test
+import qualified Canon.IR.EdnTest
 import qualified Canon.IR.GreenTest
 import qualified Canon.CanonicalCommentTest
 import qualified Canon.DatalogTest
@@ -86,6 +87,7 @@ main =
             , Canon.HighlightTest.tests
             , Canon.Blake3Test.tests
             , Canon.IR.GreenTest.tests
+            , Canon.IR.EdnTest.tests
             ]
         ]
     )
