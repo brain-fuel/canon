@@ -1,4 +1,6 @@
 {-# LANGUAGE BangPatterns #-}
+{-# LANGUAGE PatternSynonyms #-}
+{-# LANGUAGE ViewPatterns #-}
 
 -- | Building the green tree from a parse recovers what the parser never saw. The lexer skips
 -- whitespace and comments and the parser keeps only the tokens it reads, but every token has its
@@ -78,9 +80,28 @@ specText (Spec _ _ _ _ text _ _) = text
 
 -- | A tree under construction: it still knows where its tokens lie, which tagging needs and the
 -- finished green tree must not hold.
+--
+-- A branch with one child, which is most of them, holds it without a list, as a ParseTree's does:
+-- the two forms are the same tree, and RBranch reads and makes either. ref:DEC-event-parser
 data Raw
-  = RBranch [Text] !Text !(Maybe Unit) [Raw] !Int !Int
+  = RBranchN [Text] !Text !(Maybe Unit) [Raw] !Int !Int
+  | RBranch1 [Text] !Text !(Maybe Unit) !Raw !Int !Int
   | RLeaf [Text] !Spec
+
+-- | A branch with its labels, kind, unit, children and extent, whichever form holds it.
+pattern RBranch :: [Text] -> Text -> Maybe Unit -> [Raw] -> Int -> Int -> Raw
+pattern RBranch ls k u kids s e <- (branchView -> Just (ls, k, u, kids, s, e))
+  where
+    RBranch ls k u [kid] s e = RBranch1 ls k u kid s e
+    RBranch ls k u kids s e = RBranchN ls k u kids s e
+
+{-# COMPLETE RBranch, RLeaf #-}
+
+branchView :: Raw -> Maybe ([Text], Text, Maybe Unit, [Raw], Int, Int)
+branchView r = case r of
+  RBranchN ls k u kids s e -> Just (ls, k, u, kids, s, e)
+  RBranch1 ls k u kid s e -> Just (ls, k, u, [kid], s, e)
+  RLeaf {} -> Nothing
 
 -- | Builds the green tree of a parse over its source. Units are tagged where a node's tokens are
 -- exactly the unit's; a unit that spans several siblings, as a function's signature and clauses do,
@@ -215,15 +236,17 @@ convert errorMessage = go []
       -- An error node keeps its message in the labels of its raw branch, where finish reads it.
       RuleNode name i kids | name == errorTokenName -> do
         children <- concat <$> mapM (go []) kids
-        pure [branch [errorMessage i] (nameText name) Nothing children]
+        let !b = branch [errorMessage i] (nameText name) Nothing children
+        pure [b]
       RuleNode name _ kids -> do
         children <- concat <$> mapM (go []) kids
-        pure [branch labels (nameText name) Nothing children]
+        let !b = branch labels (nameText name) Nothing children
+        pure [b]
       TokenNode _ -> do
         extras <- hiddenBefore
         specs <- get
         case specs of
-          (spec : more) -> put more >> pure (extras ++ [RLeaf labels spec])
+          (spec : more) -> put more >> (let !l = RLeaf labels spec in pure $! (if null extras then [l] else extras ++ [l]))
           [] -> error "convert: fewer specs than tokens"
     -- The hidden tokens that stand before the next token of the tree become leaves beside it.
     hiddenBefore = do

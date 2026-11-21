@@ -15,13 +15,14 @@ module Canon.Extract.Grammar
   , parseExportEntry
   , exportRequires
   , unitsFromTree
+  , unitsFromEvents
   ) where
 
 import Canon.Extract.Calm (calmUnits)
 import Canon.Antlr4.Comment (Comment (..))
 import Canon.Antlr4.Interpret
 import Canon.Antlr4.Lexical (lineTable, positionAt)
-import Canon.Antlr4.Parse (ParseTree (..), treeTokens)
+import Canon.Antlr4.Parse (EventNode, EventView (..), Events, ParseTree (..), eventNodeTree, eventRoot, eventTokenNodes, eventTokens, eventTree, eventView, treeEvents, treeTokens)
 import Canon.Antlr4.Syntax (Alternative (..), Block (..), EbnfSuffix (..), Element (..), Grammar (..), Label (..), LabeledAlternative (..), Name (..), ParserRule (..), Quantifier (OneOrMore), Rule (..), nameText)
 import Canon.Antlr4.Token (Token (..), isEofToken)
 import Canon.Attach (attachPreceding, firstContentLine, topOfFileComment)
@@ -282,12 +283,23 @@ exportRequires exports parent name = case exports of
 -- ref:DEC-folio-dialect ref:DEC-section-prose-is-why
 unitsFromTree :: Text -> Profile -> Map.Map Name [Maybe AlternativePlan] -> Bool -> FilePath -> FilePath -> Text -> ParseTree -> Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)
 unitsFromTree language profile plans exportsDeclared idPath path source tree
-  | language == "calm" = either (Left . GrammarArchitectureError) (\(r, ds, sps) -> Right (r, ds, sps, Set.empty)) (calmUnits idPath path source tree)
+  | language == "calm" = calmFromTree idPath path source tree
+  | otherwise = unitsFromEvents language profile plans exportsDeclared idPath path source (treeEvents tree) (BV.fromList (treeTokens tree))
+
+-- | The same over the events a parse made and the tokens they index, read in place: no ParseTree
+-- is built, and a unit's nodes are kept as positions in the events, so what is held while the units
+-- are found is the events, the tokens and the units. ref:DEC-event-parser
+unitsFromEvents :: Text -> Profile -> Map.Map Name [Maybe AlternativePlan] -> Bool -> FilePath -> FilePath -> Text -> Events -> BV.Vector Token -> Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)
+unitsFromEvents language profile plans exportsDeclared idPath path source events toks
+  | language == "calm" = calmFromTree idPath path source (eventNodeTree et tree)
   | otherwise =
   case [i | i@(_ : _ : _) <- group (sort (map unitId (allUnits root)))] of
     [] -> Right (root, fileDecisions ++ fileDecision ++ decisions, unbound, hiddenOwn)
     duplicates -> Left (GrammarDuplicateUnitIds (map NonEmpty.head (map NonEmpty.fromList duplicates)))
   where
+    et = eventTree events toks
+    tree = eventRoot
+    view = eventView et
     evidence = DerivedFromParse path
     chars = V.fromList (T.unpack source)
     table = lineTable source
@@ -344,11 +356,11 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     exportText inner = case (labeledSubtree "what" inner, labeledSubtree "arity" inner) of
       (Just w, Just a) -> T.concat [tokensText w, "/", T.pack (show (arityOf a))]
       _ -> tokensText inner
-    exportedIn node = case node of
-      TokenNode _ -> []
-      Labeled "export" inner -> [inner]
-      Labeled _ inner -> exportedIn inner
-      RuleNode _ _ ns -> concatMap exportedIn ns
+    exportedIn node = case view node of
+      ViewToken _ -> []
+      ViewLabeled "export" inner -> [inner]
+      ViewLabeled _ inner -> exportedIn inner
+      ViewRule _ _ ns -> concatMap exportedIn ns
     fileExports = case exportEntries of
       Just entries | not (null entries) -> Just (Just entries)
       Just _ -> Just Nothing
@@ -356,14 +368,14 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     unbound = map treeSpan (drop 1 rootWhys ++ unboundBelowRoot ++ orphansIn tree)
     -- A why element of the start rule outside every unit is the file's Why, as Rust's //! at the top
     -- of a file is; of several, the first binds and the others are orphans. ref:DEC-rust-dialect
-    rootWhys = case tree of
-      RuleNode _ _ ns | not (isUnitNode tree) -> [inner | Labeled "why" inner <- ns]
+    rootWhys = case view tree of
+      ViewRule _ _ ns | not (isUnitNode tree) -> [inner | c <- ns, ViewLabeled "why" inner <- [view c]]
       _ -> []
-    unboundBelowRoot = case tree of
-      RuleNode _ _ ns | not (isUnitNode tree) -> concatMap (unboundWhys (qualified [] ns)) [n | n <- ns, not (isWhy n)]
+    unboundBelowRoot = case view tree of
+      ViewRule _ _ ns | not (isUnitNode tree) -> concatMap (unboundWhys (qualified [] ns)) [n | n <- ns, not (isWhy n)]
       _ -> unboundWhys [] tree
-    isWhy node = case node of
-      Labeled "why" _ -> True
+    isWhy node = case view node of
+      ViewLabeled "why" _ -> True
       _ -> False
     fileDecisions = case rootWhys of
       (whyNode : _) ->
@@ -377,20 +389,20 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
                 }
             ]
       [] -> []
-    orphansIn node = case node of
-      TokenNode _ -> []
-      Labeled "orphan" inner -> [inner]
-      Labeled _ inner -> orphansIn inner
-      RuleNode _ _ ns -> concatMap orphansIn ns
+    orphansIn node = case view node of
+      ViewToken _ -> []
+      ViewLabeled "orphan" inner -> [inner]
+      ViewLabeled _ inner -> orphansIn inner
+      ViewRule _ _ ns -> concatMap orphansIn ns
     unboundWhys prefix node =
       let (whys, units) = whysAndUnits prefix node
        in filter isComment (if isNamedUnit prefix node then drop 1 whys else whys) ++ concatMap (\(p, u) -> unboundWhys p u) units
-    whysAndUnits prefix node = case node of
-      TokenNode _ -> ([], [])
-      Labeled "why" inner -> ([inner], [])
-      Labeled _ inner | isNamedUnit prefix inner -> ([], [(prefix, inner)])
-      Labeled _ inner -> whysAndUnits prefix inner
-      RuleNode _ _ ns ->
+    whysAndUnits prefix node = case view node of
+      ViewToken _ -> ([], [])
+      ViewLabeled "why" inner -> ([inner], [])
+      ViewLabeled _ inner | isNamedUnit prefix inner -> ([], [(prefix, inner)])
+      ViewLabeled _ inner -> whysAndUnits prefix inner
+      ViewRule _ _ ns ->
         let inside = if isNamedUnit prefix node then [] else qualified prefix ns
             parts = [if isNamedUnit inside c then ([], [(inside, c)]) else whysAndUnits inside c | c <- ns]
          in (concatMap fst parts, concatMap snd parts)
@@ -448,7 +460,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- not one a pattern uses: the as-pattern @, the lazy pattern ~, the view pattern's arrow, the
     -- wildcard of a record's braces, or a bang written before its pattern, as in f !x. So f x@(Just _)
     -- and f Plan{..} and f !x are bindings of f, where x <+> y is one of <+>. ref:DEC-binding-label
-    bindingHead b = case takeWhile ((`notElem` ["=", "|"]) . tokenText) [t | t <- treeTokens b, not (isEofToken t), not (isVirtual t)] of
+    bindingHead b = case takeWhile ((`notElem` ["=", "|"]) . tokenText) [t | t <- tokensOf b, not (isEofToken t), not (isVirtual t)] of
       [] -> Nothing
       lhs@(first : rest)
         | tokenText first == "(" -> Just (T.concat (map tokenText (takeWhile ((/= ")") . tokenText) lhs) ++ [")"]))
@@ -457,7 +469,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
         | otherwise -> Just (tokenText first)
     -- The tokens of a left-hand side that are at bracket depth zero and are not the operators patterns use;
     -- the rest become a break, so two operators on either side of a bracket are not one run.
-    outsideBrackets depth previous toks = case toks of
+    outsideBrackets depth previous ts = case ts of
       [] -> []
       (t : more)
         | tokenText t `elem` ["(", "[", "{"] -> outsideBrackets (depth + 1) (Just t) more
@@ -472,14 +484,14 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
           (n : _) -> tokenStart n /= tokenEnd t
           [] -> True
         prefixed = spaceBefore && not spaceAfter
-    operatorRuns toks = case dropWhile (not . isOperator . tokenText) toks of
+    operatorRuns ts = case dropWhile (not . isOperator . tokenText) ts of
       [] -> []
       (t : more) ->
         let (adjacent, rest) = spanAdjacent t more
          in T.concat (map tokenText (t : adjacent)) : operatorRuns rest
-    spanAdjacent prev toks = case toks of
+    spanAdjacent prev ts = case ts of
       (t : more) | isOperator (tokenText t), tokenStart t == tokenEnd prev -> let (a, r) = spanAdjacent t more in (t : a, r)
-      _ -> ([], toks)
+      _ -> ([], ts)
     -- A layout hook's virtual token carries its own kind as its text.
     isVirtual t = tokenText t == nameText (tokenType t) && nameText (tokenType t) `elem` ["VOCURLY", "VCCURLY", "SEMI"]
     isOperator t = not (T.null t) && T.all (`elem` ("!#$%&*+./<=>?@\\^|-~:" :: String)) t
@@ -489,16 +501,16 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     parentName chain = case reverse chain of
       (p : _) -> Just p
       [] -> Nothing
-    childrenOf node = case node of
-      RuleNode _ _ ns -> ns
-      Labeled _ inner -> [inner]
-      TokenNode _ -> []
-    found prefix node = case node of
-      TokenNode _ -> []
-      Labeled "inherited" inner -> [inherit f | f <- found prefix inner]
-      Labeled "binding" inner -> [FoundBinding inner]
-      Labeled _ inner -> found prefix inner
-      RuleNode name alternative nodeChildren -> case planFor name alternative of
+    childrenOf node = case view node of
+      ViewRule _ _ ns -> ns
+      ViewLabeled _ inner -> [inner]
+      ViewToken _ -> []
+    found prefix node = case view node of
+      ViewToken _ -> []
+      ViewLabeled "inherited" inner -> [inherit f | f <- found prefix inner]
+      ViewLabeled "binding" inner -> [FoundBinding inner]
+      ViewLabeled _ inner -> found prefix inner
+      ViewRule name alternative nodeChildren -> case planFor name alternative of
         Just plan | Just (unitName, ordinal) <- planName prefix node ->
           let candidate = Candidate (planKind plan) unitName (hiddenOr node (if planWhyRequired plan || (isJust (labeledSubtree "required" node) && not optional) then Required else Optional)) optional False ordinal (labeledSubtree "why" node) (labeledSubtree "how" node) (labeledSubtree "signature" node) [] node (mergeKey name plan node) []
            in case labeledSubtrees "declarator" node of
@@ -525,54 +537,55 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     pythonDoc node
       | language /= "python" = Nothing
       | otherwise = do
-          block <- case node of
-            RuleNode (Name "file_input") _ _ -> Just node
-            _ -> listToMaybe [b | b@(RuleNode (Name "block") _ _) <- childrenOf node]
+          block <- case view node of
+            ViewRule (Name "file_input") _ _ -> Just node
+            _ -> listToMaybe [b | b <- childrenOf node, ViewRule (Name "block") _ _ <- [view b]]
           statement <- firstStatement block
-          case filter (\t -> nameText (tokenType t) `notElem` ["NEWLINE", "INDENT", "DEDENT"] && not (isEofToken t)) (treeTokens statement) of
-            [t] | nameText (tokenType t) == "STRING", isJust (pythonString (tokenText t)) -> Just (TokenNode t)
+          case filter (\(_, t) -> nameText (tokenType t) `notElem` ["NEWLINE", "INDENT", "DEDENT"] && not (isEofToken t)) (eventTokenNodes et statement) of
+            [(n, t)] | nameText (tokenType t) == "STRING", isJust (pythonString (tokenText t)) -> Just n
             _ -> Nothing
-    firstStatement node = case node of
-      RuleNode (Name "simple_stmt") _ _ -> Just node
-      RuleNode (Name "stmt") _ ns -> listToMaybe ns >>= firstStatement
-      RuleNode (Name "simple_stmts") _ ns -> listToMaybe ns >>= firstStatement
-      RuleNode (Name "block") _ ns -> listToMaybe [n | n@RuleNode {} <- ns] >>= firstStatement
-      RuleNode (Name "file_input") _ ns -> listToMaybe [n | n@RuleNode {} <- ns] >>= firstStatement
+    firstStatement node = case view node of
+      ViewRule (Name "simple_stmt") _ _ -> Just node
+      ViewRule (Name "stmt") _ ns -> listToMaybe ns >>= firstStatement
+      ViewRule (Name "simple_stmts") _ ns -> listToMaybe ns >>= firstStatement
+      ViewRule (Name "block") _ ns -> listToMaybe (ruleNodes ns) >>= firstStatement
+      ViewRule (Name "file_input") _ ns -> listToMaybe (ruleNodes ns) >>= firstStatement
       _ -> Nothing
+    ruleNodes ns = [n | n <- ns, ViewRule {} <- [view n]]
     -- Adjacent strings are one string, as Python joins them, so a docstring written "a" "b" reads
     -- ab. ref:DEC-python-dialect
-    pythonStrings whyNode raw = case [t | t <- treeTokens whyNode, nameText (tokenType t) == "STRING"] of
+    pythonStrings whyNode raw = case [t | t <- tokensOf whyNode, nameText (tokenType t) == "STRING"] of
       strings@(_ : _ : _) -> T.concat <$> mapM (pythonString . tokenText) strings
       _ -> pythonString raw
     pythonString raw =
       let plain = if "r" `T.isPrefixOf` T.toLower raw || "u" `T.isPrefixOf` T.toLower raw then T.drop 1 raw else raw
        in listToMaybe [body | delimiter <- ["\"\"\"", "'''", "\"", "'"], Just middle <- [T.stripPrefix delimiter plain], Just body <- [T.stripSuffix delimiter middle]]
     planFor name alternative = Map.lookup name plans >>= \alts -> listToMaybe (drop alternative alts) >>= id
-    isUnitNode node = case node of
-      RuleNode name alternative _ -> isJust (planFor name alternative) || Map.member name rulesByName
+    isUnitNode node = case view node of
+      ViewRule name alternative _ -> isJust (planFor name alternative) || Map.member name rulesByName
       _ -> False
     labeledSubtree wanted node = listToMaybe (labeledSubtrees wanted node)
     labeledSubtrees wanted node = labeledIn node
       where
         -- An orphan documents nothing, so the labels inside it, such as an EDoc @private between
         -- two clauses, mark neither the unit nor the file around it. ref:DEC-stray-comments
-        labeledIn n = case n of
-          Labeled l inner | l == wanted -> [inner]
-          Labeled "orphan" _ -> []
-          Labeled _ inner -> labeledIn inner
-          TokenNode _ -> []
-          RuleNode _ _ ns -> concatMap (\c -> if isUnitNode (unlabel c) then [] else labeledIn c) ns
+        labeledIn n = case view n of
+          ViewLabeled l inner | l == wanted -> [inner]
+          ViewLabeled "orphan" _ -> []
+          ViewLabeled _ inner -> labeledIn inner
+          ViewToken _ -> []
+          ViewRule _ _ ns -> concatMap (\c -> if isUnitNode (unlabel c) then [] else labeledIn c) ns
     labeledName wanted node = nameFromTokens <$> labeledSubtree wanted node
     -- A unit alternative is named by its what element, or by its position when it has an element
     -- labeled ordinal instead, as a field of a Rust tuple struct is. ref:DEC-rust-dialect
     planName prefix node = case qualifiedName prefix node of
       Just unitName -> Just (withArity node unitName, False)
       Nothing -> if isJust (labeledSubtree "ordinal" node) then Just ("", True) else Nothing
-    qualified prefix ns = prefix ++ [tokensText q | Labeled "qualifier" q <- ns]
+    qualified prefix ns = prefix ++ [tokensText q | c <- ns, ViewLabeled "qualifier" q <- [view c]]
     qualifiedName prefix node = case prefix ++ maybe [] pure (whatText node) of
       [] -> Nothing
       parts -> Just (T.intercalate "." parts)
-    whatText node = case [inner | Labeled "what" inner <- childrenOf node] of
+    whatText node = case [inner | c <- childrenOf node, ViewLabeled "what" inner <- [view c]] of
       [] -> labeledName "what" node
       whats -> Just (T.intercalate "." (map nameFromTokens whats))
     -- A unit with an element labeled arity is named name/arity. The arity is the number of arguments
@@ -582,12 +595,12 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- ref:DEC-erlang-grammar ref:DEC-prolog-dialect
     arityOf a = case T.unpack (tokensText a) of
       digits@(_ : _) | all isDigit digits -> read digits :: Int
-      _ | Just body <- bracketed (filter (not . isEofToken) (treeTokens a)) ->
+      _ | Just body <- bracketed (filter (not . isEofToken) (tokensOf a)) ->
             let depthAt = scanl (\d t -> d + bracketDelta (tokenText t)) (0 :: Int) body
              in if null body then 0 else 1 + length [() | (t, d) <- zip body depthAt, d == 0, tokenText t == ","]
-      _ -> length [() | RuleNode {} <- map unlabel (childrenOf a)]
+      _ -> length [() | c <- childrenOf a, ViewRule {} <- [view (unlabel c)]]
     -- The tokens inside a list whose opening bracket is closed by its last token and no earlier one.
-    bracketed toks = case toks of
+    bracketed ts = case ts of
       (open : more@(_ : _))
         | bracketDelta (tokenText open) == 1
         , depths <- drop 1 (scanl (\d t -> d + bracketDelta (tokenText t)) (1 :: Int) more)
@@ -599,15 +612,16 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
       | t `elem` ["(", "[", "{", "<<"] = 1
       | t `elem` [")", "]", "}", ">>"] = -1
       | otherwise = 0 :: Int
-    unlabel n = case n of
-      Labeled _ inner -> unlabel inner
+    unlabel n = case view n of
+      ViewLabeled _ inner -> unlabel inner
       _ -> n
-    tokensText n = T.concat (map tokenText (filter (not . isEofToken) (treeTokens n)))
+    tokensOf = eventTokens et
+    tokensText n = T.concat (map tokenText (filter (not . isEofToken) (tokensOf n)))
     -- A name is its tokens run together, with a hyphen where the source spaces a word from what
     -- follows it, so the Rust impl Deref for Guard<T, U> is named Deref-for-Guard<T,U> and a unit id
     -- holds no space. ref:DEC-rust-visibility
-    nameFromTokens n = joinWords (filter (not . isEofToken) (treeTokens n))
-    joinWords toks = T.concat (zipWith glue (Nothing : map Just toks) toks)
+    nameFromTokens n = joinWords (filter (not . isEofToken) (tokensOf n))
+    joinWords ts = T.concat (zipWith glue (Nothing : map Just ts) ts)
     glue previous t = case previous of
       Just p
         | tokenEnd p < tokenStart t
@@ -632,8 +646,8 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
           ownSpan = Span (spanStart (treeSpan node)) (spanEnd (treeSpan (last clauses)))
           -- A binding's span ends at its last real token, not at the virtual brace the layout
           -- hook places on the next line.
-          bindingSpans = [Span (spanStart (treeSpan b)) (maybe (spanEnd (treeSpan b)) (spanEnd . treeSpan . TokenNode) (lastReal b)) | b <- candidateBindings c]
-          lastReal b = case reverse [t | t <- treeTokens b, not (isEofToken t), not (isVirtual t)] of
+          bindingSpans = [Span (spanStart (treeSpan b)) (maybe (spanEnd (treeSpan b)) tokenEndPosition (lastReal b)) | b <- candidateBindings c]
+          lastReal b = case reverse [t | t <- tokensOf b, not (isEofToken t), not (isVirtual t)] of
             (t : _) -> Just t
             [] -> Nothing
           sp = case bindingSpans of
@@ -711,7 +725,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
         }
     -- A why element that is one string literal, as a Clojure docstring is, is its contents without
     -- the quotes and escapes, each line trimmed, and cites what its text cites.
-    stringWhy whyNode = case filter (not . isEofToken) (treeTokens whyNode) of
+    stringWhy whyNode = case filter (not . isEofToken) (tokensOf whyNode) of
       [t]
         | T.length (tokenText t) >= 2
         , Just inner <- T.stripPrefix "\"" (tokenText t) >>= T.stripSuffix "\"" ->
@@ -731,49 +745,54 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- with a rule of its own such as an HCL template or a YAML scalar. Documentation written as data
     -- that a comment above the unit outranks is still the unit's data, not a misplaced comment, so
     -- it is no orphan. ref:DEC-hcl-grammar
-    isComment n = case n of
-      RuleNode (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar"]
-      Labeled _ inner -> isComment inner
+    isComment n = case view n of
+      ViewRule (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar"]
+      ViewLabeled _ inner -> isComment inner
       _ -> True
     keys label prefix n = dedupe [ReferenceKey (maybe t id (T.stripPrefix prefix t)) | t <- labeledTokens label n]
     dedupe = foldr (\k acc -> k : filter (/= k) acc) []
-    labeledTokens wanted n = case n of
-      Labeled l inner | l == wanted -> [tokensText inner]
-      Labeled _ inner -> labeledTokens wanted inner
-      TokenNode _ -> []
-      RuleNode _ _ ns -> concatMap (labeledTokens wanted) ns
+    labeledTokens wanted n = case view n of
+      ViewLabeled l inner | l == wanted -> [tokensText inner]
+      ViewLabeled _ inner -> labeledTokens wanted inner
+      ViewToken _ -> []
+      ViewRule _ _ ns -> concatMap (labeledTokens wanted) ns
     accepts rule node = case unitRuleFirstToken rule of
       Nothing -> True
-      Just (restriction, allowed) -> case [t | t <- treeTokens node, maybe True (== tokenType t) restriction] of
+      Just (restriction, allowed) -> case [t | t <- tokensOf node, maybe True (== tokenType t) restriction] of
         (t : _) -> tokenText t `elem` allowed
         [] -> False
     nameOf rule node = case unitRuleNameSource rule of
-      NameFromToken tokenName index -> tokenText <$> listToMaybe (drop (index - 1) [t | t <- treeTokens node, tokenType t == tokenName])
+      NameFromToken tokenName index -> tokenText <$> listToMaybe (drop (index - 1) [t | t <- tokensOf node, tokenType t == tokenName])
       NameFromDirectToken tokenName index -> tokenText <$> listToMaybe (drop (index - 1) [t | t <- directTokens node, tokenType t == tokenName])
       NameFromRule ruleName -> listToMaybe (mapMaybe (ruleText ruleName) (directChildrenDeep node))
       NameFromOrdinal -> Just ""
-    ruleText wanted node = case node of
-      RuleNode name _ _ | name == wanted -> Just (nameFromTokens node)
+    ruleText wanted node = case view node of
+      ViewRule name _ _ | name == wanted -> Just (nameFromTokens node)
       _ -> Nothing
-    directTokens node = case node of
-      RuleNode _ _ ns -> concatMap ownToken ns
+    directTokens node = case view node of
+      ViewRule _ _ ns -> concatMap ownToken ns
       _ -> []
-    ownToken node = case node of
-      TokenNode t -> [t]
-      Labeled _ inner -> ownToken inner
-      RuleNode {} -> []
-    directChildrenDeep node = case node of
-      RuleNode _ _ ns -> ns ++ concatMap directChildrenDeep ns
-      Labeled _ inner -> directChildrenDeep inner
-      TokenNode _ -> []
-    treeSpan node = case filter (not . isEofToken) (treeTokens node) of
+    ownToken node = case view node of
+      ViewToken t -> [t]
+      ViewLabeled _ inner -> ownToken inner
+      ViewRule {} -> []
+    directChildrenDeep node = case view node of
+      ViewRule _ _ ns -> ns ++ concatMap directChildrenDeep ns
+      ViewLabeled _ inner -> directChildrenDeep inner
+      ViewToken _ -> []
+    treeSpan node = case filter (not . isEofToken) (tokensOf node) of
       [] -> Span (Position 1 1) (Position 1 1)
-      toks -> Span (tokenPosition (head' toks)) (positionAt table (tokenEnd (last toks)))
+      ts -> Span (tokenPosition (head' ts)) (tokenEndPosition (last ts))
+    tokenEndPosition t = positionAt table (tokenEnd t)
     head' xs = case xs of
       (x : _) -> x
       [] -> error "empty token list"
     slice sp = T.pack (V.toList (V.slice (offsetOf (spanStart sp)) (offsetOf (spanEnd sp) - offsetOf (spanStart sp)) chars))
     offsetOf position = offsetFromPosition source position
+
+-- | The units of a calm file, which is read over a tree.
+calmFromTree :: FilePath -> FilePath -> Text -> ParseTree -> Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)
+calmFromTree idPath path source tree = either (Left . GrammarArchitectureError) (\(r, ds, sps) -> Right (r, ds, sps, Set.empty)) (calmUnits idPath path source tree)
 
 data Candidate = Candidate
   { candidateKind :: Text
@@ -782,17 +801,17 @@ data Candidate = Candidate
   , candidateOptional :: Bool
   , candidateInherits :: Bool
   , candidateOrdinal :: Bool
-  , candidateWhy :: Maybe ParseTree
-  , candidateHow :: Maybe ParseTree
-  , candidateSignature :: Maybe ParseTree
-  , candidateBindings :: [ParseTree]
-  , candidateNode :: ParseTree
+  , candidateWhy :: Maybe EventNode
+  , candidateHow :: Maybe EventNode
+  , candidateSignature :: Maybe EventNode
+  , candidateBindings :: [EventNode]
+  , candidateNode :: EventNode
   , candidateMerge :: Maybe Text
-  , candidateClauses :: [ParseTree]
+  , candidateClauses :: [EventNode]
   }
 
 -- | What a walk of the tree finds: a unit, or a labeled binding that belongs to one.
-data Found = FoundUnit Candidate | FoundBinding ParseTree
+data Found = FoundUnit Candidate | FoundBinding EventNode
 
 offsetFromPosition :: Text -> Position -> Int
 offsetFromPosition source (Position line column) =

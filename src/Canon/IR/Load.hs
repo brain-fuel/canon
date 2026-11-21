@@ -8,13 +8,13 @@ module Canon.IR.Load
   , greenOfFile
   ) where
 
-import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, treeOfSource, readSourceFileEncoded, renderInterpretError)
+import qualified Data.Vector as BV
+import Canon.Antlr4.Interpret (Interpreter (..), TreeSource, interpretEventsResilient, treeOfSource, treeSourceEvents, readSourceFileEncoded, renderInterpretError)
 import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
-import Canon.Antlr4.Parse (ParseTree, treeTokens)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
 import Canon.CommentScan (scanCommentsWith)
-import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromTree)
+import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromEvents)
 import Canon.IR.Build
 import Canon.IR.Green (Encoding, Unit (..))
 import Canon.Model
@@ -22,6 +22,7 @@ import Canon.Profile (Profile (..), UnitRule (..))
 import qualified Data.Text as T
 import Canon.Span (Located (..), Position (..), Span (..))
 import qualified Data.IntMap.Strict as IntMap
+import qualified Data.IntSet as IntSet
 import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
@@ -37,7 +38,7 @@ greenOfText interpreter language profile idPath path source = do
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
       hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source (treeOfSource treeSource)) (commentRanges profile source) hidden (errorMessage errors)) source (treeOfSource treeSource))
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source treeSource) (commentRanges profile source) hidden (errorMessage errors)) source (treeOfSource treeSource))
 
 -- | The message of the error a repair's error node stands for: where it is and what the grammar
 -- expected there. ref:DEC-resilient-recovery
@@ -57,27 +58,35 @@ greenOfFile interpreter language profile idPath path = do
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens
 -- the tree holds.
-unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> ParseTree -> [UnitSpan]
-unitSpans interpreter language profile idPath path source tree
+unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> TreeSource -> [UnitSpan]
+unitSpans interpreter language profile idPath path source treeSource
   | language == "folio" || not (Map.null (profileEmbeds profile)) = []
-  | otherwise = case unitsFromTree language profile (alternativePlans parser) (exportLabelsDeclared parser) idPath path source tree of
-      Left _ -> []
-      Right (root, _, _, _) -> mapMaybe spanOf (drop 1 (allUnits root))
+  | otherwise = case root of
+      Nothing -> []
+      Just r -> let us = drop 1 (allUnits r) in mapMaybe (spanOf (lookups us)) us
   where
     parser = interpreterParser interpreter
     table = lineTable source
-    tokens = [t | t <- treeTokens tree, not (isEofToken t)]
-    -- A position as one number, a line and a column of at most sixteen million, so the maps of every
-    -- token's position are compact. ref:DEC-parser-memory
+    (events, toks) = treeSourceEvents treeSource
+    tokens = [t | t <- BV.toList toks, not (isEofToken t)]
+    -- A position as one number, a line and a column of at most sixteen million. ref:DEC-parser-memory
     key (Position line column) = line * 16777216 + column
-    startOffsets = IntMap.fromList [(key (tokenPosition t), tokenStart t) | t <- reverse tokens]
-    endOffsets = IntMap.fromList [(key (positionAt table (tokenEnd t)), tokenEnd t) | t <- reverse tokens]
-    spanOf u = do
+    -- Only the positions the units name are looked up, so one pass over the tokens finds each, the
+    -- first token that has it, and no map of every token's position is held.
+    root = case unitsFromEvents language profile (alternativePlans parser) (exportLabelsDeclared parser) idPath path source events toks of
+      Left _ -> Nothing
+      Right (r, _, _, _) -> Just r
+    spanOf (startOffsets, endOffsets) u = do
       let Span from to = whereSpan (answerValue (unitWhere u))
           What name (UnitKind kind) _ = answerValue (unitWhat u)
       s <- IntMap.lookup (key from) startOffsets
       e <- IntMap.lookup (key to) endOffsets
       pure (UnitSpan (Unit kind name) s e)
+    firsts wanted keyOf offsetOf = IntMap.fromListWith (\_ old -> old) [(k, offsetOf t) | t <- tokens, let k = keyOf t, IntSet.member k wanted]
+    lookups us =
+      ( firsts (IntSet.fromList [key from | u <- us, let Span from _ = whereSpan (answerValue (unitWhere u))]) (key . tokenPosition) tokenStart
+      , firsts (IntSet.fromList [key to | u <- us, let Span _ to = whereSpan (answerValue (unitWhere u))]) (key . positionAt table . tokenEnd) tokenEnd
+      )
 
 -- | The character ranges of a file's comments, from the scan canon uses to find comments under the
 -- profile's comment syntax. A dialect profile declares none, since its comments are tokens the

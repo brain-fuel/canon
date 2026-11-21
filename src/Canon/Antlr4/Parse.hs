@@ -24,6 +24,15 @@ module Canon.Antlr4.Parse
   , runPreparedDiagnosing
   , runPreparedEvents
   , Events
+  , EventTree
+  , EventNode
+  , eventTree
+  , eventRoot
+  , eventView
+  , EventView (..)
+  , eventTokens
+  , eventTokenNodes
+  , eventNodeTree
   , treeEvents
   , eventsTree
   , eventsTreeOfTokens
@@ -1583,3 +1592,75 @@ eventsTree (Events ws names labels) toks = nodeAt 0
       1 -> 1
       2 -> 1 + size (i + 1)
       _ -> w (i + 2)
+
+-- | Some events with the tokens they were made from, to be read in place: a node is named by where
+-- it starts, and what it holds is read from the events when asked, so nothing but the events and the
+-- tokens is held while a reader walks them. ref:DEC-event-parser
+data EventTree = EventTree !Events !(BV.Vector Token)
+
+-- | A node of an event stream, named by the position of its first event.
+newtype EventNode = EventNode Int
+  deriving (Eq, Ord, Show)
+
+-- | What a node is: a rule with its alternative and its children, a token, or a label over the
+-- node that follows. The same cases as ParseTree, with a child named and not held.
+data EventView
+  = ViewRule !Name !Int [EventNode]
+  | ViewToken !Token
+  | ViewLabeled !Text !EventNode
+
+-- | Events over their tokens, to be read in place.
+eventTree :: Events -> BV.Vector Token -> EventTree
+eventTree = EventTree
+
+-- | The node every other lies below.
+eventRoot :: EventNode
+eventRoot = EventNode 0
+
+-- | Reads a node.
+eventView :: EventTree -> EventNode -> EventView
+eventView (EventTree (Events ws names labels) toks) (EventNode i) =
+  let x = fromIntegral (V.unsafeIndex ws i) :: Int
+   in case x `mod` 4 of
+        1 -> ViewToken (toks BV.! (x `div` 4))
+        2 -> ViewLabeled (labels BV.! (x `div` 4)) (EventNode (i + 1))
+        _ -> ViewRule (names BV.! (x `div` 4)) (word ws (i + 1)) (children ws (i + 3) (i + word ws (i + 2) - 1))
+  where
+    children vs j stop
+      | j >= stop = []
+      | otherwise = EventNode j : children vs (j + extentAt vs j) stop
+
+word :: V.Vector Int32 -> Int -> Int
+word ws i = fromIntegral (V.unsafeIndex ws i)
+
+-- | How many words the node at a position takes up.
+extentAt :: V.Vector Int32 -> Int -> Int
+extentAt ws i = case word ws i `mod` 4 of
+  1 -> 1
+  2 -> 1 + extentAt ws (i + 1)
+  _ -> word ws (i + 2)
+
+-- | The tokens below a node in order, read off the events without reading the nodes.
+eventTokens :: EventTree -> EventNode -> [Token]
+eventTokens tree node = map snd (eventTokenNodes tree node)
+
+-- | The tokens below a node in order, each with the node it is.
+eventTokenNodes :: EventTree -> EventNode -> [(EventNode, Token)]
+eventTokenNodes (EventTree (Events ws _ _) toks) (EventNode i) = go i
+  where
+    stop = i + extentAt ws i
+    go j
+      | j >= stop = []
+      | otherwise =
+          let x = word ws j
+           in case x `mod` 4 of
+                1 -> (EventNode j, toks BV.! (x `div` 4)) : go (j + 1)
+                0 -> go (j + 3)
+                _ -> go (j + 1)
+
+-- | The ParseTree of a node, built as it is read.
+eventNodeTree :: EventTree -> EventNode -> ParseTree
+eventNodeTree tree node = case eventView tree node of
+  ViewToken t -> TokenNode t
+  ViewLabeled l inner -> Labeled l (eventNodeTree tree inner)
+  ViewRule name alternative kids -> RuleNode name alternative (map (eventNodeTree tree) kids)

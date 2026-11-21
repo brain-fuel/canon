@@ -477,6 +477,22 @@ rowan:
   kind: code
   title: "rowan, the green and red syntax tree library of rust-analyzer, by matklad"
   locator: https://github.com/rust-analyzer/rowan
+acton-data-oriented-design:
+  kind: documentation
+  title: "Data-Oriented Design and C++, Mike Acton, CppCon 2014: lay data out for the passes that read it"
+  locator: https://www.youtube.com/watch?v=rX0ItVEVjHc
+kelley-practical-dod:
+  kind: documentation
+  title: "Practical Data Oriented Design, Andrew Kelley, on the Zig compiler's struct-of-arrays tokens, AST, ZIR and AIR"
+  locator: https://vimeo.com/649009599
+zig-ast:
+  kind: code
+  title: "std.zig.Ast, the Zig compiler's tree: node tags, token indexes and extra data in flat arrays"
+  locator: https://github.com/ziglang/zig/blob/master/lib/std/zig/Ast.zig
+carbon-toolchain:
+  kind: code
+  title: "The Carbon toolchain's lexer and parse tree, stored as flat arrays indexed by node id"
+  locator: https://github.com/carbon-language/carbon-lang/tree/trunk/toolchain
 matklad-resilient-ll:
   kind: article
   title: Resilient LL Parsing Tutorial

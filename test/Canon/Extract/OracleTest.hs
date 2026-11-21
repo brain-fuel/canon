@@ -4,9 +4,9 @@
 -- equal. ref:DEC-event-parser
 module Canon.Extract.OracleTest (tests) where
 
-import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, readSourceFile, treeOfSource)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, readSourceFile, treeOfSource, treeSourceEvents)
 import Canon.Config (Config (..))
-import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromTree)
+import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromEvents)
 import qualified Canon.Extract.GrammarOracle as Oracle
 import Canon.IR.GreenTest (corpusProjects)
 import Canon.Profile (Profile (..), UnitRule (..), profileForPath)
@@ -106,5 +106,6 @@ compareFile interpreter language profile idPath path = do
           exports = exportLabelsDeclared parser
           tree = treeOfSource treeSource
           old = Oracle.unitsFromTree language profile plans exports idPath path source tree
-          new = unitsFromTree language profile plans exports idPath path source tree
+          (events, toks) = treeSourceEvents treeSource
+          new = unitsFromEvents language profile plans exports idPath path source events toks
        in [(path, old == new)]

@@ -18,6 +18,7 @@ module Canon.Antlr4.Interpret
   , parseWithStrayCommentsEvents
   , TreeSource (..)
   , treeOfSource
+  , treeSourceEvents
   , interpretEventsResilient
   , strayCommentRules
   , renderInterpretError
@@ -250,6 +251,13 @@ treeOfSource :: TreeSource -> ParseTree
 treeOfSource source = case source of
   SourceEvents events toks -> eventsTree events toks
   SourceTree tree -> tree
+
+-- | The events of a parse and the tokens they index: as made when the first parse read the file, or
+-- made from the tree a recovery built. ref:DEC-event-parser
+treeSourceEvents :: TreeSource -> (Events, BV.Vector Token)
+treeSourceEvents source = case source of
+  SourceEvents events toks -> (events, toks)
+  SourceTree tree -> (treeEvents tree, BV.fromList (treeTokens tree))
 
 -- | The same as parseWithStrayComments, without turning the events of a first parse back into a tree.
 parseWithStrayCommentsEvents :: PredicateHook -> Grammar ann -> Name -> [Token] -> Either ParseError TreeSource

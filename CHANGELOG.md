@@ -10,6 +10,7 @@ and this project adheres to
 
 ### Added
 
+- Units are found over the parser's event stream, with no ParseTree on the ingest path, and the builder holds less while it converts (`unitsFromEvents`, `EventTree`, `eventView`); a test-only copy of the previous extraction is the oracle every corpus file is compared against, and every hash, tree, EDN and unit list is unchanged. The data-oriented tree layout that goes further is recorded as DEC-data-oriented-tree. ref:DEC-event-parser ref:DEC-data-oriented-tree
 - The replay reads every language canon has a grammar for, not only the ones the canon project's `canon.yaml`
   configures (the table is `tools/replay-languages.yaml`; `--languages configured|all|NAME,NAME` restricts it),
   reads every tracked file the grammars and the Folio and ledger readers can read (canon.yaml's ignore list scopes comment vetting, not identity), skipping only nested projects as the check does. Six repositories
