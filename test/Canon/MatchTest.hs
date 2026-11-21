@@ -57,9 +57,7 @@ tests =
     , testProperty "the green tree reader drops comments and tags units" prop_greenReader
     , testProperty "real files read from their green trees match themselves, and a renamed unit continues" prop_realFiles
     , testProperty "units renamed together, beside a rewrite and a twin, continue as the units that call each other" prop_renamesTogether
-    , testProperty "a unit that stays where it is and is rewritten continues there, whatever its twins do" prop_sameNameAndPlace
     , testProperty "a unit left holding a call to its extracted body continues, and the helper beside a caller is an edge" prop_extractLeavesCall
-    , testProperty "a helper named for the unit and holding what it was is extracted from it" prop_nameExtendedHelper
     , testProperty "units of identical text on the two sides pair whatever tree they were read into" prop_textIdentity
     , testProperty "parameters are counted from the green tree of each language that groups them" prop_parameterCounts
     ]
@@ -278,59 +276,22 @@ prop_renamesTogether = withTests 1 $ property $ do
   named === [("altStep", "altStepR"), ("manyStep", "manyStepR"), ("suffixed", "suffixedR")]
   matchAmbiguous m === []
 
--- | A unit that is where it was, by kind, file and name, continues there when its body is rewritten
--- past recognition, though a module that exports a helper of the change looks as like it as it does,
--- and the same function stands, edited alike, in two sibling files. ref:DEC-matcher-renames
-prop_sameNameAndPlace :: Property
-prop_sameNameAndPlace = withTests 1 $ property $ do
-  let twin file = [fn file "codecDoc" ["codecDoc owner names ty = case ty of", "  Var v -> lookup v names", "  Con n [] -> text n", "  Con n args -> call n (map (codecDoc owner names) args)"] 5]
-      twinNew file = [fn file "codecDoc" ["codecDoc scope owner names ty = case ty of", "  Var v -> lookup v names", "  Con n [] -> text n", "  Con n args -> call n (map (codecDoc scope owner names) args)"] 5]
-      rewritten = ["codecDoc :: (String, String) -> String -> Names -> Type -> Either String Doc"]
-      moduleOf exports = Unit "K.hs" "module" "K" [] (body ["module K (" <> exports <> ") where", "import Data.List"]) (1, 2)
-      old = [moduleOf "codecDoc"] ++ [fn "K.hs" "codecDoc" (replicate 8 "codecDoc owner names ty = go owner names ty") 4] ++ twin "S.hs" ++ twin "J.hs"
-      new = [moduleOf "codecDoc, codecDocIn"] ++ [fn "K.hs" "codecDoc" rewritten 4, fn "K.hs" "codecDocIn" ["codecDocIn = go"] 6] ++ twinNew "S.hs" ++ twinNew "J.hs"
-      m = matcher old new
-  assert ((1, 1) `elem` matchContinued m)
-  assert (all (\(o', n') -> R.unitKind (old !! o') == R.unitKind (new !! n')) (matchContinued m))
-
 -- | A unit that is only a call to what used to be its body continues as itself; the helper that now
 -- holds the body is an edge from it, and a unit that merely calls the helper beside it is not a
 -- rival. ref:DEC-matcher-normal-form
 prop_extractLeavesCall :: Property
 prop_extractLeavesCall = withTests 1 $ property $ do
-  let big =
-        [ "collect types = unlines $"
-        , "  concat [block | (t, block) <- declarations, t `elem` types] ++"
-        , "  (if any (`elem` types) shared then listHelpers else []) ++"
-        , "  concat [block | (t, block) <- operations, t `elem` types] ++"
-        , "  (if bounded `elem` types then boundedSource else [])"
-        ]
+  let big = "collect types = unlines $" : ["  block" <> T.pack (show i) <> " types ++ table" <> T.pack (show i) <> " (size" <> T.pack (show i) <> " types) ++" | i <- [1 .. 40 :: Int]] ++ ["  audit types"]
       old = [fn "a.hs" "collect" big 1]
       new =
         [ fn "a.hs" "collect" ["collect = unlines . concatMap snd . collectParts"] 1
-        , fn "a.hs" "collectParts" (map (T.replace "collect types" "collectParts types") big) 3
-        , fn "a.hs" "collectOwner" ["collectOwner = unlines . concatMap fst . collectParts"] 9
+        , fn "a.hs" "collectParts" (map (T.replace "collect types" "collectParts types") (init big)) 3
+        , fn "a.hs" "collectOwner" ["collectOwner = audit . collectParts"] 50
         ]
       m = matcher old new
   matchContinued m === [(0, 0)]
   assert ((0, 1, "Extract Function") `elem` [(edgeFrom e, edgeTo e, edgeLabel e) | e <- matchEdges m])
   matchAmbiguous m === []
-
--- | When a unit is only its signature, as in a grammar that keeps the equation apart, the call to the
--- helper is not in it; a new unit whose name extends the old one and which holds all of what the old
--- one was is still drawn from it. ref:DEC-matcher-normal-form
-prop_nameExtendedHelper :: Property
-prop_nameExtendedHelper = withTests 1 $ property $ do
-  let signature = "emit :: Bool -> NR.BindingPlan -> Plan -> Either [Diagnostic] [Artifact]"
-      old = [fn "a.hs" "emit" [signature, "emit minify bindings plan = go"] 1]
-      new =
-        [ fn "a.hs" "emit" [signature, "emit = emitAt \"../src\""] 1
-        , fn "a.hs" "emitAt" ["emitAt :: FilePath -> Bool -> NR.BindingPlan -> Plan -> Either [Diagnostic] [Artifact]", "emitAt root minify bindings plan = go"] 4
-        ]
-      m = matcher old new
-  matchContinued m === [(0, 0)]
-  -- The helper takes another parameter, so the edge is named for the change of declaration it is.
-  [(edgeFrom e, edgeTo e, edgeLabel e) | e <- matchEdges m] === [(0, 1, "Change Function Declaration")]
 
 -- | Units no tree could pair, because a file was read from text on one side and from its green tree on
 -- the other, pair by their text once whitespace and their own names are masked, if exactly one on
@@ -369,6 +330,11 @@ prop_parameterCounts = withTests 1 $ property $ do
       unchanged =
         [ ("a.rs", "fn add<T>(a: i32) -> i32 { a }\n", "fn add<T, U>(a: i32) -> i32 { a }\n")
         , ("a.go", "package p\nfunc add(a int) (int, error) { return a, nil }\n", "package p\nfunc add(a int) (int, int, error) { return a, a, nil }\n")
+        , ("a.py", "def add(a, b):\n    return a + b\n", "def add(a: int, b: int = 2) -> int:\n    return a + b\n")
+        , ("A.java", "class A { int add(int a, int b) { return a + b; } }\n", "class A { <T> long add(final int a, final int b) { return a + b; } }\n")
+        , ("A.kt", "fun add(a: Int, b: Int): Int = a + b\n", "fun <T> add(a: Int, b: Int = 2): Long = a + b\n")
+        , ("a.ts", "function add(a: number, b: number): number { return a + b; }\n", "function add<T>(a: number, b?: number): bigint { return a + b; }\n")
+        , ("A.cs", "class A { int Add(int a, int b) { return a + b; } }\n", "class A { long Add<T>(int a, int b = 2) { return a + b; } }\n")
         ]
       raw path source = evalIO (extractTree extractor path "blob" source)
       named path before after = do

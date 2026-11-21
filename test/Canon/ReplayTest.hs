@@ -5,7 +5,6 @@ module Canon.ReplayTest (tests) where
 
 import Canon.Config (Config (..))
 import Canon.Git.Shell (runGit)
-import Canon.Ignore (parseIgnorePatterns)
 import Canon.Replay.Cli (Options (..), defaultRepositories, parseOptions)
 import Canon.Replay
 import Canon.Replay.Corpus
@@ -33,7 +32,8 @@ tests =
     , testProperty "a candidates file and a truth file survive a round trip" fileRoundTrip
     , testProperty "a synthetic history yields its rename, its extraction, and the outcome of each" syntheticHistory
     , testProperty "every language canon has a grammar for is read by default, and the flag restricts it" languagesRead
-    , testProperty "a repository's ignores apply, except to a path the truth names" ignoresApply
+    , testProperty "a Haskell function unit holds its signature and every equation, whatever the patterns" haskellEquations
+    , testProperty "only the files of a nested project are skipped, not what canon.yaml ignores" ignoresApply
     , testProperty "the six repositories are known and a flag overrides one" defaultRepositoriesKnown
     ]
 
@@ -187,12 +187,12 @@ languagesRead = withTests 1 $ property $ do
 ignoresApply :: Property
 ignoresApply = withTests 1 $ property $ do
   everything <- extractorOver AllLanguages
-  let ignoring = withIgnores (parseIgnorePatterns ["generated/", "*.md", "!docs/**/*.md"]) ["generated/kept.rs"] everything
-  supportedPath ignoring "src/a.rs" === True
-  supportedPath ignoring "generated/a.rs" === False
-  supportedPath ignoring "generated/kept.rs" === True
-  supportedPath ignoring "README.md" === False
-  supportedPath ignoring "docs/how/x.md" === True
+  let nested = withNestedProjects ["samples/rust-one"] everything
+  supportedPath nested "src/a.rs" === True
+  supportedPath nested "samples/rust-one/src/a.rs" === False
+  supportedPath nested "samples/rust-onex/a.rs" === True
+  supportedPath nested "README.md" === True
+  supportedPath nested "build/generated/a.rs" === True
 
 defaultRepositoriesKnown :: Property
 defaultRepositoriesKnown = withTests 1 $ property $ do
@@ -206,3 +206,40 @@ defaultRepositoriesKnown = withTests 1 $ property $ do
       optionLanguages overridden === ConfiguredLanguages
       optionLanguages plain === AllLanguages
     _ -> failure
+
+-- | The shapes of left-hand side a Haskell equation takes, each a signature and two equations, the second
+-- the last line of its function: a unit that stopped at the first equation, or at the signature, would end
+-- early. ref:DEC-binding-label
+haskellEquations :: Property
+haskellEquations = withTests 1 $ property $ do
+  extractor <- extractorOver AllLanguages
+  let shapes =
+        [ ("plain", ["plain :: Int -> Int", "plain 0 = 1", "plain n = n"])
+        , ("tuple", ["tuple :: (Int, Int) -> Int", "tuple (a, b) = a", "tuple _ = 0"])
+        , ("asPattern", ["asPattern :: Maybe Int -> Int -> Int", "asPattern m@(Just _) x = x", "asPattern _ x = x"])
+        , ("asTuple", ["asTuple :: (Int, Int) -> Int -> Int", "asTuple scope@(a, b) x = a + x", "asTuple _ x = x"])
+        , ("wildcard", ["wildcard :: P -> Int", "wildcard P {..} = field", "wildcard _ = 0"])
+        , ("namedWildcard", ["namedWildcard :: Int -> P -> Int", "namedWildcard n plan@P{..} = n", "namedWildcard _ _ = 0"])
+        , ("bang", ["bang :: Int -> Int -> Int", "bang !x y = x", "bang x !y = y"])
+        , ("lazy", ["lazy :: (Int, Int) -> Int", "lazy ~(a, _) = a", "lazy _ = 0"])
+        , ("view", ["view :: [Int] -> Int", "view (length -> n) = n", "view _ = 0"])
+        , ("negative", ["negative :: Int -> Int", "negative (-1) = 0", "negative n = n"])
+        , ("guards", ["guards :: Int -> Int", "guards n | n > 0 = n", "         | otherwise = 0"])
+        , ("whereBound", ["whereBound :: Int -> Int", "whereBound n = helper n", "  where helper k = k"])
+        , ("(<+>)", ["(<+>) :: Int -> Int -> Int", "a <+> b = a", "_ <+> b = b"])
+        , ("(.:)", ["(.:) :: Int -> Int -> Int", "(.:) a b = a", "(.:) _ b = b"])
+        , ("backtick", ["backtick :: Int -> Int -> Int", "a `backtick` b = a", "_ `backtick` b = b"])
+        , ("record", ["record :: P -> Int", "record P {field = f} = f", "record _ = 0"])
+        ]
+      source = T.unlines (["module T where", ""] ++ concat [ls ++ [""] | (_, ls) <- shapes])
+      starts = scanl (\line (_, ls) -> line + length ls + 1) 3 shapes
+  found <- evalIO (extractUnits extractor "T.hs" "blob" source)
+  case found of
+    Left _ -> failure
+    Right units ->
+      mapM_
+        ( \((name, ls), from) -> do
+            let mine = [unitSpan u | u <- units, unitKind u == "function", unitName u == T.pack name]
+            mine === [(from, from + length ls - 1)]
+        )
+        (zip shapes starts)

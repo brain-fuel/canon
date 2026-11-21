@@ -12,16 +12,14 @@ and this project adheres to
 
 - The replay reads every language canon has a grammar for, not only the ones the canon project's `canon.yaml`
   configures (the table is `tools/replay-languages.yaml`; `--languages configured|all|NAME,NAME` restricts it),
-  applies each repository's own `canon.yaml` ignores, and always reads a path the truth names. Six repositories
+  reads every tracked file the grammars and the Folio and ledger readers can read (canon.yaml's ignore list scopes comment vetting, not identity), skipping only nested projects as the check does. Six repositories
   are known by default, so the plain `canon-replay report` scores the whole truth, and a truth entry whose
   repository was not passed is a loud warning in the report and on standard error, not a silent skip. New commands:
   `canon-replay units`, which counts the units extracted per repository and language, and `canon-replay explain`,
   which says what the matcher derived about each truth entry. ref:DEC-replay-languages
 - The matcher settles ties before it calls them ambiguous (a unit that stays at its place wins, then the candidate whose
-  words are the old unit's once the names of the units renamed beside it are carried over), matches renames before
-  it inlines or extracts, continues a unit that stays at its place however much of it was rewritten, never widens
-  a score across kinds, recognises an extraction that leaves the old unit holding only a call (by the units nested in
-  it, and by a helper named for it), and pairs units of identical text that the trees could not relate, such as
+  words are the old unit's once the names of the units renamed beside it are carried over), matches renames in place
+  before it inlines or extracts, and pairs units of identical text that the trees could not relate, such as
   a bulk move between a file read from text and one read from its green tree. Parameter counts are read from the
   grammar's own groups for the C family, Python, Rust, Go, Kotlin and TypeScript, so a signature change is seen in
   those languages. ref:DEC-matcher-renames ref:DEC-matcher-text-identity ref:DEC-matcher-normal-form
@@ -133,6 +131,10 @@ and this project adheres to
   ref:DEC-replay-report-default
 
 ### Fixed
+
+- A Haskell function whose equations began with an as-pattern, a record wildcard, a bang, a lazy or a view pattern lost its
+  equations to the unit: the extraction read the pattern's operator as the definition of an infix operator, so the unit stopped
+  at the signature, in its span and in the green tree. ref:DEC-binding-label
 
 - The matcher no longer links a unit to one of several equally good copies. A match between units
   that differ in name or place is now checked against every free unit of the same kind, so a rule

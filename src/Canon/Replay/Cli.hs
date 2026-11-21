@@ -10,7 +10,8 @@ module Canon.Replay.Cli
   ) where
 
 import Canon.Match (Decider (..), Named (..), Result (..))
-import Canon.Match.Replay (greenMatcherAt, greenMatchersAt, greenResultAt, greenSides)
+import Canon.Match.Tree (rawSize)
+import Canon.Match.Replay (nodeBudget, greenMatcherAt, greenMatchersAt, greenResultAt, greenSides)
 import Canon.Replay
 import Canon.Replay.Corpus
 import Canon.Replay.Extract
@@ -195,7 +196,7 @@ data Pass = Pass
 
 replayRepository :: Extractor -> Options -> Bool -> (Text, FilePath) -> IO (RepoReport, [Candidate])
 replayRepository extractor0 options wantCandidates (name, path) = do
-  extractor <- extractorFor extractor0 [] path
+  extractor <- extractorFor extractor0 path
   present <- doesDirectoryExist path
   if not present
     then pure (RepoReport name (optionRange options) 0 0 ["repository not found"] [], [])
@@ -227,10 +228,9 @@ replayRepository extractor0 options wantCandidates (name, path) = do
             , passCandidates p
             )
 
--- The extractor for one repository: the same languages, reading what the repository's own canon.yaml
--- does not ignore and the paths given, which are the ones a truth names.
-extractorFor :: Extractor -> [FilePath] -> FilePath -> IO Extractor
-extractorFor extractor keep path = (\patterns -> withIgnores patterns keep extractor) <$> repositoryIgnores path
+-- The extractor for one repository: the same languages, skipping its nested projects.
+extractorFor :: Extractor -> FilePath -> IO Extractor
+extractorFor extractor path = (`withNestedProjects` extractor) <$> nestedProjects path
 
 -- | The repositories the truth names that the command line did not give, which the report cannot
 -- score. They are said loudly in the report and on standard error, never skipped in silence.
@@ -295,7 +295,7 @@ withTruthDeltas extractor options truths act = fmap concat . forM (Map.toList gr
     Just path -> do
       let commit = CommitInfo hash Nothing ""
       parent <- parentOf path hash
-      forRepository <- extractorFor extractor (concat [[refPath (candidateOld c), refPath (candidateNew c)] | t <- ts, let c = truthCandidate t]) path
+      forRepository <- extractorFor extractor path
       delta <- replayCommitWith True forRepository path commit {commitParent = parent}
       case delta of
         Right d -> (: []) <$> act d ts
@@ -374,7 +374,7 @@ explainCommand extractor options = do
     let (oldGreen, newGreen) = greenSides (deltaOldTrees d) (deltaNewTrees d) olds news
         greens = nub (map fst oldGreen ++ map fst newGreen)
         paths = nub (map unitPath olds ++ map unitPath news)
-        header = "old trees: " <> T.pack (show (map fst (deltaOldTrees d))) <> " new trees: " <> T.pack (show (map fst (deltaNewTrees d))) <> "\nfiles read from their green trees: " <> T.pack (show (length [p | p <- paths, p `elem` map fst (deltaOldTrees d) ++ map fst (deltaNewTrees d)])) <> " of " <> T.pack (show (length paths)) <> "; trees kept by the budget: " <> T.pack (show (length (nub (map fst oldGreen ++ map fst newGreen)))) <> "; read from text: " <> T.intercalate ", " (map T.pack [p | p <- paths, p `notElem` greens]) <> "\n"
+        header = "old trees (nodes): " <> T.pack (show [(p, rawSize r) | (p, r) <- deltaOldTrees d]) <> " new trees (nodes): " <> T.pack (show [(p, rawSize r) | (p, r) <- deltaNewTrees d]) <> " budget " <> T.pack (show nodeBudget) <> "\nfiles read from their green trees: " <> T.pack (show (length [p | p <- paths, p `elem` map fst (deltaOldTrees d) ++ map fst (deltaNewTrees d)])) <> " of " <> T.pack (show (length paths)) <> "; trees kept by the budget: " <> T.pack (show (length (nub (map fst oldGreen ++ map fst newGreen)))) <> "; read from text: " <> T.intercalate ", " (map T.pack [p | p <- paths, p `notElem` greens]) <> "\n"
         text = header <> T.concat (map entry ts)
     _ <- evaluate (T.length text)
     pure text
@@ -391,7 +391,7 @@ unitsCommand extractor0 options = do
     if not present
       then pure [name <> ": repository not found"]
       else do
-        extractor <- extractorFor extractor0 [] path
+        extractor <- extractorFor extractor0 path
         listed <- runGit path ["ls-tree", "-r", "HEAD"]
         case listed of
           Left _ -> pure [name <> ": cannot list HEAD"]

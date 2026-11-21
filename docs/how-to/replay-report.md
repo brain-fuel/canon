@@ -36,10 +36,7 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 The replay reads every language canon has a grammar for, not only the ones the canon project's
 `canon.yaml` configures: the table is `tools/replay-languages.yaml`, and the languages `canon.yaml`
 does list keep their own profiles. `--languages configured` restricts it to those, and
-`--languages rust,go,python` to the ones named. Each repository's own `canon.yaml` `ignore` list
-is applied on top of the directories no project reads, so a build directory or a vendored copy is
-not replayed, except that a path the truth names is always read, since the entry could not be
-located otherwise.
+`--languages rust,go,python` to the ones named. Every tracked file that a grammar, the Folio reader or the ledger reader can read is replayed: `canon.yaml`'s `ignore` list scopes which comments the check vets, not what a unit is, so it is not applied. Only a nested project, a directory below the root with a `canon.yaml` of its own, is skipped, as the check skips it.
 
 Two other commands help to see what was read and why a matcher answered as it did:
 

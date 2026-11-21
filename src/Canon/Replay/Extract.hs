@@ -7,8 +7,8 @@ module Canon.Replay.Extract
   , Languages (..)
   , loadExtractor
   , loadExtractorWith
-  , withIgnores
-  , repositoryIgnores
+  , withNestedProjects
+  , nestedProjects
   , parseLanguages
   , supportedPath
   , extractUnits
@@ -29,7 +29,6 @@ import Canon.IR.Load (greenOfText)
 import Canon.Match.Tree (Raw, parseRaw, rawOfGreen, renderRaw)
 import Canon.Folio (Document (..), Element (ElementHeading), scanDocument)
 import Canon.Git.Shell (runGit)
-import Canon.Ignore (IgnorePattern, defaultIgnorePatterns, isIgnored, parseIgnorePatterns)
 import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
 import Canon.Model
 import Canon.Profile (Profile (..), profileForPath)
@@ -48,7 +47,6 @@ import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isAlphaNum)
 import Data.List (isPrefixOf, isSuffixOf, sort)
 import qualified Data.Map.Strict as Map
-import qualified Data.Set as Set
 import qualified Data.Yaml as Yaml
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
@@ -67,7 +65,7 @@ data Extractor = Extractor
   , extractorCache :: Maybe FilePath
   , extractorSalt :: Text
   , extractorSeconds :: Int
-  , extractorIgnore :: Maybe ([IgnorePattern], Set.Set FilePath)
+  , extractorNested :: [FilePath]
   }
 
 -- | Which languages a replay reads. Every language canon has a grammar for, with the languages the
@@ -87,23 +85,21 @@ parseLanguages v = case v of
   "configured" -> ConfiguredLanguages
   _ -> OnlyLanguages (filter (not . T.null) (map T.strip (T.splitOn "," (T.pack v))))
 
--- | The same extractor, reading only the paths the patterns do not ignore, and the paths it is told to
--- keep whatever they say. A repository's own canon.yaml says what it ignores, so a replay of it skips
--- what its check skips, but a path a truth entry names is always read, because the entry could not
--- be located otherwise and the history of an ignored file is history all the same.
-withIgnores :: [IgnorePattern] -> [FilePath] -> Extractor -> Extractor
-withIgnores patterns keep extractor = extractor {extractorIgnore = Just (patterns, Set.fromList keep)}
+-- | The same extractor, skipping the directories given, which are nested projects. canon.yaml's ignore
+-- list scopes which comments the check vets, not what a unit is, and lineage covers every tracked file,
+-- so the replay reads every file a grammar or the Folio and ledger readers can read, except what lies
+-- in a nested project, which answers for itself, as it does for the check. ref:DEC-replay-languages
+withNestedProjects :: [FilePath] -> Extractor -> Extractor
+withNestedProjects directories extractor = extractor {extractorNested = directories}
 
--- | The patterns a repository's canon.yaml ignores, as it stands at its head, together with the
--- directories no project reads. A repository without a canon.yaml, or one that cannot be read, has
--- only the default patterns. ref:DEC-replay-languages
-repositoryIgnores :: FilePath -> IO [IgnorePattern]
-repositoryIgnores repository = do
-  shown <- runGit repository ["show", "HEAD:canon.yaml"]
-  let listed = case shown of
-        Right text | Right (Aeson.Object o) <- Yaml.decodeEither' (TE.encodeUtf8 text), Just v <- Aeson.KeyMap.lookup (Aeson.Key.fromText "ignore") o, Aeson.Success xs <- Aeson.fromJSON v -> xs
-        _ -> []
-  pure (defaultIgnorePatterns ++ parseIgnorePatterns listed)
+-- | The directories of a repository, at its head, that hold a canon.yaml of their own below the root,
+-- the nested projects. A repository that cannot be listed has none. ref:DEC-replay-languages
+nestedProjects :: FilePath -> IO [FilePath]
+nestedProjects repository = do
+  listed <- runGit repository ["ls-tree", "-r", "--name-only", "HEAD"]
+  pure $ case listed of
+    Right out -> [takeDirectory f | l <- T.lines out, let f = T.unpack l, takeFileName f == "canon.yaml", takeDirectory f /= "."]
+    Left _ -> []
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
@@ -141,7 +137,7 @@ loadExtractorWith selection directory cache seconds = do
       engine <- engineFingerprint directory
       let digest = TE.decodeUtf8 . Base16.encode . hashlazy
           salt = T.intercalate ":" [T.pack canonVersion, T.pack (show replayExtractVersion), digest grammars, digest engine]
-      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds Nothing))
+      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds []))
 
 readLanguageTable :: FilePath -> IO (Either Text (Map.Map Text Profile))
 readLanguageTable path = do
@@ -181,7 +177,8 @@ engineFingerprint directory = LBS.concat <$> mapM sourcesUnder ["src/Canon/Antlr
 supportedPath :: Extractor -> FilePath -> Bool
 supportedPath extractor path = kept && (isJust (profileForPath (configLanguages (extractorConfig extractor)) path) || isLedger path)
   where
-    kept = maybe True (\(patterns, keep) -> Set.member path keep || not (isIgnored patterns False (T.splitOn "/" (T.pack path)))) (extractorIgnore extractor)
+    kept = not (any (`isPathPrefixOf` path) (extractorNested extractor))
+    isPathPrefixOf directory file = (directory ++ "/") `isPrefixOf` file
 
 isLedger :: FilePath -> Bool
 isLedger path = "canonical_" `isPrefixOf` takeFileName path && ".yaml" `isSuffixOf` path

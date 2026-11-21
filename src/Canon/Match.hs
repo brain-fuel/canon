@@ -296,49 +296,21 @@ derive (Thresholds t margin) authored pins fo fn m =
            ]
     score (u, v) =
       let own = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
-          -- The node mapping is one to one, so a unit whose near twin stands in a file the same change
-          -- edits may have given its nodes to the twin. A unit that stays where it is, by kind, file and
-          -- name, is also scored by the nodes it holds, whatever the mapping chose for them.
-          base
-            | Set.member (u, v) placeSet = max own (dice (bagOf so u) (bagOf sn v))
-            | otherwise = own
+          base = own
           -- A helper counts as drawn from the old unit when its nodes are among those the old unit
           -- has and the new unit lacks, so that a copy of a unit that stays is never an extraction.
-          -- It also counts when the units nested in the old unit are the ones nested in the helper:
-          -- an extraction that leaves a unit holding only a call has its body, and the local
-          -- definitions of it, under the helper.
           lost = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf so u) (bagOf sn v)
           gained = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf sn v) (bagOf so u)
-          extracted = nub (closure sn helperNameN (\h -> contained (bagOf sn h) lost || carriesKids u h) v ++ nameExtended u v)
-          inlined = closure so helperNameO (\g -> contained (bagOf so g) gained || carriesKids' g v) u
+          extracted = (closure sn helperNameN (\h -> contained (bagOf sn h) lost) v)
+          inlined = closure so helperNameO (\g -> contained (bagOf so g) gained) u
           left = Map.unionsWith (+) (bagOf so u : map (bagOf so) inlined)
           right = Map.unionsWith (+) (bagOf sn v : map (bagOf sn) extracted)
           widened = 2 * fromIntegral (shared left right) / fromIntegral (max 1 (bagSize left + bagSize right))
-          -- A unit continues as a unit of its own kind: a helper widens a score only between units of
-          -- one kind, so that a function is never carried to the module that exports its helper.
-          sameKind = kindOf (nodeAt fo u) == kindOf (nodeAt fn v)
           result
-            | not sameKind || (null extracted && null inlined) = (base, [], [])
+            | null extracted && null inlined = (base, [], [])
             | otherwise = (max base widened, extracted, inlined)
           (s, e, i) = result
-       in if s >= t || Set.member (u, v) placeSet then Just (Candidate u v s e i) else Nothing
-    -- A helper named for the unit, holding the whole of what the unit was, is drawn from it even where
-    -- the call cannot be seen, as when a signature is the whole of a unit in the grammar and the
-    -- equation that calls the helper is not in it.
-    nameExtended u v = [nodeId h | h <- helpersN, nodeId h /= v, kindOf h == kindOf (nodeAt fo u), unitName' (nodeAt fn v) == unitName' (nodeAt fo u), unitName' h /= unitName' (nodeAt fo u), not (T.null (unitName' (nodeAt fo u))), unitName' (nodeAt fo u) `T.isPrefixOf` unitName' h, holds (bagOf so u) (bagOf sn (nodeId h))]
-    -- The share of the units nested in a unit that continue as units nested in another: the nodes
-    -- of the nested units that are mapped from one to the other, over the nodes of those nested in
-    -- the first (or the second).
-    kidFlow = Map.fromListWith (+) [((eo, en), min (nodeSize x) (nodeSize y)) | (o, n) <- IntMap.toList (mapOld m), let x = nodeAt fo o, let y = nodeAt fn n, nodeUnit x /= Nothing, nodeUnit y /= Nothing, let eo = enclosingOf fo x, let en = enclosingOf fn y, eo >= 0, en >= 0]
-    enclosingOf f x = nodeEncl (nodeAt f (nodeParent x))
-    kidSizeOld = IntMap.fromListWith (+) [(enclosingOf fo x, nodeSize x) | x <- sideUnits so, enclosingOf fo x >= 0]
-    kidSizeNew = IntMap.fromListWith (+) [(enclosingOf fn y, nodeSize y) | y <- sideUnits sn, enclosingOf fn y >= 0]
-    carriesKids u h =
-      let k = IntMap.findWithDefault 0 u kidSizeOld
-       in k >= kidSizeFloor && fromIntegral (Map.findWithDefault 0 (u, h) kidFlow) / fromIntegral k >= t
-    carriesKids' g v =
-      let k = IntMap.findWithDefault 0 v kidSizeNew
-       in k >= kidSizeFloor && fromIntegral (Map.findWithDefault 0 (g, v) kidFlow) / fromIntegral k >= t
+       in if s >= t then Just (Candidate u v s e i) else Nothing
     -- A helper the change introduced and a caller that holds it explain each other's pairs: the old
     -- unit does not continue as the helper, and the old helper does not continue as the caller.
     explained = Set.fromList ([(candOld c, h) | c <- candidates, h <- candExtracted c] ++ [(g, candNew c) | c <- candidates, g <- candInlined c])
@@ -580,11 +552,6 @@ equationArity side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] o
 affinityMargin :: Double
 affinityMargin = 0.15
 
--- The fewest nodes the units nested in a unit must hold for their continuing elsewhere to say that
--- the body of the unit went there.
-kidSizeFloor :: Int
-kidSizeFloor = 40
-
 -- Resolves ties a score cannot. When the best candidates of an old unit, or of a new one, are within
 -- the margin of each other, one of them that stands where the old unit stood, by kind, file and
 -- name, is the continuation, and failing that one whose words are the old unit's, with the renames
@@ -596,7 +563,7 @@ settle margin place affinityOf pool = map raise pool
     byOld = Map.fromListWith (++) [(candOld c, [c]) | c <- pool]
     byNew = Map.fromListWith (++) [(candNew c, [c]) | c <- pool]
     key c = (candOld c, candNew c)
-    wins = Map.fromListWith max [(key w, top + margin) | cs <- Map.elems byOld ++ Map.elems byNew, (top, w) <- winnerOf cs]
+    wins = Map.fromListWith max [(key w, top + margin * 1.01) | cs <- Map.elems byOld ++ Map.elems byNew, (top, w) <- winnerOf cs]
     raise c = case Map.lookup (key c) wins of
       Just target | target > candScore c -> c {candScore = target}
       _ -> c

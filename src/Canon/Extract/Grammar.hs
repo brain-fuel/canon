@@ -443,14 +443,35 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
           Just name | (before, c : after) <- break ((== name) . candidateName) acc -> go (before ++ c {candidateBindings = candidateBindings c ++ [b]} : after) rest
           _ -> go acc rest
     -- The name a binding defines: the first word, the operator run between the first word and
-    -- the equals sign (an operator lexes as adjacent single symbols), or the word in backticks.
+    -- the equals sign (an operator lexes as adjacent single symbols), or the word in backticks. An
+    -- operator that defines the binding stands outside every bracket of the left-hand side and is
+    -- not one a pattern uses: the as-pattern @, the lazy pattern ~, the view pattern's arrow, the
+    -- wildcard of a record's braces, or a bang written before its pattern, as in f !x. So f x@(Just _)
+    -- and f Plan{..} and f !x are bindings of f, where x <+> y is one of <+>. ref:DEC-binding-label
     bindingHead b = case takeWhile ((`notElem` ["=", "|"]) . tokenText) [t | t <- treeTokens b, not (isEofToken t), not (isVirtual t)] of
       [] -> Nothing
       lhs@(first : rest)
         | tokenText first == "(" -> Just (T.concat (map tokenText (takeWhile ((/= ")") . tokenText) lhs) ++ [")"]))
-        | (run : _) <- operatorRuns rest -> Just (T.concat ["(", run, ")"])
+        | (run : _) <- operatorRuns (outsideBrackets (0 :: Int) Nothing rest) -> Just (T.concat ["(", run, ")"])
         | (name : _) <- [tokenText n | (tick, n) <- zip lhs rest, tokenText tick == "`"] -> Just name
         | otherwise -> Just (tokenText first)
+    -- The tokens of a left-hand side that are at bracket depth zero and are not the operators patterns use;
+    -- the rest become a break, so two operators on either side of a bracket are not one run.
+    outsideBrackets depth previous toks = case toks of
+      [] -> []
+      (t : more)
+        | tokenText t `elem` ["(", "[", "{"] -> outsideBrackets (depth + 1) (Just t) more
+        | tokenText t `elem` [")", "]", "}"] -> outsideBrackets (max 0 (depth - 1)) (Just t) more
+        | depth > 0 -> outsideBrackets depth (Just t) more
+        | patternOperator previous t more -> outsideBrackets depth (Just t) more
+        | otherwise -> t : outsideBrackets depth (Just t) more
+    patternOperator previous t more = tokenText t `elem` ["@", "~", "->", "..", "::", "<-", "=>", "\\"] || (tokenText t == "!" && prefixed)
+      where
+        spaceBefore = maybe True (\p -> tokenEnd p /= tokenStart t) previous
+        spaceAfter = case more of
+          (n : _) -> tokenStart n /= tokenEnd t
+          [] -> True
+        prefixed = spaceBefore && not spaceAfter
     operatorRuns toks = case dropWhile (not . isOperator . tokenText) toks of
       [] -> []
       (t : more) ->
