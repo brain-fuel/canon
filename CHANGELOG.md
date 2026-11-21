@@ -10,6 +10,17 @@ and this project adheres to
 
 ### Added
 
+- Resilient parsing. A file the grammar cannot read still has a tree: where the parse fails, the
+  tokens it cannot place are wrapped in an error node, from where a rule that had started to a
+  token that may follow it (FOLLOW sets), or at the failing token for a missing one, and the parse
+  goes on after them, so the declarations after an error are still units and the tree prints the
+  file's bytes back. Every error has its file, line and column, what was found and the terminals
+  expected there. `canon spit --view ir` builds such trees, with `#canon/error` nodes carrying
+  the message. ref:DEC-resilient-recovery
+- `canon fmt [--check] [<file or directory>...]` reads each file and reports every syntax error in
+  that form, failing if there is one. Nothing is formatted yet.
+- A syntax error that `canon check` reports now says what the grammar expected at the token, as
+  `file:1:20: syntax error at ";" (SEMI): expected ID`, in place of `no parse at token`.
 - Operator tables. A grammar declares a table for a rule whose operators are a flat chain in a
   comment block, `// canon-pratt: infixexp` followed by indented lines naming the operands and
   operators and listing `infixl`, `infixr`, `infix`, `prefix` and `postfix` fixities by level, which

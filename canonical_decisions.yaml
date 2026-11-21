@@ -1182,3 +1182,18 @@ DEC-pratt-tables:
   opened: 0.3.0
   decided: 0.3.0
   refs: [DEC-precedence-climbing, DEC-one-tree-per-span, pratt-1973, matklad-pratt]
+
+DEC-resilient-recovery:
+  status: decided
+  question: How does a file the grammar cannot read still become a tree, with every error located and said in terms of what the grammar expected, when the interpreter is a memoising recognizer and not a hand-written descent?
+  answer: |
+    Precedent. matklad's resilient LL parsing: a hand-written parser that on an error wraps the tokens it cannot place in an error node, never fails to consume, and decides where to stop skipping from a recovery set made of the tokens the enclosing contexts can follow with; its messages are the set of tokens the parser expected at the point. ANTLR4 does the same with sync sets from FOLLOW and single-token insertion and deletion. canon keeps its interpreter, so the precedent is mapped onto it, not copied.
+
+    Mechanism. The recognizer is the judge and the rest is derived from the grammar. (1) FOLLOW sets: for every rule the first set of what can follow it, from the alternatives it occurs in, with the end of the file after the start rule. (2) A diagnosis of a failure at a token: a walk from the start rule over the recognizer's table through each rule whose entry reached the failing token, which collects the terminals tried there, the expected set, and the rules that had started, from the innermost out, each with where it started and its follow set. (3) An error token that every terminal and every rule reference of the grammar accepts, so a parse goes on past it. (4) A repair replaces a span of tokens with one error token: from where an active rule started to a token in its follow set, or the empty span at the failing token, which reads a missing token or construct. Repairs are tried smallest first, and the first after which the parse gets three tokens past where the span ended, or succeeds, is kept; that moves the failure forward at every round, so the loop ends, and a repair always consumes the failing token or reads past it. A file no repair reads is one error node under the start rule. (5) The tree holds the skipped tokens in an error node, so every byte of the file is in it and Canon.IR.Build gives the green tree an error node with its message, which Edn already prints and reads.
+
+    Messages state the file, line and column of the token the parse failed at, what was found there, the expected terminals (token names first, then literals, twelve and a count of the rest), and how many tokens the repair skipped, as `Broken.java:3:29: syntax error at ";" (SEMI): expected one of BINARY_LITERAL, ... and 68 more; nothing skipped`. canon check reports the first failure of a file in the same words, and canon fmt reports every error of a file; no formatter is adopted yet.
+
+    Limits, honestly. The expected set is what the grammar tried at the failing token, so for a grammar whose lexer has already merged tokens wrongly it is that grammar's view. A recognizer table can be taken over once, so only the first repair tried from a failure reuses the table of the parse that failed, and the others parse again; the number of repairs tried is capped by the size of the file. A lexing failure, as Kotlin's unbalanced parenthesis in the middle of a block, has no tokens to repair and is still a failure. A repair that takes a long span can swallow later declarations, as Kotlin's newline rules did in one test. Trust boundary: recovery runs after recognition, is a function of the grammar, the tokens and the recognizer's table alone, and changes no tree of a file that parses.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [matklad-resilient-ll, DEC-lossless-green-tree, DEC-stray-comments, DEC-parser-memory]

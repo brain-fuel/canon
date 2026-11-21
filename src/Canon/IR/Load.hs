@@ -7,7 +7,8 @@ module Canon.IR.Load
   , greenOfFile
   ) where
 
-import Canon.Antlr4.Interpret (Interpreter (..), interpretTextTokens, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretTextResilient, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Parse (ParseTree, treeTokens)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
@@ -30,11 +31,18 @@ import Data.Text (Text)
 -- path and the display path are the ones extraction takes.
 greenOfText :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text Built
 greenOfText interpreter language profile idPath path source = do
-  (allTokens, tree) <- either (Left . renderInterpretError) Right (interpretTextTokens Nothing interpreter (profileStart profile) path source)
+  (allTokens, tree, errors) <- either (Left . renderInterpretError) Right (interpretTextResilient Nothing interpreter (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
       hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree) (commentRanges profile source) hidden) source tree)
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree) (commentRanges profile source) hidden (errorMessage errors)) source tree)
+
+-- | The message of the error a repair's error node stands for: where it is and what the grammar
+-- expected there. ref:DEC-resilient-recovery
+errorMessage :: [SyntaxError] -> Int -> Text
+errorMessage errors i = case drop i errors of
+  (e : _) -> T.drop 1 (renderSyntaxError "" e)
+  [] -> "syntax error"
 
 -- | Reads a file and builds its green tree, returning the encoding the file was read with and the
 -- source it was read as, since a file that is not UTF-8 is read as Latin-1 and the tree prints that

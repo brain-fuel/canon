@@ -11,6 +11,7 @@ module Canon.Antlr4.Interpret
   , interpretText
   , interpretTextWith
   , interpretTextTokens
+  , interpretTextResilient
   , parseWithStrayComments
   , strayCommentRules
   , renderInterpretError
@@ -22,6 +23,7 @@ import Canon.Antlr4.Parse
 import qualified Canon.Antlr4.Grammar as G4
 import Canon.Antlr4.Predicate (predicateHookFor)
 import Canon.Antlr4.Pratt (prattDeclarations)
+import Canon.Antlr4.Resilient (SyntaxError, parseResilient)
 import Canon.Antlr4.Read (ReadError (..), readGrammarFile, readResultGrammar, renderReadError)
 import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
 import Canon.Antlr4.Syntax
@@ -141,6 +143,22 @@ interpretTextTokens choice interpreter start path source = do
   tree <- either (Left . InterpretParseError path) Right (parseWithStrayComments (predicateHookFor (interpreterParser interpreter)) (interpreterParser interpreter) start toks)
   pure (toks, tree)
 
+-- | Parses text as interpretTextTokens does, and where the file does not parse, repairs the parse
+-- (Canon.Antlr4.Resilient) rather than fail: the tree holds an error node where the grammar could
+-- not read, and each error comes with where it is and what was expected. A file that parses has no
+-- errors. A lexing failure, which has no tree to repair, is still a failure. ref:DEC-resilient-recovery
+interpretTextResilient :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree, [SyntaxError])
+interpretTextResilient choice interpreter start path source = do
+  toks <- either (Left . InterpretLexError path) Right (interpreterTokenizeWith interpreter choice source)
+  let grammar = interpreterParser interpreter
+      hook = predicateHookFor grammar
+  case parseWithStrayComments hook grammar start toks of
+    Right tree -> Right (toks, tree, [])
+    Left (ParseNoParse _) -> case parseResilient hook grammar start toks of
+      Right (tree, errors) -> Right (toks, tree, errors)
+      Left err -> Left (InterpretParseError path err)
+    Left err -> Left (InterpretParseError path err)
+
 -- | The comment rules a parser grammar names in its strayComment options: rules whose matches may
 -- stand anywhere in a file, as a doc comment may, though the grammar accepts them only where they
 -- document something or where it labels them orphan. ref:DEC-stray-comments
@@ -186,7 +204,7 @@ parseWithStrayComments hook grammar start toks = case runPrepared prepared Nothi
     -- A round that drops a comment must not move the failure back, or the comment was not what
     -- stopped the parse and the failure is reported where it is; it may leave the failure at the
     -- same token, as when two stray comments stand side by side before it.
-    recover budget current found failure@(ParseFailure f _) table = case strayAt current f of
+    recover budget current found failure@(ParseFailure f _ _) table = case strayAt current f of
       Just (k, e, comment) | budget > 0 -> do
         let rest = removeTokens k e current
         case runPrepared prepared (Just (table, k)) rest of
@@ -196,7 +214,7 @@ parseWithStrayComments hook grammar start toks = case runPrepared prepared Nothi
             | otherwise -> Left (ParseNoParse failure)
           (Left other, _) -> Left other
       _ -> Left (ParseNoParse failure)
-    reached (ParseFailure _ tok) = maybe maxBound tokenStart tok
+    reached (ParseFailure _ tok _) = maybe maxBound tokenStart tok
     withOrphans found tree = case tree of
       RuleNode name alternative children -> RuleNode name alternative (children ++ map (Labeled "orphan") (reverse found))
       other -> other

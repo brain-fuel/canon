@@ -65,6 +65,7 @@ data Command
   | CommandSite FilePath
   | CommandSpit FilePath
   | CommandSlurp FilePath
+  | CommandFmt Bool [FilePath]
   | CommandUsage
   deriving (Eq, Show)
 
@@ -91,6 +92,7 @@ parseCommand arguments = case arguments of
   ["site", out] -> CommandSite out
   ["spit", "--view", "ir", path] -> CommandSpit path
   ["slurp", "--view", "ir", path] -> CommandSlurp path
+  ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
@@ -123,6 +125,7 @@ usage =
     , "  canon tangle [--check] [--manifest] [<page>...]       write every source the project's Folio pages tangle to, or with --check report the stale ones; --manifest lists the blocks"
     , "  canon spit --view ir <file>                           print the file's lossless tree as canonical EDN, to standard output only"
     , "  canon slurp --view ir <file.edn>                      read that EDN back, check its hashes, and print the file it holds"
+    , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
 
@@ -190,6 +193,14 @@ runCommand command = case command of
     case result of
       Left err -> report err >> pure (ExitFailure 1)
       Right (encoding, green) -> BS.putStr (TE.encodeUtf8 (printIr encoding green)) >> pure ExitSuccess
+  CommandFmt _ targets -> withProject $ \project -> do
+    -- Formatting families are not adopted yet, so this is the path that reads each file and says
+    -- where and why it does not parse; --check changes nothing because nothing is written.
+    files <- if null targets then walkedFiles <$> projectFiles project Nothing else concat <$> mapM (\t -> walkedFiles <$> projectFiles project (Just t)) targets
+    results <- mapM (syntaxErrorsOfProjectFile project) files
+    let problems = concat [either pure id r | r <- results]
+    mapM_ (TIO.hPutStrLn stderr) problems
+    pure (if null problems then ExitSuccess else ExitFailure 1)
   CommandSlurp path -> do
     bytes <- BS.readFile path
     case TE.decodeUtf8' bytes of

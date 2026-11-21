@@ -15,6 +15,7 @@ module Canon.Project
   , lockstepFindings
   , extractFile
   , greenOfProjectFile
+  , syntaxErrorsOfProjectFile
   , extractAll
   , projectAssessments
   , projectMaterials
@@ -29,6 +30,7 @@ module Canon.Project
   ) where
 
 import Canon.Antlr4.Interpret
+import Canon.Antlr4.Resilient (renderSyntaxError)
 import Canon.Cache
 import Canon.Config
 import Canon.Decisions
@@ -465,6 +467,24 @@ greenOfProjectFile project path = case profileForPath (configLanguages (projectC
     case loaded of
       Left err -> pure (Left (renderInterpretError err))
       Right interpreter -> fmap (fmap (\(encoding, _, built) -> (encoding, builtGreen built))) (greenOfFile interpreter lang profile (idPathOf project path) path)
+
+-- | The syntax errors of a file as the grammar of the profile that owns it reads it, each as a line
+-- with the file, the line and column of the token the parse failed at, and the tokens it expected
+-- there; none when the file parses. A Folio page is not read here. ref:DEC-resilient-recovery
+syntaxErrorsOfProjectFile :: Project -> FilePath -> IO (Either Text [Text])
+syntaxErrorsOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
+  Nothing -> pure (Left (T.pack path <> ": no language profile matches this path"))
+  Just (lang, profile)
+    | lang == "folio" || not (Map.null (profileEmbeds profile)) -> pure (Right [])
+    | otherwise -> do
+        loaded <- loadProfileInterpreter (resolveProfile project profile)
+        case loaded of
+          Left err -> pure (Left (renderInterpretError err))
+          Right interpreter -> do
+            (_, source) <- readSourceFileEncoded path
+            pure $ case interpretTextResilient Nothing interpreter (profileStart profile) path source of
+              Left err -> Left (renderInterpretError err)
+              Right (_, _, errors) -> Right (map (renderSyntaxError path) errors)
 
 extractCached :: Project -> Map.Map Text (Either InterpretError Interpreter) -> Map.Map Text LBS.ByteString -> [LBS.ByteString] -> FilePath -> IO (Either Text Extraction)
 extractCached project interpreters grammarBytes projectParts path = do
