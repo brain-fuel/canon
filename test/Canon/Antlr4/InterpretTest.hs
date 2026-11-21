@@ -130,7 +130,7 @@ failurePosition = withTests 1 $ property $ do
   toks <- lexOrFail g "ab 12 cd"
   let broken = [t | t <- toks, not (isEofToken t)]
   case parseTokens g (Name "start") broken of
-    Left (ParseNoParse (ParseFailure i _)) -> i === 3
+    Left (ParseNoParse (ParseFailure i _ _)) -> i === 3
     other -> annotate (show other) >> failure
 
 ambiguousLoopGrammar :: Text
@@ -480,7 +480,7 @@ prop_aStrayCommentWhereTheGrammarTakesNoneIsAnOrphanAndASyntaxErrorIsStillReport
   fmap orphans (parse with ("x = y [[ " <> T.replicate 800 "w " <> "]] ;")) === Right 1
   -- A syntax error is reported where it is, with or without a stray comment before it.
   parse with "x = y + ; z = w ;" === parse without "x = y + ; z = w ;"
-  parse with "x = [[ note ]] y + ; z = w ;" === Left "1:20: no parse at token SEMI@1:20 \";\""
+  parse with "x = [[ note ]] y + ; z = w ;" === Left "1:20: syntax error at \";\" (SEMI): expected ID"
 
 -- | Grammars written for one target often list a character under two alternatives of a loop, as an
 -- identifier part that is both a letter and a connector, and a backtracking lexer that continued
@@ -522,7 +522,7 @@ prop_manyStrayCommentsAreRecoveredInOneParseWhoseCostGrowsWithTheFileNotWithTheC
         TokenNode _ -> []
   fmap orphanTexts (parse (source 300)) === Right ["[[ c" <> word i <> " ]]" | i <- [1 .. 300 :: Int]]
   let column = T.pack (show (T.length (source 300) + 9))
-  parse (source 300 <> "x = y + ;") === Left ("1:" <> column <> ": no parse at token SEMI@1:" <> column <> " \";\"")
+  parse (source 300 <> "x = y + ;") === Left ("1:" <> column <> ": syntax error at \";\" (SEMI): expected ID")
   small <- evalIO (allocationOf (fmap (length . orphanTexts) (parse (source 200))))
   large <- evalIO (allocationOf (fmap (length . orphanTexts) (parse (source 400))))
   annotate ("allocated " ++ show small ++ " and " ++ show large ++ " bytes")

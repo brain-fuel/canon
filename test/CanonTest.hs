@@ -33,7 +33,7 @@ tests =
           parseCommand ["spit", "x.hs"] === CommandUsage
           parseCommand ["spit", "--view", "red", "x.hs"] === CommandUsage
           parseCommand ["slurp", "--view", "ir"] === CommandUsage
-        , testProperty "lineage, move, split, merge and name-refactor are commands" $
+    , testProperty "lineage, move, split, merge and name-refactor are commands" $
         withTests 1 $ property $ do
           parseCommand ["lineage"] === CommandLineage (LineageList Worktree False)
           parseCommand ["lineage", "HEAD~1..HEAD"] === CommandLineage (LineageList (Range "HEAD~1" "HEAD") False)
@@ -45,4 +45,9 @@ tests =
           parseCommand ["name-refactor", "inline", "Extract"] === CommandNameRefactor "inline" "Extract"
           parseCommand ["lineage", "set", "ab12", "explode"] === CommandUsage
           parseCommand ["merge", "a", "b"] === CommandUsage
+    , testProperty "fmt takes files and a check flag" $
+        withTests 1 $ property $ do
+          parseCommand ["fmt"] === CommandFmt False []
+          parseCommand ["fmt", "--check", "a.hs", "src"] === CommandFmt True ["a.hs", "src"]
+          parseCommand ["fmt", "--write"] === CommandUsage
     ]

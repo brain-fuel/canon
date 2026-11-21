@@ -69,6 +69,7 @@ data Command
   | CommandSlurp FilePath
   | CommandLineage LineageCommand
   | CommandNameRefactor Text Text
+  | CommandFmt Bool [FilePath]
   | CommandUsage
   deriving (Eq, Show)
 
@@ -97,6 +98,7 @@ parseCommand arguments = case arguments of
   ["slurp", "--view", "ir", path] -> CommandSlurp path
   ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
+  ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
@@ -136,6 +138,7 @@ usage =
     , "  canon split <old-unit> <new-unit>...                  assert that the old unit ended and the new ones came from it"
     , "  canon merge <old-unit>... into <new-unit>             assert that the first old unit continues as the new one and the rest end into it"
     , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
+    , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
 
@@ -203,6 +206,14 @@ runCommand command = case command of
     case result of
       Left err -> report err >> pure (ExitFailure 1)
       Right (encoding, green) -> BS.putStr (TE.encodeUtf8 (printIr encoding green)) >> pure ExitSuccess
+  CommandFmt _ targets -> withProject $ \project -> do
+    -- Formatting families are not adopted yet, so this is the path that reads each file and says
+    -- where and why it does not parse; --check changes nothing because nothing is written.
+    files <- if null targets then walkedFiles <$> projectFiles project Nothing else concat <$> mapM (\t -> walkedFiles <$> projectFiles project (Just t)) targets
+    results <- mapM (syntaxErrorsOfProjectFile project) files
+    let problems = concat [either pure id r | r <- results]
+    mapM_ (TIO.hPutStrLn stderr) problems
+    pure (if null problems then ExitSuccess else ExitFailure 1)
   CommandSlurp path -> do
     bytes <- BS.readFile path
     case TE.decodeUtf8' bytes of

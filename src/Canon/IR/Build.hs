@@ -13,7 +13,7 @@ module Canon.IR.Build
   , splitTrivia
   ) where
 
-import Canon.Antlr4.Parse (ParseTree (..), treeTokens)
+import Canon.Antlr4.Parse (ParseTree (..), errorTokenName, treeTokens)
 import Canon.Antlr4.Syntax (EbnfSuffix (..), Grammar (..), LexerAlternative (..), LexerAtom (..), LexerElement (..), LexerRule (..), Mode (..), Name (..), Quantifier (..), Rule (..), Terminal (..))
 import Canon.Antlr4.Token (Token (..), defaultChannelName, eofTokenName, isEofToken)
 import Canon.IR.Green
@@ -48,6 +48,7 @@ data BuildOptions = BuildOptions
   , buildUnits :: [UnitSpan]
   , buildComments :: [(Int, Int)]
   , buildHidden :: [Token]
+  , buildErrorMessage :: Int -> Text
   }
 
 -- | A tree and the unit spans that matched no node, which are reported rather than hidden because a
@@ -78,7 +79,7 @@ buildGreen options source tree = Built (finish (addEof wrapped)) untagged
     tokens = treeTokens tree
     merged = mergeHidden (buildHidden options) tokens
     (rest, specs) = mapAccumL (readToken (roleOf options)) (0, source) merged
-    (rawNodes, leftover) = runState (convert tree) specs
+    (rawNodes, leftover) = runState (convert (buildErrorMessage options) tree) specs
     raw = case rawNodes of
       [single] -> single
       many -> RBranch [] "root" Nothing many (hull many)
@@ -96,7 +97,9 @@ buildGreen options source tree = Built (finish (addEof wrapped)) untagged
           RLeaf {} -> RBranch [] "root" Nothing [r, eofLeaf] Nothing
     eofLeaf = RLeaf [] (Spec eofTokenName Code (splitTrivia (snd rest)) T.empty Nothing)
     finish r = case r of
-      RBranch ls k u kids _ -> node ls k u (map finish kids)
+      RBranch ls k u kids _
+        | k == nameText errorTokenName -> errorNode [] (T.concat ls) (map finish kids)
+        | otherwise -> node ls k u (map finish kids)
       RLeaf ls (Spec ty role trivia text _) -> leaf ls (nameText ty) text trivia role
 
 -- | Puts the hidden tokens the tree lacks among the tree's tokens by offset, each before the first
@@ -163,9 +166,11 @@ splitTrivia gap
     core = T.dropWhileEnd isSpace afterLeading
     trailing = T.drop (T.length core) afterLeading
 
--- | Turns a parse tree into a raw tree, consuming one spec per token in source order.
-convert :: ParseTree -> State [(Bool, Spec)] [Raw]
-convert = go []
+-- | Turns a parse tree into a raw tree, consuming one spec per token in source order. An error node
+-- of the resilient parse (Canon.Antlr4.Resilient) becomes a raw branch that finish turns into an
+-- error node of the green tree, with its message. ref:DEC-resilient-recovery
+convert :: (Int -> Text) -> ParseTree -> State [(Bool, Spec)] [Raw]
+convert errorMessage = go []
   where
     go labels t = case t of
       Labeled l inner
@@ -174,6 +179,10 @@ convert = go []
             rest <- go (labels ++ [l]) inner
             pure (extras ++ rest)
         | otherwise -> go (labels ++ [l]) inner
+      -- An error node keeps its message in the labels of its raw branch, where finish reads it.
+      RuleNode name i kids | name == errorTokenName -> do
+        children <- concat <$> mapM (go []) kids
+        pure [RBranch [errorMessage i] (nameText name) Nothing children (hull children)]
       RuleNode name _ kids -> do
         children <- concat <$> mapM (go []) kids
         pure [RBranch labels (nameText name) Nothing children (hull children)]

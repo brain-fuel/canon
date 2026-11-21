@@ -4,6 +4,8 @@ module Main (main) where
 import qualified Canon.Antlr4.CommentTest
 import qualified Canon.Antlr4.EscapeTest
 import qualified Canon.Antlr4.InterpretTest
+import qualified Canon.Antlr4.PrattTest
+import qualified Canon.Antlr4.ResilientTest
 import qualified Canon.Antlr4.QueryTest
 import qualified Canon.Antlr4.RuleGraphTest
 import qualified Canon.Antlr4.RoundTripTest
@@ -77,6 +79,8 @@ main =
             , Canon.AttachTest.tests
             , Canon.Model.CheckTest.tests, Canon.Model.IdTest.tests
             , Canon.Antlr4.InterpretTest.tests
+            , Canon.Antlr4.PrattTest.tests
+            , Canon.Antlr4.ResilientTest.tests
             , Canon.DatalogTest.tests
             , Canon.DecisionsTest.tests
             , Canon.IgnoreTest.tests

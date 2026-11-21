@@ -5,6 +5,8 @@ module Canon.Antlr4.Parse
   ( ParseTree (..)
   , ParseFailure (..)
   , ParseError (..)
+  , Diagnosis (..)
+  , Frame (..)
   , PredicateHook
   , parseTokens
   , parseTokensWith
@@ -16,12 +18,18 @@ module Canon.Antlr4.Parse
   , prepareParser
   , preparedTokens
   , runPrepared
+  , runPreparedDiagnosing
+  , spliceTokens
+  , errorTokenName
+  , isErrorToken
   , tokensList
   , tokenCount
   , tokenAt
   , removeTokens
   , sliceTokens
   , renderParseError
+  , describeFound
+  , expectedPhrase
   , renderParseTree
   , renderParseTreeLazy
   , hPutParseTree
@@ -30,6 +38,7 @@ module Canon.Antlr4.Parse
   ) where
 
 import Canon.Antlr4.Escape (decodeStringLiteral)
+import Canon.Antlr4.Pratt (PrattTable (..), infixPower, postfixPower, prattTablesOf, prefixPower, spellingOf)
 import Canon.Antlr4.Query (allRules, undefinedRuleReferences)
 import Canon.Antlr4.RuleGraph (leftCornerGraph, stronglyConnectedRuleGroups)
 import Canon.Antlr4.Syntax
@@ -59,7 +68,10 @@ import qualified Data.Vector.Mutable as MV
 import qualified Data.Vector.Unboxed as V
 import System.IO.Unsafe (unsafePerformIO)
 import Control.Exception (evaluate)
-import Control.Monad (forM_, when)
+import Control.Monad (forM, forM_, when)
+import Control.Monad.State.Strict (execState, gets, modify)
+import Data.List (sortOn)
+import Data.Ord (Down (..))
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Data.Vector.Unboxed.Mutable as UMV
 
@@ -75,6 +87,7 @@ data ParseTree
 data ParseFailure = ParseFailure
   { failureIndex :: Int
   , failureToken :: Maybe Token
+  , failureExpected :: [Text]
   }
   deriving (Eq, Show)
 
@@ -90,11 +103,30 @@ renderParseError :: ParseError -> Text
 renderParseError e = case e of
   ParseUnknownStartRule n -> "unknown start rule " <> nameText n
   ParseUndefinedRules refs -> "undefined rule references: " <> T.intercalate ", " [nameText r <> " -> " <> nameText t | (r, t) <- refs]
-  ParseNoParse (ParseFailure i tok) -> case tok of
+  ParseNoParse (ParseFailure i tok expected) -> case tok of
     Just t ->
       let Position line column = tokenPosition t
-       in T.concat [T.pack (show line), ":", T.pack (show column), ": no parse at token ", renderToken t]
-    Nothing -> "no parse at token index " <> T.pack (show i)
+       in T.concat [T.pack (show line), ":", T.pack (show column), ": syntax error at ", describeFound t, expectedPhrase expected]
+    Nothing -> "syntax error at token index " <> T.pack (show i) <> expectedPhrase expected
+
+-- | The token a failure found, as a reader names it: its text in quotes, or the end of the file.
+describeFound :: Token -> Text
+describeFound t
+  | isEofToken t = "end of file"
+  | tokenText t == nameText (tokenType t) = nameText (tokenType t)
+  | otherwise = T.pack (show (T.unpack (tokenText t))) <> " (" <> nameText (tokenType t) <> ")"
+
+-- | What a failure expected, as the terminals the grammar would have taken at the failing token, in
+-- one sentence, up to twelve of them and a count of the rest. ref:DEC-resilient-recovery
+expectedPhrase :: [Text] -> Text
+expectedPhrase expected = case expected of
+  [] -> ""
+  [one] -> ": expected " <> one
+  _ ->
+    let named = [e | e <- expected, not (T.isPrefixOf "'" e)] ++ [e | e <- expected, T.isPrefixOf "'" e]
+        shown = take 12 named
+        more = length expected - length shown
+     in ": expected one of " <> T.intercalate ", " shown <> (if more > 0 then " and " <> T.pack (show more) <> " more" else "")
 
 -- | Renders a tree for the parse subcommand and for debugging.
 renderParseTree :: ParseTree -> Text
@@ -198,7 +230,7 @@ canStart :: FirstSet -> Token -> Bool
 canStart fs tok = firstAny fs || Set.member (tokenType tok) (firstTypes fs) || Set.member (tokenText tok) (firstTexts fs)
 
 data CompiledAtom
-  = CompiledTerminal (Token -> Bool)
+  = CompiledTerminal Text (Token -> Bool)
   | CompiledRuleRef Int
   | CompiledNotSet [Token -> Bool]
   | CompiledAny
@@ -229,6 +261,7 @@ data CompiledRule = CompiledRule
   { ruleName' :: Name
   , ruleAlternatives :: [CompiledAlternative]
   , ruleShapes :: Maybe [(Int, Shape, Int)]
+  , rulePratt :: Maybe PrattTable
   }
 
 isExtension :: Shape -> Bool
@@ -299,6 +332,24 @@ removeTokens :: Int -> Int -> Tokens -> Tokens
 removeTokens from to (Tokens toks classes) =
   Tokens (BV.take from toks <> BV.drop to toks) (V.take from classes <> V.drop to classes)
 
+-- | The type of the token that stands for a span of tokens the parser could not read, or for the
+-- tokens a construct lacks, which any terminal or rule of a grammar accepts. Its text is the number
+-- of the error it stands for. ref:DEC-resilient-recovery
+errorTokenName :: Name
+errorTokenName = Name "<error>"
+
+-- | Whether a token is an error token.
+isErrorToken :: Token -> Bool
+isErrorToken t = tokenType t == errorTokenName
+
+-- | The tokens with those from the first index up to the second replaced by one token, an error
+-- token, which is how a prepared parser reads on past a span it could not read; the two indices
+-- may be equal, which inserts the token. ref:DEC-resilient-recovery
+spliceTokens :: Prepared -> Int -> Int -> Token -> Tokens -> Maybe Tokens
+spliceTokens prepared from to tok (Tokens toks classes) = do
+  c <- preparedClass prepared tok
+  pure (Tokens (BV.take from toks <> BV.singleton tok <> BV.drop to toks) (V.take from classes <> V.singleton c <> V.drop to classes))
+
 -- | The given number of tokens from an index, where a stray comment is read. ref:DEC-stray-comments
 sliceTokens :: Int -> Int -> Tokens -> Tokens
 sliceTokens from len (Tokens toks classes) = Tokens (BV.slice from len toks) (V.snoc (V.slice from len classes) 0)
@@ -309,6 +360,22 @@ sliceTokens from len (Tokens toks classes) = Tokens (BV.slice from len toks) (V.
 data Prepared = Prepared
   { preparedClass :: Token -> Maybe Int
   , preparedRun :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
+  , preparedRunDiagnosing :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
+  }
+
+-- | What a failure at a token index tells: the terminals the grammar would have taken there, and
+-- the rules active there from the outermost in, each with where it started and which tokens may
+-- follow it, which is what a recovery skips to. ref:DEC-resilient-recovery
+data Diagnosis = Diagnosis
+  { diagnosisExpected :: [Text]
+  , diagnosisFrames :: [Frame]
+  }
+
+-- | A rule that had started when a parse failed.
+data Frame = Frame
+  { frameRule :: Name
+  , frameStart :: Int
+  , frameFollows :: Token -> Bool
   }
 
 -- | Tokens with the classes a prepared parser gives them, if it knows every token's class: it knows
@@ -334,10 +401,15 @@ predicateReach = 2
 runPrepared :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
 runPrepared = preparedRun
 
+-- | The same, with a function that says what a failure at an index expected and which rules it was
+-- in, made from the table of this parse. ref:DEC-resilient-recovery
+runPreparedDiagnosing :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
+runPreparedDiagnosing = preparedRunDiagnosing
+
 -- | Compiles a parser grammar for a start rule and a list of visible tokens. ref:DEC-parser-memory
 -- ref:DEC-stray-comments
 prepareParser :: PredicateHook -> Grammar ann -> Name -> [Token] -> Prepared
-prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) run
+prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) (\e t -> let (r, m, _) = run e t in (r, m)) run
   where
     stripped = fmap (const ()) grammar
     sourceRules = [p | RuleParser p <- allRules stripped]
@@ -347,7 +419,14 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     ruleCount = length sourceRules
 
     firstTable = computeFirst sourceRules ruleIndex
-    (_, numbered) = numberLoops (map (compileRule admitsOf ruleIndex firstTable) sourceRules)
+    followTable = computeFollow sourceRules ruleIndex firstTable startIndex
+    (_, numbered) = numberLoops (map (withTable . compileRule admitsOf ruleIndex firstTable) sourceRules)
+    -- A rule with a declared operator table that is not left recursive is read as a Pratt loop.
+    -- ref:DEC-pratt-tables
+    tables = Map.fromList [(prattRule t, t) | t <- prattTablesOf grammar]
+    withTable r = case ruleShapes r of
+      Nothing -> r {rulePratt = Map.lookup (ruleName' r) tables}
+      Just _ -> r
     compiled = BV.fromList numbered
     loops = BV.fromList (concatMap ruleLoops numbered)
     -- The memo key of a rule at a precedence level: a left-recursive rule has an entry per level.
@@ -359,14 +438,19 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     -- The texts are read from a first compilation, whose alternatives' first sets are what the
     -- classes must tell apart.
     literalTexts = Set.unions (map firstTexts (concatMap compiledFirstSets (map (compileRule (const V.empty) ruleIndex firstTable) sourceRules)))
-    classKey tok = (tokenType tok, if Set.member (tokenText tok) literalTexts then Just (tokenText tok) else Nothing)
-    classIndex = Map.fromList (zip (Set.toList (Set.fromList (map classKey visible))) [1 ..])
+    classKey tok
+      | isErrorToken tok = (errorTokenName, Nothing)
+      | otherwise = (tokenType tok, if Set.member (tokenText tok) literalTexts then Just (tokenText tok) else Nothing)
+    -- The error token has a class of its own, which every rule and alternative admits.
+    errorKey = (errorTokenName, Nothing)
+    errorClass = classIndex Map.! errorKey
+    classIndex = Map.fromList (zip (Set.toList (Set.fromList (errorKey : map classKey visible))) [1 ..])
     classRepresentative = Map.fromList [(classIndex Map.! classKey tok, tok) | tok <- visible]
-    candidatesOf c = [r | r <- [0 .. ruleCount - 1], admits (firstTable BV.! r) (Map.lookup c classRepresentative)]
+    candidatesOf c = [r | r <- [0 .. ruleCount - 1], c == errorClass || admits (firstTable BV.! r) (Map.lookup c classRepresentative)]
     admits (fs, nullable) representative = nullable || maybe False (canStart fs) representative
     classCandidates :: BV.Vector (V.Vector Bool)
     classCandidates = BV.generate (Map.size classIndex + 1) (\c -> V.replicate ruleCount False V.// [(r, True) | r <- candidatesOf c])
-    admitsOf fs = V.generate (Map.size classIndex + 1) (\c -> c > 0 && maybe False (canStart fs) (Map.lookup c classRepresentative))
+    admitsOf fs = V.generate (Map.size classIndex + 1) (\c -> c > 0 && (c == errorClass || maybe False (canStart fs) (Map.lookup c classRepresentative)))
 
     groups =
       [ map (ruleIndex Map.!) (NonEmpty.toList g)
@@ -381,16 +465,20 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
       (x : _) -> x
       [] -> error "empty group"
 
-    run earlier (Tokens toks classOfPos) = (result, Recognized memo)
+    run earlier (Tokens toks classOfPos) = (result, Recognized memo, diagnose)
       where
         result
           | not (Map.member start ruleIndex) = Left (ParseUnknownStartRule start)
           | not (null undefined') = Left (ParseUndefinedRules undefined')
           | n `elem` entryEnds startEntry = Right (buildTree startIndex 0 0 n)
-          | otherwise = Left (ParseNoParse (ParseFailure furthest (toks BV.!? furthest)))
+          | otherwise = Left (ParseNoParse (ParseFailure furthest (toks BV.!? furthest) (diagnosisExpected (diagnose furthest))))
         n = BV.length toks
         startEntry = lookupR startIndex 0 0
         furthest = entryFurthest startEntry
+        isErrorAt p = maybe False isErrorToken (toks BV.!? p)
+        errorAt p = case toks BV.!? p of
+          Just tok | isErrorToken tok -> Just tok
+          _ -> Nothing
         admitsAt alt p = alternativeNullable alt || V.unsafeIndex (alternativeAdmits alt) (V.unsafeIndex classOfPos p)
 
         -- The recognizer. --------------------------------------------------------------------------
@@ -461,8 +549,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           CompiledPredicateElement predicate -> \p -> if hook predicate toks from p then emptyR p else ([], p)
 
         evalAtomR look atom p = case atom of
-          CompiledTerminal predicate -> terminal predicate
-          CompiledRuleRef i -> let entry = look i p in (entryEnds entry, entryFurthest entry)
+          CompiledTerminal _ predicate -> terminal predicate
+          CompiledRuleRef i
+            | isErrorAt p -> ([p + 1], p + 1)
+            | otherwise -> let entry = look i p in (entryEnds entry, entryFurthest entry)
           CompiledNotSet predicates -> terminal (\tok -> not (isEofToken tok) && not (any ($ tok) predicates))
           CompiledAny -> terminal (not . isEofToken)
           where
@@ -483,7 +573,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           Right alts -> any (`admitsAt` p) alts
           Left atom -> case atom of
             CompiledRuleRef r -> classCandidates BV.! (classOfPos V.! p) V.! r
-            CompiledTerminal predicate -> maybe False predicate (toks BV.!? p)
+            CompiledTerminal _ predicate -> maybe False predicate (toks BV.!? p)
             CompiledNotSet predicates -> maybe False (\tok -> not (isEofToken tok) && not (any ($ tok) predicates)) (toks BV.!? p)
             CompiledAny -> maybe False (not . isEofToken) (toks BV.!? p)
 
@@ -527,6 +617,63 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           ShapeSuffix rest -> evalAlternativeR True entryOfR rest q
           _ -> ([], q)
 
+        -- Diagnosis. -------------------------------------------------------------------------------
+        -- What a failure at an index expected, and the rules it was inside, found by walking the rules
+        -- from the start rule over the table: a rule whose entry reached the failing index is walked,
+        -- element by element, through the positions its elements reach, and each terminal asked at
+        -- the failing index is an expected one. ref:DEC-resilient-recovery
+        diagnose f = Diagnosis (Set.toList (walkExpected final)) frames
+          where
+            final = execState (exploreRule startIndex 0) (Walk Set.empty Set.empty [])
+            frames = [Frame (ruleName' (compiled BV.! r)) q (\tok -> canStart (followTable BV.! r) tok) | (r, q) <- sortOn (\(_, q) -> Down q) (reverse (walkFrames final))]
+            exploreRule r q = do
+              seen <- gets walkSeen
+              if Set.member (r, q) seen
+                then pure ()
+                else do
+                  modify (\w -> w {walkSeen = Set.insert (r, q) seen, walkFrames = (r, q) : walkFrames w})
+                  let rule = compiled BV.! r
+                      shaped = [a | Just shapes <- [ruleShapes rule], (_, sh, _) <- shapes, a <- [shapeBody sh]]
+                  forM_ (ruleAlternatives rule ++ shaped) (\alt -> walkElements (compiledAlternativeElements alt) (IntSet.singleton q))
+            walkElements elements positions = case elements of
+              [] -> pure positions
+              _ | IntSet.null positions -> pure IntSet.empty
+              (e : rest) -> walkElement e positions >>= walkElements rest
+            walkElement e positions = case e of
+              CompiledAtomElement atom suffix _ _ -> repeated suffix (walkAtom atom) positions
+              CompiledBlockElement alts suffix _ _ -> repeated suffix (\qs -> IntSet.unions <$> mapM (\a -> walkElements (compiledAlternativeElements a) qs) alts) positions
+              CompiledActionElement -> pure positions
+              CompiledPredicateElement _ -> pure positions
+            repeated suffix step positions = case suffix of
+              Nothing -> step positions
+              Just (EbnfSuffix Optional _) -> IntSet.union positions <$> step positions
+              Just (EbnfSuffix ZeroOrMore _) -> loop positions positions
+              Just (EbnfSuffix OneOrMore _) -> step positions >>= \first -> loop first first
+              where
+                loop reached frontier
+                  | IntSet.null frontier = pure reached
+                  | otherwise = do
+                      next <- step frontier
+                      let new = IntSet.difference next reached
+                      loop (IntSet.union reached new) new
+            walkAtom atom positions = case atom of
+              CompiledTerminal description predicate -> do
+                forM_ (IntSet.toList positions) (\q -> when (q == f) (modify (\w -> w {walkExpected = Set.insert description (walkExpected w)})))
+                pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, Just tok <- [toks BV.!? q], predicate tok])
+              CompiledRuleRef i -> do
+                results <- forM (IntSet.toList positions) (\q ->
+                  if q > f || isErrorAt q
+                    then pure (if isErrorAt q then [q + 1] else [])
+                    else do
+                      let entry = lookupR i 0 q
+                      when (entryFurthest entry == f) (exploreRule i q)
+                      pure (entryEnds entry))
+                pure (IntSet.fromList (concat results))
+              CompiledNotSet predicates -> do
+                forM_ (IntSet.toList positions) (\q -> when (q == f) (modify (\w -> w {walkExpected = Set.insert "another token" (walkExpected w)})))
+                pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, Just tok <- [toks BV.!? q], not (isEofToken tok), not (any ($ tok) predicates)])
+              CompiledAny -> pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, Just tok <- [toks BV.!? q], not (isEofToken tok)])
+
         -- The builder. -----------------------------------------------------------------------------
         -- It mirrors the recognizer step for step, with children in place of furthest indices, and
         -- reads every rule and loop below the node it builds from the recognizer's table, as trees made
@@ -560,7 +707,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
 
         evalRuleB cached look r p =
           let rule = compiled BV.! r
-           in oneTreePerEnd [(node (ruleName' rule) i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
+           in oneTreePerEnd [(ruleNode rule i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
 
         evalAlternativeB cached look alt p = evalAlternativeFromB cached p look alt p
 
@@ -587,8 +734,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           Just name -> \p -> [(\rest -> map (\t -> t `seq` Labeled name t) (children []) ++ rest, e) | (children, e) <- step p]
 
         evalAtomB look atom p = case atom of
-          CompiledTerminal predicate -> terminal predicate
-          CompiledRuleRef i -> [((tree :), e) | (tree, e) <- look i p]
+          CompiledTerminal _ predicate -> terminal predicate
+          CompiledRuleRef i
+            | Just tok <- errorAt p -> [((TokenNode tok :), p + 1)]
+            | otherwise -> [((tree :), e) | (tree, e) <- look i p]
           CompiledNotSet predicates -> terminal (\tok -> not (isEofToken tok) && not (any ($ tok) predicates))
           CompiledAny -> terminal (not . isEofToken)
           where
@@ -644,11 +793,136 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           ShapeSuffix rest -> evalAlternativeB True entryOfB rest q
           _ -> []
 
+-- | A rule's node, its children grouped by the rule's operator table when it has one.
+ruleNode :: CompiledRule -> Int -> [ParseTree] -> ParseTree
+ruleNode rule i children = case rulePratt rule of
+  Just table -> prattNode table (ruleName' rule) i children
+  Nothing -> node (ruleName' rule) i children
+
+-- | What a child of a rule with an operator table is: an operand, or an operator with its spelling.
+data PrattItem = PrattOperand ParseTree | PrattOperator Text ParseTree
+
+-- | Groups a rule's children by its operator table, as a Pratt loop does: an operand is read, and
+-- then, while the next operator binds at least as tightly as the loop's power, the operator and the
+-- operand after it are read at the operator's right power and the two are joined under a node of
+-- the rule, so a left-associative chain nests to the left and a right-associative one to the
+-- right. A prefix operator takes the operand after it at its own power and a postfix operator the
+-- operand before it. Children that are not operands and operators, a chain the table cannot read,
+-- or a rule with no operator among its children are left as the grammar read them, so no tree that
+-- was right changes. ref:DEC-pratt-tables
+prattNode :: PrattTable -> Name -> Int -> [ParseTree] -> ParseTree
+prattNode table name i children = case traverse classify children of
+  Just items
+    | any isOperator items, Just (tree, []) <- expression 0 items -> tree
+  _ -> node name i children
+  where
+    classify child = case child of
+      RuleNode n _ _
+        | maybe False (n `elem`) (prattOperators table) -> Just (PrattOperator (spellingOf (map tokenText (treeTokens child))) child)
+        | n `elem` prattOperands table -> Just (PrattOperand child)
+      TokenNode tok
+        | tokenType tok `elem` prattOperands table -> Just (PrattOperand child)
+        | Nothing <- prattOperators table -> Just (PrattOperator (spellingOf [tokenText tok]) child)
+      _ -> Nothing
+    isOperator item = case item of
+      PrattOperator _ _ -> True
+      PrattOperand _ -> False
+    join kids = node name i kids
+    expression minPower items = do
+      (left, rest) <- prefixOrOperand items
+      climb minPower left rest
+    prefixOrOperand items = case items of
+      PrattOperand t : rest -> Just (t, rest)
+      PrattOperator spelling t : rest
+        | Just power <- prefixPower table spelling -> do
+            (operand, rest') <- expression power rest
+            Just (join [t, operand], rest')
+      _ -> Nothing
+    climb minPower left items = case items of
+      PrattOperator spelling t : rest
+        | Just power <- postfixPower table spelling, power >= minPower, endsOperand rest -> climb minPower (join [left, t]) rest
+        | Just (leftPower, rightPower) <- infixPower table spelling, leftPower >= minPower -> do
+            (right, rest') <- expression rightPower rest
+            climb minPower (join [left, t, right]) rest'
+      _ -> Just (left, items)
+    -- An operator after an operand is postfix when no operand or prefix operator follows it.
+    endsOperand rest = case rest of
+      PrattOperand _ : _ -> False
+      PrattOperator spelling _ : _ -> Nothing == prefixPower table spelling
+      [] -> True
+
 -- | The first result reaching an end; the builder asks only for ends the recognizer found.
 pick :: Int -> [(a, Int)] -> a
 pick e results = case [x | (x, e') <- results, e' == e] of
   (x : _) -> x
   [] -> error "canon: the tree builder lost an end the recognizer found"
+
+-- | The alternative a shape of a left-recursive rule holds.
+shapeBody :: Shape -> CompiledAlternative
+shapeBody sh = case sh of
+  ShapePrimary a -> a
+  ShapePrefix a -> a
+  ShapeBinary _ a -> a
+  ShapeSuffix a -> a
+
+-- | Where a diagnosis has walked: the rules at positions it has entered, the terminals expected
+-- at the failing index, and the rules active, in the order entered.
+data Walk = Walk
+  { walkSeen :: Set (Int, Int)
+  , walkExpected :: Set Text
+  , walkFrames :: [(Int, Int)]
+  }
+
+-- | The tokens that may follow each rule, as first sets: what follows an occurrence of the rule in
+-- an alternative is what can start the rest of the alternative, and the rule's own follow set where
+-- the rest can be empty, and a repeated element is followed by itself again. The start rule is
+-- followed by the end of the file. ref:DEC-resilient-recovery
+computeFollow :: [ParserRule ()] -> Map Name Int -> BV.Vector (FirstSet, Bool) -> Int -> BV.Vector FirstSet
+computeFollow rules ruleIndex firstTable startIndex = go initial
+  where
+    initial = BV.generate (length rules) (\i -> if i == startIndex then emptyFirst {firstTypes = Set.singleton eofTokenName} else emptyFirst)
+    go current =
+      let contributions = concat [walkSequence current (alternativeElements (labeledAlternativeBody alt)) (current BV.! i) | (i, rule) <- zip [0 ..] rules, alt <- toList (parserRuleAlternatives rule)]
+          next = BV.accum unionFirst current contributions
+       in if BV.and (BV.zipWith same current next) then next else go next
+    same a b = Set.size (firstTypes a) == Set.size (firstTypes b) && Set.size (firstTexts a) == Set.size (firstTexts b) && firstAny a == firstAny b
+    walkSequence current elements after = case elements of
+      [] -> []
+      (e : rest) ->
+        let (restFirst, restNullable) = sequenceFirstOf rest
+            afterE = unionFirst restFirst (if restNullable then after else emptyFirst)
+            followE = if repeats e then unionFirst afterE (fst (elementFirstOf e)) else afterE
+         in contributionsOf current e followE ++ walkSequence current rest after
+    contributionsOf current e followE = case e of
+      ElementAtom _ _ (AtomRuleRef name _ _) _ | Just i <- Map.lookup name ruleIndex -> [(i, followE)]
+      ElementBlock _ _ block _ -> concat [walkSequence current (alternativeElements a) followE | a <- toList (blockAlternatives block)]
+      _ -> []
+    repeats e = case e of
+      ElementAtom _ _ _ (Just (EbnfSuffix q _)) -> q /= Optional
+      ElementBlock _ _ _ (Just (EbnfSuffix q _)) -> q /= Optional
+      _ -> False
+    sequenceFirstOf elements = case elements of
+      [] -> (emptyFirst, True)
+      (e : rest) ->
+        let (fs, nullable) = elementFirstOf e
+         in if nullable then let (rfs, rn) = sequenceFirstOf rest in (unionFirst fs rfs, rn) else (fs, False)
+    elementFirstOf e = case e of
+      ElementAtom _ _ atom suffix -> let (fs, nullable) = atomFirstOf atom in (fs, nullable || suffixNullable suffix)
+      ElementBlock _ _ block suffix ->
+        let parts = map (sequenceFirstOf . alternativeElements) (toList (blockAlternatives block))
+         in (foldr (unionFirst . fst) emptyFirst parts, any snd parts || suffixNullable suffix)
+      ElementAction {} -> (emptyFirst, True)
+    atomFirstOf atom = case atom of
+      AtomTerminal t -> (case t of
+        TerminalToken name _ -> emptyFirst {firstTypes = Set.singleton name}
+        TerminalLiteral lit _ -> emptyFirst {firstTexts = Set.fromList [either (const T.empty) id (decodeStringLiteral lit)]}, False)
+      AtomRuleRef name _ _ -> maybe (emptyFirst {firstAny = True}, False) (firstTable BV.!) (Map.lookup name ruleIndex)
+      AtomNotSet _ -> (emptyFirst {firstAny = True}, False)
+      AtomWildcard _ -> (emptyFirst {firstAny = True}, False)
+    suffixNullable suffix = case suffix of
+      Just (EbnfSuffix Optional _) -> True
+      Just (EbnfSuffix ZeroOrMore _) -> True
+      _ -> False
 
 -- | The first sets of every alternative of a rule, its shapes' and its blocks' included.
 compiledFirstSets :: CompiledRule -> [FirstSet]
@@ -711,7 +985,7 @@ computeFirst rules ruleIndex = go (BV.replicate (length rules) (emptyFirst, Fals
       _ -> False
 
 compileRule :: (FirstSet -> V.Vector Bool) -> Map Name Int -> BV.Vector (FirstSet, Bool) -> ParserRule () -> CompiledRule
-compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName rule) alternatives shapes
+compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName rule) alternatives shapes Nothing
   where
     self = parserRuleName rule
     sourceAlts = toList (parserRuleAlternatives rule)
@@ -774,13 +1048,19 @@ compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName ru
       ElementAction {} -> CompiledActionElement
     labelText = fmap (nameText . labelName)
     compileAtom atom = case atom of
-      AtomTerminal t -> CompiledTerminal (terminalPredicate t)
-      AtomRuleRef name _ _ -> maybe (CompiledTerminal (const False)) CompiledRuleRef (Map.lookup name ruleIndex)
+      AtomTerminal t -> CompiledTerminal (terminalDescription t) (terminalPredicate t)
+      AtomRuleRef name _ _ -> maybe (CompiledTerminal "an undefined rule" (const False)) CompiledRuleRef (Map.lookup name ruleIndex)
       AtomNotSet (NotSet elements) -> CompiledNotSet [terminalPredicate t | SetTerminal t <- toList elements]
       AtomWildcard _ -> CompiledAny
+    -- An error token stands for any one terminal or rule, so a parse can go on past an error.
+    -- ref:DEC-resilient-recovery
     terminalPredicate t = case t of
-      TerminalToken name _ -> (== name) . tokenType
-      TerminalLiteral lit _ -> let text = either (const T.empty) id (decodeStringLiteral lit) in (== text) . tokenText
+      TerminalToken name _ -> \tok -> isErrorToken tok || tokenType tok == name
+      TerminalLiteral lit _ -> let text = literalText lit in \tok -> isErrorToken tok || tokenText tok == text
+    terminalDescription t = case t of
+      TerminalToken name _ -> nameText name
+      TerminalLiteral lit _ -> "'" <> literalText lit <> "'"
+    literalText lit = either (const T.empty) id (decodeStringLiteral lit)
 
 -- | A rule node with its children built now, so that a memo entry holds the tree rather than the
 -- closures that would build it, which kept the intermediate results of every step alive.

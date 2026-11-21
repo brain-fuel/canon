@@ -21,45 +21,47 @@ import Data.Text (Text)
 import qualified Data.Text as T
 
 -- | The layout state: pending indentation, the stack of open blocks, the last layout keyword, and
--- doc tokens held back.
+-- doc tokens held back. Every field is strict, because a lazy field kept a thunk naming the state
+-- it was made from, so a file's states were all live at once, a fifth of the memory of reading a
+-- 2 MB module. ref:DEC-parser-memory
 data HaskellLayout = HaskellLayout
-  { pendingDent :: Bool
-  , indentCount :: Int
-  , indentStack :: [(Text, Int)]
-  , initialIndent :: Maybe Token
-  , lastKeyWord :: Text
-  , prevWasEndl :: Bool
-  , prevWasKeyWord :: Bool
-  , ignoreIndent :: Bool
-  , moduleStartIndent :: Bool
-  , wasModuleExport :: Bool
-  , inPragmas :: Bool
-  , startIndent :: Int
-  , nestedLevel :: Int
-  , queue :: [Token]
-  , heldDocs :: [Token]
-  , delimiterLayouts :: [(Delimiter, Int)]
-  , conditionalLayouts :: [Int]
-  , guardBlock :: Maybe Int
-  , openGuard :: Maybe Int
-  , guardLet :: Maybe (Int, Bool)
-  , lastCode :: Maybe (Int, Bool)
-  , undoEquals :: Maybe (Int, (Maybe Int, Maybe Int, Maybe (Int, Bool)))
-  , cppBranches :: Branches
-  , cppKnown :: Map.Map Text Bool
-  , cppBuild :: Choice
-  , lineStart :: Int
-  , quasiQuotes :: Bool
-  , recursiveDo :: Bool
-  , rhsStates :: [(Int, Rhs)]
-  , caseLayouts :: [Int]
-  , lastType :: Text
-  , explicitLetClosed :: Bool
-  , lambdaDepths :: [Int]
-  , dataHead :: Maybe Int
-  , pendingGadt :: Bool
-  , gadtBlocks :: [Int]
-  , pragmaIndent :: Bool
+  { pendingDent :: !Bool
+  , indentCount :: !Int
+  , indentStack :: ![(Text, Int)]
+  , initialIndent :: !(Maybe Token)
+  , lastKeyWord :: !Text
+  , prevWasEndl :: !Bool
+  , prevWasKeyWord :: !Bool
+  , ignoreIndent :: !Bool
+  , moduleStartIndent :: !Bool
+  , wasModuleExport :: !Bool
+  , inPragmas :: !Bool
+  , startIndent :: !Int
+  , nestedLevel :: !Int
+  , queue :: ![Token]
+  , heldDocs :: ![Token]
+  , delimiterLayouts :: ![(Delimiter, Int)]
+  , conditionalLayouts :: ![Int]
+  , guardBlock :: !(Maybe Int)
+  , openGuard :: !(Maybe Int)
+  , guardLet :: !(Maybe (Int, Bool))
+  , lastCode :: !(Maybe (Int, Bool))
+  , undoEquals :: !(Maybe (Int, (Maybe Int, Maybe Int, Maybe (Int, Bool))))
+  , cppBranches :: !Branches
+  , cppKnown :: !(Map.Map Text Bool)
+  , cppBuild :: !Choice
+  , lineStart :: !Int
+  , quasiQuotes :: !Bool
+  , recursiveDo :: !Bool
+  , rhsStates :: ![(Int, Rhs)]
+  , caseLayouts :: ![Int]
+  , lastType :: !Text
+  , explicitLetClosed :: !Bool
+  , lambdaDepths :: ![Int]
+  , dataHead :: !(Maybe Int)
+  , pendingGadt :: !Bool
+  , gadtBlocks :: ![Int]
+  , pragmaIndent :: !Bool
   }
   deriving (Eq, Show)
 

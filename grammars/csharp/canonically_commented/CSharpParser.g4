@@ -179,10 +179,18 @@ null_coalescing_expression
     : conditional_or_expression ('??' (null_coalescing_expression | throw_expression))?
     ;
 
+// canon-pratt: conditional_or_expression
+//   operands conditional_and_expression
+//   operators tokens
+//   infixl 1 ||
 conditional_or_expression
     : conditional_and_expression (OP_OR conditional_and_expression)*
     ;
 
+// canon-pratt: conditional_and_expression
+//   operands inclusive_or_expression
+//   operators tokens
+//   infixl 1 &&
 conditional_and_expression
     : inclusive_or_expression (OP_AND inclusive_or_expression)*
     ;
@@ -199,6 +207,10 @@ and_expression
     : equality_expression ('&' equality_expression)*
     ;
 
+// canon-pratt: equality_expression
+//   operands relational_expression
+//   operators tokens
+//   infixl 1 == !=
 equality_expression
     : relational_expression ((OP_EQ | OP_NE) relational_expression)*
     ;
@@ -211,12 +223,20 @@ shift_expression
     : additive_expression (('<<' | right_shift_unsigned | right_shift) additive_expression)*
     ;
 
+// canon-pratt: additive_expression
+//   operands multiplicative_expression
+//   operators tokens
+//   infixl 1 + -
 additive_expression
     : multiplicative_expression (('+' | '-') multiplicative_expression)*
     ;
 
 // canon: switch and with expressions (C# 8 and 9) and ranges (C# 8) bind tighter than the
 // multiplicative operators, as the C# standard places them.
+// canon-pratt: multiplicative_expression
+//   operands switch_expression
+//   operators tokens
+//   infixl 1 * / %
 multiplicative_expression
     : switch_expression (('*' | '/' | '%') switch_expression)*
     ;

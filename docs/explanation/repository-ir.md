@@ -81,7 +81,7 @@ The shape is fixed, and the encoding is `DEC-ir-edn-encoding`:
 
 A green node has no position and no parent. Identical subtrees are one value, hash-consed by their presentation hash. The red layer (positions, parents, file path) is computed on demand.
 
-A file that fails to parse still becomes a tree. Recovery (matklad's resilient LL, P1 step 2) wraps the unparsed tokens in `#canon/error` nodes, so the file round-trips and every error has a location.
+A file that fails to parse still becomes a tree. Recovery (matklad's resilient LL, P1 step 2, DEC-resilient-recovery) wraps the unparsed tokens in `#canon/error` nodes, so the file round-trips and every error has a location and a message that says what the grammar expected there. An operator chain a grammar declares a table for (DEC-pratt-tables) is grouped by fixity under the rule's own name.
 
 ## 2. What the semantic hash covers
 

@@ -520,10 +520,10 @@ setElementMatches env p c element = case element of
   Right i -> not (null [e | e <- matchRuleReference env i p (\e -> [e]), e == p + 1])
 
 data LexState s = LexState
-  { stateOffset :: Int
+  { stateOffset :: !Int
   , stateModes :: [Name]
   , stateMoreStart :: Maybe Int
-  , stateHooks :: s
+  , stateHooks :: !s
   }
 
 -- | Tokenizes with the hooks the grammar selects, which is what every caller wants.
@@ -534,17 +534,20 @@ tokenize grammar source = do
 
 -- | Tokenizes with explicit hooks, for tests and for grammars whose adaptor is chosen by the caller.
 tokenizeWith :: LexerHooks s -> LexerTable -> Text -> Either LexError [Token]
-tokenizeWith hooks table source = go (LexState 0 [defaultMode] Nothing (hooksInitial hooks))
+tokenizeWith hooks table source = go [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks))
   where
     input = V.fromList (T.unpack source)
     env = Env input (tableRules table) (tableCaseInsensitive table) (\_ _ -> True)
     lines' = lineTable source
     n = V.length input
 
-    go st
+    -- The tokens made so far are kept in reverse and the loop is a tail call, so a file's tokens are
+    -- all that is held while it is read, not a frame and a hook state for each of them.
+    -- ref:DEC-parser-memory
+    go acc st
       | stateOffset st >= n =
           let (emitted, _) = hooksOnEmit hooks (mkToken lines' input eofTokenName n n defaultChannelName) (stateHooks st)
-           in Right emitted
+           in Right (reverse acc ++ emitted)
       | otherwise = do
           mode <- currentMode st
           rules <- maybe (Left (LexUnknownMode (positionAt lines' (stateOffset st)) mode)) Right (Map.lookup mode (tableModes table))
@@ -556,7 +559,7 @@ tokenizeWith hooks table source = go (LexState 0 [defaultMode] Nothing (hooksIni
               candidates = [(e, i, rule) | rule <- startable, (e, i) <- matchRuleAlternatives (envFor st rule p) rule p]
           case longest candidates of
             Nothing -> Left (LexNoMatch (positionAt lines' p) mode)
-            Just (e, altIndex, rule) -> emit st rule altIndex e
+            Just (e, altIndex, rule) -> emit acc st rule altIndex e
 
     -- A semantic predicate is asked of the hooks, which know the base lexer's state, with the text
     -- matched up to the predicate; a grammar without hooks has every predicate hold, as before.
@@ -570,7 +573,7 @@ tokenizeWith hooks table source = go (LexState 0 [defaultMode] Nothing (hooksIni
 
     currentMode st = maybe (Left (LexEmptyModeStack (positionAt lines' (stateOffset st)))) Right (listToMaybe (stateModes st))
 
-    emit st rule altIndex end = do
+    emit acc st rule altIndex end = do
       let alternative = compiledAlternatives rule !! altIndex
           start = fromMaybe (stateOffset st) (stateMoreStart st)
           matched = T.pack (V.toList (V.slice start (end - start) input))
@@ -588,14 +591,13 @@ tokenizeWith hooks table source = go (LexState 0 [defaultMode] Nothing (hooksIni
           token = mkToken lines' input (appliedType applied) start end (appliedChannel applied)
           next more = LexState end (appliedModes applied) more
       if appliedSkip applied
-        then go (next Nothing hookState)
+        then go acc (next Nothing hookState)
         else
           if appliedMore applied
-            then go (next (Just start) hookState)
+            then go acc (next (Just start) hookState)
             else do
               let (emitted, hookState') = hooksOnEmit hooks token {tokenText = text} hookState
-              rest <- go (next Nothing hookState')
-              Right (emitted ++ rest)
+              hookState' `seq` go (foldl' (flip (:)) acc emitted) (next Nothing hookState')
 
     commandEffect rule command = case knownLexerCommand command of
       Just LexerSkip -> Right EffectSkip
