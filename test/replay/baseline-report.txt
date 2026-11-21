@@ -36,51 +36,43 @@ repository ricestax  range HEAD
     commits 12  old units 23895  new units 74111
     continued 13720  ended 10090  new 60347  ambiguous 85  edges 0
 
-truth: 29 confirmed refactors
-  matcher exact-text  correct 9  wrong 0  refused 0  missed 15  unlocated 5  precision 1.000  recall 0.375
-    extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  precision 1.000  recall 0.000
-    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  precision 1.000  recall 1.000
-    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  precision 1.000  recall 1.000
-    move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  precision 1.000  recall 1.000
-    rename  correct 0  wrong 0  refused 0  missed 5  unlocated 0  precision 1.000  recall 0.000
-    signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  precision 1.000  recall 0.000
-  matcher path-kind-name  correct 0  wrong 0  refused 0  missed 24  unlocated 5  precision 1.000  recall 0.000
-    extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  precision 1.000  recall 0.000
-    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  precision 1.000  recall 1.000
-    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  precision 1.000  recall 1.000
-    move  correct 0  wrong 0  refused 0  missed 9  unlocated 0  precision 1.000  recall 0.000
-    rename  correct 0  wrong 0  refused 0  missed 5  unlocated 0  precision 1.000  recall 0.000
-    signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  precision 1.000  recall 0.000
-  matcher similarity-probe  correct 13  wrong 0  refused 0  missed 11  unlocated 5  precision 1.000  recall 0.542
-    extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  precision 1.000  recall 0.000
-    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  precision 1.000  recall 1.000
-    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  precision 1.000  recall 1.000
-    move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  precision 1.000  recall 1.000
-    rename  correct 4  wrong 0  refused 0  missed 1  unlocated 0  precision 1.000  recall 0.800
-    signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  precision 1.000  recall 0.000
+truth: 80 entries, 51 of them negative
+  matcher exact-text  correct 9  wrong 0  refused 0  missed 15  unlocated 5  rejected 51  linked 0  precision 1.000  recall 0.375  rejection 1.000
+    extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 51  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 0  wrong 0  refused 0  missed 5  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+  matcher path-kind-name  correct 0  wrong 0  refused 0  missed 24  unlocated 5  rejected 51  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 0  wrong 0  refused 0  missed 9  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 51  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 0  wrong 0  refused 0  missed 5  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+  matcher similarity-probe  correct 13  wrong 0  refused 0  missed 11  unlocated 5  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+    extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 49  linked 2  precision 0.000  recall 1.000  rejection 0.961
+    rename  correct 4  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.800  rejection 1.000
+    signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
 
 threshold sweep of the similarity stand-in (T, epsilon)
-  T 0.300  epsilon 0.000  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.300  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.300  epsilon 0.100  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.300  epsilon 0.200  correct 11  wrong 0  refused 2  missed 11  precision 1.000  recall 0.458
-  T 0.400  epsilon 0.000  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.400  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.400  epsilon 0.100  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.400  epsilon 0.200  correct 11  wrong 0  refused 2  missed 11  precision 1.000  recall 0.458
-  T 0.500  epsilon 0.000  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.500  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.500  epsilon 0.100  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.500  epsilon 0.200  correct 11  wrong 0  refused 2  missed 11  precision 1.000  recall 0.458
-  T 0.600  epsilon 0.000  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.600  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.600  epsilon 0.100  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.600  epsilon 0.200  correct 11  wrong 0  refused 2  missed 11  precision 1.000  recall 0.458
-  T 0.700  epsilon 0.000  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.700  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.700  epsilon 0.100  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.700  epsilon 0.200  correct 11  wrong 0  refused 2  missed 11  precision 1.000  recall 0.458
-  T 0.800  epsilon 0.000  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.800  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.800  epsilon 0.100  correct 13  wrong 0  refused 0  missed 11  precision 1.000  recall 0.542
-  T 0.800  epsilon 0.200  correct 11  wrong 0  refused 2  missed 11  precision 1.000  recall 0.458
+  T 0.300  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 48  linked 3  precision 0.812  recall 0.542  rejection 0.941
+  T 0.350  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.400  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.450  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.500  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.550  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 50  linked 1  precision 0.929  recall 0.542  rejection 0.980
+  T 0.600  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.650  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.700  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.750  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.800  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.850  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.900  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000

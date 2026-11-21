@@ -41,7 +41,7 @@ tests =
     , testProperty "a unit split evenly between two new units is ambiguous and not continued" prop_ambiguous
     , testProperty "the result does not depend on the order of the units" prop_orderIndependent
     , testProperty "a large file is matched in bounded time" prop_noBlowup
-    , testProperty "a link between units a truth says are distinct is wrong, and none is kept apart" prop_distinct
+    , testProperty "a continuation between units a truth says are distinct is linked, and none is rejected" prop_distinct
     , testProperty "refactor names follow the table and the signature" prop_names
     , testProperty "the green tree reader drops comments and tags units" prop_greenReader
     ]
@@ -184,5 +184,5 @@ prop_distinct = withTests 1 $ property $ do
       ref name from = Ref "a.hs" "function" name (from, from)
       truth name from = Truth (Candidate "t" "r" "c" "" "near-duplicate" "distinct" (ref "f" 1) (ref name from) []) "test" ""
       m = matcher old new
-  judge m old new (truth "g" 3) === Kept
-  judge m old new (truth "f" 1) === Wrong
+  judge m old new (truth "g" 3) === Rejected
+  judge m old new (truth "f" 1) === Linked

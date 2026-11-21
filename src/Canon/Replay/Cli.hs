@@ -158,8 +158,9 @@ report :: Extractor -> Options -> IO ExitCode
 report extractor options = do
   reports <- mapM (fmap fst . replayRepository extractor options False) (optionRepositories options)
   truths <- readTruths (optionTruth options)
-  judged <- judgeTruths extractor options truths
-  unresolved <- unresolvedTruths extractor options truths
+  judgedFull <- judgeTruths extractor options truths
+  let judged = [(candidateKind c, rs) | (c, rs) <- judgedFull]
+      unresolved = [(c, o) | (c, rs) <- judgedFull, Just o <- [lookup "node-passes" rs], o `notElem` [Correct, Rejected]]
   let sweepRows = if optionSweep options then Just () else Nothing
   sweep <- maybe (pure Nothing) (const (Just <$> sweepTruths extractor options truths)) sweepRows
   let text =
@@ -205,48 +206,29 @@ parentOf path hash = do
     Right (c : _) -> commitParent c
     _ -> Nothing
 
--- A truth's kind as the report groups it: a negative one, two units that must stay apart, is grouped
--- apart from the refactors so that it counts against precision and not towards recall.
-kindLabel :: Candidate -> Text
-kindLabel c = if candidateRelation c == "distinct" then "distinct/" <> candidateKind c else candidateKind c
-
-judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [(Text, Outcome)])]
+judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)])]
 judgeTruths extractor options truths = do
   deltas <- truthDeltas extractor options truths
   pure
-    [ (kindLabel (truthCandidate t), [(name, judge (matcher (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t) | (name, matcher) <- matchers])
+    [ (truthCandidate t, [(name, judge (matcher (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t) | (name, matcher) <- matchers])
     | (d, ts) <- deltas
     , t <- ts
-    ]
-
--- The truths a matcher did not get right, with what it did instead, so a report says what is missed
--- and not only how many.
-unresolvedTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, Outcome)]
-unresolvedTruths extractor options truths = do
-  deltas <- truthDeltas extractor options truths
-  pure
-    [ (c, o)
-    | (d, ts) <- deltas
-    , t <- ts
-    , let c = truthCandidate t
-    , let o = judge (matcherAt 0.5 0.05 (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t
-    , o `notElem` [Correct, Kept]
     ]
 
 sweepTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [((Double, Double), Tally)])]
 sweepTruths extractor options truths = do
   deltas <- truthDeltas extractor options truths
-  let family name ts es make =
+  let family name ts make =
         ( name
         , [ ((t, e), tally [judge (make t e (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | (d, xs) <- deltas, x <- xs])
           | t <- ts
-          , e <- es
+          , e <- [thresholdMargin defaultThresholds]
           ]
         )
   -- The node passes cost seconds per commit, so their grid is coarser than the probe's.
   pure
-    [ family "similarity-probe" [0.3, 0.4, 0.5, 0.6, 0.7, 0.8] [0, 0.05, 0.1, 0.2] (\t e -> similarity (Thresholds t e))
-    , family "node-passes" [0.3, 0.5, 0.7] [0, 0.05, 0.2] matcherAt
+    [ family "similarity-probe" [fromIntegral k / 100 | k <- [30, 35 .. 90 :: Int]] (\t e -> similarity (Thresholds t e))
+    , family "node-passes" [0.3, 0.5, 0.7, 0.9] matcherAt
     ]
 
 mine :: Extractor -> Options -> IO ExitCode

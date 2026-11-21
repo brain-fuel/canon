@@ -44,8 +44,14 @@ and this project adheres to
   no new dependencies. ref:DEC-matcher-node-passes, DEC-matcher-normal-form,
   DEC-matcher-refactor-names
 - `canon-replay report` now includes the matcher as `node-passes`, lists the truths it did not
-  resolve, sweeps its thresholds, and scores a truth with `relation: distinct` (two units that must
-  stay apart) as wrong when a matcher links them.
+  resolve, and sweeps its thresholds.
+- Negative entries in the replay truth: 45 pairs of near-identical units that are different
+  lineages (`relation: distinct`) and 6 old units with several equally good candidates
+  (`relation: ambiguous`), mined from canon, lawspec and ricestax and confirmed by reading both
+  units at both commits. A matcher that continues a distinct pair, or continues an ambiguous
+  unit as anything, is wrong. The truth report now counts these in precision and reports a
+  rejection rate, and the threshold sweep runs T from 0.3 to 0.9 in steps of 0.05 at the fixed
+  epsilon of 0.05. ref:DEC-replay-negatives
 
 ## [0.2.5] - 2026-11-20
 

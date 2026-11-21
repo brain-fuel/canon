@@ -84,8 +84,8 @@ exactPass old new = tokens (byHash nodeShape (byHash nodeSem (link 0 0 emptyMapp
     byHash hashOf m0 =
       let oldIdx = index old hashOf m0 mapOld
           newIdx = index new hashOf m0 mapNew
-          shared = [(h, os, ns) | (h, os) <- Map.toList oldIdx, Just ns <- [Map.lookup h newIdx]]
-          bySize = sortOn (\(h, os, _) -> (Down (nodeSize (nodeAt old (head os))), h)) shared
+          shared = [(h, os, ns) | (h, os@(_ : _)) <- Map.toList oldIdx, Just ns <- [Map.lookup h newIdx]]
+          bySize = sortOn (\(h, os, _) -> (Down (sum (map (nodeSize . nodeAt old) (take 1 os))), h)) shared
           unique = [(os, ns) | (_, os@[_], ns@[_]) <- bySize]
           several = [(os, ns) | (_, os, ns) <- bySize, length os > 1 || length ns > 1]
        in foldl' pairGroup (foldl' pairGroup m0 unique) several
@@ -99,6 +99,7 @@ exactPass old new = tokens (byHash nodeShape (byHash nodeSem (link 0 0 emptyMapp
       where
         stages =
           [ (\o -> fmap (\p -> (p, T.empty, T.empty)) (IntMap.lookup (nodeParent (nodeAt old o)) (mapOld m)), \n -> Just (nodeParent (nodeAt new n), T.empty, T.empty))
+          , (\o -> namedKey old o, \n -> namedKey new n)
           , (\o -> Just (placeOf old o), \n -> Just (placeOf new n))
           , (\o -> Just (fileOf old o), \n -> Just (fileOf new n))
           , (const (Just (0, T.empty, T.empty)), const (Just (0, T.empty, T.empty)))
@@ -114,6 +115,11 @@ exactPass old new = tokens (byHash nodeShape (byHash nodeSem (link 0 0 emptyMapp
               usedX = IntSet.fromList (map fst ps)
               usedY = IntSet.fromList (map snd ps)
            in (ps, [x | x <- xs, not (IntSet.member x usedX)], [y | y <- ys, not (IntSet.member y usedY)])
+    -- A unit pairs first with the unit of the same file, kind and name, so a copy beside its original
+    -- never takes the original's place.
+    namedKey forest x =
+      let n = nodeAt forest x
+       in fmap (\(k, name) -> (0 :: Int, T.pack (filePath forest n), k <> "/" <> name)) (nodeUnit n)
     fileOf forest x = (0 :: Int, T.pack (filePath forest (nodeAt forest x)), T.empty)
     placeOf forest x =
       let n = nodeAt forest x
