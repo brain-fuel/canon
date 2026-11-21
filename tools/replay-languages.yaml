@@ -1,0 +1,449 @@
+# Every language canon has a grammar for, as canon.yaml profiles with paths relative to the canon
+# project directory. canon-replay adds these to the languages the project's own canon.yaml configures,
+# so that a repository's history is read in every language it holds, not only in those its own
+# canon.yaml lists (ref:DEC-replay-languages). Folio is not here: its embeds are the project's.
+languages:
+  antlr4:
+    extensions:
+    - .g4
+    lexer: grammars/antlr4/canonically_commented/ANTLRv4Lexer.g4
+    parser: grammars/antlr4/canonically_commented/ANTLRv4Parser.g4
+    start: grammarSpec
+  clojure:
+    extensions:
+    - .clj
+    lexer: grammars/clojure/canonically_commented/Clojure.g4
+    parser: grammars/clojure/canonically_commented/Clojure.g4
+    start: file_
+  csharp:
+    extensions:
+    - .cs
+    lexer: grammars/csharp/canonically_commented/CSharpLexer.g4
+    parser: grammars/csharp/canonically_commented/CSharpParser.g4
+    start: compilation_unit
+  elixir:
+    comments:
+      docAttributes:
+      - '@moduledoc'
+      - '@doc'
+      - '@typedoc'
+      innerDoc:
+      - '@moduledoc'
+      interpolation:
+      - '#{'
+      - '}'
+      line: '#'
+      outerDoc:
+      - '@doc'
+      - '@typedoc'
+      strings:
+      - '"""'
+      - ''''''''
+      - '"'
+      - ''''
+    extensions:
+    - .ex
+    - .exs
+    lexer: grammars/elixir/ElixirLexer.g4
+    parser: grammars/elixir/ElixirParser.g4
+    start: file
+    units:
+    - kind: module
+      name:
+        rule: moduleName
+      required: true
+      rule: moduleDefinition
+    - kind: protocol
+      name:
+        rule: moduleName
+      required: true
+      rule: protocolDefinition
+    - kind: impl
+      name:
+        rule: moduleName
+      required: false
+      rule: implementationDefinition
+    - kind: function
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: true
+      rule: publicFunction
+    - kind: function
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: false
+      rule: privateFunction
+    - kind: macro
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: true
+      rule: publicMacro
+    - kind: macro
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: false
+      rule: privateMacro
+    - kind: guard
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: true
+      rule: publicGuard
+    - kind: guard
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: false
+      rule: privateGuard
+    - kind: function
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: true
+      rule: delegateDefinition
+    - kind: callback
+      mergeClauses: true
+      name:
+        rule: definitionName
+      required: true
+      rule: callbackDefinition
+    - kind: type
+      name:
+        rule: definitionName
+      required: false
+      rule: typeDefinition
+    - kind: struct
+      name:
+        token: DEFSTRUCT
+      required: false
+      rule: structDefinition
+    - kind: exception
+      name:
+        token: DEFEXCEPTION
+      required: false
+      rule: exceptionDefinition
+    - firstToken:
+        oneOf:
+        - test
+        - property
+        token: TEST_MACRO
+      kind: test
+      name:
+        rule: blockName
+      rule: namedBlock
+    - firstToken:
+        oneOf:
+        - describe
+        token: TEST_MACRO
+      kind: describe
+      name:
+        rule: blockName
+      required: false
+      rule: namedBlock
+  erlang:
+    comments:
+      docAttributes:
+      - -moduledoc
+      - -doc
+      hiddenTags:
+      - '@private'
+      - '@hidden'
+      innerDoc:
+      - -moduledoc
+      line: '%'
+      strings:
+      - '""""'
+      - '"""'
+      - '"'
+    extensions:
+    - .erl
+    - .hrl
+    - .escript
+    grammar: grammars/erlang/Erlang.g4
+    start: forms
+    units:
+    - kind: function
+      name:
+        rule: definedName
+      required: true
+      rule: functionDefinition
+    - firstToken:
+        oneOf:
+        - type
+        - opaque
+        - nominal
+        token: TokAtom
+      kind: type
+      name:
+        rule: definedName
+      required: false
+      rule: typeAttribute
+    - firstToken:
+        oneOf:
+        - record
+        token: TokAtom
+      kind: record
+      name:
+        rule: definedName
+      required: false
+      rule: recordAttribute
+    - kind: callback
+      name:
+        rule: specFun
+      required: true
+      rule: callbackAttribute
+  fsharp:
+    extensions:
+    - .fs
+    - .fsi
+    - .fsx
+    lexer: grammars/fsharp/canonically_commented/FSharpLexer.g4
+    parser: grammars/fsharp/canonically_commented/FSharpParser.g4
+    start: file
+  gleam:
+    comments:
+      innerDoc:
+      - ////
+      joinAcrossBlankLines: true
+      line: //
+      outerDoc:
+      - ///
+      strings:
+      - '"'
+    extensions:
+    - .gleam
+    lexer: grammars/gleam/GleamLexer.g4
+    parser: grammars/gleam/GleamParser.g4
+    start: module
+    units:
+    - kind: function
+      name:
+        rule: definitionName
+      required: true
+      rule: publicFunction
+    - kind: function
+      name:
+        rule: definitionName
+      required: false
+      rule: privateFunction
+    - kind: type
+      name:
+        rule: typeName
+      required: true
+      rule: publicType
+    - kind: type
+      name:
+        rule: typeName
+      required: false
+      rule: privateType
+    - kind: constructor
+      name:
+        rule: constructorName
+      required: false
+      rule: constructor
+    - kind: const
+      name:
+        rule: definitionName
+      required: true
+      rule: publicConstant
+    - kind: const
+      name:
+        rule: definitionName
+      required: false
+      rule: privateConstant
+    - kind: field
+      name:
+        rule: fieldName
+      required: false
+      rule: field
+  go:
+    extensions:
+    - .go
+    lexer: grammars/golang/canonically_commented/GoLexer.g4
+    parser: grammars/golang/canonically_commented/GoParser.g4
+    start: sourceFile
+  groovy:
+    extensions:
+    - .groovy
+    lexer: grammars/groovy/canonically_commented/GroovyLexer.g4
+    parser: grammars/groovy/canonically_commented/GroovyParser.g4
+    start: compilationUnit
+  haskell:
+    extensions:
+    - .hs
+    lexer: grammars/haskell/canonically_commented/HaskellLexer.g4
+    parser: grammars/haskell/canonically_commented/HaskellParser.g4
+    start: module
+  hcl:
+    extensions:
+    - .tf
+    - .tfvars
+    - .hcl
+    files:
+    - '*.tf.json'
+    - '*.tfvars.json'
+    lexer: grammars/hcl/canonically_commented/HCLLexer.g4
+    parser: grammars/hcl/canonically_commented/HCLParser.g4
+    start: configFile
+  java:
+    extensions:
+    - .java
+    lexer: grammars/java/canonically_commented/JavaLexer.g4
+    parser: grammars/java/canonically_commented/JavaParser.g4
+    start: compilationUnit
+  javascript:
+    extensions:
+    - .js
+    - .mjs
+    - .cjs
+    lexer: grammars/javascript/canonically_commented/JavaScriptLexer.g4
+    parser: grammars/javascript/canonically_commented/JavaScriptParser.g4
+    start: program
+  kotlin:
+    extensions:
+    - .kt
+    - .kts
+    lexer: grammars/kotlin/canonically_commented/KotlinLexer.g4
+    parser: grammars/kotlin/canonically_commented/KotlinParser.g4
+    start: kotlinFile
+  make:
+    extensions:
+    - Makefile
+    lexer: grammars/make/canonically_commented/MakefileLexer.g4
+    parser: grammars/make/canonically_commented/MakefileParser.g4
+    start: makefile
+  prolog:
+    extensions:
+    - .pl
+    lexer: grammars/prolog/canonically_commented/PrologLexer.g4
+    parser: grammars/prolog/canonically_commented/PrologParser.g4
+    start: p_text
+  python:
+    extensions:
+    - .py
+    lexer: grammars/python/canonically_commented/Python3Lexer.g4
+    parser: grammars/python/canonically_commented/Python3Parser.g4
+    start: file_input
+  rust:
+    comments:
+      blockClose: '*/'
+      blockOpen: /*
+      innerDoc:
+      - //!
+      - /*!
+      line: //
+      outerDoc:
+      - ///
+      - /**
+      strings:
+      - '"'
+    extensions:
+    - .rs
+    lexer: grammars/rust/RustLexer.g4
+    parser: grammars/rust/RustParser.g4
+    start: crate
+    units:
+    - kind: function
+      name:
+        rule: identifier
+      required: false
+      rule: function_
+    - kind: struct
+      name:
+        rule: identifier
+      required: false
+      rule: structStruct
+    - kind: struct
+      name:
+        rule: identifier
+      required: false
+      rule: tupleStruct
+    - kind: enum
+      name:
+        rule: identifier
+      required: false
+      rule: enumeration
+    - kind: union
+      name:
+        rule: identifier
+      required: false
+      rule: union_
+    - kind: trait
+      name:
+        rule: identifier
+      required: false
+      rule: trait_
+    - kind: macro
+      name:
+        rule: identifier
+      required: false
+      rule: macroRulesDefinition
+    - kind: type
+      name:
+        rule: identifier
+      required: false
+      rule: typeAlias
+    - kind: const
+      name:
+        rule: identifier
+      required: false
+      rule: constantItem
+    - kind: static
+      name:
+        rule: identifier
+      required: false
+      rule: staticItem
+    - kind: impl
+      name:
+        rule: type_
+      required: false
+      rule: inherentImpl
+    - kind: impl
+      name:
+        rule: traitImplTarget
+      required: false
+      rule: traitImpl
+    - kind: module
+      name:
+        rule: identifier
+      required: false
+      rule: module
+    - kind: variant
+      name:
+        rule: identifier
+      required: false
+      rule: enumItem
+    - kind: field
+      name:
+        rule: identifier
+      required: false
+      rule: structField
+    - kind: field
+      name:
+        ordinal: true
+      required: false
+      rule: tupleField
+  scala:
+    extensions:
+    - .scala
+    lexer: grammars/scala/canonically_commented/ScalaLexer.g4
+    parser: grammars/scala/canonically_commented/ScalaParser.g4
+    start: compilationUnit
+  swift:
+    extensions:
+    - .swift
+    lexer: grammars/swift/canonically_commented/SwiftLexer.g4
+    parser: grammars/swift/canonically_commented/SwiftParser.g4
+    start: topLevel
+  typescript:
+    extensions:
+    - .ts
+    - .mts
+    - .cts
+    lexer: grammars/typescript/canonically_commented/TypeScriptLexer.g4
+    parser: grammars/typescript/canonically_commented/TypeScriptParser.g4
+    start: program

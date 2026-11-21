@@ -17,12 +17,13 @@ import System.FilePath (makeRelative)
 
 import Canon.IR.Green (Role (..), leaf, node, units)
 import qualified Canon.IR.Green as G
-import Canon.Match (Result (..), matchTrees)
+import Canon.Match (Named (..), Result (..), matchTrees)
 import Canon.Match.Gum (defaultThresholds)
 import Canon.Match.Refactor
-import Canon.Match.Replay (matcher, matcherAt)
+import Canon.Match.Replay (matcher, matcherAt, withTextIdentity)
 import Canon.Match.Tree
 import Canon.Replay.Corpus (Candidate (..), Ref (..), Truth (..))
+import Canon.Replay.Extract (Languages (..), extractTree, loadExtractorWith)
 import Canon.Replay.Match (Edge (..), Matching (..), Unit (..))
 import Canon.Replay.Report (Outcome (..), judge)
 import qualified Canon.Replay.Match as R
@@ -55,6 +56,12 @@ tests =
     , testProperty "refactor names follow the table and the signature" prop_names
     , testProperty "the green tree reader drops comments and tags units" prop_greenReader
     , testProperty "real files read from their green trees match themselves, and a renamed unit continues" prop_realFiles
+    , testProperty "units renamed together, beside a rewrite and a twin, continue as the units that call each other" prop_renamesTogether
+    , testProperty "a unit that stays where it is and is rewritten continues there, whatever its twins do" prop_sameNameAndPlace
+    , testProperty "a unit left holding a call to its extracted body continues, and the helper beside a caller is an edge" prop_extractLeavesCall
+    , testProperty "a helper named for the unit and holding what it was is extracted from it" prop_nameExtendedHelper
+    , testProperty "units of identical text on the two sides pair whatever tree they were read into" prop_textIdentity
+    , testProperty "parameters are counted from the green tree of each language that groups them" prop_parameterCounts
     ]
 
 body :: [Text] -> Text
@@ -239,3 +246,136 @@ prop_realFiles = withTests 1 $ property $ do
               assert (0 `elem` map fst (resContinued after))
             Left _ -> pure ()
         _ -> pure ()
+
+-- | Several units renamed in one commit, beside a rewrite that adds a variant of each: the old unit
+-- that calls the others continues as the new one that calls the renamed ones, not as the variant that
+-- calls new units of its own, though the two are as like it. ref:DEC-matcher-renames
+prop_renamesTogether :: Property
+prop_renamesTogether = withTests 1 $ property $ do
+  let old =
+        [ fn "p.hs" "altStep" ["altStep steps p = foldr tryAlt failureStep steps p"] 1
+        , fn "p.hs" "manyStep" ["manyStep greedy m start = loopMany greedy m start 0"] 3
+        , fn "p.hs" "suffixed" suffixedBody 5
+        ]
+      suffixedBody =
+        [ "suffixed s m = case s of"
+        , "  Optional -> altStep [m, emptyStep]"
+        , "  ZeroMore -> manyStep True m"
+        , "  OneMore -> seqStep m (manyStep True m)"
+        , "  Lazy -> altStep [emptyStep, m]"
+        ]
+      variant suffix = map (T.replace "altStep" ("altStep" <> suffix) . T.replace "manyStep" ("manyStep" <> suffix) . T.replace "suffixed" ("suffixed" <> suffix))
+      new =
+        [ fn "p.hs" "altStepR" (variant "R" ["altStep steps p = foldr tryAlt failureStep steps p"]) 1
+        , fn "p.hs" "manyStepR" (variant "R" ["manyStep greedy m start = loopMany greedy m start 0"]) 3
+        , fn "p.hs" "suffixedR" (variant "R" suffixedBody) 5
+        , fn "p.hs" "altStepB" ["altStepB steps p = foldr tryBuild failureBuild steps p"] 12
+        , fn "p.hs" "manyStepB" ["manyStepB greedy m start = loopBuild greedy m start 0 0"] 14
+        , fn "p.hs" "suffixedB" (variant "B" suffixedBody) 16
+        ]
+      m = matcher old new
+      named = sort [(R.unitName (old !! o'), R.unitName (new !! n')) | (o', n') <- matchContinued m]
+  named === [("altStep", "altStepR"), ("manyStep", "manyStepR"), ("suffixed", "suffixedR")]
+  matchAmbiguous m === []
+
+-- | A unit that is where it was, by kind, file and name, continues there when its body is rewritten
+-- past recognition, though a module that exports a helper of the change looks as like it as it does,
+-- and the same function stands, edited alike, in two sibling files. ref:DEC-matcher-renames
+prop_sameNameAndPlace :: Property
+prop_sameNameAndPlace = withTests 1 $ property $ do
+  let twin file = [fn file "codecDoc" ["codecDoc owner names ty = case ty of", "  Var v -> lookup v names", "  Con n [] -> text n", "  Con n args -> call n (map (codecDoc owner names) args)"] 5]
+      twinNew file = [fn file "codecDoc" ["codecDoc scope owner names ty = case ty of", "  Var v -> lookup v names", "  Con n [] -> text n", "  Con n args -> call n (map (codecDoc scope owner names) args)"] 5]
+      rewritten = ["codecDoc :: (String, String) -> String -> Names -> Type -> Either String Doc"]
+      moduleOf exports = Unit "K.hs" "module" "K" [] (body ["module K (" <> exports <> ") where", "import Data.List"]) (1, 2)
+      old = [moduleOf "codecDoc"] ++ [fn "K.hs" "codecDoc" (replicate 8 "codecDoc owner names ty = go owner names ty") 4] ++ twin "S.hs" ++ twin "J.hs"
+      new = [moduleOf "codecDoc, codecDocIn"] ++ [fn "K.hs" "codecDoc" rewritten 4, fn "K.hs" "codecDocIn" ["codecDocIn = go"] 6] ++ twinNew "S.hs" ++ twinNew "J.hs"
+      m = matcher old new
+  assert ((1, 1) `elem` matchContinued m)
+  assert (all (\(o', n') -> R.unitKind (old !! o') == R.unitKind (new !! n')) (matchContinued m))
+
+-- | A unit that is only a call to what used to be its body continues as itself; the helper that now
+-- holds the body is an edge from it, and a unit that merely calls the helper beside it is not a
+-- rival. ref:DEC-matcher-normal-form
+prop_extractLeavesCall :: Property
+prop_extractLeavesCall = withTests 1 $ property $ do
+  let big =
+        [ "collect types = unlines $"
+        , "  concat [block | (t, block) <- declarations, t `elem` types] ++"
+        , "  (if any (`elem` types) shared then listHelpers else []) ++"
+        , "  concat [block | (t, block) <- operations, t `elem` types] ++"
+        , "  (if bounded `elem` types then boundedSource else [])"
+        ]
+      old = [fn "a.hs" "collect" big 1]
+      new =
+        [ fn "a.hs" "collect" ["collect = unlines . concatMap snd . collectParts"] 1
+        , fn "a.hs" "collectParts" (map (T.replace "collect types" "collectParts types") big) 3
+        , fn "a.hs" "collectOwner" ["collectOwner = unlines . concatMap fst . collectParts"] 9
+        ]
+      m = matcher old new
+  matchContinued m === [(0, 0)]
+  assert ((0, 1, "Extract Function") `elem` [(edgeFrom e, edgeTo e, edgeLabel e) | e <- matchEdges m])
+  matchAmbiguous m === []
+
+-- | When a unit is only its signature, as in a grammar that keeps the equation apart, the call to the
+-- helper is not in it; a new unit whose name extends the old one and which holds all of what the old
+-- one was is still drawn from it. ref:DEC-matcher-normal-form
+prop_nameExtendedHelper :: Property
+prop_nameExtendedHelper = withTests 1 $ property $ do
+  let signature = "emit :: Bool -> NR.BindingPlan -> Plan -> Either [Diagnostic] [Artifact]"
+      old = [fn "a.hs" "emit" [signature, "emit minify bindings plan = go"] 1]
+      new =
+        [ fn "a.hs" "emit" [signature, "emit = emitAt \"../src\""] 1
+        , fn "a.hs" "emitAt" ["emitAt :: FilePath -> Bool -> NR.BindingPlan -> Plan -> Either [Diagnostic] [Artifact]", "emitAt root minify bindings plan = go"] 4
+        ]
+      m = matcher old new
+  matchContinued m === [(0, 0)]
+  -- The helper takes another parameter, so the edge is named for the change of declaration it is.
+  [(edgeFrom e, edgeTo e, edgeLabel e) | e <- matchEdges m] === [(0, 1, "Change Function Declaration")]
+
+-- | Units no tree could pair, because a file was read from text on one side and from its green tree on
+-- the other, pair by their text once whitespace and their own names are masked, if exactly one on
+-- each side has it; two of one text are left alone. ref:DEC-matcher-text-identity
+prop_textIdentity :: Property
+prop_textIdentity = withTests 1 $ property $ do
+  let sealFrame path = fn path "sealFrame" ["sealFrame key session = do", "  nonce <- secureRandom 12", "  pure (seal key nonce)"] 1
+      twin path name = fn path name ["same x = x"] 9
+      olds = [sealFrame "big.hs", twin "big.hs" "a", twin "big.hs" "b"]
+      news = [sealFrame "net.hs", twin "net.hs" "c", twin "net.hs" "d"]
+      nothing = Matching [] [0, 1, 2] [0, 1, 2] [] [] []
+      m = withTextIdentity olds news nothing
+  matchContinued m === [(0, 0)]
+  matchEnded m === [1, 2]
+  matchNew m === [1, 2]
+  [name | (0, 0, name) <- matchNames m] === ["Move Function"]
+
+-- | The parameters of a function are counted from the groups its grammar makes, so a signature change
+-- is seen in Rust, Go, Python, Java, Kotlin, TypeScript and C#, and a function with none has none.
+-- ref:DEC-matcher-normal-form
+prop_parameterCounts :: Property
+prop_parameterCounts = withTests 1 $ property $ do
+  loaded <- evalIO (loadExtractorWith AllLanguages "." Nothing 60)
+  extractor <- either (const failure) pure loaded
+  let cases =
+        [ ("a.rs", "fn add(a: i32) -> i32 { a }\n", "fn add(a: i32, b: i32) -> i32 { a + b }\n")
+        , ("a.rs", "fn add() -> i32 { 1 }\n", "fn add(a: i32) -> i32 { a }\n")
+        , ("a.go", "package p\nfunc add(a int) int { return a }\n", "package p\nfunc add(a int, b int) int { return a + b }\n")
+        , ("a.go", "package p\nfunc add(a int) int { return a }\n", "package p\nfunc add(a, b int) int { return a + b }\n")
+        , ("a.py", "def add(a):\n    return a\n", "def add(a, b=2):\n    return a + b\n")
+        , ("A.java", "class A { int add(int a) { return a; } }\n", "class A { int add(int a, int b) { return a + b; } }\n")
+        , ("A.kt", "fun add(a: Int): Int = a\n", "fun add(a: Int, b: Int): Int = a + b\n")
+        , ("a.ts", "function add(a: number): number { return a; }\n", "function add(a: number, b: number): number { return a + b; }\n")
+        , ("A.cs", "class A { int Add(int a) { return a; } }\n", "class A { int Add(int a, int b) { return a + b; } }\n")
+        ]
+      unchanged =
+        [ ("a.rs", "fn add<T>(a: i32) -> i32 { a }\n", "fn add<T, U>(a: i32) -> i32 { a }\n")
+        , ("a.go", "package p\nfunc add(a int) (int, error) { return a, nil }\n", "package p\nfunc add(a int) (int, int, error) { return a, a, nil }\n")
+        ]
+      raw path source = evalIO (extractTree extractor path "blob" source)
+      named path before after = do
+        b <- raw path before
+        a <- raw path after
+        case (b, a) of
+          (Just rb, Just ra) -> pure (Just [name | (_, _, name, _) <- [(x, y, namedName n, ()) | n <- resNamed (matchTrees defaultThresholds Map.empty [(path, treeOfRaw (maskOwnNames rb))] [(path, treeOfRaw (maskOwnNames ra))]), let x = namedFrom n, let y = namedTo n]])
+          _ -> pure Nothing
+  mapM_ (\(path, before, after) -> named path before after >>= \r -> r === Just ["Change Function Declaration"]) cases
+  mapM_ (\(path, before, after) -> named path before after >>= \r -> r === Just []) unchanged

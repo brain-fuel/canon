@@ -4,7 +4,12 @@
 -- the slow part. ref:DEC-replay-tuning ref:DEC-extraction-cache
 module Canon.Replay.Extract
   ( Extractor (..)
+  , Languages (..)
   , loadExtractor
+  , loadExtractorWith
+  , withIgnores
+  , repositoryIgnores
+  , parseLanguages
   , supportedPath
   , extractUnits
   , extractTree
@@ -23,6 +28,8 @@ import Canon.IR.Build (Built (..))
 import Canon.IR.Load (greenOfText)
 import Canon.Match.Tree (Raw, parseRaw, rawOfGreen, renderRaw)
 import Canon.Folio (Document (..), Element (ElementHeading), scanDocument)
+import Canon.Git.Shell (runGit)
+import Canon.Ignore (IgnorePattern, defaultIgnorePatterns, isIgnored, parseIgnorePatterns)
 import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
 import Canon.Model
 import Canon.Profile (Profile (..), profileForPath)
@@ -41,6 +48,8 @@ import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isAlphaNum)
 import Data.List (isPrefixOf, isSuffixOf, sort)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import qualified Data.Yaml as Yaml
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -58,7 +67,43 @@ data Extractor = Extractor
   , extractorCache :: Maybe FilePath
   , extractorSalt :: Text
   , extractorSeconds :: Int
+  , extractorIgnore :: Maybe ([IgnorePattern], Set.Set FilePath)
   }
+
+-- | Which languages a replay reads. Every language canon has a grammar for, with the languages the
+-- project's own canon.yaml configures kept as configured (Folio's embeds are the project's), is
+-- the default, because the repositories replayed hold code in languages the canon project does not
+-- list. Only the configured ones, or a named few, restrict it. ref:DEC-replay-languages
+data Languages
+  = AllLanguages
+  | ConfiguredLanguages
+  | OnlyLanguages [Text]
+  deriving (Eq, Show)
+
+-- | Reads a flag's value: all, configured, or a comma-separated list of language names.
+parseLanguages :: String -> Languages
+parseLanguages v = case v of
+  "all" -> AllLanguages
+  "configured" -> ConfiguredLanguages
+  _ -> OnlyLanguages (filter (not . T.null) (map T.strip (T.splitOn "," (T.pack v))))
+
+-- | The same extractor, reading only the paths the patterns do not ignore, and the paths it is told to
+-- keep whatever they say. A repository's own canon.yaml says what it ignores, so a replay of it skips
+-- what its check skips, but a path a truth entry names is always read, because the entry could not
+-- be located otherwise and the history of an ignored file is history all the same.
+withIgnores :: [IgnorePattern] -> [FilePath] -> Extractor -> Extractor
+withIgnores patterns keep extractor = extractor {extractorIgnore = Just (patterns, Set.fromList keep)}
+
+-- | The patterns a repository's canon.yaml ignores, as it stands at its head, together with the
+-- directories no project reads. A repository without a canon.yaml, or one that cannot be read, has
+-- only the default patterns. ref:DEC-replay-languages
+repositoryIgnores :: FilePath -> IO [IgnorePattern]
+repositoryIgnores repository = do
+  shown <- runGit repository ["show", "HEAD:canon.yaml"]
+  let listed = case shown of
+        Right text | Right (Aeson.Object o) <- Yaml.decodeEither' (TE.encodeUtf8 text), Just v <- Aeson.KeyMap.lookup (Aeson.Key.fromText "ignore") o, Aeson.Success xs <- Aeson.fromJSON v -> xs
+        _ -> []
+  pure (defaultIgnorePatterns ++ parseIgnorePatterns listed)
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
@@ -72,17 +117,45 @@ replayExtractVersion = 4
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
 -- revision is read the same way. The cache directory, when given, holds the extractions.
 loadExtractor :: FilePath -> Maybe FilePath -> Int -> IO (Either Text Extractor)
-loadExtractor directory cache seconds = do
+loadExtractor = loadExtractorWith ConfiguredLanguages
+
+-- | The same with the languages chosen: all of those canon has a grammar for (the table in
+-- tools/replay-languages.yaml under the project directory, added to what its canon.yaml
+-- configures), only the configured ones, or a named few. ref:DEC-replay-languages
+loadExtractorWith :: Languages -> FilePath -> Maybe FilePath -> Int -> IO (Either Text Extractor)
+loadExtractorWith selection directory cache seconds = do
   loaded <- loadProject directory
-  case loaded of
-    Left err -> pure (Left (renderProjectError err))
-    Right project -> do
+  table <- if selection == ConfiguredLanguages then pure (Right Map.empty) else readLanguageTable (directory </> "tools" </> "replay-languages.yaml")
+  case (loaded, table) of
+    (Left err, _) -> pure (Left (renderProjectError err))
+    (_, Left err) -> pure (Left err)
+    (Right project0, Right extra) -> do
+      let configured = configLanguages (projectConfig project0)
+          chosen = case selection of
+            OnlyLanguages names -> Map.filterWithKey (\k _ -> k `elem` names) (Map.union configured extra)
+            AllLanguages -> Map.union configured extra
+            ConfiguredLanguages -> configured
+          project = project0 {projectConfig = (projectConfig project0) {configLanguages = chosen}}
       interpreters <- projectInterpreters project
       grammars <- grammarFingerprint project
       engine <- engineFingerprint directory
       let digest = TE.decodeUtf8 . Base16.encode . hashlazy
           salt = T.intercalate ":" [T.pack canonVersion, T.pack (show replayExtractVersion), digest grammars, digest engine]
-      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds))
+      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds Nothing))
+
+readLanguageTable :: FilePath -> IO (Either Text (Map.Map Text Profile))
+readLanguageTable path = do
+  present <- doesFileExist path
+  if not present
+    then pure (Left (T.pack path <> ": the table of languages is missing"))
+    else do
+      bytes <- BS.readFile path
+      pure $ case Yaml.decodeEither' bytes of
+        Left err -> Left (T.pack path <> ": " <> T.pack (Yaml.prettyPrintParseException err))
+        Right (Aeson.Object o) | Just v <- Aeson.KeyMap.lookup (Aeson.Key.fromText "languages") o -> case Aeson.fromJSON v of
+          Aeson.Success m -> Right m
+          Aeson.Error e -> Left (T.pack path <> ": " <> T.pack e)
+        Right _ -> Left (T.pack path <> ": no languages")
 
 -- | The source of what turns text into a tree, as it is on disk in the project directory when the
 -- directory holds canon's own source: the interpreter, the green tree and the extraction. A change
@@ -106,7 +179,9 @@ engineFingerprint directory = LBS.concat <$> mapM sourcesUnder ["src/Canon/Antlr
 
 -- | Whether a path is one the replay reads: a file a profile owns, a canonical ledger, or a page.
 supportedPath :: Extractor -> FilePath -> Bool
-supportedPath extractor path = isJust (profileForPath (configLanguages (extractorConfig extractor)) path) || isLedger path
+supportedPath extractor path = kept && (isJust (profileForPath (configLanguages (extractorConfig extractor)) path) || isLedger path)
+  where
+    kept = maybe True (\(patterns, keep) -> Set.member path keep || not (isIgnored patterns False (T.splitOn "/" (T.pack path)))) (extractorIgnore extractor)
 
 isLedger :: FilePath -> Bool
 isLedger path = "canonical_" `isPrefixOf` takeFileName path && ".yaml" `isSuffixOf` path

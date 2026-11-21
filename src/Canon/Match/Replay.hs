@@ -9,6 +9,8 @@ module Canon.Match.Replay
   , greenMatcherAt
   , greenMatchersAt
   , greenSides
+  , greenResultAt
+  , withTextIdentity
   , nodeBudget
   , resultMatching
   , rawOfIndexed
@@ -20,8 +22,9 @@ module Canon.Match.Replay
 
 import Canon.Match (Named (..), Result (..), matchForests)
 import Canon.Match.Gum (Thresholds (..), defaultThresholds)
+import Canon.Match.Refactor (Change (..), Direction (..), Step (..), refactorName)
 import Canon.Match.Tree
-import Canon.Replay.Match (Edge (..), Matcher, Matching (..), Origin (..), Unit (..), emptyMatching)
+import Canon.Replay.Match (Edge (..), Matcher, Matching (..), Origin (..), Unit (..), emptyMatching, maskName)
 import Data.Char (isAlpha, isAlphaNum, isDigit, isSpace)
 import Data.List (isPrefixOf, isSuffixOf, sortOn)
 import qualified Data.Map.Strict as Map
@@ -35,7 +38,7 @@ matcher = matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin def
 
 -- | The matcher with chosen thresholds, as the sweep uses it, on trees read from each unit's text.
 matcherAt :: Double -> Double -> Matcher
-matcherAt t margin olds news = matchSides t margin (trees olds) (trees news)
+matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (trees olds) (trees news))
   where
     trees us = forestOf [(path, treeOfRaw raw) | (path, raw) <- rawOfUnits us]
 
@@ -58,7 +61,16 @@ greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t
 -- | The same at several thresholds, building the trees and their hashes once, which is where most of
 -- the time goes, so that a sweep over thresholds costs little more than one run.
 greenMatchersAt :: [(Double, Double)] -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> [Matching]
-greenMatchersAt points oldTrees newTrees olds news = [matchSides t margin oldForest newForest | (t, margin) <- points]
+greenMatchersAt points oldTrees newTrees olds news = [withTextIdentity olds news (matchSides t margin oldForest newForest) | (t, margin) <- points]
+  where
+    (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
+    oldForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- oldRaws]
+    newForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- newRaws]
+
+-- | What the matcher derived for a commit, before it is reduced to a matching: every score, decider
+-- and ambiguity, in the indices of the units given. It is what the replay's explain command prints.
+greenResultAt :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> Result
+greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t margin) Map.empty oldForest newForest
   where
     (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
     oldForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- oldRaws]
@@ -78,6 +90,42 @@ greenSides oldTrees newTrees olds news = (side oldTrees olds, side newTrees news
     takeWhileTotal budget entries = case entries of
       ((path, size) : rest) | size <= budget -> path : takeWhileTotal (budget - size) rest
       _ -> []
+
+-- | Pairs the units the trees left unmatched whose text is the same once whitespace is collapsed and
+-- each unit's own name is masked, when exactly one old and one new unit have it. The trees of the
+-- files of one commit are not all of one kind: a file too large or too slow for the green tree is
+-- read from the text of its units, and a unit that moved from such a file into one with a green tree,
+-- or the other way round, has two forms that no hash relates. Its text is the same on both sides
+-- whatever tree it was read into, so a bulk move between a large file and a new one is still a move.
+-- Only units no pass matched, or called ambiguous, are looked at, and only a text that one unit on
+-- each side has. ref:DEC-matcher-text-identity
+withTextIdentity :: [Unit] -> [Unit] -> Matching -> Matching
+withTextIdentity olds news m
+  | null pairs = m
+  | otherwise =
+      m
+        { matchContinued = matchContinued m ++ [(o, n) | (o, n, _) <- pairs]
+        , matchEnded = [o | o <- matchEnded m, Set.notMember o pairedOld]
+        , matchNew = [n | n <- matchNew m, Set.notMember n pairedNew]
+        , matchNames = matchNames m ++ [triple | triple@(_, _, name) <- pairs, not (T.null name)]
+        }
+  where
+    oldAt = Map.fromList (zip [0 ..] olds)
+    newAt = Map.fromList (zip [0 ..] news)
+    formOf u = (unitKind u, T.unwords (T.words (maskName (unitName u) (unitText u))))
+    index units ids = Map.fromListWith (++) [(formOf u, [i]) | i <- ids, Just u <- [Map.lookup i units]]
+    oldForms = index oldAt (matchEnded m)
+    newForms = index newAt (matchNew m)
+    pairs =
+      [ (o, n, refactorName Map.empty (unitKind u) Neutral (Change (unitName u /= unitName v) (unitPath u /= unitPath v)) [Rehome | unitPath u /= unitPath v])
+      | (form, [o]) <- Map.toList oldForms
+      , not (T.null (snd form))
+      , Just [n] <- [Map.lookup form newForms]
+      , Just u <- [Map.lookup o oldAt]
+      , Just v <- [Map.lookup n newAt]
+      ]
+    pairedOld = Set.fromList [o | (o, _, _) <- pairs]
+    pairedNew = Set.fromList [n | (_, n, _) <- pairs]
 
 matchSides :: Double -> Double -> Forest -> Forest -> Matching
 matchSides t margin oldForest newForest = resultMatching (matchForests (Thresholds t margin) Map.empty oldForest newForest)

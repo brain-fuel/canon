@@ -10,6 +10,22 @@ and this project adheres to
 
 ### Added
 
+- The replay reads every language canon has a grammar for, not only the ones the canon project's `canon.yaml`
+  configures (the table is `tools/replay-languages.yaml`; `--languages configured|all|NAME,NAME` restricts it),
+  applies each repository's own `canon.yaml` ignores, and always reads a path the truth names. Six repositories
+  are known by default, so the plain `canon-replay report` scores the whole truth, and a truth entry whose
+  repository was not passed is a loud warning in the report and on standard error, not a silent skip. New commands:
+  `canon-replay units`, which counts the units extracted per repository and language, and `canon-replay explain`,
+  which says what the matcher derived about each truth entry. ref:DEC-replay-languages
+- The matcher settles ties before it calls them ambiguous (a unit that stays at its place wins, then the candidate whose
+  words are the old unit's once the names of the units renamed beside it are carried over), matches renames before
+  it inlines or extracts, continues a unit that stays at its place however much of it was rewritten, never widens
+  a score across kinds, recognises an extraction that leaves the old unit holding only a call (by the units nested in
+  it, and by a helper named for it), and pairs units of identical text that the trees could not relate, such as
+  a bulk move between a file read from text and one read from its green tree. Parameter counts are read from the
+  grammar's own groups for the C family, Python, Rust, Go, Kotlin and TypeScript, so a signature change is seen in
+  those languages. ref:DEC-matcher-renames ref:DEC-matcher-text-identity ref:DEC-matcher-normal-form
+
 - A held-out evaluation set for the matcher, `test/replay/holdout.yaml`, in the format of `truth.yaml` and mined from commits
   that appear in neither `truth.yaml` nor `candidates.yaml`, with `test/replay/holdout-report.txt` comparing its scores with the
   tuning truth's. It exists to measure the matcher and must never be used for tuning it. ref:DEC-replay-holdout
@@ -125,6 +141,12 @@ and this project adheres to
 - A signature change on the lossless tree is named Change Function Declaration, not Extract
   Function: the arity is read from the structure of the left-hand side, which the green tree nests
   under the node before the right-hand side. ref:DEC-matcher-rivals
+
+### Changed
+
+- `test/replay/holdout.yaml` is spent: the causes of its failures were fixed, and a holdout-2 mined with the full set of
+  languages will replace it. Its report records the score after the fixes, which is no longer an estimate of how
+  the matcher does on new history. ref:DEC-replay-holdout
 
 ## [0.2.5] - 2026-11-20
 

@@ -13,8 +13,10 @@ canon checkout:
 stack run canon-replay -- report
 ```
 
+The six repositories the truth names (canon, lawspec, ricestax, ironframe, lawtwin and the interactive atlas) are known by their paths under `~/para/projects`, so the plain command scores everything. A `--repo NAME=PATH` flag points a name at another checkout, or adds one. A truth entry that names a repository nobody passed is not skipped quietly: the report opens with a `WARNING` that counts the entries it did not score, per repository, and so does standard error, as it does for a commit git cannot read.
+
 By default it reads only the truth's commits, through the per-blob caches in `.canon-cache`, so a
-warm run finishes in a few minutes on a laptop and the first run fills the caches. It prints:
+warm run of the truth takes about eight minutes on a laptop and peaks near 4 GB of memory (the held-out set, whose commits are bigger, about 6 GB), and the first run fills the caches. It prints:
 
 - the score of each matcher on the truth, by kind of refactor;
 - the name `node-passes` gave each confirmed refactor;
@@ -27,8 +29,30 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 | `--history` | replays whole histories as well, per repository, with `--range REV` and `--limit N` |
 | `--sweep` | sweeps the similarity threshold over the truth commits |
 
-`--timings` adds the seconds each matcher took, `--out FILE` writes the report to a file, and
-`--repo NAME=PATH` points a name in the truth at a checkout.
+`--timings` adds the seconds each matcher took and `--out FILE` writes the report to a file.
+
+## What is read
+
+The replay reads every language canon has a grammar for, not only the ones the canon project's
+`canon.yaml` configures: the table is `tools/replay-languages.yaml`, and the languages `canon.yaml`
+does list keep their own profiles. `--languages configured` restricts it to those, and
+`--languages rust,go,python` to the ones named. Each repository's own `canon.yaml` `ignore` list
+is applied on top of the directories no project reads, so a build directory or a vendored copy is
+not replayed, except that a path the truth names is always read, since the entry could not be
+located otherwise.
+
+Two other commands help to see what was read and why a matcher answered as it did:
+
+```
+stack run canon-replay -- units --sample 20
+stack run canon-replay -- explain --truth test/replay/truth.yaml
+```
+
+`units` prints, for each repository and language, how many files were tried, how many parsed and
+how many units of which kinds they gave, from the head of the repository: it is how to check that a
+language's units are found before replaying its history. `explain` prints, for each truth entry,
+where the matcher continued the old unit, what it was ambiguous between, the edges from it and the best
+scores of the candidates it weighed.
 
 ## What invalidates the caches
 

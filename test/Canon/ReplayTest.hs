@@ -3,7 +3,10 @@
 -- rename and one extraction. ref:DEC-replay-tuning
 module Canon.ReplayTest (tests) where
 
+import Canon.Config (Config (..))
 import Canon.Git.Shell (runGit)
+import Canon.Ignore (parseIgnorePatterns)
+import Canon.Replay.Cli (Options (..), defaultRepositories, parseOptions)
 import Canon.Replay
 import Canon.Replay.Corpus
 import Canon.Replay.Extract
@@ -11,8 +14,9 @@ import Canon.Replay.Git
 import Canon.Replay.Match
 import Canon.Replay.Report
 import Canon.Scratch (withScratch)
+import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
-import Hedgehog (Property, assert, evalIO, property, withTests, (===))
+import Hedgehog (Property, PropertyT, assert, evalIO, failure, property, withTests, (===))
 import System.FilePath ((</>))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testProperty)
@@ -28,6 +32,9 @@ tests =
     , testProperty "a negative entry is linked only when the matcher links a pair it must not" negativeJudging
     , testProperty "a candidates file and a truth file survive a round trip" fileRoundTrip
     , testProperty "a synthetic history yields its rename, its extraction, and the outcome of each" syntheticHistory
+    , testProperty "every language canon has a grammar for is read by default, and the flag restricts it" languagesRead
+    , testProperty "a repository's ignores apply, except to a path the truth names" ignoresApply
+    , testProperty "the six repositories are known and a flag overrides one" defaultRepositoriesKnown
     ]
 
 unit :: FilePath -> String -> String -> Unit
@@ -156,3 +163,46 @@ syntheticHistory = withTests 1 $ property $ do
         (c : _) -> candidateNew c === Ref "Foo.hs" "function" "scaled" (refSpan (candidateNew c))
         [] -> assert False
       assert (all ((== "synthetic") . candidateRepo) (concat mined))
+
+-- The extractor over a language selection, or the property fails.
+extractorOver :: Languages -> PropertyT IO Extractor
+extractorOver selection = do
+  loaded <- evalIO (loadExtractorWith selection "." Nothing 60)
+  either (const failure) pure loaded
+
+languagesRead :: Property
+languagesRead = withTests 1 $ property $ do
+  everything <- extractorOver AllLanguages
+  configured <- extractorOver ConfiguredLanguages
+  few <- extractorOver (parseLanguages "rust, go")
+  let paths = ["a.rs", "a.go", "a.py", "A.java", "A.kt", "a.ts", "A.cs", "a.hs", "x.md"]
+      read' e = [p | p <- paths, supportedPath e p]
+  read' everything === paths
+  read' configured === ["a.hs", "x.md"]
+  read' few === ["a.rs", "a.go"]
+  parseLanguages "all" === AllLanguages
+  parseLanguages "configured" === ConfiguredLanguages
+  assert (Map.size (configLanguages (extractorConfig everything)) > Map.size (configLanguages (extractorConfig configured)))
+
+ignoresApply :: Property
+ignoresApply = withTests 1 $ property $ do
+  everything <- extractorOver AllLanguages
+  let ignoring = withIgnores (parseIgnorePatterns ["generated/", "*.md", "!docs/**/*.md"]) ["generated/kept.rs"] everything
+  supportedPath ignoring "src/a.rs" === True
+  supportedPath ignoring "generated/a.rs" === False
+  supportedPath ignoring "generated/kept.rs" === True
+  supportedPath ignoring "README.md" === False
+  supportedPath ignoring "docs/how/x.md" === True
+
+defaultRepositoriesKnown :: Property
+defaultRepositoriesKnown = withTests 1 $ property $ do
+  map fst defaultRepositories === ["canon", "lawspec", "ricestax", "ironframe", "lawtwin", "your-word-is-truth-interactive-atlas"]
+  case (parseOptions ["report"], parseOptions ["report", "--repo", "lawspec=/elsewhere", "--repo", "extra=/more", "--languages", "configured"]) of
+    (Right plain, Right overridden) -> do
+      optionRepositories plain === defaultRepositories
+      lookup "lawspec" (optionRepositories overridden) === Just "/elsewhere"
+      lookup "extra" (optionRepositories overridden) === Just "/more"
+      length (optionRepositories overridden) === 7
+      optionLanguages overridden === ConfiguredLanguages
+      optionLanguages plain === AllLanguages
+    _ -> failure

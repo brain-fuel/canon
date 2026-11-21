@@ -206,8 +206,53 @@ derive (Thresholds t margin) authored pins fo fn m =
     named' = Map.fromListWith (++) [(placeKey fo n, [nodeId n]) | n <- sideUnits so]
     namedN = Map.fromListWith (++) [(placeKey fn n, [nodeId n]) | n <- sideUnits sn]
     samePlace = [((o, n), ()) | (k, [o]) <- Map.toList named', Just [n] <- [Map.lookup k namedN]]
-    helpersN = foreign' sn so
-    helpersO = foreign' so sn
+    -- Units a rename accounts for are not helpers: a removed unit with a new unit like it under another
+    -- name was renamed, and what a helper's name is called in is a matter for the renamed unit.
+    -- ref:DEC-matcher-renames
+    helpersN0 = foreign' sn so
+    helpersO0 = foreign' so sn
+    -- A rename in place: a removed unit and a new unit of one kind in one file, as like each other as
+    -- T asks, and the closest to each other of those either has, within the margin. A unit renamed
+    -- into another file has the node mapping's votes to say so; here only the unit bags speak, and a
+    -- similar unit in another file is as likely a copy of it as its continuation.
+    renameOptions =
+      [ c
+      | c <- renameAll
+      , candScore c >= IntMap.findWithDefault 0 (candOld c) bestOld - margin
+      , candScore c >= IntMap.findWithDefault 0 (candNew c) bestNew - margin
+      ]
+    renameAll =
+      [ Candidate (nodeId g) (nodeId w) d [] []
+      | not (null helpersN0)
+      , g <- helpersO0
+      , w <- unitsOf sn (nearBy indexNew (bagOf so (nodeId g)))
+      , IntSet.member (nodeId w) helperSetN0
+      , kindOf w == kindOf g
+      , filePath fo g == filePath fn w
+      , reachable (sizeIn sizeOld (nodeId g)) (sizeIn sizeNew (nodeId w))
+      , let d = dice (bagOf so (nodeId g)) (bagOf sn (nodeId w))
+      , d >= t
+      ]
+    bestOld = IntMap.fromListWith max [(candOld c, candScore c) | c <- renameAll]
+    bestNew = IntMap.fromListWith max [(candNew c, candScore c) | c <- renameAll]
+    helperSetN0 = IntSet.fromList (map nodeId helpersN0)
+    -- The names the renames give that the exact pass or the unambiguous options settle, read as one word before the rest are settled: two new
+    -- units that are both like an old one are told apart by which of them calls what the old one
+    -- called, once the names of the units that were renamed beside it are carried over.
+    (renamesSure, _, _) = select margin renameOptions
+    exactRenames = [(unitName' x, unitName' y) | (o, n) <- IntMap.toList (mapOld m), let x = nodeAt fo o, let y = nodeAt fn n, nodeUnit x /= Nothing, kindOf x == kindOf y, nodeSem x == nodeSem y, unitName' x /= unitName' y, not (T.null (unitName' x)), not (T.null (unitName' y))]
+    nameSubstitution = Map.fromList (exactRenames ++ [(unitName' (nodeAt fo (candOld c)), unitName' (nodeAt fn (candNew c))) | c <- renamesSure] ++ [(unitName' (nodeAt fo o), unitName' (nodeAt fn n)) | (o, n) <- pinnedJoins])
+    carried = Set.map (\w -> Map.findWithDefault w w nameSubstitution)
+    affinity u v =
+      let a = carried (IntMap.findWithDefault Set.empty u (sideWords so))
+          b = IntMap.findWithDefault Set.empty v (sideWords sn)
+          k = Set.size (Set.union a b)
+       in if k == 0 then 0 else fromIntegral (Set.size (Set.intersection a b)) / fromIntegral k :: Double
+    (renamesChosen, _, _) = select margin (settle margin placeSet affinity renameOptions)
+    renamedOld = IntSet.fromList (map candOld renamesChosen)
+    renamedNew = IntSet.fromList (map candNew renamesChosen)
+    helpersN = [h | h <- helpersN0, not (IntSet.member (nodeId h) renamedNew)]
+    helpersO = [h | h <- helpersO0, not (IntSet.member (nodeId h) renamedOld)]
     indexByName hs = Map.fromListWith (++) [(unitName' h, [nodeId h]) | h <- hs]
     helperNameN = indexByName helpersN
     helperNameO = indexByName helpersO
@@ -216,7 +261,8 @@ derive (Thresholds t margin) authored pins fo fn m =
     containedAt share inner outer = let k = bagSize inner in k > 0 && fromIntegral (shared inner outer) / fromIntegral k >= share
     contained = containedAt (t / 2)
     holds = containedAt t
-    candidates = Map.elems (Map.union (Map.fromList [((candOld c, candNew c), c) | c <- scored]) (Map.fromList [((candOld c, candNew c), c) | c <- substitutes]))
+    candidates = Map.elems (Map.unions [keyed scored, keyed substitutes, keyed renameOptions])
+    keyed cs = Map.fromList [((candOld c, candNew c), c) | c <- cs]
     scored = mapMaybe score (Map.keys (Map.union (Map.map (const ()) votes) (Map.fromList samePlace)))
     -- The node mapping is one to one, so a unit the author asserted apart from the unit the mapping
     -- chose has no vote for any other. Such a unit is offered every free unit of its kind that
@@ -249,21 +295,50 @@ derive (Thresholds t margin) authored pins fo fn m =
            , d >= t
            ]
     score (u, v) =
-      let base = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
+      let own = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
+          -- The node mapping is one to one, so a unit whose near twin stands in a file the same change
+          -- edits may have given its nodes to the twin. A unit that stays where it is, by kind, file and
+          -- name, is also scored by the nodes it holds, whatever the mapping chose for them.
+          base
+            | Set.member (u, v) placeSet = max own (dice (bagOf so u) (bagOf sn v))
+            | otherwise = own
           -- A helper counts as drawn from the old unit when its nodes are among those the old unit
           -- has and the new unit lacks, so that a copy of a unit that stays is never an extraction.
+          -- It also counts when the units nested in the old unit are the ones nested in the helper:
+          -- an extraction that leaves a unit holding only a call has its body, and the local
+          -- definitions of it, under the helper.
           lost = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf so u) (bagOf sn v)
           gained = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf sn v) (bagOf so u)
-          extracted = closure sn helperNameN (\h -> contained (bagOf sn h) lost) v
-          inlined = closure so helperNameO (\g -> contained (bagOf so g) gained) u
+          extracted = nub (closure sn helperNameN (\h -> contained (bagOf sn h) lost || carriesKids u h) v ++ nameExtended u v)
+          inlined = closure so helperNameO (\g -> contained (bagOf so g) gained || carriesKids' g v) u
           left = Map.unionsWith (+) (bagOf so u : map (bagOf so) inlined)
           right = Map.unionsWith (+) (bagOf sn v : map (bagOf sn) extracted)
           widened = 2 * fromIntegral (shared left right) / fromIntegral (max 1 (bagSize left + bagSize right))
+          -- A unit continues as a unit of its own kind: a helper widens a score only between units of
+          -- one kind, so that a function is never carried to the module that exports its helper.
+          sameKind = kindOf (nodeAt fo u) == kindOf (nodeAt fn v)
           result
-            | null extracted && null inlined = (base, [], [])
+            | not sameKind || (null extracted && null inlined) = (base, [], [])
             | otherwise = (max base widened, extracted, inlined)
           (s, e, i) = result
-       in if s >= t then Just (Candidate u v s e i) else Nothing
+       in if s >= t || Set.member (u, v) placeSet then Just (Candidate u v s e i) else Nothing
+    -- A helper named for the unit, holding the whole of what the unit was, is drawn from it even where
+    -- the call cannot be seen, as when a signature is the whole of a unit in the grammar and the
+    -- equation that calls the helper is not in it.
+    nameExtended u v = [nodeId h | h <- helpersN, nodeId h /= v, kindOf h == kindOf (nodeAt fo u), unitName' (nodeAt fn v) == unitName' (nodeAt fo u), unitName' h /= unitName' (nodeAt fo u), not (T.null (unitName' (nodeAt fo u))), unitName' (nodeAt fo u) `T.isPrefixOf` unitName' h, holds (bagOf so u) (bagOf sn (nodeId h))]
+    -- The share of the units nested in a unit that continue as units nested in another: the nodes
+    -- of the nested units that are mapped from one to the other, over the nodes of those nested in
+    -- the first (or the second).
+    kidFlow = Map.fromListWith (+) [((eo, en), min (nodeSize x) (nodeSize y)) | (o, n) <- IntMap.toList (mapOld m), let x = nodeAt fo o, let y = nodeAt fn n, nodeUnit x /= Nothing, nodeUnit y /= Nothing, let eo = enclosingOf fo x, let en = enclosingOf fn y, eo >= 0, en >= 0]
+    enclosingOf f x = nodeEncl (nodeAt f (nodeParent x))
+    kidSizeOld = IntMap.fromListWith (+) [(enclosingOf fo x, nodeSize x) | x <- sideUnits so, enclosingOf fo x >= 0]
+    kidSizeNew = IntMap.fromListWith (+) [(enclosingOf fn y, nodeSize y) | y <- sideUnits sn, enclosingOf fn y >= 0]
+    carriesKids u h =
+      let k = IntMap.findWithDefault 0 u kidSizeOld
+       in k >= kidSizeFloor && fromIntegral (Map.findWithDefault 0 (u, h) kidFlow) / fromIntegral k >= t
+    carriesKids' g v =
+      let k = IntMap.findWithDefault 0 v kidSizeNew
+       in k >= kidSizeFloor && fromIntegral (Map.findWithDefault 0 (g, v) kidFlow) / fromIntegral k >= t
     -- A helper the change introduced and a caller that holds it explain each other's pairs: the old
     -- unit does not continue as the helper, and the old helper does not continue as the caller.
     explained = Set.fromList ([(candOld c, h) | c <- candidates, h <- candExtracted c] ++ [(g, candNew c) | c <- candidates, g <- candInlined c])
@@ -275,7 +350,7 @@ derive (Thresholds t margin) authored pins fo fn m =
       , not (IntSet.member (candNew c) blockedNew)
       , Set.notMember (candOld c, candNew c) pinnedApart
       ]
-    (selected, ambiguousOld0, ambiguousNew0) = select margin pairs
+    (selected, ambiguousOld0, ambiguousNew0) = select margin (settle margin placeSet affinity pairs)
     -- A match between units that are not the same by name and place is checked against the units
     -- the node mapping could not see because it is one to one: a second new unit as like the old one
     -- as the matched one, as when a rule is copied, or a second old unit as like the new one. Such a
@@ -310,8 +385,12 @@ derive (Thresholds t margin) authored pins fo fn m =
           v = candNew c
           here = dice (bagOf so u) (bagOf sn v)
           close x = x >= t && here - x < margin
-          newRivals = [nodeId w | w <- unitsOf sn (nearBy indexNew (bagOf so u)), nodeId w /= v, kindOf w == kindOf (nodeAt fn v), not (IntSet.member (nodeId w) takenNew), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedNew), Set.notMember (u, nodeId w) pinnedApart, reachable (sizeIn sizeOld u) (sizeIn sizeNew (nodeId w)), close (dice (bagOf so u) (bagOf sn (nodeId w)))]
-          oldRivals = [nodeId w | w <- unitsOf so (nearBy indexOld (bagOf sn v)), nodeId w /= u, kindOf w == kindOf (nodeAt fo u), not (IntSet.member (nodeId w) takenOld), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedOld), Set.notMember (nodeId w, v) pinnedApart, reachable (sizeIn sizeOld (nodeId w)) (sizeIn sizeNew v), close (dice (bagOf so (nodeId w)) (bagOf sn v))]
+          -- A rival the carried names tell apart from the matched unit is not a rival: it calls what
+          -- the old unit called under its old names, as the matched unit does not.
+          apart a b = affinity u a - affinity u b >= affinityMargin
+          apartOld a b = affinity a v - affinity b v >= affinityMargin
+          newRivals = [nodeId w | w <- unitsOf sn (nearBy indexNew (bagOf so u)), nodeId w /= v, not (apart v (nodeId w)), kindOf w == kindOf (nodeAt fn v), not (IntSet.member (nodeId w) takenNew), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedNew), Set.notMember (u, nodeId w) pinnedApart, reachable (sizeIn sizeOld u) (sizeIn sizeNew (nodeId w)), close (dice (bagOf so u) (bagOf sn (nodeId w)))]
+          oldRivals = [nodeId w | w <- unitsOf so (nearBy indexOld (bagOf sn v)), nodeId w /= u, not (apartOld u (nodeId w)), kindOf w == kindOf (nodeAt fo u), not (IntSet.member (nodeId w) takenOld), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedOld), Set.notMember (nodeId w, v) pinnedApart, reachable (sizeIn sizeOld (nodeId w)) (sizeIn sizeNew v), close (dice (bagOf so (nodeId w)) (bagOf sn v))]
           -- A unit of exactly the matched one's form is a rival even when another unit has taken it,
           -- since which of two copies a unit continues is then a guess: a rule copied into two files
           -- and renamed in both is ambiguous for each old copy.
@@ -410,16 +489,67 @@ derive (Thresholds t margin) authored pins fo fn m =
           name = refactorName authored kind direction (Change False False) steps
        in (steps, name)
 
--- The number of parameters a function takes, from the structure of the tree. A function defined by
--- an equation has its parameters before the equals sign. On the lossless tree the equals sign sits
--- in the node that holds the right-hand side, and the parameters are the arguments of the
+-- The number of parameters a function takes, from the structure of the tree. A grammar that groups the
+-- parameters of a function, as the C family, Python, Rust, Go, Kotlin and TypeScript grammars do,
+-- has a node for the list, named for its parameters, and a node for each parameter, and they are
+-- counted (see 'groupedArity'). A function whose parameter list is empty has none of them, only
+-- the two parentheses after its name, and takes none. Otherwise the equation is read: a function
+-- defined by an equation has its parameters before the equals sign. On the lossless tree the equals
+-- sign sits in the node that holds the right-hand side, and the parameters are the arguments of the
 -- application that is the preceding sibling of that node: the first node under it that branches has
 -- the function's name for its first child and a parameter for each of the others. On a tree read
 -- from text the words before the equals sign are the siblings of the sign itself. A function that
 -- puts its parameters in parentheses has them in the first group, as commas. Nothing when the unit
 -- has none of these, or when its left-hand side is not a plain application.
+-- ref:DEC-matcher-normal-form
 arityOf :: Side -> Int -> Maybe Int
-arityOf side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
+arityOf side u = case groupedArity side u of
+  Just n -> Just n
+  Nothing -> equationArity side u
+
+-- The parameters of a unit whose grammar groups them. The list is the first node, no deeper than
+-- four below the unit and outside any unit nested in it, whose kind has param in it and is not about
+-- types, generics, lifetimes, returns or results, so that the parameters of a generic or of a result
+-- are never the function's own. Its parameters are the topmost nodes under it whose kind names a
+-- parameter and is not itself a list, which are counted once however deep they go; a parameter of Go
+-- that declares several names counts each, and Python's, which have no node of their own named
+-- param, are the tfpdef and vfpdef nodes. A function-like unit with no list and a pair of
+-- parentheses after its own name takes none, and anything else has no grouped arity.
+groupedArity :: Side -> Int -> Maybe Int
+groupedArity side u = case listNodes (nodeAt f u) (0 :: Int) of
+  (l : _) -> Just (if isItem (kindOf' l) then countItem l else length' (items l))
+  [] -> if functionLike && emptyParentheses then Just 0 else Nothing
+  where
+    f = sideForest side
+    lowerKind = T.toLower . nodeKind
+    kindOf' = lowerKind
+    functionLike = maybe False ((`elem` ["function", "method", "func", "fun", "def", "constructor", "init", "fn"]) . fst) (nodeUnit (nodeAt f u))
+    aboutParameter k = "param" `T.isInfixOf` k && not (any (`T.isInfixOf` k) ["type", "generic", "lifetime", "template", "return", "result"])
+    barred k = any (`T.isInfixOf` k) ["block", "body", "statement", "expression", "return", "result", "type", "generic", "lifetime"]
+    listNodes n d
+      | d >= 4 = []
+      | otherwise = concat [visit x d | k <- nodeKids n, let x = nodeAt f k, nodeUnit x == Nothing, not (isLeaf x)]
+    visit x d
+      | aboutParameter (lowerKind x) = [x]
+      | barred (lowerKind x) = []
+      | otherwise = listNodes x (d + 1)
+    isList k = "list" `T.isInfixOf` k || "clause" `T.isInfixOf` k || "s" `T.isSuffixOf` k
+    isItem k = k `elem` ["tfpdef", "vfpdef"] || ("param" `T.isInfixOf` k && not (isList k) && not ("modifier" `T.isInfixOf` k))
+    items n = concat [if isItem (lowerKind x) then [x] else if isLeaf x then [] else items x | k <- nodeKids n, let x = nodeAt f k]
+    length' = sum . map countItem
+    -- A parameter of Go that lists names, as in (a, b int), is one parameter for each name.
+    countItem x
+      | lowerKind x == "parameterdecl" = case [length [() | j <- descendantsOf n, let w = nodeAt f j, isLeaf w, nodeWord w] | k <- nodeKids x, let n = nodeAt f k, lowerKind n == "identifierlist"] of
+          (c : _) -> max 1 c
+          [] -> 1
+      | otherwise = 1
+    ownedLeaves = [n | i <- [u + 1 .. nodeEnd (nodeAt f u)], let n = nodeAt f i, nodeEncl n == u, isLeaf n]
+    emptyParentheses = case dropWhile ((/= "self") . nodeKind) ownedLeaves of
+      (_ : open : close : _) -> nodeText open == "(" && nodeText close == ")"
+      _ -> False
+
+equationArity :: Side -> Int -> Maybe Int
+equationArity side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
   (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (nodeKids (nodeAt f (nodeParent eq)))] of
     [] -> leftHandSide (nodeAt f (nodeParent eq))
     before -> Just (length [k | k <- before, let x = nodeAt f k, if isLeaf x then nodeWord x else True])
@@ -444,6 +574,46 @@ arityOf side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
     allSame ks = case ks of
       (k : rest) -> all (== k) rest
       [] -> True
+
+-- How far one candidate's words, with the names of the units renamed beside it carried over, must
+-- stand above another's for the two not to be a tie, as a share of their union.
+affinityMargin :: Double
+affinityMargin = 0.15
+
+-- The fewest nodes the units nested in a unit must hold for their continuing elsewhere to say that
+-- the body of the unit went there.
+kidSizeFloor :: Int
+kidSizeFloor = 40
+
+-- Resolves ties a score cannot. When the best candidates of an old unit, or of a new one, are within
+-- the margin of each other, one of them that stands where the old unit stood, by kind, file and
+-- name, is the continuation, and failing that one whose words are the old unit's, with the renames
+-- carried over, by clearly more than any other. The winner is raised just clear of the margin, so the
+-- selection that follows sees no tie. ref:DEC-matcher-renames
+settle :: Double -> Set.Set (Int, Int) -> (Int -> Int -> Double) -> [Candidate] -> [Candidate]
+settle margin place affinityOf pool = map raise pool
+  where
+    byOld = Map.fromListWith (++) [(candOld c, [c]) | c <- pool]
+    byNew = Map.fromListWith (++) [(candNew c, [c]) | c <- pool]
+    key c = (candOld c, candNew c)
+    wins = Map.fromListWith max [(key w, top + margin) | cs <- Map.elems byOld ++ Map.elems byNew, (top, w) <- winnerOf cs]
+    raise c = case Map.lookup (key c) wins of
+      Just target | target > candScore c -> c {candScore = target}
+      _ -> c
+    winnerOf cs = case sortOn (Down . candScore) cs of
+      sorted@(best : _ : _) ->
+        let tied = [c | c <- sorted, candScore best - candScore c < margin]
+         in case tied of
+              (_ : _ : _) -> [(candScore best, w) | Just w <- [resolve tied]]
+              _ -> []
+      _ -> []
+    resolve tied = case [c | c <- tied, Set.member (key c) place] of
+      [only] -> Just only
+      [] -> byAffinity tied
+      _ -> Nothing
+    byAffinity tied = case sortOn (Down . fst) [(affinityOf (candOld c) (candNew c), c) | c <- tied] of
+      ((a, c) : (b, _) : _) | a - b >= affinityMargin -> Just c
+      _ -> Nothing
 
 -- Chooses one-to-one matches from scored candidates. A unit whose best two candidates are within
 -- the margin is ambiguous, on either side, and is taken out; among the rest, a pair that is the

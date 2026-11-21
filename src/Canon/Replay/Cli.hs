@@ -9,18 +9,23 @@ module Canon.Replay.Cli
   , defaultRepositories
   ) where
 
-import Canon.Match.Replay (greenMatcherAt, greenMatchersAt)
+import Canon.Match (Decider (..), Named (..), Result (..))
+import Canon.Match.Replay (greenMatcherAt, greenMatchersAt, greenResultAt, greenSides)
 import Canon.Replay
 import Canon.Replay.Corpus
 import Canon.Replay.Extract
 import Canon.Replay.Git
 import Canon.Replay.Match
+import Canon.Git.Shell (runGit)
+import Canon.Config (Config (..))
+import Canon.Profile (profileForPath)
 import Canon.Replay.Report
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, when)
 import qualified Data.ByteString as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
-import Data.List (sortOn)
+import Data.List (nub, sortOn)
+import Data.Maybe (fromMaybe, listToMaybe)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import qualified Data.Vector as V
@@ -51,27 +56,34 @@ data Options = Options
   , optionHistory :: Bool
   , optionOut :: Maybe FilePath
   , optionPromote :: [(Text, Text)]
+  , optionLanguages :: Languages
+  , optionSample :: Int
   }
 
--- | The repositories the harness knows by name, read-only, the ones canon's 0.3 matcher is tuned on.
+-- | The repositories the harness knows by name, read-only: the six that the truth and the holdout
+-- name, so that the plain command scores them. A --repo flag points a name at another checkout, or
+-- adds a repository. ref:DEC-replay-report-default
 defaultRepositories :: [(Text, FilePath)]
 defaultRepositories =
   [ ("canon", "/Users/mattlaine/para/projects/canon")
   , ("lawspec", "/Users/mattlaine/para/projects/lawspec")
   , ("ricestax", "/Users/mattlaine/para/projects/ricestax")
+  , ("ironframe", "/Users/mattlaine/para/projects/ironframe")
+  , ("lawtwin", "/Users/mattlaine/para/projects/lawtwin")
+  , ("your-word-is-truth-interactive-atlas", "/Users/mattlaine/para/projects/your-word-is-truth-interactive-atlas")
   ]
 
 defaultOptions :: String -> Options
 defaultOptions command =
-  Options command [] "HEAD" 300 "." (Just (".canon-cache")) 120 "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing []
+  Options command [] "HEAD" 300 "." (Just (".canon-cache")) 120 "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25
 
 -- | Reads the command and its flags, or says what is wrong with them.
 parseOptions :: [String] -> Either String Options
 parseOptions args = case args of
-  (command : rest) | command `elem` ["report", "mine", "promote"] -> go (defaultOptions command) rest
-  _ -> Left "usage: canon-replay (report|mine|promote) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--seconds N] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--out FILE] [ID=NOTE]..."
+  (command : rest) | command `elem` ["report", "mine", "promote", "units", "explain"] -> go (defaultOptions command) rest
+  _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--seconds N] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
   where
-    go o [] = Right o {optionRepositories = if null (optionRepositories o) then defaultRepositories else optionRepositories o}
+    go o [] = Right o {optionRepositories = [(name, fromMaybe path (lookup name given)) | (name, path) <- defaultRepositories, let given = optionRepositories o] ++ [r | r@(name, _) <- optionRepositories o, name `notElem` map fst defaultRepositories]}
     go o (flag : rest) = case (flag, rest) of
       ("--repo", v : more) -> case break (== '=') v of
         (name, '=' : path) | not (null name) -> go o {optionRepositories = optionRepositories o ++ [(T.pack name, path)]} more
@@ -87,6 +99,8 @@ parseOptions args = case args of
       ("--timings", _) -> go o {optionTimings = True} rest
       ("--sweep", _) -> go o {optionSweep = True} rest
       ("--history", _) -> go o {optionHistory = True} rest
+      ("--sample", v : more) -> number v >>= \n -> go o {optionSample = n} more
+      ("--languages", v : more) -> go o {optionLanguages = parseLanguages v} more
       ("--out", v : more) -> go o {optionOut = Just v} more
       (assignment, _)
         | optionCommand o == "promote", (cid, '=' : note) <- break (== '=') assignment -> go o {optionPromote = optionPromote o ++ [(T.pack cid, T.pack note)]} rest
@@ -160,12 +174,14 @@ runReplay :: [String] -> IO ExitCode
 runReplay args = case parseOptions args of
   Left message -> hPutStrLn stderr message >> pure (ExitFailure 2)
   Right options -> do
-    loaded <- loadExtractor (optionProject options) (optionCache options) (optionSeconds options)
+    loaded <- loadExtractorWith (optionLanguages options) (optionProject options) (optionCache options) (optionSeconds options)
     case loaded of
       Left err -> TIO.hPutStrLn stderr err >> pure (ExitFailure 1)
       Right extractor -> case optionCommand options of
         "report" -> report extractor options
         "mine" -> mine extractor options
+        "units" -> unitsCommand extractor options
+        "explain" -> explainCommand extractor options
         _ -> promoteCommand options
 
 -- One pass over a repository: each commit's delta is classified by every matcher, and mined for
@@ -178,7 +194,8 @@ data Pass = Pass
   }
 
 replayRepository :: Extractor -> Options -> Bool -> (Text, FilePath) -> IO (RepoReport, [Candidate])
-replayRepository extractor options wantCandidates (name, path) = do
+replayRepository extractor0 options wantCandidates (name, path) = do
+  extractor <- extractorFor extractor0 [] path
   present <- doesDirectoryExist path
   if not present
     then pure (RepoReport name (optionRange options) 0 0 ["repository not found"] [], [])
@@ -210,10 +227,33 @@ replayRepository extractor options wantCandidates (name, path) = do
             , passCandidates p
             )
 
+-- The extractor for one repository: the same languages, reading what the repository's own canon.yaml
+-- does not ignore and the paths given, which are the ones a truth names.
+extractorFor :: Extractor -> [FilePath] -> FilePath -> IO Extractor
+extractorFor extractor keep path = (\patterns -> withIgnores patterns keep extractor) <$> repositoryIgnores path
+
+-- | The repositories the truth names that the command line did not give, which the report cannot
+-- score. They are said loudly in the report and on standard error, never skipped in silence.
+missingRepositories :: Options -> [Truth] -> [Text]
+missingRepositories options truths = nub [r | t <- truths, let r = candidateRepo (truthCandidate t), r `notElem` map fst (optionRepositories options)]
+
+-- | The warning for a truth that names repositories nobody passed, empty when there are none.
+renderMissing :: Int -> [Text] -> [Truth] -> Text
+renderMissing _ [] _ = ""
+renderMissing total missing truths =
+  T.unlines $
+    ["WARNING: " <> T.pack (show (length skipped)) <> " of " <> T.pack (show total) <> " truth entries are NOT SCORED because their repository was not passed (--repo NAME=PATH):"]
+      ++ ["  " <> r <> " (" <> T.pack (show (length [() | t <- truths, candidateRepo (truthCandidate t) == r])) <> " entries)" | r <- missing]
+      ++ [""]
+  where
+    skipped = [t | t <- truths, candidateRepo (truthCandidate t) `elem` missing]
+
 report :: Extractor -> Options -> IO ExitCode
 report extractor options = do
   reports <- if optionHistory options then mapM (fmap fst . replayRepository extractor options False) (optionRepositories options) else pure []
   truths <- readTruths (optionTruth options)
+  let missing = missingRepositories options truths
+  forM_ missing $ \r -> hPutStrLn stderr ("WARNING: the truth names repository " ++ T.unpack r ++ ", which was not passed; its entries are not scored")
   judgedFull <- judgeTruths extractor options truths
   let judged = [(candidateKind c, rs) | (c, rs, _, _) <- judgedFull]
       unresolved = [(c, o, as) | (c, rs, _, as) <- judgedFull, Just o <- [lookup "node-passes" rs], o `notElem` [Correct, Rejected]]
@@ -222,7 +262,8 @@ report extractor options = do
   sweep <- maybe (pure Nothing) (const (Just <$> sweepTruths extractor options truths)) sweepRows
   let text =
         T.concat
-          [ renderReport reports
+          [ renderMissing (length truths) missing truths
+          , renderReport reports
           , "\n"
           , renderTruthReport (length truths) judged
           , renderLabels "node-passes" labels
@@ -254,10 +295,13 @@ withTruthDeltas extractor options truths act = fmap concat . forM (Map.toList gr
     Just path -> do
       let commit = CommitInfo hash Nothing ""
       parent <- parentOf path hash
-      delta <- replayCommitWith True extractor path commit {commitParent = parent}
+      forRepository <- extractorFor extractor (concat [[refPath (candidateOld c), refPath (candidateNew c)] | t <- ts, let c = truthCandidate t]) path
+      delta <- replayCommitWith True forRepository path commit {commitParent = parent}
       case delta of
         Right d -> (: []) <$> act d ts
-        Left _ -> pure []
+        Left err -> do
+          hPutStrLn stderr ("WARNING: " ++ T.unpack repo ++ " " ++ T.unpack hash ++ " cannot be read, so its " ++ show (length ts) ++ " truth entries are not scored: " ++ T.unpack err)
+          pure []
   where
     grouped = Map.fromListWith (flip (++)) [((candidateRepo (truthCandidate t), candidateCommit (truthCandidate t)), [t]) | t <- truths]
 
@@ -296,6 +340,77 @@ sweepTruths extractor options truths = do
     [ ("similarity-probe", [(point, tally (concat [probe !! i | (probe, _) <- perDelta])) | (i, point) <- zip [0 ..] probePoints])
     , ("node-passes", [(point, tally (concat [passes !! i | (_, passes) <- perDelta])) | (i, point) <- zip [0 ..] passPoints])
     ]
+
+-- | For each truth entry, what the matcher derived about its old unit: where it continues, what it is
+-- ambiguous between, the edges from it, and the best scores of the candidates it was weighed against.
+-- It is how a miss is traced to its cause. ref:DEC-replay-tuning
+explainCommand :: Extractor -> Options -> IO ExitCode
+explainCommand extractor options = do
+  truths <- readTruths (optionTruth options)
+  blocks <- withTruthDeltas extractor options truths $ \d ts -> do
+    let olds = deltaOld d
+        news = deltaNew d
+        result = greenResultAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds) (deltaOldTrees d) (deltaNewTrees d) olds news
+        describe side units i = let u = units !! i in T.pack (show i) <> ":" <> unitName u <> "@" <> T.pack (unitPath u) <> ":" <> T.pack (show (fst (unitSpan u))) <> "(" <> side <> ")"
+        old i = describe "old" olds i
+        new i = describe "new" news i
+        entry t =
+          let c = truthCandidate t
+              located r units = listToMaybe [i | (i, u) <- zip [0 ..] units, unitPath u == refPath r, unitKind u == refKind r, unitName u == refName r]
+           in case (located (candidateOld c) olds, located (candidateNew c) news) of
+                (Just o, Just n) ->
+                  T.unlines $
+                    [ "== " <> candidateKind c <> " " <> candidateRepo c <> " " <> T.take 10 (candidateCommit c) <> " " <> old o <> " -> " <> new n ]
+                      ++ ["  continued to " <> new b | (a, b) <- resContinued result, a == o]
+                      ++ ["  decider " <> T.pack (show how) | ((a, _), how) <- Map.toList (resDeciders result), a == o]
+                      ++ ["  ambiguous " <> T.intercalate ", " (map new bs) | (a, bs) <- resAmbiguous result, a == o]
+                      ++ ["  edge " <> namedName e <> " -> " <> new (namedTo e) | e <- resEdges result, namedFrom e == o]
+                      ++ ["  continued from " <> old a | (a, b) <- resContinued result, b == n]
+                      ++ ["  ended" | o `elem` resEnded result]
+                      ++ ["  target is new" | n `elem` resNew result]
+                      ++ ["  score " <> new b <> " " <> T.pack (show s) | ((a, b), s) <- take 12 (sortOn (negate . snd) [(k, v) | (k@(a', _), v) <- Map.toList (resScores result), a' == o, let a = a']), a == o]
+                      ++ ["  score to target " <> T.pack (show s) | ((a, b), s) <- Map.toList (resScores result), a == o, b == n]
+                _ -> "== " <> candidateKind c <> " unlocated\n"
+    let (oldGreen, newGreen) = greenSides (deltaOldTrees d) (deltaNewTrees d) olds news
+        greens = nub (map fst oldGreen ++ map fst newGreen)
+        paths = nub (map unitPath olds ++ map unitPath news)
+        header = "old trees: " <> T.pack (show (map fst (deltaOldTrees d))) <> " new trees: " <> T.pack (show (map fst (deltaNewTrees d))) <> "\nfiles read from their green trees: " <> T.pack (show (length [p | p <- paths, p `elem` map fst (deltaOldTrees d) ++ map fst (deltaNewTrees d)])) <> " of " <> T.pack (show (length paths)) <> "; trees kept by the budget: " <> T.pack (show (length (nub (map fst oldGreen ++ map fst newGreen)))) <> "; read from text: " <> T.intercalate ", " (map T.pack [p | p <- paths, p `notElem` greens]) <> "\n"
+        text = header <> T.concat (map entry ts)
+    _ <- evaluate (T.length text)
+    pure text
+  TIO.putStr (T.concat blocks)
+  pure ExitSuccess
+
+-- | What the replay extracts at the head of each repository: for every language, how many of its files
+-- were tried (the first N by path), how many parsed, how many units they gave and of which kinds. It
+-- is how a language's extraction is checked on real code before its history is replayed.
+unitsCommand :: Extractor -> Options -> IO ExitCode
+unitsCommand extractor0 options = do
+  rows <- forM (optionRepositories options) $ \(name, path) -> do
+    present <- doesDirectoryExist path
+    if not present
+      then pure [name <> ": repository not found"]
+      else do
+        extractor <- extractorFor extractor0 [] path
+        listed <- runGit path ["ls-tree", "-r", "HEAD"]
+        case listed of
+          Left _ -> pure [name <> ": cannot list HEAD"]
+          Right out -> do
+            let files = [(file, blob) | l <- T.lines out, (meta, tabbed) <- [T.breakOn "\t" l], [_, "blob", blob] <- [T.words meta], let file = T.unpack (T.drop 1 tabbed), supportedPath extractor file]
+                byLanguage = Map.fromListWith (flip (++)) [(lang, [f]) | f@(p, _) <- files, Just (lang, _) <- [profileForPath (configLanguages (extractorConfig extractor)) p]]
+            forM (Map.toList byLanguage) $ \(lang, fs) -> do
+              let tried = take (optionSample options) fs
+              results <- forM tried $ \(p, blob) -> do
+                source <- blobText path blob
+                extractUnitsLazy extractor p blob source
+              let parsed = [us | Right us <- results]
+                  failures = [e | Left e <- results]
+                  kinds = Map.toList (Map.fromListWith (+) [(unitKind u, 1 :: Int) | us <- parsed, u <- us])
+                  count = T.pack . show . length
+              pure (T.intercalate " " [name, lang <> ":", count fs, "files,", count tried, "tried,", count parsed, "parsed,", T.pack (show (sum (map length parsed))), "units", T.pack (show kinds), maybe "" (\f -> "; first failure: " <> T.take 160 f) (listToMaybe failures)])
+  let text = T.unlines (concat rows)
+  maybe (TIO.putStr text) (\f -> TIO.writeFile f text) (optionOut options)
+  pure ExitSuccess
 
 mine :: Extractor -> Options -> IO ExitCode
 mine extractor options = do
