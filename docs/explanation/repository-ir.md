@@ -314,4 +314,4 @@ The names appear in check output, as in `renderHeader: Extract Function from ren
 3. ~~Thresholds~~: decided. *T* = 0.5 and *ε* = 0.05, tuned by replaying LawSpec's and canon's git histories before 0.3 ships; thresholds per format only if the replay shows they are needed.
 4. ~~Newspaper signal~~: decided, §5.
 5. ~~Enforcement~~: decided, §5.
-6. ~~Refactor coverage~~: decided, normal form plus a classifier with canonical and author names (§9). Still open: whether inlining crosses files within one change. Proposed yes, since the whole-file mapping of §6 already spans the change.
+6. ~~Refactor coverage~~: decided, normal form plus a classifier with canonical and author names (§9). Inlining crosses files within one change (decided, owner round 4).
