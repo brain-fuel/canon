@@ -64,7 +64,7 @@ and this project adheres to
   is `f a $ (g b $ h c)`) where it was read into the function application as a splice.
   ref:DEC-pratt-tables
 - Qualified operators (`Q.<+>`, `` `Q.f` ``) take the fixity of the module their import alias names,
-  and a fixity declared in a `where`, `let` or instance block holds in its declaration only, where one
+  and a fixity declared in a `where`, `let` or instance block holds in its declaration only (a `let` statement of a `do` block over the statements after it), where one
   in a class or at the top holds for the file. ref:DEC-pratt-tables
 - The replay reads each side of a commit with the fixities of that commit's own modules, found from
   its tree with each module's facts cached by blob and part of the cache key, so a unit has one

@@ -89,12 +89,16 @@ data PrattTable = PrattTable
 -- | The tokens that make blocks, for a table whose language scopes a fixity declaration to its
 -- block: the texts that open and close one, those that separate declarations in it, and the keywords
 -- whose block belongs to the whole module, as a class's does, since a fixity declared in a class is
--- the fixity of a method defined at the top.
+-- the fixity of a method defined at the top. A declaration in a block opened by one of the lets
+-- keywords that is a statement of a block opened by one of the statements keywords, as a @let@ in a
+-- @do@, holds over the statements after it too.
 data ScopeSyntax = ScopeSyntax
   { scopeOpen :: [Text]
   , scopeClose :: [Text]
   , scopeSeparate :: [Text]
   , scopeGlobal :: [Text]
+  , scopeStatements :: [Text]
+  , scopeLets :: [Text]
   }
   deriving (Eq, Show)
 
@@ -163,10 +167,10 @@ parseTable ls = case ls of
           go key rest = case rest of
             [] -> []
             (w : more)
-              | w `elem` ["open", "close", "separate", "global"] -> go (Just w) more
+              | w `elem` ["open", "close", "separate", "global", "statements", "lets"] -> go (Just w) more
               | otherwise -> [(k, w) | Just k <- [key]] ++ go key more
           of' k = [w | (k', w) <- groups, k' == k]
-       in if null (of' "open") || null (of' "close") then Nothing else Just (ScopeSyntax (of' "open") (of' "close") (of' "separate") (of' "global"))
+       in if null (of' "open") || null (of' "close") then Nothing else Just (ScopeSyntax (of' "open") (of' "close") (of' "separate") (of' "global") (of' "statements") (of' "lets"))
     keywordAssoc keyword = case keyword of
       "infixl" -> Just (keyword, LeftAssoc)
       "infixr" -> Just (keyword, RightAssoc)
@@ -322,17 +326,30 @@ declaredFixities table tokens
     -- starts or the enclosing block ends. A frame is an open block with where its current declaration
     -- began, where the declaration that holds it began, and the blocks it has closed in that
     -- declaration, which are waiting for its end.
-    blockSpans toks = Map.fromList (go toks [(-1, 0, 0, [])] [])
+    blockSpans toks = Map.fromList (go "" toks [(-1, 0, 0, [], [])] [])
       where
-        go ts stack done = case ts of
-          [] -> done ++ concat [[(i, (from, maxBound)) | (i, from) <- pending] | (_, _, _, pending) <- stack] ++ [(i, (from, maxBound)) | (i, _, from, _) <- stack, i >= 0]
+        go previous ts stack done = case ts of
+          [] -> done ++ concat [[(i, (from, maxBound)) | (i, from) <- pending ++ lasting] | (_, _, _, pending, lasting) <- stack] ++ [(i, (from, maxBound)) | (i, _, from, _, _) <- stack, i >= 0]
           ((i, (t, o)) : rest)
-            | Just s <- syntax, t `elem` scopeOpen s, ((_, decl, _, _) : _) <- stack -> go rest ((i, o, decl, []) : stack) done
-            | Just s <- syntax, t `elem` scopeClose s, ((fid, _, from, pending) : (pid, pdecl, pfrom, ppending) : below) <- stack ->
-                go rest ((pid, pdecl, pfrom, (fid, from) : ppending) : below) (done ++ [(c, (cf, o)) | (c, cf) <- pending])
-            | Just s <- syntax, t `elem` scopeSeparate s, ((fid, _, from, pending) : below) <- stack ->
-                go rest ((fid, o, from, []) : below) (done ++ [(c, (cf, o)) | (c, cf) <- pending])
-            | otherwise -> go rest stack done
+            | Just s <- syntax, t `elem` scopeOpen s, ((_, decl, _, _, _) : _) <- stack -> go t rest ((i, o, decl, [], []) : stack) done
+            | Just s <- syntax, t `elem` scopeClose s, ((fid, _, from, pending, lasting) : (pid, pdecl, pfrom, ppending, plasting) : below) <- stack ->
+                let flushed = [(c, (cf, o)) | (c, cf) <- pending ++ lasting]
+                    -- A block of a @let@ that is a statement of its block, with no @in@ after it, scopes
+                    -- over the statements after it too, to the end of the block they are in.
+                    statement = maybe False (\sx -> lookupOpenerKeyword fid `elem` scopeLets sx && lookupOpenerKeyword pid `elem` scopeStatements sx) syntax && pdecl == from && next /= "in"
+                    next = case rest of
+                      ((_, (nt, _)) : _) -> nt
+                      [] -> ""
+                 in if statement
+                      then go t rest ((pid, pdecl, pfrom, ppending, (fid, from) : plasting) : below) (done ++ flushed)
+                      else go t rest ((pid, pdecl, pfrom, (fid, from) : ppending, plasting) : below) (done ++ flushed)
+            | Just s <- syntax, t `elem` scopeSeparate s, ((fid, _, from, pending, lasting) : below) <- stack ->
+                go t rest ((fid, o, from, [], lasting) : below) (done ++ [(c, (cf, o)) | (c, cf) <- pending])
+            | otherwise -> go t rest stack done
+    -- The token before the opening token of the block with an index, which is the keyword that made it.
+    lookupOpenerKeyword block = case drop (block - 1) indexed of
+      ((_, (t, _)) : _) | block > 0 -> t
+      _ -> ""
     operatorList ts = case operatorOf ts of
       Just (operator, rest) -> case rest of
         ("," : more) -> let (operators, remaining) = operatorList more in (operator : operators, remaining)
