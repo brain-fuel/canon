@@ -280,6 +280,12 @@ registry/rices-tax:
 registry/roslyn-red-green-trees:
   digest: sha256:54ae9f4a12890559
   verdict: pending
+registry/rowan:
+  digest: sha256:94a654567e4a8053
+  verdict: pending
+registry/rust-analyzer-syntax:
+  digest: sha256:c10a7ba95c5057bf
+  verdict: pending
 registry/rust-missing-docs:
   digest: sha256:24682ad693e3ed1e
   verdict: pending

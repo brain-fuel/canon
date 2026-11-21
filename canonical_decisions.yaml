@@ -1250,6 +1250,19 @@ DEC-pratt-tables:
   decided: 0.3.0
   refs: [DEC-precedence-climbing, DEC-one-tree-per-span, pratt-1973, matklad-pratt, haskell-report-2010, ghc-renamer]
 
+DEC-event-parser:
+  status: decided
+  question: Can the parse tree be left out of the ingest path, as rust-analyzer's parser does, so that building a file's lossless tree costs under 100 bytes of peak heap a character?
+  answer: |
+    Precedent. rust-analyzer's parser does not build a tree: it emits a flat list of events, start a node, add a token, finish a node, and a separate step turns the events into a rowan green tree, so the parser and the tree's representation do not know each other and nothing is held but the events and the tree being made; matklad's resilient LL parsing tutorial describes the same split. Rowan's green nodes are immutable, positionless and compact. canon's green tree already follows rowan (DEC-lossless-green-tree, and the compact representation of DEC-parser-memory).
+
+    What is integrated. The recognizer's second pass, which builds the one parse the recognizer found, now builds it with its children read when asked for, and `Canon.Antlr4.Parse.treeEvents` turns it into events as it is read, so the tree is freed as it goes and the recognizer's table is free when the call returns. The events are a vector of 32-bit words: a rule's start (its name, its alternative and how many words it takes up, so a reader can skip it), a token (its index among the tokens, which a tree lists in order), a label, and a finish; a few bytes a node where the tree is about fifty. `eventsTree` derives a tree from events and tokens, each node built when it is read, and every consumer that wants a ParseTree, which is all of them but the builder of the green tree, gets one that way, so no tree, hash or EDN output changes: the digests of the 1,791 files of the test corpus and the round trip of 2,233 corpus files are those of the commit before. The ingest path, `greenOfText`, takes the events and derives a tree for each of its two readers, the extraction of units and the builder, so neither holds one while the other runs.
+
+    What was not achieved, honestly. The target of 100 bytes a character at the peak is not met: the peak of a 300 KB Haskell module is 66 MB, 220 bytes a character, as before, and it moved from the end of parsing to the extraction of units, which still reads a whole ParseTree (about 560,000 nodes for 100,000 tokens, 38 MB), with the tokens (12 MB) and the maps of positions (6 MB) beside it. Getting under 100 needs the units to be found from the events, or from the green tree, instead of the ParseTree, which is the extraction of every language (Canon.Extract.Grammar and the profiles' unit rules) rewritten over a stream, and the builder of the green tree to tag units while it converts, not after, so the tree under construction (Raw, 16 MB with 6.6 MB of specs) need not exist beside the specs. Neither is done. What the events do give is a parse whose result is 5 MB where the tree was 38, a parse peak of about 40 MB, and the structure those two changes need. Trust boundary: the events are made from the tree the recognizer's builder returns and read back into the same tree, with no other parser, solver or library.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [rust-analyzer-syntax, rowan, matklad-resilient-ll, DEC-parser-memory, DEC-lossless-green-tree]
+
 DEC-resilient-recovery:
   status: decided
   question: How does a file the grammar cannot read still become a tree, with every error located and said in terms of what the grammar expected, when the interpreter is a memoising recognizer and not a hand-written descent?

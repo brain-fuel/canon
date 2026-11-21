@@ -88,6 +88,9 @@ ledger/DEC-erlang-dialect:
 ledger/DEC-erlang-grammar:
   digest: sha256:0ae30d8ee2a50651
   verdict: pending
+ledger/DEC-event-parser:
+  digest: sha256:69319b900c5a154e
+  verdict: pending
 ledger/DEC-exemptions:
   digest: sha256:0014dd475a2ae1a5
   verdict: pending
