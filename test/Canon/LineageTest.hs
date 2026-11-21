@@ -318,7 +318,7 @@ prop_names = withTests 1 $ property $ do
   problems === []
   Map.toList names === [("cases", "Dispatch on type"), ("inline\x00b7params", "Introduce helper with config")]
   text <- evalIO (TIO.readFile (refactorNamesPath dir))
-  length (T.lines text) === 3
+  length (T.lines text) === 2
   evalIO (removeDirectoryRecursive dir)
 
 prop_parse :: Property

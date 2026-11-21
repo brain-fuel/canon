@@ -233,6 +233,6 @@ writeRefactorName root signature name = do
       line (s, n) = "{:signature " <> inline (VStr s) <> " :name " <> inline (VStr n) <> "}"
       body = case entries of
         [] -> "[]\n"
-        (e : es) -> T.unlines ("[" <> line e : map ((" " <>) . line) es) <> "]\n"
+        (e : es) -> let ls = ("[" <> line e) : map ((" " <>) . line) es in T.unlines (init ls ++ [last ls <> "]"])
   createDirectoryIfMissing True (root </> registryDirectory </> "names")
   BS.writeFile path (TE.encodeUtf8 body)

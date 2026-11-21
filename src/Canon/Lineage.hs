@@ -501,7 +501,7 @@ renderAnalysis heading everything analysis =
         ++ either (\why -> ["      ignored: " <> why]) (const []) (appliedState a)
         ++ ["      note: " <> assertNote (appliedAssertion a) | not (T.null (assertNote (appliedAssertion a)))]
     arrow a = if null (assertFrom a) || null (assertTo a) then "" else " -> "
-    refLabel r = refPath r <> ": " <> refName r
+    refLabel r = if T.null (refPath r) && T.null (refName r) then T.take 8 (refAddress r) else refPath r <> ": " <> refName r
 
 -- | One decision: its id, kind and units on a line, then its evidence and its assertions.
 renderDecision :: Decision -> Text
