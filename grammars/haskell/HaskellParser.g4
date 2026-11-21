@@ -1321,12 +1321,12 @@ splice_exp
 
 /** An untyped splice. */
 splice_untyped
-    : '$' aexp
+    : PrefixDollar aexp
     ;
 
 /** A typed splice. */
 splice_typed
-    : '$$' aexp
+    : PrefixDDollar aexp
     ;
 
 /** The arguments of an arrow command. */

@@ -20,7 +20,7 @@ module Canon.Antlr4.Interpret
   ) where
 
 import Canon.Antlr4.Lex
-import Canon.Antlr4.Lex.Adaptor (directiveSyntax, hooksForGrammarWith, preprocesses)
+import Canon.Antlr4.Lex.Adaptor (directiveSyntax, hooksForGrammarWith, preprocesses, retokenizerFor)
 import Canon.Antlr4.Parse
 import qualified Canon.Antlr4.Grammar as G4
 import Canon.Antlr4.Predicate (predicateHookFor)
@@ -145,9 +145,9 @@ build :: FilePath -> Grammar Span -> Grammar Span -> Either InterpretError Inter
 build lexerPath lexerGrammar parserGrammar = do
   table <- either (Left . InterpretLexError lexerPath) Right (buildLexerTable lexerGrammar)
   let tokenizer choice = case hooksForGrammarWith choice lexerGrammar of
-        SomeHooks hooks -> tokenizeWith hooks table
+        SomeHooks hooks -> fmap (retokenizerFor lexerGrammar) . tokenizeWith hooks table
       resilient choice = case hooksForGrammarWith choice lexerGrammar of
-        SomeHooks hooks -> tokenizeResilientWith hooks table
+        SomeHooks hooks -> \source -> let (toks, repairs) = tokenizeResilientWith hooks table source in (retokenizerFor lexerGrammar toks, repairs)
   Right (Interpreter lexerGrammar parserGrammar table (tokenizer Nothing) tokenizer resilient (preprocesses lexerGrammar) (directiveSyntax lexerGrammar) (const Map.empty))
 
 -- | Parses text with a start rule and returns the tree, taking the path only for messages.

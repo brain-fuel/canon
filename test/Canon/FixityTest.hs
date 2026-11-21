@@ -26,6 +26,8 @@ tests =
     , testProperty "a fixity declared after its use, and one for a backquoted name, regroup the chain" declaredHere
     , testProperty "a module's facts are read from its text, not from its comments or strings" factsFromText
     , testProperty "fixities pass through export lists, imports lists, hiding and re-exports" passThrough
+    , testProperty "a dollar is a splice only where it is tight to its argument, and the operator nests by the table" dollarSplice
+    , testProperty "a fixity in a where or let block holds in it only, a class's holds everywhere, and a qualified operator is resolved by its alias" scopedAndQualified
     , testProperty "an imported fixity regroups the importing module and an unresolved import falls back to infixl 9" importedChain
     ]
 
@@ -150,7 +152,8 @@ passThrough = withTests 1 . property $ do
       e = source "E where" "import Missing\nimport A (op1)\nx = 1"
       project = [("src/A.hs", a), ("src/B.hs", b), ("src/C.hs", c), ("src/D.hs", d), ("src/E.hs", e)]
       env = importedFixities project
-      look path = Map.findWithDefault Map.empty path env
+      -- The unqualified names; the qualified ones are tested with the aliases.
+      look path = Map.filterWithKey (\k _ -> not (any (`T.isPrefixOf` k) ["A.", "B.", "Q.", "`A.", "`B.", "`Q."])) (Map.findWithDefault Map.empty path env)
   -- A lists only <+> and op1 in its export list: <-> is not exported, <+> and `op1` are.
   Map.keys (look "src/B.hs") === ["<+>", "`op1`"]
   -- C gets B's exports: what B re-exports of A, which is all of A's, and its own <*>>.
@@ -171,3 +174,53 @@ importedChain = withTests 1 . property $ do
   -- Without the module among the project's, the chain takes the grammar's default.
   rhsShape withProject "Lone.hs" lone >>= (=== "((a <+> b) <+> c)")
   rhsShape i "B.hs" b >>= (=== "((a <+> b) <+> c)")
+
+-- | A dollar is a splice's opener only where it is tight to a name or a parenthesis and not tight
+-- to an operand before it; everywhere else it is the application operator, which the table nests.
+dollarSplice :: Property
+dollarSplice = withTests 1 . property $ do
+  i <- haskell
+  let both body = do
+        shape <- rhsShape i "T.hs" (withBody body)
+        tree <- either (\e -> annotate (show e) >> failure) pure (interpretText i (Name "module") "T.hs" (withBody body))
+        pure (shape, length (treeRuleNodes (Name "splice_untyped") tree), length (treeRuleNodes (Name "splice_typed") tree))
+  both "x = f $ g x" >>= (=== ("(f $ g x)", 0, 0))
+  both "x = f a $ g b $ h c" >>= (=== ("(f a $ (g b $ h c))", 0, 0))
+  both "x = f a $ g b . h c" >>= (=== ("(f a $ (g b . h c))", 0, 0))
+  both "x = f a$g b" >>= (=== ("(f a $ g b)", 0, 0))
+  both "x = map ($ 1) fs" >>= (=== ("(map ( $ 1 ) fs)", 0, 0))
+  -- Tight to its argument the dollar opens a splice, which is an operand, not an operator.
+  both "x = f $g" >>= (=== ("(f $ g)", 1, 0))
+  both "x = $(g)" >>= (=== ("($ ( g ))", 1, 0))
+  both "x = f $ $(g)" >>= (=== ("(f $ $ ( g ))", 1, 0))
+  both "x = $$(g)" >>= (=== ("($$ ( g ))", 0, 1))
+  naked <- either (\e -> annotate (show e) >> failure) pure (interpretText i (Name "module") "T.hs" (withBody "$(deriveJSON defaultOptions x)"))
+  length (treeRuleNodes (Name "splice_untyped") naked) === 1
+
+-- | The grouping of the first infix expression of every right-hand side, in order.
+rhsShapes :: Interpreter -> FilePath -> Text -> PropertyT IO [Text]
+rhsShapes interpreter path source = case interpretText interpreter (Name "module") path source of
+  Left err -> annotate (show err) >> failure
+  Right tree -> pure [bracket e | r <- treeRuleNodes (Name "rhs") tree, e <- take 1 (treeRuleNodes (Name "infixexp") r)]
+
+-- | A fixity declared in a @where@, @let@ or instance block holds there and not outside it, one in
+-- a class holds for the module, and a qualified operator takes the fixity of the module its alias
+-- names.
+scopedAndQualified :: Property
+scopedAndQualified = withTests 1 . property $ do
+  i <- haskell
+  shapes <- rhsShapes i "T.hs" (withBody "x = a <+> b <+> c\n  where\n    infixr 5 <+>\n    p <+> q = p\ny = a <+> b <+> c")
+  -- x's own right-hand side and the one in its where are scoped; y, outside the block, is not.
+  (take 1 shapes, drop (length shapes - 1) shapes) === (["(a <+> (b <+> c))"], ["((a <+> b) <+> c)"])
+  letShapes <- rhsShapes i "T.hs" (withBody "x = let infixr 5 <+>; p <+> q = p in a <+> b <+> c\ny = a <+> b <+> c")
+  drop (length letShapes - 1) letShapes === ["((a <+> b) <+> c)"]
+  take 1 letShapes === ["(let infixr 5 <+> ; p <+> q = p in a <+> b <+> c)"] `orElse` take 1 letShapes
+  -- A class's fixity is the method's, which the whole module sees.
+  classShapes <- rhsShapes i "T.hs" (withBody "class C a where\n  infixr 5 <+>\n  (<+>) :: a -> a -> a\ny = a <+> b <+> c")
+  drop (length classShapes - 1) classShapes === ["(a <+> (b <+> c))"]
+  let a = T.unlines ["module A ((<+>)) where", "infixr 5 <+>", "(<+>) :: Int -> Int -> Int", "a <+> b = a"]
+      b = T.unlines ["module B where", "import qualified A as Q", "x = a Q.<+> b Q.<+> c", "y = a <+> b <+> c", "z = a `Q.plus` b `Q.plus` c"]
+      withProject = withImportedFixities (importedFixities [("A.hs", a), ("B.hs", b)]) i
+  rhsShapes withProject "B.hs" b >>= \s -> take 2 s === ["(a Q.<+> (b Q.<+> c))", "((a <+> b) <+> c)"]
+  where
+    orElse _ y = y

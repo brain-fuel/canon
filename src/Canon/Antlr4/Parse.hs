@@ -39,7 +39,7 @@ module Canon.Antlr4.Parse
   ) where
 
 import Canon.Antlr4.Escape (decodeStringLiteral)
-import Canon.Antlr4.Pratt (PrattConflict (..), PrattOps (..), PrattTable (..), declaredFixities, importedFixitiesOf, prattConflicts, prattContexts, prattExplain, prattExpression, prattTablesOf, spellingOf, withFixities)
+import Canon.Antlr4.Pratt (PrattConflict (..), PrattOps (..), PrattTable (..), Declared (..), declaredFixities, importedFixitiesOf, prattConflicts, prattContexts, prattExplain, prattExpression, prattTablesOf, spellingOf, withFixities, withScopes)
 import Canon.Antlr4.Query (allRules, undefinedRuleReferences)
 import Canon.Antlr4.RuleGraph (leftCornerGraph, stronglyConnectedRuleGroups)
 import Canon.Antlr4.Syntax
@@ -448,7 +448,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     -- the fixities the file declares for itself, and then those its imports bring, over the table's.
     -- ref:DEC-pratt-tables
     imported = importedFixitiesOf grammar
-    tables = Map.fromList [(prattRule t, withFixities (Map.union (declaredFixities t (map tokenText visible)) imported) t) | t <- prattTablesOf grammar]
+    tables = Map.fromList [(prattRule t, withTable' t) | t <- prattTablesOf grammar]
+    withTable' t =
+      let declared = declaredFixities t [(tokenText tok, tokenStart tok) | tok <- visible]
+       in withScopes (declaredScoped declared) (withFixities (Map.union (declaredTop declared) imported) t)
     withTable r = case ruleShapes r of
       Nothing -> r {rulePratt = resolvePratt <$> Map.lookup (ruleName' r) tables}
       Just _ -> r
@@ -546,9 +549,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
         -- is this rule at a context. The recognizer's results are nothing but ends and the builder's
         -- are trees, so one loop serves both. ref:DEC-pratt-tables
         prattOps :: PrattRule -> (Int -> Int -> Int -> Int -> a) -> (Token -> a) -> ([a] -> a) -> PrattOps a
-        prattOps pr treeOf tokenOf join = PrattOps operandsAt operatorsAt recurse join
+        prattOps pr treeOf tokenOf join = PrattOps operandsAt operatorsAt recurse join offsetAt
           where
             self = prattSelf pr
+            offsetAt p = maybe maxBound tokenStart (toks BV.!? p)
             table = prattTable pr
             operandsAt p =
               let reads' = [operandAt ref p | ref <- prattOperandRefs pr]

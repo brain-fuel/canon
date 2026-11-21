@@ -7,6 +7,7 @@
 module Canon.Antlr4.Lex.Haskell
   ( HaskellLayout (..)
   , haskellLayoutHooks
+  , retagSplices
   ) where
 
 import Canon.Antlr4.Lex (HookEffect (..), LexerHooks (..))
@@ -667,3 +668,26 @@ closeDocs toks = case toks of
         | nameText (tokenType t) `elem` ["DOC_OPEN", "DOC_BLOCK_OPEN"] -> docEnd previous : t : go t more
         | otherwise -> t : go t more
     docEnd previous = Token (Name "DOC_END") "" (tokenEnd previous) (tokenEnd previous) defaultChannelName (tokenPosition previous)
+
+-- | Tells a Template Haskell splice's dollar from the operator, which the lexer cannot, since both
+-- are the same characters: a @$@ or @$$@ is a splice's opener, and its token type becomes
+-- @PrefixDollar@ or @PrefixDDollar@, when it is immediately followed by a name or an opening
+-- parenthesis and is not immediately after a token that could end an operand, which is GHC's
+-- prefix occurrence. So @f $ g x@, @f$g@ and @($ x)@ have the operator, and @$(g)@, @f $g@ and
+-- @f $ $(g)@ have a splice where the dollar is tight to its argument. Only the type changes, not
+-- the text, so every byte is where it was. ref:DEC-haskell-grammar-fixes
+retagSplices :: [Token] -> [Token]
+retagSplices tokens = zipWith3 retag (Nothing : map Just tokens) tokens (drop 1 (map Just tokens) ++ [Nothing])
+  where
+    retag previous token next
+      | tokenType token `elem` [Name "Dollar", Name "DDollar"], tightAfter token next, not (tightBefore previous token) =
+          token {tokenType = Name (if tokenType token == Name "Dollar" then "PrefixDollar" else "PrefixDDollar")}
+      | otherwise = token
+    tightAfter token next = case next of
+      Just n | tokenStart n == tokenEnd token, Just (c, _) <- T.uncons (tokenText n) -> c == '(' || c == '_' || isNameStart c
+      _ -> False
+    -- A token that ends an operand and touches the dollar makes it an infix operator.
+    tightBefore previous token = case previous of
+      Just p | tokenEnd p == tokenStart token, not (T.null (T.strip (tokenText p))), tokenChannel p == defaultChannelName, tokenType p `notElem` map Name ["VOCURLY", "VCCURLY", "SEMI", "NEWLINE"] -> tokenText p `notElem` ["(", "[", ",", ";", "{", "(#", "[|", "[||", "[e|", "[d|", "[t|", "[p|"]
+      _ -> False
+    isNameStart c = c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c > '\127' && c /= '\160'

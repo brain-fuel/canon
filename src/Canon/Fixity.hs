@@ -58,6 +58,8 @@ data Import = Import
   { importModule :: Text
   , importHiding :: Bool
   , importList :: Maybe (Set.Set Text, Bool)
+  , importQualified :: Bool
+  , importAlias :: Maybe Text
   }
   deriving (Eq, Show)
 
@@ -177,7 +179,12 @@ readImport declaration = case dropQualifiers (T.words (T.drop 6 declaration)) of
         listed = if T.null listText then Nothing else Just (balanced listText)
         names = maybe [] (map itemNames . items) listed
         hiding = "hiding" `elem` takeWhile (not . T.isPrefixOf "(") rest
-     in Just (Import (T.takeWhile (\c -> isAlphaNum c || c `elem` ("._'" :: String)) m) hiding (fmap (const (Set.unions (map fst names), or (map snd names))) listed))
+        beforeList = takeWhile (not . T.isPrefixOf "(") (T.words (T.drop 6 declaration))
+        alias = case dropWhile (/= "as") beforeList of
+          (_ : a : _) -> Just a
+          _ -> Nothing
+        qualified = "qualified" `elem` beforeList
+     in Just (Import (T.takeWhile (\c -> isAlphaNum c || c `elem` ("._'" :: String)) m) hiding (fmap (const (Set.unions (map fst names), or (map snd names))) listed) qualified alias)
   [] -> Nothing
   where
     dropQualifiers ws = case ws of
@@ -271,7 +278,24 @@ importedFixities sources = Map.filter (not . Map.null) (environmentsOf final)
 
     environmentOf exports path =
       Map.unions [restrict (importHiding i) (importList i) (Map.findWithDefault Map.empty target exports) | (target, i) <- Map.findWithDefault [] path imports]
-    environmentsOf exports = Map.mapWithKey (\path _ -> environmentOf exports path) facts
+    -- What a module sees: the fixities of its unqualified imports by their names, and every import's by
+    -- the name qualified with the import's alias, or its module name where it has none, as an
+    -- expression writes them.
+    environmentsOf exports = Map.mapWithKey (\path _ -> seenBy exports path) facts
+    seenBy exports path =
+      Map.unions
+        ( [ restrict (importHiding i) (importList i) available
+          | (target, i) <- Map.findWithDefault [] path imports
+          , not (importQualified i)
+          , let available = Map.findWithDefault Map.empty target exports
+          ]
+            ++ [ Map.mapKeys (qualify (fromMaybe (importModule i) (importAlias i))) (restrict (importHiding i) (importList i) (Map.findWithDefault Map.empty target exports))
+               | (target, i) <- Map.findWithDefault [] path imports
+               ]
+        )
+    qualify q k = case T.stripPrefix "`" k of
+      Just name -> "`" <> q <> "." <> name
+      Nothing -> q <> "." <> k
 
     restrict hiding list available = case list of
       Nothing -> available

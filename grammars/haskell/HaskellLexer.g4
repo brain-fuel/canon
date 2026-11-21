@@ -37,6 +37,13 @@ options {
     superClass = HaskellBaseLexer;
 }
 
+// canon: a splice's dollar is retagged after lexing, by Canon.Antlr4.Lex.Haskell, since only the
+// characters around it tell it from the operator. ref:DEC-haskell-grammar-fixes
+tokens {
+    PrefixDollar,
+    PrefixDDollar
+}
+
 /** A line break. Its action tells the layout algorithm that a new line starts, so indentation can be measured, which is why the token exists at all rather than being whitespace. */
 NEWLINE:
     ('\r'? '\n' | '\r') {

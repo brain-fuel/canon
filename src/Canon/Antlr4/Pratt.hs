@@ -31,6 +31,9 @@ module Canon.Antlr4.Pratt
   ( Assoc (..)
   , PrattTable (..)
   , PrattOps (..)
+  , ScopeSyntax (..)
+  , Declared (..)
+  , withScopes
   , prattNamedAction
   , prattFixitiesAction
   , prattTablesOf
@@ -77,6 +80,21 @@ data PrattTable = PrattTable
   , prattDefault :: Maybe (Assoc, Int)
   , prattNegation :: Set.Set Text
   , prattDeclared :: [(Text, Assoc)]
+  , prattScopeSyntax :: Maybe ScopeSyntax
+  , prattScopes :: [((Int, Int), Map.Map Text (Assoc, Int))]
+  -- ^ Fixities a file declares inside a block, by the source offsets the block spans, innermost first.
+  }
+  deriving (Eq, Show)
+
+-- | The tokens that make blocks, for a table whose language scopes a fixity declaration to its
+-- block: the texts that open and close one, those that separate declarations in it, and the keywords
+-- whose block belongs to the whole module, as a class's does, since a fixity declared in a class is
+-- the fixity of a method defined at the top.
+data ScopeSyntax = ScopeSyntax
+  { scopeOpen :: [Text]
+  , scopeClose :: [Text]
+  , scopeSeparate :: [Text]
+  , scopeGlobal :: [Text]
   }
   deriving (Eq, Show)
 
@@ -122,7 +140,7 @@ parseTable :: [Text] -> Either Text PrattTable
 parseTable ls = case ls of
   [] -> Left "a canon-pratt declaration names no rule"
   (header : _) | T.null header -> Left "a canon-pratt declaration names no rule"
-  (header : body) -> foldl step (Right (PrattTable (Name header) [] (Just []) Map.empty Map.empty Map.empty Nothing Set.empty [])) body
+  (header : body) -> foldl step (Right (PrattTable (Name header) [] (Just []) Map.empty Map.empty Map.empty Nothing Set.empty [] Nothing [])) body
   where
     step acc l = acc >>= \t -> line t (fields l)
     line t ws = case ws of
@@ -130,6 +148,7 @@ parseTable ls = case ls of
       ("operands" : names) -> Right t {prattOperands = map Name names}
       ["operators", "tokens"] -> Right t {prattOperators = Nothing}
       ("operators" : names) -> Right t {prattOperators = Just (map Name names)}
+      ("scopes" : words') | Just syntax <- scopeLine words' -> Right t {prattScopeSyntax = Just syntax}
       ("declarations" : keywords)
         | not (null keywords), Just declared <- mapM keywordAssoc keywords -> Right t {prattDeclared = declared}
       (kind : level : spellings)
@@ -138,6 +157,16 @@ parseTable ls = case ls of
     fixity t kind n spellings
       | null spellings = Left ("a " <> kind <> " line lists no operator")
       | otherwise = Right (foldl (add kind n) t spellings)
+    -- A scopes line is groups of words, each led by open, close, separate or global.
+    scopeLine ws =
+      let groups = go Nothing ws
+          go key rest = case rest of
+            [] -> []
+            (w : more)
+              | w `elem` ["open", "close", "separate", "global"] -> go (Just w) more
+              | otherwise -> [(k, w) | Just k <- [key]] ++ go key more
+          of' k = [w | (k', w) <- groups, k' == k]
+       in if null (of' "open") || null (of' "close") then Nothing else Just (ScopeSyntax (of' "open") (of' "close") (of' "separate") (of' "global"))
     keywordAssoc keyword = case keyword of
       "infixl" -> Just (keyword, LeftAssoc)
       "infixr" -> Just (keyword, RightAssoc)
@@ -184,11 +213,11 @@ prefixPower table spelling = (\n -> 2 * n + 1) <$> Map.lookup spelling (prattPre
 postfixPower :: PrattTable -> Text -> Maybe Int
 postfixPower table spelling = (* 2) <$> Map.lookup spelling (prattPostfix table)
 
--- | The spelling an operator's tokens give it, written as the table names it: the tokens' texts
--- joined, without the module qualifier Haskell lets a name carry, as in @Map.!@ or a backquoted
--- @M.lookup@.
+-- | The spelling an operator's tokens give it: the tokens' texts joined, with the module qualifier
+-- Haskell lets a name carry, as in @Map.!@ or a backquoted @M.lookup@, which the fixity lookup
+-- resolves through the file's imports and then without it.
 spellingOf :: [Text] -> Text
-spellingOf tokens = unqualify (T.concat tokens)
+spellingOf = T.concat
 
 unqualify :: Text -> Text
 unqualify t = case T.uncons t of
@@ -200,11 +229,24 @@ unqualify t = case T.uncons t of
        in if not (T.null qualifier) && not (T.null (T.drop 1 after)) && isModuleName qualifier then go (T.drop 1 after) else s
     isModuleName q = isUpper (T.head q) && T.all (\c -> isAlphaNum c || c == '_' || c == '\'') q
 
--- | The fixity of an infix operator by its spelling: its line in the table, or the default.
-fixityOf :: PrattTable -> Text -> Maybe (Assoc, Int)
-fixityOf table spelling = case Map.lookup spelling (prattInfix table) of
-  Just fixity -> Just fixity
-  Nothing -> prattDefault table
+-- | The fixity of an infix operator at a source offset by its spelling, and whether a line or a
+-- declaration names it: the innermost block that declares it there, then the table's, which holds the
+-- file's top-level declarations and its imports', where a qualified spelling is looked up whole and
+-- then without its qualifier, and then the default.
+fixityAt :: PrattTable -> Int -> Text -> Maybe ((Assoc, Int), Bool)
+fixityAt table offset spelling = case [fixity | ((from, to), declared) <- prattScopes table, offset >= from, offset < to, Just fixity <- [Map.lookup spelling declared]] of
+  (fixity : _) -> Just (fixity, True)
+  [] -> case Map.lookup spelling (prattInfix table) of
+    Just fixity -> Just (fixity, True)
+    Nothing -> case Map.lookup (unqualify spelling) (prattInfix table) of
+      Just fixity -> Just (fixity, True)
+      Nothing -> (\fixity -> (fixity, False)) <$> prattDefault table
+
+-- | The table with the fixities declared inside blocks.
+withScopes :: [((Int, Int), Map.Map Text (Assoc, Int))] -> PrattTable -> PrattTable
+withScopes scopes table
+  | null scopes || null (prattDeclared table) = table
+  | otherwise = table {prattScopes = scopes}
 
 -- | The table with the fixities a program declares, which replace the table's own for an operator
 -- they name. The fixities come as the spelling of each operator with its associativity and level.
@@ -222,28 +264,75 @@ withFixities declared table
 levels :: PrattTable -> [Int]
 levels table = map snd (Map.elems (prattInfix table)) ++ Map.elems (prattPrefix table) ++ Map.elems (prattPostfix table) ++ maybe [] (pure . snd) (prattDefault table)
 
--- | The fixities a program declares in its own text, read from the texts of its tokens: each of the
--- table's declaration keywords, an optional level, which is nine where a declaration has none, as
--- in the Haskell Report, and the operators it governs, written as a symbol or as a name in
--- backquotes, separated by commas. A declaration anywhere in the file counts for the whole file,
--- since the Report resolves fixity after parsing, with the declarations in scope in the module;
--- one in a local scope that names an operator another declaration of the file names too is the
--- later one's. Where the table declares no keywords the file declares none. ref:DEC-pratt-tables
-declaredFixities :: PrattTable -> [Text] -> Map.Map Text (Assoc, Int)
-declaredFixities table texts
-  | null (prattDeclared table) = Map.empty
-  | otherwise = Map.fromList (go texts)
+-- | What a file declares: fixities at the top, which hold wherever the file is read, and fixities in
+-- blocks, each with the offsets of the block it is in.
+data Declared = Declared
+  { declaredTop :: Map.Map Text (Assoc, Int)
+  , declaredScoped :: [((Int, Int), Map.Map Text (Assoc, Int))]
+  }
+
+-- | The fixities a program declares in its own text, read from its tokens' texts and the offsets
+-- they start at: each of the table's declaration keywords, an optional level, which is nine where a
+-- declaration has none, as in the Haskell Report, and the operators it governs, written as a symbol
+-- or as a name in backquotes, separated by commas. A declaration at the top of the module, or in the
+-- body of a class (whose methods are top-level), counts for the whole file, wherever it stands, since
+-- the Report resolves fixity after parsing, so one after the use counts; a declaration in a @where@
+-- or @let@ block counts for that block and what is nested in it, by the offsets the block spans,
+-- where the table says what makes a block. Where the table declares no keywords the file declares
+-- none. ref:DEC-pratt-tables
+declaredFixities :: PrattTable -> [(Text, Int)] -> Declared
+declaredFixities table tokens
+  | null (prattDeclared table) = Declared Map.empty []
+  | otherwise = Declared (Map.fromList topDeclarations) (scoped (concat blockDeclarations))
   where
-    go ts = case ts of
+    indexed = zip [0 :: Int ..] tokens
+    syntax = prattScopeSyntax table
+    -- Each declaration with the block it is in: nothing at the top, or the index of the opening token.
+    found = declarations (map fst tokens) 0 []
+    declarations ts i stack = case ts of
       [] -> []
       (t : rest)
+        | Just s <- syntax, t `elem` scopeOpen s -> declarations rest (i + 1) (i : stack)
+        | Just s <- syntax, t `elem` scopeClose s -> declarations rest (i + 1) (drop 1 stack)
         | Just assoc <- lookup t (prattDeclared table) ->
             let (level, afterLevel) = case rest of
                   (l : more) | not (T.null l), T.all isDigit l, T.length l < 6 -> (read (T.unpack l), more)
                   _ -> (9, rest)
                 (operators, remaining) = operatorList afterLevel
-             in [(operator, (assoc, level)) | operator <- operators] ++ go remaining
-        | otherwise -> go rest
+                used = length rest - length remaining
+             in [(stack, operator, (assoc, level)) | operator <- operators] ++ declarations remaining (i + 1 + used) stack
+        | otherwise -> declarations rest (i + 1) stack
+    -- A block is module-wide when it is the outermost, or when the keyword that starts its declaration
+    -- says so, as a class does.
+    classBlock open = case syntax of
+      Just s -> any (`elem` scopeGlobal s) (takeWhile (\x -> x `notElem` (scopeSeparate s ++ scopeOpen s ++ scopeClose s)) (reverse (map (fst . snd) (take open indexed))))
+      Nothing -> False
+    topDeclarations = [(o, f) | (stack, o, f) <- found, null (drop 1 (reverse stack)) || any classBlock (take 1 stack)]
+    blockDeclarations = [[(head' stack, o, f)] | (stack, o, f) <- found, not (null (drop 1 (reverse stack))), not (any classBlock (take 1 stack))]
+    head' stack = take 1 stack
+    -- The offsets each block spans: from its opening token to its closing one, or the end.
+    spans = blockSpans indexed
+    scoped entries =
+      let byBlock = Map.fromListWith (++) [(b, [(o, f)]) | (stack, o, f) <- entries, b <- stack]
+       in sortOn' [(Map.findWithDefault (0, maxBound) b spans, Map.fromList ds) | (b, ds) <- Map.toList byBlock]
+    sortOn' = map snd . Map.toAscList . Map.fromListWith (\_ a -> a) . map (\x@((from, to), _) -> ((to - from, from), x))
+    -- The offsets a block's declarations hold over: from the start of the declaration that holds the
+    -- block, since a @where@ scopes over the right-hand side of its binding and a @let@ over its body,
+    -- to the end of that declaration, which is where the next declaration of the enclosing block
+    -- starts or the enclosing block ends. A frame is an open block with where its current declaration
+    -- began, where the declaration that holds it began, and the blocks it has closed in that
+    -- declaration, which are waiting for its end.
+    blockSpans toks = Map.fromList (go toks [(-1, 0, 0, [])] [])
+      where
+        go ts stack done = case ts of
+          [] -> done ++ concat [[(i, (from, maxBound)) | (i, from) <- pending] | (_, _, _, pending) <- stack] ++ [(i, (from, maxBound)) | (i, _, from, _) <- stack, i >= 0]
+          ((i, (t, o)) : rest)
+            | Just s <- syntax, t `elem` scopeOpen s, ((_, decl, _, _) : _) <- stack -> go rest ((i, o, decl, []) : stack) done
+            | Just s <- syntax, t `elem` scopeClose s, ((fid, _, from, pending) : (pid, pdecl, pfrom, ppending) : below) <- stack ->
+                go rest ((pid, pdecl, pfrom, (fid, from) : ppending) : below) (done ++ [(c, (cf, o)) | (c, cf) <- pending])
+            | Just s <- syntax, t `elem` scopeSeparate s, ((fid, _, from, pending) : below) <- stack ->
+                go rest ((fid, o, from, []) : below) (done ++ [(c, (cf, o)) | (c, cf) <- pending])
+            | otherwise -> go rest stack done
     operatorList ts = case operatorOf ts of
       Just (operator, rest) -> case rest of
         ("," : more) -> let (operators, remaining) = operatorList more in (operator : operators, remaining)
@@ -307,6 +396,8 @@ data PrattOps a = PrattOps
   -- does not know and a diagnosis finds by reading it again.
   , opsJoin :: [a] -> a
   -- ^ The node of the rule that joins what it is given.
+  , opsOffset :: Int -> Int
+  -- ^ The source offset of the token at a position, which says which blocks an operator is in.
   }
 
 -- | How many codes a context takes: none, and for each level four kinds of operator, one for each
@@ -421,8 +512,8 @@ prattRun table ops context0 position0 =
               chain -> chain
 
     attempt :: Int -> (a, Bool, Int) -> (a, Int, Text) -> Outcome a
-    attempt context (tree, _, q) (operator, end, spelling) = case fixityOf table spelling of
-      Just (assoc, level)
+    attempt context (tree, _, q) (operator, end, spelling) = case fixityAt table (opsOffset ops q) spelling of
+      Just ((assoc, level), explicit)
         | conflicts context assoc level explicit -> Fails q [PrattConflict q (refusedOperator spelling assoc level context)]
         | leftPower assoc level >= contextPower context ->
             let (operandResults, furthest, conflictsInside) = opsRecurse ops (contextCode assoc level explicit) end
@@ -436,7 +527,6 @@ prattRun table ops context0 position0 =
         | otherwise -> postfix
       Nothing -> postfix
       where
-        explicit = Map.member spelling (prattInfix table)
         postfix = case Map.lookup spelling (prattPostfix table) of
           Just level | 2 * level >= contextPower context -> Continues (climb context (opsJoin ops [tree, operator], True, end))
           _ -> Ends q []

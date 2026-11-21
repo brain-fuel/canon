@@ -1315,6 +1315,7 @@ exp
 //   operators qop
 //   negation 6 -
 //   declarations infixl infixr infix
+//   scopes open VOCURLY { close VCCURLY } separate SEMI ; global class
 //   infixr 9 .
 //   infixl 9 ! !! //
 //   infixr 8 ^ ^^ **
@@ -1424,12 +1425,12 @@ splice_exp
 
 /** An untyped splice. */
 splice_untyped
-    : '$' aexp
+    : PrefixDollar aexp
     ;
 
 /** A typed splice. */
 splice_typed
-    : '$$' aexp
+    : PrefixDDollar aexp
     ;
 
 /** The arguments of an arrow command. */
