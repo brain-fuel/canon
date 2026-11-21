@@ -1,3 +1,4 @@
+{-# LANGUAGE BangPatterns #-}
 -- | A file's tokens as the parser and the tree builder read them: a stream addressed by index, held
 -- as a few flat unboxed arrays over the one source text, so that a token costs twelve bytes and not
 -- the several words of a record, a copy of its text and a position. Callers ask for a token's type,
@@ -33,6 +34,7 @@ module Canon.Antlr4.TokenStream
   , spliceIntoStream
   , sliceStream
   , streamOnChannel
+  , streamOffChannel
   , sliceSource
   , SourceSlices
   , sourceSlices
@@ -41,10 +43,13 @@ module Canon.Antlr4.TokenStream
 import Canon.Antlr4.Syntax (Name (..), Position (..))
 import Canon.Antlr4.Token (Token (..))
 import Data.Bits (shiftL, shiftR, testBit, (.&.), (.|.))
-import Data.List (sortOn)
+import Control.Monad (forM_)
+import Control.Monad.ST (runST)
+import Data.List (foldl', sortOn)
+import Data.STRef (newSTRef, readSTRef, writeSTRef)
+import qualified Data.Vector.Unboxed.Mutable as UMV
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
-import Data.Traversable (mapAccumL)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Internal as TI
@@ -143,42 +148,39 @@ lineStarts text = V.fromList (0 : go 0 (T.unpack text))
 -- between its offsets and whose position is that offset's is held in the arrays, and the others
 -- whole.
 streamOfTokens :: Text -> [Token] -> TokenStream
-streamOfTokens source toks = TokenStream slices lines' kinds starts ends (BV.fromList [t | (t, False) <- zip toks (V.toList derived)]) typeTable channelTable fixed
+streamOfTokens source toks = TokenStream slices lines' kinds starts ends (BV.fromList [tv BV.! i | i <- [0 .. n - 1], not (derived V.! i)]) typeTable channelTable fixed
   where
     slices = sourceSlices source
     lines' = lineStarts source
     sourceLength = T.length source
-    n = length toks
-    tv = BV.fromListN n toks
-    (typeIds, typeTable) = intern (map tokenType toks)
-    (channelIds, channelTable) = intern (map tokenChannel toks)
-    typeV = V.fromListN n typeIds
-    channelV = V.fromListN n channelIds
-    derived = V.generate n (\i -> derivable (tv BV.! i))
-    -- A type's text is fixed when every token of the type that is its offsets' slice has that text.
+    tv = BV.fromList toks
+    n = BV.length tv
+    (typeV, typeTable) = internAll tokenType tv
+    (channelV, channelTable) = internAll tokenChannel tv
+    -- A type's text is fixed when every token of the type has that text, whatever the source holds
+    -- between its offsets, so the virtual tokens a layout rule makes, which spell their type, are held
+    -- in the arrays too.
     fixed = BV.generate (BV.length typeTable) (\ty -> case IntMap.lookup ty texts of
       Just (Just text) -> Just text
       _ -> Nothing)
-    texts = V.ifoldl' note IntMap.empty derived
-    note acc i isDerived
-      | not isDerived = acc
-      | otherwise =
-          let ty = typeV V.! i
-              text = tokenText (tv BV.! i)
-           in IntMap.alter (\seen -> case seen of
-                Nothing -> Just (Just text)
-                Just (Just old) | old == text -> seen
-                _ -> Just Nothing) ty acc
+    texts = foldl' note IntMap.empty [0 .. n - 1]
+    note !acc i =
+      let text = tokenText (tv BV.! i)
+       in IntMap.alter (\seen -> case seen of
+            Nothing -> Just (Just text)
+            Just (Just old) | old == text -> seen
+            _ -> Just Nothing) (typeV V.! i) acc
+    derived = V.generate n (\i -> derivable (tv BV.! i) (typeV V.! i))
     -- Where a token kept whole is among those kept whole, for the start word to point at.
     ordinal = V.prescanl' (\count flag -> if flag then count else count + 1) (0 :: Int) derived
     kinds = V.generate n (\i -> kindOf (channelV V.! i) (typeV V.! i) .|. (if derived V.! i then 0 else 1 `shiftL` wholeBit))
     starts = V.generate n (\i -> if derived V.! i then fromIntegral (tokenStart (tv BV.! i)) else fromIntegral (ordinal V.! i))
     ends = V.generate n (\i -> if derived V.! i then fromIntegral (tokenEnd (tv BV.! i)) else 0)
-    derivable t =
+    derivable t ty =
       tokenStart t >= 0
         && tokenEnd t >= tokenStart t
         && tokenEnd t <= sourceLength
-        && tokenText t == sliceSource slices (tokenStart t) (tokenEnd t)
+        && (fixed BV.! ty == Just (tokenText t) || tokenText t == sliceSource slices (tokenStart t) (tokenEnd t))
         && tokenPosition t == positionIn lines' (tokenStart t)
 
 -- | The stream of tokens that have no source to be slices of: every token is kept whole.
@@ -186,20 +188,29 @@ streamOfVector :: BV.Vector Token -> TokenStream
 streamOfVector toks = TokenStream (sourceSlices T.empty) (V.singleton 0) kinds starts ends toks typeTable channelTable (BV.map (const Nothing) typeTable)
   where
     n = BV.length toks
-    (typeIds, typeTable) = intern (BV.toList (BV.map tokenType toks))
-    (channelIds, channelTable) = intern (BV.toList (BV.map tokenChannel toks))
-    kinds = V.fromListN n [kindOf ch ty .|. (1 `shiftL` wholeBit) | (ty, ch) <- zip typeIds channelIds]
+    (typeV, typeTable) = internAll tokenType toks
+    (channelV, channelTable) = internAll tokenChannel toks
+    kinds = V.generate n (\i -> kindOf (channelV V.! i) (typeV V.! i) .|. (1 `shiftL` wholeBit))
     starts = V.generate n fromIntegral
     ends = V.replicate n 0
 
--- | The ids of names in order of first appearance, and the names by id.
-intern :: [Name] -> ([Int], BV.Vector Name)
-intern names = (ids, BV.fromList (map fst (sortOn snd (Map.toList table))))
-  where
-    (table, ids) = mapAccumL step Map.empty names
-    step seen name = case Map.lookup name seen of
-      Just i -> (seen, i)
-      Nothing -> let i = Map.size seen in (Map.insert name i seen, i)
+-- | The ids of the names of some tokens in order of first appearance, and the names by id.
+internAll :: (Token -> Name) -> BV.Vector Token -> (V.Vector Int, BV.Vector Name)
+internAll nameOf toks = runST $ do
+  ids <- UMV.new (BV.length toks)
+  seen <- newSTRef (Map.empty :: Map.Map Name Int)
+  forM_ [0 .. BV.length toks - 1] $ \i -> do
+    table <- readSTRef seen
+    let name = nameOf (toks BV.! i)
+    case Map.lookup name table of
+      Just k -> UMV.unsafeWrite ids i k
+      Nothing -> do
+        let k = Map.size table
+        writeSTRef seen $! Map.insert name k table
+        UMV.unsafeWrite ids i k
+  table <- readSTRef seen
+  frozen <- V.unsafeFreeze ids
+  pure (frozen, BV.fromList (map fst (sortOn snd (Map.toList table))))
 
 positionIn :: V.Vector Word32 -> Int -> Position
 positionIn lines' offset = Position (line + 1) (offset - fromIntegral (lines' V.! line) + 1)
@@ -335,6 +346,19 @@ sliceStream from len s =
     , streamStarts = V.slice from len (streamStarts s)
     , streamEnds = V.slice from len (streamEnds s)
     }
+
+-- | The tokens not on a channel, in order: the hidden tokens of a file are those off its default
+-- channel.
+streamOffChannel :: Name -> TokenStream -> TokenStream
+streamOffChannel channel s = case BV.elemIndex channel (streamChannels s) of
+  Nothing -> s
+  Just c ->
+    let keep = V.findIndices (\kind -> fromIntegral ((kind `shiftR` 24) .&. 0x7F) /= c) (streamKinds s)
+     in s
+          { streamKinds = V.backpermute (streamKinds s) keep
+          , streamStarts = V.backpermute (streamStarts s) keep
+          , streamEnds = V.backpermute (streamEnds s) keep
+          }
 
 -- | The tokens on a channel, in order: the visible tokens of a file are those on its default
 -- channel.

@@ -19,6 +19,8 @@ module Canon.IR.Edn
   ) where
 
 import Canon.IR.Green
+import Canon.IR.Tree (View (..))
+import qualified Canon.IR.Tree as Tree
 import Data.Char (chr, isAlphaNum, isDigit, isHexDigit, ord)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust)
@@ -61,31 +63,35 @@ readIr text = readValue text >>= irFromValue
 -- | The EDN value of a tree, wrapped as a document with the format version and the encoding that
 -- turns the tree's text back into the file's bytes.
 irValue :: Encoding -> Green -> Value
-irValue encoding root = VTag "canon/ir" (VMap [("version", VInt formatVersion), ("encoding", VKw (encodingName encoding)), ("root", nodeValue counts True root)])
-  where
-    counts = identifierCounts root
+irValue encoding (Green t n) = VTag "canon/ir" (VMap [("version", VInt formatVersion), ("encoding", VKw (encodingName encoding)), ("root", nodeValue t (Tree.identifierCounts t n) True n)])
 
-nodeValue :: Map.Map (Text, Text) Int -> Bool -> Green -> Value
-nodeValue counts isRoot g = case greenBody g of
-  Node kind unit kids ->
-    VTag "canon/node" . VMap $
-      [("kind", VStr kind)]
-        ++ labelsField
-        ++ maybe [] (\u -> [("unit", VMap [("kind", VStr (unitKind u)), ("name", VStr (unitName u))])]) unit
-        ++ [h | isRoot || isJust unit, h <- hashes]
-        ++ maybe [] (const [("shape", VHash (shapeHash counts g))]) unit
-        ++ [("children", VVec (map (nodeValue counts False) kids))]
-  Error message kids ->
-    VTag "canon/error" . VMap $
-      [("message", VStr message)] ++ labelsField ++ hashes ++ [("children", VVec (map (nodeValue counts False) kids))]
-  Leaf ty text trivia role ->
-    VTag "canon/leaf" . VMap $
-      labelsField
-        ++ [("type", VStr ty), ("text", VStr text), ("role", VKw (roleName role))]
-        ++ [("trivia", VVec (map triviaValue trivia)) | not (null trivia)]
+-- The value of a node, read through the tree's operations: a branch, an error or a token, with the
+-- hashes where the format puts them.
+nodeValue :: Tree.Tree s -> Map.Map (Text, Text) Int -> Bool -> Tree.NodeId s -> Value
+nodeValue t counts isRoot n
+  | Tree.isToken t n =
+      VTag "canon/leaf" . VMap $
+        labelsField
+          ++ [("type", VStr (Tree.tokenTypeName (Tree.tokenType t n))), ("text", VStr (Tree.tokenText t n)), ("role", VKw (roleName (Tree.tokenRole t n)))]
+          ++ [("trivia", VVec (map triviaValue trivia)) | not (null trivia)]
+  | Tree.isError t n =
+      VTag "canon/error" . VMap $
+        [("message", VStr (fromMaybe "" (Tree.errorMessage t n)))] ++ labelsField ++ hashes ++ [("children", kids)]
+  | otherwise =
+      VTag "canon/node" . VMap $
+        [("kind", VStr (Tree.kindName (Tree.kind t n)))]
+          ++ labelsField
+          ++ maybe [] (\u -> [("unit", VMap [("kind", VStr (unitKind u)), ("name", VStr (unitName u))])]) unit
+          ++ [h | isRoot || isJust unit, h <- hashes]
+          ++ maybe [] (const [("shape", VHash (Tree.shapeHash counts t n))]) unit
+          ++ [("children", kids)]
   where
-    labelsField = [("labels", VVec (map VStr (greenLabels g))) | not (null (greenLabels g))]
-    hashes = [("sem", VHash (semanticHash g)), ("pres", VHash (presentationHash g))]
+    trivia = Tree.trivia t n
+    unit = Tree.nodeUnit t n
+    ls = map Tree.nameText (Tree.labels t n)
+    labelsField = [("labels", VVec (map VStr ls)) | not (null ls)]
+    hashes = [("sem", VHash (Tree.semanticHash t n)), ("pres", VHash (Tree.presentationHash t n))]
+    kids = VVec (map (nodeValue t counts False) (Tree.children t n))
 
 triviaValue :: Trivia -> Value
 triviaValue (Trivia kind text) = VTag "canon/trivia" (VMap [("kind", VKw (triviaName kind)), ("text", VStr text)])
@@ -120,14 +126,14 @@ irFromValue value = do
     Just (VKw "utf-8") -> Right Utf8
     Just (VKw "latin-1") -> Right Latin1
     _ -> Left "unknown :encoding"
-  green <- maybe (Left "missing :root") decodeNode (lookup "root" fields)
-  case mismatch "root" (fromMaybe (VStr "") (lookup "root" fields)) (nodeValue (identifierCounts green) True green) of
+  green <- greenOfView <$> maybe (Left "missing :root") decodeNode (lookup "root" fields)
+  case mismatch "root" (fromMaybe (VStr "") (lookup "root" fields)) (irNode green) of
     Nothing
       | encoding == Latin1 && T.any (> '\xff') (render green) -> Left "a Latin-1 document holds a character above U+00FF"
       | otherwise -> Right (encoding, green)
     Just why -> Left why
 
-decodeNode :: Value -> Either Text Green
+decodeNode :: Value -> Either Text View
 decodeNode value = case value of
   VTag "canon/node" body -> do
     fields <- mapOf body >>= allowing ["kind", "labels", "unit", "sem", "pres", "shape", "children"]
@@ -141,13 +147,13 @@ decodeNode value = case value of
         n <- need "name" uf >>= textOf
         pure (Just (Unit k n))
     kids <- need "children" fields >>= vecOf >>= mapM decodeNode
-    pure (node labels kind unit kids)
+    pure (VBranch labels kind unit kids)
   VTag "canon/error" body -> do
     fields <- mapOf body >>= allowing ["message", "labels", "sem", "pres", "children"]
     message <- need "message" fields >>= textOf
     labels <- labelsOf fields
     kids <- need "children" fields >>= vecOf >>= mapM decodeNode
-    pure (errorNode labels message kids)
+    pure (VError labels message kids)
   VTag "canon/leaf" body -> do
     fields <- mapOf body >>= allowing ["labels", "type", "text", "role", "trivia"]
     labels <- labelsOf fields
@@ -155,7 +161,7 @@ decodeNode value = case value of
     text <- need "text" fields >>= textOf
     role <- need "role" fields >>= roleOf
     trivia <- maybe (pure []) (\t -> vecOf t >>= mapM decodeTrivia) (lookup "trivia" fields)
-    pure (leaf labels ty text trivia role)
+    pure (VToken labels ty text trivia role)
   VTag tag _ -> Left ("unexpected tag #" <> tag <> " where a node was expected")
   _ -> Left "a node was expected"
   where
@@ -393,3 +399,7 @@ unhex hex
     digit c = fromIntegral (if isDigit c then ord c - ord '0' else ord c - ord 'a' + 10) :: Word8
     pairs (a : b : rest) = (a * 16 + b) : pairs rest
     pairs _ = []
+
+-- The value of a handle's subtree as a root node, which the reader compares with the stored one.
+irNode :: Green -> Value
+irNode (Green t n) = nodeValue t (Tree.identifierCounts t n) True n

@@ -1,17 +1,22 @@
--- | Measures what one file costs in memory: the lossless green tree, and the matcher's forest built
--- from it. Run it with @+RTS -T@ from a project directory that owns the file's language:
--- @canon-memory green|forest [PROJECT-DIR] FILE@. It prints the file's characters, the live heap in bytes while
--- the tree is held after a major collection, the bytes per character, and the run's peak residency.
--- ref:DEC-parser-memory
+-- | Measures what one file costs in memory: the lossless tree, and the matcher's forest built from
+-- it. Run it with @+RTS -T@ from a project directory that owns the file's language:
+-- @canon-memory parse|green|forest [PROJECT-DIR] FILE@. Mode parse stops once the parser has made
+-- its events, so what the tree builder adds to the peak is the difference of two runs. It prints
+-- the file's characters, the live heap in bytes while the tree is held after a major collection,
+-- the bytes per character, the peak of live data, and the run's peak residency, and for the tree
+-- the size of each array. ref:DEC-parser-memory ref:DEC-data-oriented-tree
 module Main (main) where
 
 import Canon.Antlr4.Interpret (readSourceFile)
 import Canon.Config (Config (..))
 import Canon.IR.Build (Built (..))
-import Canon.IR.Green (Green, hashHex, presentationHash, semanticHash)
+import Canon.IR.Green (Green (..))
+import qualified Canon.IR.Tree as Tree
 import Canon.IR.Load (greenOfText)
 import Canon.Match.Tree (Forest, forestOfRaw, forestSize, rawOfGreen)
-import Canon.Profile (profileForPath)
+import Canon.Antlr4.Interpret (Interpreter, interpretEventsResilient, renderInterpretError, treeSourceEvents)
+import Canon.Profile (Profile (..), UnitRule (..), profileForPath)
+import Control.Monad (when)
 import Canon.Project (Project (..), loadProject, projectInterpreters)
 import Control.Exception (evaluate)
 import qualified Data.Map.Strict as Map
@@ -19,7 +24,7 @@ import qualified Data.Text as T
 import GHC.Stats (GCDetails (..), RTSStats (..), getRTSStats)
 import System.CPUTime (getCPUTime)
 import System.Environment (getArgs)
-import System.Exit (die)
+import System.Exit (die, exitSuccess)
 import System.Mem (performMajorGC)
 
 -- | Reads the command line and measures the file it names, or says how to use it.
@@ -27,9 +32,9 @@ main :: IO ()
 main = do
   args <- getArgs
   case args of
-    [mode, path] | mode `elem` ["green", "forest"] -> run mode "." path
-    [mode, project, path] | mode `elem` ["green", "forest"] -> run mode project path
-    _ -> die "usage: canon-memory (green|forest) [PROJECT-DIR] FILE +RTS -T"
+    [mode, path] | mode `elem` ["parse", "green", "forest"] -> run mode "." path
+    [mode, project, path] | mode `elem` ["parse", "green", "forest"] -> run mode project path
+    _ -> die "usage: canon-memory (parse|green|forest) [PROJECT-DIR] FILE +RTS -T"
 
 -- | Builds the tree of a file in a project directory, in the mode given, and prints what it cost.
 run :: String -> FilePath -> FilePath -> IO ()
@@ -43,11 +48,11 @@ run mode directory path = do
     Just (Right i) -> pure i
     _ -> die "language not loaded"
   start <- getCPUTime
+  when (mode == "parse") (measureParse interpreter profile path source)
   built <- either (die . T.unpack) pure (greenOfText interpreter lang profile path path source)
   let green = builtGreen built
   _ <- evaluate (length (builtUntagged built))
-  size <- evaluate (T.length (T.pack (hashHex (presentationHash green))) + T.length (T.pack (hashHex (semanticHash green))))
-  _ <- evaluate size
+  _ <- evaluate (case green of Green t _ -> Tree.tokenCount t)
   held <- case mode of
     "green" -> do
       performMajorGC
@@ -64,6 +69,17 @@ run mode directory path = do
       pure live
   end <- getCPUTime
   stats <- getRTSStats
+  case green of
+    Green t _ ->
+      putStrLn
+        ( unwords
+            [ "tree: nodes"
+            , show (Tree.nodeCount t)
+            , "tokens"
+            , show (Tree.tokenCount t)
+            , concat ["; " ++ name ++ " " ++ show n ++ " entries " ++ show bytes ++ " bytes" | (name, n, bytes) <- Tree.storageSizes t]
+            ]
+        )
   let chars = T.length source
   putStrLn
     ( unwords
@@ -76,6 +92,19 @@ run mode directory path = do
         , "cpu-s", show ((end - start) `div` 1000000000000)
         ]
     )
+
+-- | Parses a file and stops with its events held, for the peak of the parse alone.
+measureParse :: Interpreter -> Profile -> FilePath -> T.Text -> IO ()
+measureParse interpreter profile path source = do
+  (_, treeSource, _) <- either (die . T.unpack . renderInterpretError) pure (interpretEventsResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
+  let (_, toks) = treeSourceEvents treeSource
+  _ <- evaluate (length toks)
+  performMajorGC
+  live <- liveBytes
+  _ <- evaluate (length toks)
+  stats <- getRTSStats
+  putStrLn (unwords [path, "parse-only chars", show (T.length source), "live", show live, "max-live", show (max_live_bytes stats), "max-mem", show (max_mem_in_use_bytes stats)])
+  exitSuccess
 
 -- | The matcher's forest of a green tree, in a function of its own so that the raw tree it passes
 -- through is garbage when it returns.

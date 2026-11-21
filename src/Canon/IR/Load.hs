@@ -9,8 +9,9 @@ module Canon.IR.Load
   ) where
 
 import qualified Data.Vector as BV
-import Canon.Antlr4.Interpret (Interpreter (..), TreeSource, interpretEventsStream, treeOfSource, treeSourceStream, readSourceFileEncoded, renderInterpretError)
-import Canon.Antlr4.TokenStream (streamTokens)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsStream, treeSourceStream, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Parse (Events, eventTreeOver)
+import Canon.Antlr4.TokenStream (TokenStream, streamOffChannel, streamTokens)
 import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
@@ -38,8 +39,9 @@ greenOfText interpreter language profile idPath path source = do
   (allTokens, treeSource, errors) <- either (Left . renderInterpretError) Right (interpretEventsStream Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
-      hidden = filter (\t -> tokenChannel t /= defaultChannelName) (streamTokens allTokens)
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source treeSource) (commentRanges profile source) hidden (errorMessage errors)) source (treeOfSource treeSource))
+      hidden = streamOffChannel defaultChannelName allTokens
+      (events, toks) = treeSourceStream treeSource
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source events toks) (commentRanges profile source) hidden (errorMessage errors)) source (eventTreeOver events toks))
 
 -- | The message of the error a repair's error node stands for: where it is and what the grammar
 -- expected there. ref:DEC-resilient-recovery
@@ -59,8 +61,8 @@ greenOfFile interpreter language profile idPath path = do
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens
 -- the tree holds.
-unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> TreeSource -> [UnitSpan]
-unitSpans interpreter language profile idPath path source treeSource
+unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Events -> TokenStream -> [UnitSpan]
+unitSpans interpreter language profile idPath path source events toks
   | language == "folio" || not (Map.null (profileEmbeds profile)) = []
   | otherwise = case root of
       Nothing -> []
@@ -68,7 +70,6 @@ unitSpans interpreter language profile idPath path source treeSource
   where
     parser = interpreterParser interpreter
     table = lineTable source
-    (events, toks) = treeSourceStream treeSource
     -- The tokens are made from the stream each time they are read, so none is held between the two passes.
     tokens () = [t | t <- streamTokens toks, not (isEofToken t)]
     -- A position as one number, a line and a column of at most sixteen million. ref:DEC-parser-memory
