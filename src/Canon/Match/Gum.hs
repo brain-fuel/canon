@@ -63,8 +63,8 @@ nodesOf = foldr (:) [] . forestNodes
 mapSubtree :: Forest -> Forest -> Int -> Int -> Mapping -> Mapping
 mapSubtree old new o n m
   | IntMap.member o (mapOld m) || IntMap.member n (mapNew m) = m
-  | nodeKind a /= nodeKind b || length (nodeKids a) /= length (nodeKids b) = m
-  | otherwise = foldl' (\acc (x, y) -> mapSubtree old new x y acc) (link o n m) (zip (nodeKids a) (nodeKids b))
+  | nodeKind a /= nodeKind b || length (kidsOf old a) /= length (kidsOf new b) = m
+  | otherwise = foldl' (\acc (x, y) -> mapSubtree old new x y acc) (link o n m) (zip (kidsOf old a) (kidsOf new b))
   where
     a = nodeAt old o
     b = nodeAt new n
@@ -180,8 +180,8 @@ recoveryPass old new start = foldl' visit start (IntMap.toAscList (mapOld start)
       where
         a = nodeAt old o
         b = nodeAt new n
-        ko = [k | k <- nodeKids a, IntMap.notMember k (mapOld m)]
-        kn = [k | k <- nodeKids b, IntMap.notMember k (mapNew m)]
+        ko = [k | k <- kidsOf old a, IntMap.notMember k (mapOld m)]
+        kn = [k | k <- kidsOf new b, IntMap.notMember k (mapNew m)]
         round1 = alignOn exactKey ko kn
         taken1 = IntSet.fromList (map fst round1)
         taken2 = IntSet.fromList (map snd round1)

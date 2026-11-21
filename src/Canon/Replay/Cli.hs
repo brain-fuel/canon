@@ -314,13 +314,18 @@ parentOf path hash = do
 
 judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text, [Text])]
 judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
-  let matchings = [(name, matcher d) | (name, matcher) <- matchers]
-      rows = [(truthCandidate t, [(name, judge m (deltaOld d) (deltaNew d) t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m (deltaOld d) (deltaNew d) t, maybe [] (\m -> continuedAs m (deltaOld d) (deltaNew d) t) (lookup "node-passes" matchings)) | t <- ts]
+  -- The units and the hash are taken out of the delta first, and only the matchers hold the delta
+  -- after that, so that its trees are garbage as soon as the last matcher has run. ref:DEC-parser-memory
+  let olds = deltaOld d
+      news = deltaNew d
+      hash = commitHash (deltaCommit d)
+      matchings = [(name, matcher d) | (name, matcher) <- matchers]
+      rows = [(truthCandidate t, [(name, judge m olds news t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m olds news t, maybe [] (\m -> continuedAs m olds news t) (lookup "node-passes" matchings)) | t <- ts]
   start <- getMonotonicTime
   _ <- evaluate (length (show [(map snd rs, l, as) | (_, rs, l, as) <- rows]))
   end <- getMonotonicTime
   when (optionTimings options) $
-    hPutStrLn stderr (T.unpack (commitHash (deltaCommit d)) ++ " old units " ++ show (length (deltaOld d)) ++ " new units " ++ show (length (deltaNew d)) ++ " matched in " ++ show (end - start) ++ " s")
+    hPutStrLn stderr (T.unpack hash ++ " old units " ++ show (length olds) ++ " new units " ++ show (length news) ++ " matched in " ++ show (end - start) ++ " s")
   pure rows
 
 sweepTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [((Double, Double), Tally)])]

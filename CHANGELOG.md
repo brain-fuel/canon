@@ -23,6 +23,17 @@ and this project adheres to
   a bulk move between a file read from text and one read from its green tree. Parameter counts are read from the
   grammar's own groups for the C family, Python, Rust, Go, Kotlin and TypeScript, so a signature change is seen in
   those languages. ref:DEC-matcher-renames ref:DEC-matcher-text-identity ref:DEC-matcher-normal-form
+- Memory. The green tree, the matcher's trees and the replay are a fraction of the size they were, with
+  every hash, tree and result unchanged. A green tree holds a node as a kind, a width and its
+  children, a token's text as a slice of the file's, and no stored hashes; a forest is built from raw
+  trees in one pass, holds no list of children, and shares what nodes have in common; the replay
+  drops a commit's trees once the matchers have run and parses no more than four million characters
+  at once. The live heap per character of source goes from 506 to 72 bytes for the green tree of a
+  large Haskell module and from 1,069 to 100 for its forest, and the default replay report's resident
+  set from 6.0 GB to 1.8 GB, with the same report. `stack bench canon:canon-memory` builds the measuring program, `canon-memory green|forest FILE` measures one file;
+  the corpus test compares every file's hashes and EDN digest with a baseline when
+  `CANON_HASH_DIGESTS_BASELINE` names the digests written by `CANON_HASH_DIGESTS_OUT`.
+  ref:DEC-compact-trees
 
 - A held-out evaluation set for the matcher, `test/replay/holdout.yaml`, in the format of `truth.yaml` and mined from commits
   that appear in neither `truth.yaml` nor `candidates.yaml`, with `test/replay/holdout-report.txt` comparing its scores with the

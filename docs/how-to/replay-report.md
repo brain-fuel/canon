@@ -51,6 +51,15 @@ language's units are found before replaying its history. `explain` prints, for e
 where the matcher continued the old unit, what it was ambiguous between, the edges from it and the best
 scores of the candidates it weighed.
 
+## What it costs in memory
+
+The default report peaks at about 1.8 GB resident, with a warm or a cold cache: a commit's trees are
+dropped as soon as its matchers have run, and the files whose trees are built (cache misses) are
+parsed no more than four million characters at a time, however many cores there are. A commit that
+rewrites tens of thousands of units holds the most, as its trees hold millions of nodes.
+`stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of
+one file's green tree or matcher forest. ref:DEC-compact-trees
+
 ## What invalidates the caches
 
 The key of every cached unit list and tree holds the version of canon, the version of the replay's

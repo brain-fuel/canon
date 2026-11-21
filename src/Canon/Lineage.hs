@@ -132,8 +132,8 @@ analyse :: Params -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] 
 analyse params oldTrees newTrees olds news = Analysis decisions applied infosOld infosNew result
   where
     (rawsOld, rawsNew) = greenSides oldTrees newTrees olds news
-    forestOld = forestOf [(path, treeOfRaw raw) | (path, raw) <- rawsOld]
-    forestNew = forestOf [(path, treeOfRaw raw) | (path, raw) <- rawsNew]
+    forestOld = forestOfRaw rawsOld
+    forestNew = forestOfRaw rawsNew
     infosOf raws = [UnitInfo tag (T.pack path) kind name addr | (path, raw) <- raws, (tag, kind, name, addr) <- rawUnits raw]
     infosOld = sortOn unitTag (infosOf rawsOld)
     infosNew = sortOn unitTag (infosOf rawsNew)

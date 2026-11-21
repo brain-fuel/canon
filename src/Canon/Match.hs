@@ -500,18 +500,18 @@ groupedArity side u = case listNodes (nodeAt f u) (0 :: Int) of
     barred k = any (`T.isInfixOf` k) ["block", "body", "statement", "expression", "return", "result", "type", "generic", "lifetime"]
     listNodes n d
       | d >= 4 = []
-      | otherwise = concat [visit x d | k <- nodeKids n, let x = nodeAt f k, nodeUnit x == Nothing, not (isLeaf x)]
+      | otherwise = concat [visit x d | k <- kidsOf f n, let x = nodeAt f k, nodeUnit x == Nothing, not (isLeaf x)]
     visit x d
       | aboutParameter (lowerKind x) = [x]
       | barred (lowerKind x) = []
       | otherwise = listNodes x (d + 1)
     isList k = "list" `T.isInfixOf` k || "clause" `T.isInfixOf` k || "s" `T.isSuffixOf` k
     isItem k = k `elem` ["tfpdef", "vfpdef"] || ("param" `T.isInfixOf` k && not (isList k) && not ("modifier" `T.isInfixOf` k))
-    items n = concat [if isItem (lowerKind x) then [x] else if isLeaf x then [] else items x | k <- nodeKids n, let x = nodeAt f k]
+    items n = concat [if isItem (lowerKind x) then [x] else if isLeaf x then [] else items x | k <- kidsOf f n, let x = nodeAt f k]
     length' = sum . map countItem
     -- A parameter of Go that lists names, as in (a, b int), is one parameter for each name.
     countItem x
-      | lowerKind x == "parameterdecl" = case [length [() | j <- descendantsOf n, let w = nodeAt f j, isLeaf w, nodeWord w] | k <- nodeKids x, let n = nodeAt f k, lowerKind n == "identifierlist"] of
+      | lowerKind x == "parameterdecl" = case [length [() | j <- descendantsOf n, let w = nodeAt f j, isLeaf w, nodeWord w] | k <- kidsOf f x, let n = nodeAt f k, lowerKind n == "identifierlist"] of
           (c : _) -> max 1 c
           [] -> 1
       | otherwise = 1
@@ -522,23 +522,23 @@ groupedArity side u = case listNodes (nodeAt f u) (0 :: Int) of
 
 equationArity :: Side -> Int -> Maybe Int
 equationArity side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
-  (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (nodeKids (nodeAt f (nodeParent eq)))] of
+  (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (kidsOf f (nodeAt f (nodeParent eq)))] of
     [] -> leftHandSide (nodeAt f (nodeParent eq))
     before -> Just (length [k | k <- before, let x = nodeAt f k, if isLeaf x then nodeWord x else True])
   [] -> case [n | n <- ownedNodes, not (isLeaf n), nodeKind n == "group"] of
-    (g : _) -> Just (length [k | k <- nodeKids g, let x = nodeAt f k, isLeaf x, nodeText x == ","] + (if length (nodeKids g) > 2 then 1 else 0))
+    (g : _) -> Just (length [k | k <- kidsOf f g, let x = nodeAt f k, isLeaf x, nodeText x == ","] + (if length (kidsOf f g) > 2 then 1 else 0))
     [] -> Nothing
   where
     f = sideForest side
     ownedNodes = [n | i <- [u + 1 .. nodeEnd (nodeAt f u)], let n = nodeAt f i, nodeEncl n == u]
     -- The node before the right-hand side among its siblings, followed down while it has one child.
     leftHandSide rhs = do
-      let siblings = nodeKids (nodeAt f (nodeParent rhs))
+      let siblings = kidsOf f (nodeAt f (nodeParent rhs))
       before <- case takeWhile (/= nodeId rhs) siblings of
         [] -> Nothing
         ks -> Just (last ks)
       application (nodeAt f before)
-    application n = case nodeKids n of
+    application n = case kidsOf f n of
       [only] -> application (nodeAt f only)
       kids@(_ : _ : _)
         | allSame [nodeKind (nodeAt f k) | k <- kids] -> Just (length kids - 1)

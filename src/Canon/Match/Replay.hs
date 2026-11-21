@@ -40,7 +40,7 @@ matcher = matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin def
 matcherAt :: Double -> Double -> Matcher
 matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (trees olds) (trees news))
   where
-    trees us = forestOf [(path, treeOfRaw raw) | (path, raw) <- rawOfUnits us]
+    trees us = forestOfRaw (rawOfUnits us)
 
 -- | The most nodes, in the old and new trees of a commit together, that the green trees are used for.
 nodeBudget :: Int
@@ -73,8 +73,8 @@ greenResultAt :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [
 greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t margin) Map.empty oldForest newForest
   where
     (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
-    oldForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- oldRaws]
-    newForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- newRaws]
+    oldForest = forestOfRaw oldRaws
+    newForest = forestOfRaw newRaws
 
 -- | The raw trees the matcher reads for the two sides of a commit, one per path, each unit tagged
 -- with its index in the list it came from. A commit that rewrites many large files would hold
