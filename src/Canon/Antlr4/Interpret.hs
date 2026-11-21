@@ -7,6 +7,7 @@ module Canon.Antlr4.Interpret
   , loadCombinedInterpreter
   , interpretFile
   , readSourceFile
+  , readSourceFileEncoded
   , interpretText
   , interpretTextWith
   , parseWithStrayComments
@@ -22,6 +23,7 @@ import Canon.Antlr4.Read (ReadError (..), readGrammarFile, readResultGrammar, re
 import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
 import Canon.Antlr4.Syntax
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
+import Canon.IR.Green (Encoding (..))
 import Canon.Preprocessor (Choice, DirectiveSyntax)
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -243,6 +245,11 @@ interpretFile interpreter start path = interpretText interpreter start path <$> 
 -- allow Latin-1 sources, as Erlang does for a file that declares coding: latin-1, and every byte
 -- sequence is Latin-1. ref:DEC-source-encoding
 readSourceFile :: FilePath -> IO Text
-readSourceFile path = do
+readSourceFile path = snd <$> readSourceFileEncoded path
+
+-- | Reads a source file as readSourceFile does and says which encoding it was read as, so that a
+-- tool that prints the file back can write the same bytes. ref:DEC-source-encoding
+readSourceFileEncoded :: FilePath -> IO (Encoding, Text)
+readSourceFileEncoded path = do
   bytes <- BS.readFile path
-  pure (either (const (TE.decodeLatin1 bytes)) id (TE.decodeUtf8' bytes))
+  pure (either (const (Latin1, TE.decodeLatin1 bytes)) (Utf8,) (TE.decodeUtf8' bytes))

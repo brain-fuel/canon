@@ -25,4 +25,11 @@ tests =
           parseCommand ["parse", "g.g4", "start", "f"] === CommandParseCombined "g.g4" "start" "f"
           parseCommand ["decisions"] === CommandDecisions
           parseCommand ["version"] === CommandVersion
+    , testProperty "spit and slurp take a view and a path" $
+        withTests 1 $ property $ do
+          parseCommand ["spit", "--view", "ir", "x.hs"] === CommandSpit "x.hs"
+          parseCommand ["slurp", "--view", "ir", "x.edn"] === CommandSlurp "x.edn"
+          parseCommand ["spit", "x.hs"] === CommandUsage
+          parseCommand ["spit", "--view", "red", "x.hs"] === CommandUsage
+          parseCommand ["slurp", "--view", "ir"] === CommandUsage
     ]

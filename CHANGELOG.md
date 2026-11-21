@@ -29,6 +29,20 @@ and this project adheres to
   a trailing newline does not change a unit's tag or its hash.
 - `Canon.Blake3`, a pure Haskell BLAKE3 ported from LawSpec with the official test vectors, so
   hashes agree on the native and WebAssembly builds.
+- The EDN view of the lossless tree. `canon spit --view ir <file>` prints a file's tree as canonical
+  EDN (`#canon/node`, `#canon/leaf`, `#canon/trivia`, `#blake3`) to standard output, and
+  `canon slurp --view ir <file.edn>` reads it back, rejects a document whose hashes do not match the
+  rebuilt tree, and prints the file. Nothing is written into the repository. `Canon.IR.Edn` is pure
+  Haskell with no dependency, and its laws (read after print is the tree, print after read is the
+  text, the bytes and the hashes survive) are tested on random trees and on the whole corpus.
+  The document records the encoding the file was read in (`:encoding :utf-8` or `:latin-1`), so
+  `slurp` writes the file's own bytes even for a file that is not UTF-8. ref:DEC-ir-edn-encoding
+- A unit is tagged on the innermost node that holds it. A file that is one declaration used to have
+  its unit on the module node, the outermost node with the same extent; the unit now goes down
+  through the chain of single-child nodes to the declaration. A node that holds a sequence, with two
+  children of one kind, is never tagged itself, so a unit of several nodes, such as a signature and
+  its equations, is the same wrapper alone in a file and among neighbours and its semantic hash does
+  not depend on the rest of the file. ref:DEC-lossless-green-tree
 - `canon-replay`, a separate executable that replays a repository's git history
   to measure refactor matchers: `report` classifies every unit of each commit's
   changed files under the baselines (path, kind and name; exact text) and
