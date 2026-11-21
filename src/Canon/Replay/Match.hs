@@ -76,13 +76,15 @@ data Edge = Edge
 -- | What a matcher answers for one commit. Units are named by their index in the list the matcher
 -- was given, so a matching is comparable across matchers without comparing text. A unit tied
 -- between candidates is ambiguous: it is neither continued nor ended, because the matcher refuses
--- to guess. ref:DEC-replay-tuning
+-- to guess. The names are the refactor a continued pair was classified as, for the pairs that changed
+-- name or place or needed a step; a matcher that does not classify leaves them empty. ref:DEC-replay-tuning
 data Matching = Matching
   { matchContinued :: [(Int, Int)]
   , matchEnded :: [Int]
   , matchNew :: [Int]
   , matchAmbiguous :: [(Int, [Int])]
   , matchEdges :: [Edge]
+  , matchNames :: [(Int, Int, Text)]
   }
   deriving (Eq, Show)
 
@@ -103,7 +105,7 @@ defaultThresholds = Thresholds 0.5 0.05
 
 -- | Every old unit ended and every new unit new, the answer for a commit with nothing to pair.
 emptyMatching :: Int -> Int -> Matching
-emptyMatching olds news = Matching [] [0 .. olds - 1] [0 .. news - 1] [] []
+emptyMatching olds news = Matching [] [0 .. olds - 1] [0 .. news - 1] [] [] []
 
 -- | The new units an old unit is linked to, by continuation or by an edge, so a metric asks one
 -- question whichever way a matcher expressed the link.
@@ -178,6 +180,7 @@ fromGroups olds news keyOf = finish (concatMap resolve (Map.elems groups))
         [n | Fresh n <- rs]
         [(o, ns) | Doubt o ns <- rs]
         []
+        []
 
 data Verdict = Pair Int Int | Gone Int | Fresh Int | Doubt Int [Int]
 
@@ -192,7 +195,7 @@ pairBudget = 250000
 -- ambiguous when it clears T without that lead. It is a probe for the harness, not the matcher.
 -- ref:DEC-replay-tuning
 similarity :: Thresholds -> Matcher
-similarity (Thresholds t margin) olds news = Matching continued ended fresh ambiguous []
+similarity (Thresholds t margin) olds news = Matching continued ended fresh ambiguous [] []
   where
     base = pathKindName olds news
     oldSeq = Seq.fromList olds

@@ -12,6 +12,9 @@ module Canon.Match.Tree
   , treeOfRaw
   , rawOfGreen
   , maskOwnNames
+  , rawSize
+  , renderRaw
+  , parseRaw
   , plainName
   , Forest (..)
   , Node (..)
@@ -184,7 +187,8 @@ rawOfGreen start g = case convert start g of
       let (tagged, n1) = case unit of
             Just _ -> (n, n + 1)
             Nothing -> (-1, n)
-          (children, n2) = foldl' (\(acc, m) k -> let (c, m') = convert m k in (acc ++ maybe [] pure c, m')) ([], n1) kids
+          (rev, n2) = foldl' (\(acc, m) k -> let (c, m') = convert m k in (maybe acc (: acc) c, m')) ([], n1) kids
+          children = reverse rev
           node = Raw (maybe "node" id kind) T.empty False (fmap (\u -> (unitKind u, unitName u)) unit) tagged children
        in if null children then (Nothing, n2) else (Just node, n2)
 
@@ -291,3 +295,67 @@ unitNodes = filter (\n -> nodeUnit n /= Nothing) . V.toList . forestNodes
 -- | The numbers of the nodes strictly inside a node.
 descendantsOf :: Node -> [Int]
 descendantsOf n = [nodeId n + 1 .. nodeEnd n]
+
+-- | A raw tree as text, one node per line in pre-order: its depth, its flags, kind and token text,
+-- and its unit's kind and name, tab-separated with tabs, newlines and backslashes escaped. A tag is
+-- not stored, because tags belong to a caller.
+renderRaw :: Raw -> Text
+renderRaw root = T.unlines (go 0 root)
+  where
+    go d r = line d r : concatMap (go (d + 1)) (rawKids r)
+    line d r =
+      T.intercalate "\t"
+        [ T.pack (show (d :: Int))
+        , T.pack [if rawWord r then 'w' else '-', if rawUnit r /= Nothing then 'u' else '-']
+        , escape (rawKind r)
+        , escape (rawText r)
+        , maybe T.empty (escape . fst) (rawUnit r)
+        , maybe T.empty (escape . snd) (rawUnit r)
+        ]
+
+escape :: Text -> Text
+escape = T.concatMap (\c -> case c of
+  '\\' -> "\\\\"
+  '\t' -> "\\t"
+  '\n' -> "\\n"
+  '\r' -> "\\r"
+  _ -> T.singleton c)
+
+unescape :: Text -> Text
+unescape = T.pack . go . T.unpack
+  where
+    go s = case s of
+      ('\\' : 't' : rest) -> '\t' : go rest
+      ('\\' : 'n' : rest) -> '\n' : go rest
+      ('\\' : 'r' : rest) -> '\r' : go rest
+      ('\\' : '\\' : rest) -> '\\' : go rest
+      (c : rest) -> c : go rest
+      [] -> []
+
+-- | Reads what 'renderRaw' wrote, or nothing if it is not that.
+parseRaw :: Text -> Maybe Raw
+parseRaw text = do
+  rows <- mapM row (T.lines text)
+  case kids 0 rows of
+    ([r], []) -> Just r
+    _ -> Nothing
+  where
+    row l = case T.splitOn "\t" l of
+      [d, flags, kind, txt, uk, un] -> do
+        depth <- case reads (T.unpack d) of
+          [(n, "")] -> Just (n :: Int)
+          _ -> Nothing
+        let unitOf = if T.index flags 1 == 'u' then Just (unescape uk, unescape un) else Nothing
+        Just (depth, Raw (unescape kind) (unescape txt) (T.index flags 0 == 'w') unitOf (-1) [])
+      _ -> Nothing
+    kids d rows = case rows of
+      ((d', r) : rest)
+        | d' == d ->
+            let (inner, afterInner) = kids (d + 1) rest
+                (more, afterMore) = kids d afterInner
+             in (r {rawKids = inner} : more, afterMore)
+      _ -> ([], rows)
+
+-- | The number of nodes in a raw tree.
+rawSize :: Raw -> Int
+rawSize r = 1 + sum (map rawSize (rawKids r))

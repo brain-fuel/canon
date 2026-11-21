@@ -5,9 +5,12 @@
 module Canon.Replay
   ( Delta (..)
   , replayCommit
+  , replayCommitWith
   , replayCommits
+  , replayCommitsWith
   ) where
 
+import Canon.Match.Tree (Raw)
 import Canon.Replay.Extract
 import Canon.Replay.Git
 import Canon.Replay.Match (Unit)
@@ -26,12 +29,19 @@ data Delta = Delta
   , deltaOld :: [Unit]
   , deltaNew :: [Unit]
   , deltaFailed :: [(FilePath, Text)]
+  , deltaOldTrees :: [(FilePath, Raw)]
+  , deltaNewTrees :: [(FilePath, Raw)]
   }
 
 -- | The delta of one commit of a repository, read through git alone. Only files a profile reads
 -- are extracted, each side from the blob git names, in parallel up to the cores available.
 replayCommit :: Extractor -> FilePath -> CommitInfo -> IO (Either Text Delta)
-replayCommit extractor repository commit = do
+replayCommit = replayCommitWith False
+
+-- | The same, with the matcher's green trees of the files when asked, which parse every file again
+-- unless the cache holds them.
+replayCommitWith :: Bool -> Extractor -> FilePath -> CommitInfo -> IO (Either Text Delta)
+replayCommitWith withTrees extractor repository commit = do
   changed <- changesOf repository commit
   case changed of
     Left err -> pure (Left err)
@@ -42,27 +52,37 @@ replayCommit extractor repository commit = do
             ]
               ++ [ (changeNewPath c, blob, True) | c <- changes, changeStatus c `elem` ("MRAC" :: String), supportedPath extractor (changeNewPath c), Just blob <- [changeNewBlob c]
                  ]
-      results <- mapConcurrently (run slots) jobs
-      let failed = [(p, e) | (p, _, Left e) <- results]
+      full <- mapConcurrently (run slots) jobs
+      let results = [(p, s, u) | (p, s, u, _) <- full]
+          treeResults = [(p, s, t) | (p, s, _, t) <- full]
+          failed = [(p, e) | (p, _, Left e) <- results]
           pick side = concat [us | (_, s, Right us) <- results, s == side]
-      pure (Right (Delta commit changes (pick False) (pick True) failed))
+          trees side = [(p, t) | (p, s, Just t) <- treeResults, s == side]
+      pure (Right (Delta commit changes (pick False) (pick True) failed (trees False) (trees True)))
   where
-    run :: QSem -> (FilePath, Text, Bool) -> IO (FilePath, Bool, Either Text [Unit])
+    run :: QSem -> (FilePath, Text, Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe Raw)
     run slots (path, blob, side) = bracket_ (waitQSem slots) (signalQSem slots) $ do
       text <- blobText repository blob
       units <- either (pure . Left) (extractUnits extractor path blob) text
-      pure (path, side, units)
+      tree <- case text of
+        Right source | withTrees, Right _ <- units -> extractTree extractor path blob source
+        _ -> pure Nothing
+      pure (path, side, units, tree)
 
 -- | Replays commits in order, handing each delta to a function and keeping only what it returns,
 -- so a long history never sits in memory at once. A commit git cannot read is reported with its
 -- hash and skipped.
 replayCommits :: Extractor -> FilePath -> [CommitInfo] -> (Delta -> IO a) -> IO ([Text], [a])
-replayCommits extractor repository commits handle = do
+replayCommits = replayCommitsWith False
+
+-- | The same, with green trees in each delta when asked.
+replayCommitsWith :: Bool -> Extractor -> FilePath -> [CommitInfo] -> (Delta -> IO a) -> IO ([Text], [a])
+replayCommitsWith withTrees extractor repository commits handle = do
   results <- mapM one commits
   pure (partitionEithers results)
   where
     one commit = do
-      delta <- replayCommit extractor repository commit
+      delta <- replayCommitWith withTrees extractor repository commit
       case delta of
         Left err -> pure (Left (commitHash commit <> ": " <> err))
         Right d -> Right <$> handle d

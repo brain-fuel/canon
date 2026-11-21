@@ -103,13 +103,17 @@ bagOf s u = IntMap.findWithDefault Map.empty u (sideBag s)
 unitName' :: Node -> Text
 unitName' n = maybe T.empty (plainName . snd) (nodeUnit n)
 
--- The units a side introduced or removed relative to the other: those whose name and whole form
--- the other side lacks, which are the only ones the normal form may inline.
+-- The units a side introduced or removed relative to the other: those whose name the other side
+-- lacks and whose whole form is not that of a unit the other side lost, which are the only ones the
+-- normal form may inline.
 foreign' :: Side -> Side -> [Node]
 foreign' mine theirs = [n | n <- sideUnits mine, maybe False ((/= "file") . fst) (nodeUnit n), not (T.null (unitName' n)), Set.notMember (unitName' n) names, Set.notMember (nodeSem n) forms]
   where
     names = Set.fromList (map unitName' (sideUnits theirs))
-    forms = Set.fromList (map nodeSem (sideUnits theirs))
+    mineNames = Set.fromList (map unitName' (sideUnits mine))
+    -- A unit with the form of one the other side has is a rename or a move of it, unless that one
+    -- is still there under its own name, in which case this is a copy or an extraction of it.
+    forms = Set.fromList [nodeSem n | n <- sideUnits theirs, Set.notMember (unitName' n) mineNames]
 
 -- The helpers a unit calls: the foreign units whose name occurs among the words the unit owns,
 -- followed transitively and only through those the test accepts, to a small depth.
@@ -145,20 +149,27 @@ derive (Thresholds t margin) authored fo fn m = Result continued ended fresh amb
     indexByName hs = Map.fromListWith (++) [(unitName' h, [nodeId h]) | h <- hs]
     helperNameN = indexByName helpersN
     helperNameO = indexByName helpersO
-    contained inner outer = let k = bagSize inner in k > 0 && fromIntegral (shared inner outer) / fromIntegral k >= t
+    -- Whether at least a share of the first bag is in the second: half of T for a helper to count as
+    -- drawn from a unit, T for a helper to count as holding the whole of one.
+    containedAt share inner outer = let k = bagSize inner in k > 0 && fromIntegral (shared inner outer) / fromIntegral k >= share
+    contained = containedAt (t / 2)
+    holds = containedAt t
     candidates =
       mapMaybe score (Map.keys (Map.union (Map.map (const ()) votes) (Map.fromList samePlace)))
     score (u, v) =
       let base = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
-          extracted = closure sn helperNameN (\h -> contained (bagOf sn h) (bagOf so u)) v
-          inlined = closure so helperNameO (\g -> contained (bagOf so g) (bagOf sn v)) u
+          -- A helper counts as drawn from the old unit when its nodes are among those the old unit
+          -- has and the new unit lacks, so that a copy of a unit that stays is never an extraction.
+          lost = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf so u) (bagOf sn v)
+          gained = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf sn v) (bagOf so u)
+          extracted = closure sn helperNameN (\h -> contained (bagOf sn h) lost) v
+          inlined = closure so helperNameO (\g -> contained (bagOf so g) gained) u
           left = Map.unionsWith (+) (bagOf so u : map (bagOf so) inlined)
           right = Map.unionsWith (+) (bagOf sn v : map (bagOf sn) extracted)
           widened = 2 * fromIntegral (shared left right) / fromIntegral (max 1 (bagSize left + bagSize right))
           result
             | null extracted && null inlined = (base, [], [])
-            | widened > base = (widened, extracted, inlined)
-            | otherwise = (base, [], [])
+            | otherwise = (max base widened, extracted, inlined)
           (s, e, i) = result
        in if s >= t then Just (Candidate u v s e i) else Nothing
     -- A helper the change introduced and a caller that holds it explain each other's pairs: the old
@@ -228,8 +239,8 @@ derive (Thresholds t margin) authored fo fn m = Result continued ended fresh amb
     -- the whole of the unit and has another arity.
     derivedFrom direction oldUnit newUnit =
       let whole = case direction of
-            Added -> contained (bagOf so oldUnit) (bagOf sn newUnit)
-            _ -> contained (bagOf sn newUnit) (bagOf so oldUnit)
+            Added -> holds (bagOf so oldUnit) (bagOf sn newUnit)
+            _ -> holds (bagOf sn newUnit) (bagOf so oldUnit)
           arityShift = case (arityOf so oldUnit, arityOf sn newUnit) of
             (Just a, Just b) -> a /= b
             _ -> False

@@ -18,6 +18,8 @@ module Canon.Replay.Report
   , renderTruthReport
   , renderSweep
   , renderUnresolved
+  , refactorLabel
+  , renderLabels
   , renderTimings
   ) where
 
@@ -41,13 +43,14 @@ data Stats = Stats
   , statFresh :: !Int
   , statAmbiguous :: !Int
   , statEdges :: !Int
+  , statRefactors :: !(Map.Map Text Int)
   , statSeconds :: !Double
   }
   deriving (Eq, Show)
 
 -- | The stats of nothing replayed.
 emptyStats :: Stats
-emptyStats = Stats 0 0 0 0 0 0 0 0 0
+emptyStats = Stats 0 0 0 0 0 0 0 0 Map.empty 0
 
 -- | Adds one commit's matching, taking the seconds the matcher spent, to the running stats.
 addMatching :: [Unit] -> [Unit] -> Matching -> Double -> Stats -> Stats
@@ -61,6 +64,7 @@ addMatching olds news m seconds s =
     , statFresh = statFresh s + length (matchNew m)
     , statAmbiguous = statAmbiguous s + length (matchAmbiguous m)
     , statEdges = statEdges s + length (matchEdges m)
+    , statRefactors = Map.unionWith (+) (statRefactors s) (Map.fromListWith (+) ([(edgeLabel e, 1) | e <- matchEdges m] ++ [(name, 1) | (_, _, name) <- matchNames m]))
     , statSeconds = statSeconds s + seconds
     }
 
@@ -172,6 +176,9 @@ renderReport reports = T.unlines ("canon replay report" : concatMap block report
             , "    commits " <> num (statCommits s) <> "  old units " <> num (statOld s) <> "  new units " <> num (statNew s)
             , "    continued " <> num (statContinued s) <> "  ended " <> num (statEnded s) <> "  new " <> num (statFresh s) <> "  ambiguous " <> num (statAmbiguous s) <> "  edges " <> num (statEdges s)
             ]
+              ++ [ "    refactors named: " <> T.intercalate ", " [label <> " " <> num n | (label, n) <- Map.toList (statRefactors s)]
+                 | not (Map.null (statRefactors s))
+                 ]
           | (name, s) <- reportStats r
           ]
 
@@ -236,5 +243,29 @@ renderUnresolved name rows =
     ( ("not resolved by " <> name <> " (" <> num (length rows) <> ")")
         : [ "  " <> T.pack (show o) <> "  " <> candidateKind c <> "  " <> candidateRepo c <> "  " <> refName (candidateOld c) <> " (" <> T.pack (refPath (candidateOld c)) <> ") -> " <> refName (candidateNew c) <> " (" <> T.pack (refPath (candidateNew c)) <> ")"
           | (c, o) <- sortOn (\(c', o') -> (show o', candidateKind c', candidateId c')) rows
+          ]
+    )
+
+-- | The name a matcher gave a confirmed refactor: the label of the edge from the old unit to the new
+-- one for a descent, the classifier's name for a continuation, and nothing when it made no such link
+-- or named none.
+refactorLabel :: Matching -> [Unit] -> [Unit] -> Truth -> Maybe Text
+refactorLabel m olds news t = do
+  o <- locate olds (candidateOld c)
+  n <- locate news (candidateNew c)
+  listToMaybe $
+    [edgeLabel e | e <- matchEdges m, edgeFrom e == o, edgeTo e == n]
+      ++ [name | (a, b, name) <- matchNames m, a == o, b == n]
+  where
+    c = truthCandidate t
+
+-- | How often each kind of confirmed refactor was given each name, so that a report says what the
+-- classifier called what it found.
+renderLabels :: Text -> [(Text, Maybe Text)] -> Text
+renderLabels name rows =
+  T.unlines
+    ( ("refactor names " <> name <> " gave to confirmed refactors")
+        : [ "  " <> kind <> "  " <> label <> "  " <> num n
+          | ((kind, label), n) <- Map.toList (Map.fromListWith (+) [((k, l), 1 :: Int) | (k, Just l) <- rows])
           ]
     )

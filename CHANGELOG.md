@@ -57,8 +57,13 @@ and this project adheres to
   composed from the steps. Ties within the margin are ambiguous and never guessed. Pure Haskell,
   no new dependencies. ref:DEC-matcher-node-passes, DEC-matcher-normal-form,
   DEC-matcher-refactor-names
-- `canon-replay report` now includes the matcher as `node-passes`, lists the truths it did not
-  resolve, and sweeps its thresholds.
+- `canon-replay report` runs the matcher as `node-passes` on the lossless green tree of every changed
+  file at both commits, cached by blob, reading the text of units the tree cannot hold. It lists the
+  truths it did not resolve, the name it gave each confirmed refactor, and the refactors it named
+  in each history; and it sweeps its thresholds over the truth commits only. It reads each truth commit
+  and drops it, because the green trees of all of them together took ten gigabytes. A commit whose
+  trees pass 400,000 nodes uses text for the rest, and a file over 150,000 characters has no green tree.
+- A matcher answer now carries the names of its continued pairs (`matchNames`).
 - Negative entries in the replay truth: 45 pairs of near-identical units that are different
   lineages (`relation: distinct`) and 6 old units with several equally good candidates
   (`relation: ambiguous`), mined from canon, lawspec and ricestax and confirmed by reading both

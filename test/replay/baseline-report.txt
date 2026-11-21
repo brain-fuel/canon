@@ -1,49 +1,49 @@
 canon replay report
 
 repository canon  range HEAD
-  files changed 3173  files failed 0  commits skipped 0
+  files changed 4  files failed 0  commits skipped 0
   matcher path-kind-name
-    commits 93  old units 35780  new units 49329
-    continued 34883  ended 870  new 14413  ambiguous 27  edges 0
+    commits 1  old units 57  new units 58
+    continued 53  ended 0  new 0  ambiguous 4  edges 0
   matcher exact-text
-    commits 93  old units 35780  new units 49329
-    continued 29417  ended 6363  new 19912  ambiguous 0  edges 0
+    commits 1  old units 57  new units 58
+    continued 45  ended 12  new 13  ambiguous 0  edges 0
   matcher similarity-probe
-    commits 93  old units 35780  new units 49329
-    continued 34979  ended 422  new 14109  ambiguous 379  edges 0
+    commits 1  old units 57  new units 58
+    continued 53  ended 0  new 0  ambiguous 4  edges 0
   matcher node-passes
-    commits 93  old units 35780  new units 49329
-    continued 34615  ended 860  new 14350  ambiguous 0  edges 766
+    commits 1  old units 57  new units 58
+    continued 57  ended 0  new 1  ambiguous 0  edges 0
 
 repository lawspec  range HEAD
-  files changed 4013  files failed 4  commits skipped 0
+  files changed 1  files failed 0  commits skipped 0
   matcher path-kind-name
-    commits 300  old units 35500  new units 37342
-    continued 34904  ended 94  new 1924  ambiguous 502  edges 0
+    commits 1  old units 6  new units 6
+    continued 6  ended 0  new 0  ambiguous 0  edges 0
   matcher exact-text
-    commits 300  old units 35500  new units 37342
-    continued 31410  ended 4090  new 5932  ambiguous 0  edges 0
+    commits 1  old units 6  new units 6
+    continued 3  ended 3  new 3  ambiguous 0  edges 0
   matcher similarity-probe
-    commits 300  old units 35500  new units 37342
-    continued 34923  ended 75  new 1905  ambiguous 502  edges 0
+    commits 1  old units 6  new units 6
+    continued 6  ended 0  new 0  ambiguous 0  edges 0
   matcher node-passes
-    commits 300  old units 35500  new units 37342
-    continued 31327  ended 140  new 1751  ambiguous 9  edges 342
+    commits 1  old units 6  new units 6
+    continued 6  ended 0  new 0  ambiguous 0  edges 0
 
 repository ricestax  range HEAD
-  files changed 1803  files failed 1  commits skipped 0
+  files changed 12  files failed 0  commits skipped 0
   matcher path-kind-name
-    commits 12  old units 23895  new units 74111
-    continued 13719  ended 10175  new 60390  ambiguous 1  edges 0
+    commits 1  old units 34  new units 40
+    continued 34  ended 0  new 6  ambiguous 0  edges 0
   matcher exact-text
-    commits 12  old units 23895  new units 74111
-    continued 21973  ended 1922  new 52138  ambiguous 0  edges 0
+    commits 1  old units 34  new units 40
+    continued 22  ended 12  new 18  ambiguous 0  edges 0
   matcher similarity-probe
-    commits 12  old units 23895  new units 74111
-    continued 13720  ended 10090  new 60347  ambiguous 85  edges 0
+    commits 1  old units 34  new units 40
+    continued 34  ended 0  new 6  ambiguous 0  edges 0
   matcher node-passes
-    commits 12  old units 23895  new units 74111
-    continued 23197  ended 645  new 50542  ambiguous 0  edges 42
+    commits 1  old units 34  new units 40
+    continued 34  ended 0  new 6  ambiguous 0  edges 0
 
 truth: 80 entries, 51 of them negative
   matcher exact-text  correct 9  wrong 0  refused 0  missed 15  unlocated 5  rejected 51  linked 0  precision 1.000  recall 0.375  rejection 1.000
@@ -54,13 +54,13 @@ truth: 80 entries, 51 of them negative
     negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 51  linked 0  precision 1.000  recall 1.000  rejection 1.000
     rename  correct 0  wrong 0  refused 0  missed 5  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
     signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
-  matcher node-passes  correct 21  wrong 0  refused 0  missed 3  unlocated 5  rejected 51  linked 0  precision 1.000  recall 0.875  rejection 1.000
-    extract  correct 6  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.750  rejection 1.000
+  matcher node-passes  correct 24  wrong 0  refused 0  missed 0  unlocated 5  rejected 50  linked 1  precision 0.960  recall 1.000  rejection 0.980
+    extract  correct 8  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
     file-move  correct 0  wrong 0  refused 0  missed 0  unlocated 4  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
     file-rename  correct 0  wrong 0  refused 0  missed 0  unlocated 1  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
     move  correct 9  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
-    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 51  linked 0  precision 1.000  recall 1.000  rejection 1.000
-    rename  correct 4  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.800  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 50  linked 1  precision 0.000  recall 1.000  rejection 0.980
+    rename  correct 5  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
     signature-change  correct 2  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
   matcher path-kind-name  correct 0  wrong 0  refused 0  missed 24  unlocated 5  rejected 51  linked 0  precision 1.000  recall 0.000  rejection 1.000
     extract  correct 0  wrong 0  refused 0  missed 8  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
@@ -78,13 +78,41 @@ truth: 80 entries, 51 of them negative
     negative  correct 0  wrong 0  refused 0  missed 0  unlocated 0  rejected 49  linked 2  precision 0.000  recall 1.000  rejection 0.961
     rename  correct 4  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.800  rejection 1.000
     signature-change  correct 0  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
-not resolved by node-passes (8)
-  Missed  extract  canon  stepCode (src/Canon/Antlr4/Lex/Haskell.hs) -> closeDoBlocks (src/Canon/Antlr4/Lex/Haskell.hs)
-  Missed  extract  canon  onEmit (src/Canon/Antlr4/Lex/CSharp.hs) -> emitToken (src/Canon/Antlr4/Lex/CSharp.hs)
-  Missed  rename  canon  0.1.0.0 - 2026-09-12 (CHANGELOG.md) -> 0.1.0 - 2026-09-12 (CHANGELOG.md)
+refactor names node-passes gave to confirmed refactors
+  extract  Change Function Declaration  1
+  extract  Extract Function  7
+  move  Move Data  4
+  move  Move Function  3
+  move  Move Instance  1
+  move  Move Parserrule  1
+  rename  Rename Parserrule  2
+  signature-change  Extract Function  2
+not resolved by node-passes (6)
+  Linked  negative  canon  localModifier (grammars/scala/Scala3Parser.g4) -> modifier (grammars/scala/ScalaParser.g4)
   Unlocated  file-move  canon  Flag.swift (lang_samples/swift-argument-parser/source/Sources/ArgumentParser/ParsableProperties/Flag.swift) -> Flag.swift (lang_samples/swift-argument-parser/source/Sources/ArgumentParser/Parsable Properties/Flag.swift)
   Unlocated  file-move  canon  ArgumentHelp.swift (lang_samples/swift-argument-parser/source/Sources/ArgumentParser/ParsableProperties/ArgumentHelp.swift) -> ArgumentHelp.swift (lang_samples/swift-argument-parser/source/Sources/ArgumentParser/Parsable Properties/ArgumentHelp.swift)
   Unlocated  file-move  lawspec  bit-codec.lawspec (test/fixtures/smt-v1/bit-codec.lawspec) -> bit-codec.lawspec (test/fixtures/smt-corpus/bit-codec.lawspec)
   Unlocated  file-move  lawspec  authorization-snapshots.lawspec (test/fixtures/smt-v1/authorization-snapshots.lawspec) -> authorization-snapshots.lawspec (test/fixtures/smt-corpus/authorization-snapshots.lawspec)
   Unlocated  file-rename  lawspec  SmtFrozenSpec.hs.yaml (canonical_vetting/comment/test/SmtFrozenSpec.hs.yaml) -> SmtReceiptSpec.hs.yaml (canonical_vetting/comment/test/SmtReceiptSpec.hs.yaml)
+
+threshold sweep of similarity-probe (T, epsilon)
+  T 0.300  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 48  linked 3  precision 0.812  recall 0.542  rejection 0.941
+  T 0.350  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.400  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.450  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.500  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 49  linked 2  precision 0.867  recall 0.542  rejection 0.961
+  T 0.550  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 50  linked 1  precision 0.929  recall 0.542  rejection 0.980
+  T 0.600  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.650  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.700  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.750  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.800  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.850  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+  T 0.900  epsilon 0.050  correct 13  wrong 0  refused 0  missed 11  rejected 51  linked 0  precision 1.000  recall 0.542  rejection 1.000
+threshold sweep of node-passes (T, epsilon)
+  T 0.300  epsilon 0.050  correct 24  wrong 0  refused 0  missed 0  rejected 50  linked 1  precision 0.960  recall 1.000  rejection 0.980
+  T 0.500  epsilon 0.050  correct 24  wrong 0  refused 0  missed 0  rejected 50  linked 1  precision 0.960  recall 1.000  rejection 0.980
+  T 0.700  epsilon 0.050  correct 23  wrong 0  refused 0  missed 1  rejected 50  linked 1  precision 0.958  recall 0.958  rejection 0.980
+  T 0.900  epsilon 0.050  correct 20  wrong 0  refused 0  missed 4  rejected 51  linked 0  precision 1.000  recall 0.833  rejection 1.000
+  T 0.500  epsilon 0.200  correct 24  wrong 0  refused 0  missed 0  rejected 50  linked 1  precision 0.960  recall 1.000  rejection 0.980
 

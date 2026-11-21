@@ -7,6 +7,7 @@ module Canon.Replay.Extract
   , loadExtractor
   , supportedPath
   , extractUnits
+  , extractTree
   , ledgerUnits
   , sectionUnits
   , replayExtractVersion
@@ -16,6 +17,9 @@ import Canon.Antlr4.Interpret (Interpreter, InterpretError, interpretText, rende
 import Canon.Config (Config (..))
 import Canon.Extract.Folio (pageExtraction)
 import Canon.Extract.Grammar (Extraction (..), extractWithProfileText, renderGrammarExtractError)
+import Canon.IR.Build (Built (..))
+import Canon.IR.Load (greenOfText)
+import Canon.Match.Tree (Raw, parseRaw, rawOfGreen, renderRaw)
 import Canon.Folio (Document (..), Element (ElementHeading), scanDocument)
 import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
 import Canon.Git.Shell (runGit)
@@ -41,7 +45,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import System.Directory (createDirectoryIfMissing, doesFileExist)
-import System.FilePath ((</>), takeFileName)
+import System.FilePath ((</>), takeDirectory, takeFileName)
 import System.Timeout (timeout)
 
 -- | What a replay extracts with: the project whose grammars and profiles are used, the interpreters
@@ -204,3 +208,60 @@ storeUnits directory key result = do
 
 cachePath :: FilePath -> Text -> FilePath
 cachePath directory key = directory </> "replay" </> (T.unpack key ++ ".json")
+
+-- | The matcher's raw tree of a file as the green tree reads it, found in the cache by the blob's hash
+-- or built and stored. A ledger, a Folio page and a file that does not parse have none, and the
+-- matcher falls back to their units' text. ref:DEC-matcher-node-passes
+extractTree :: Extractor -> FilePath -> Text -> Text -> IO (Maybe Raw)
+extractTree extractor path blob source
+  | isLedger path || T.length source > treeSizeLimit = pure Nothing
+  | otherwise = case profileForPath (configLanguages (extractorConfig extractor)) path of
+      Just (lang, profile)
+        | lang /= "folio", Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> do
+            let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" ["tree", extractorSalt extractor, blob, T.pack path]))))
+                file = fmap (\dir -> dir </> "replay-tree" </> (T.unpack key ++ ".tree")) (extractorCache extractor)
+            cached <- maybe (pure Nothing) readTree file
+            case cached of
+              Just hit -> pure hit
+              Nothing -> do
+                fresh <- timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile))
+                let result = fromMaybe Nothing fresh
+                maybe (pure ()) (\f -> storeTree f result) file
+                pure result
+      _ -> pure Nothing
+  where
+    greenRaw interpreter lang profile = case greenOfText interpreter lang profile path path source of
+      Right built -> Just (fst (rawOfGreen 0 (builtGreen built)))
+      Left _ -> Nothing
+    evaluate' r = do
+      _ <- evaluate (maybe 0 (T.length . renderRaw) r)
+      pure r
+
+-- | The longest file, in characters, whose green tree the replay builds: the parser's memory grows
+-- with the file, a generated file of tens of thousands of lines takes gigabytes, and a file over the
+-- limit is matched by the text of its units instead. ref:DEC-parser-memory
+treeSizeLimit :: Int
+treeSizeLimit = 150000
+
+-- A stored tree is a header line, none for a file with no tree or tree for one with, then the tree.
+readTree :: FilePath -> IO (Maybe (Maybe Raw))
+readTree file = do
+  present <- doesFileExist file
+  if not present
+    then pure Nothing
+    else do
+      bytes <- try (BS.readFile file)
+      pure $ case bytes of
+        Left (_ :: IOException) -> Nothing
+        Right content -> case T.breakOn "\n" (TE.decodeUtf8 content) of
+          ("none", _) -> Just Nothing
+          ("tree", rest) -> Just <$> parseRaw (T.drop 1 rest)
+          _ -> Nothing
+
+storeTree :: FilePath -> Maybe Raw -> IO ()
+storeTree file result = do
+  createDirectoryIfMissing True (takeDirectory file)
+  outcome <- try (BS.writeFile file (TE.encodeUtf8 (maybe "none\n" (\r -> "tree\n" <> renderRaw r) result)))
+  case outcome of
+    Left (_ :: IOException) -> pure ()
+    Right () -> pure ()

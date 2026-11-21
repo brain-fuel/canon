@@ -6,18 +6,23 @@
 module Canon.Match.Replay
   ( matcher
   , matcherAt
+  , greenMatcherAt
+  , greenMatchersAt
+  , rawOfIndexed
+  , tagGreen
   , rawOfUnits
   , tokenise
   , Token (..)
   ) where
 
-import Canon.Match (Named (..), Result (..), matchTrees)
+import Canon.Match (Named (..), Result (..), matchForests)
 import Canon.Match.Gum (Thresholds (..), defaultThresholds)
 import Canon.Match.Tree
-import Canon.Replay.Match (Edge (..), Matcher, Matching (..), Origin (..), Unit (..))
+import Canon.Replay.Match (Edge (..), Matcher, Matching (..), Origin (..), Unit (..), emptyMatching)
 import Data.Char (isAlpha, isAlphaNum, isDigit, isSpace)
 import Data.List (isPrefixOf, isSuffixOf, sortOn)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -25,17 +30,84 @@ import qualified Data.Text as T
 matcher :: Matcher
 matcher = matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds)
 
--- | The matcher with chosen thresholds, as the sweep uses it.
+-- | The matcher with chosen thresholds, as the sweep uses it, on trees read from each unit's text.
 matcherAt :: Double -> Double -> Matcher
-matcherAt t margin olds news = Matching continued ended fresh ambiguous edges
+matcherAt t margin olds news = matchSides t margin (trees olds) (trees news)
   where
-    result = matchTrees (Thresholds t margin) Map.empty (trees olds) (trees news)
-    trees us = [(path, treeOfRaw raw) | (path, raw) <- rawOfUnits us]
+    trees us = forestOf [(path, treeOfRaw raw) | (path, raw) <- rawOfUnits us]
+
+-- | The most nodes, in the old and new trees of a commit together, that the green trees are used for.
+nodeBudget :: Int
+nodeBudget = 400000
+
+-- | The matcher on the lossless tree. Each side has the raw tree of every changed file the green
+-- tree could be built for, from 'Canon.Match.Tree.rawOfGreen', and the replay's units. A green unit
+-- node is tagged with the replay unit of the same kind and name that comes next in the file; a
+-- unit the green tree has no node for, such as a file's own unit, or any unit of a file with no
+-- tree, is read from its text as 'matcherAt' does. ref:DEC-matcher-node-passes
+greenMatcherAt :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> Matcher
+greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t, margin)] oldTrees newTrees olds news)
+  where
+    head' ms = case ms of
+      (m : _) -> m
+      [] -> emptyMatching (length olds) (length news)
+
+-- | The same at several thresholds, building the trees and their hashes once, which is where most of
+-- the time goes, so that a sweep over thresholds costs little more than one run.
+greenMatchersAt :: [(Double, Double)] -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> [Matching]
+greenMatchersAt points oldTrees newTrees olds news = [matchSides t margin oldForest newForest | (t, margin) <- points]
+  where
+    oldForest = forestOf (side kept oldTrees olds)
+    newForest = forestOf (side kept newTrees news)
+    side allowed greens us = [(path, treeOfRaw raw) | (path, raw) <- sideRaws [g | g@(path, _) <- greens, Set.member path allowed] us]
+    -- A commit that rewrites many large files would hold millions of nodes, so green trees are used
+    -- for files in path order until the two sides together reach a budget, and the rest are read from
+    -- the text of their units. The same files are chosen on both sides, so that a move still matches.
+    sizes = Map.fromListWith (+) [(path, rawSize raw) | (path, raw) <- oldTrees ++ newTrees]
+    kept = Set.fromList (takeWhileTotal nodeBudget (Map.toList sizes))
+    takeWhileTotal budget entries = case entries of
+      ((path, size) : rest) | size <= budget -> path : takeWhileTotal (budget - size) rest
+      _ -> []
+
+matchSides :: Double -> Double -> Forest -> Forest -> Matching
+matchSides t margin oldForest newForest = Matching continued ended fresh ambiguous edges names
+  where
+    result = matchForests (Thresholds t margin) Map.empty oldForest newForest
     continued = resContinued result
     ended = resEnded result
     fresh = resNew result
     ambiguous = resAmbiguous result
     edges = [Edge (namedFrom e) (namedTo e) (namedName e) Derived | e <- resEdges result]
+    names = [(namedFrom e, namedTo e, namedName e) | e <- resNamed result]
+
+-- The raw trees of one side: for each path, the green tree with its units tagged, and the text of the
+-- units it could not tag.
+sideRaws :: [(FilePath, Raw)] -> [Unit] -> [(FilePath, Raw)]
+sideRaws greens us = concatMap part (Map.toList byPath)
+  where
+    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us]
+    greenOf = Map.fromList greens
+    part (path, group) = case Map.lookup path greenOf of
+      Nothing -> rawOfIndexed group
+      Just raw ->
+        let (tagged, leftover) = tagGreen raw group
+         in (path, maskOwnNames tagged) : rawOfIndexed leftover
+
+-- | Tags the unit nodes of a green raw tree, in source order, with the indices of the units of the
+-- same kind and name, in source order, and returns the units no node took.
+tagGreen :: Raw -> [(Int, Unit)] -> (Raw, [(Int, Unit)])
+tagGreen raw group = (tagged, [(i, u) | (i, u) <- group, not (Set.member i used)])
+  where
+    ordered = sortOn (\(i, u) -> (fst (unitSpan u), negate (snd (unitSpan u)), i)) group
+    queues = Map.fromListWith (flip (++)) [((unitKind u, unitName u), [i]) | (i, u) <- ordered]
+    (tagged, remaining) = walk raw queues
+    used = Set.fromList [i | (i, _) <- group] `Set.difference` Set.fromList (concat (Map.elems remaining))
+    walk r qs =
+      let (r', qs') = case rawUnit r of
+            Just key | Just (i : rest) <- Map.lookup key qs -> (r {rawTag = i}, Map.insert key rest qs)
+            _ -> (r, qs)
+          (kids, qs'') = foldl (\(acc, q) k -> let (k', q') = walk k q in (acc ++ [k'], q')) ([], qs') (rawKids r')
+       in (r' {rawKids = kids}, qs'')
 
 -- | A token of source text: its kind, one of id, num, str, sym, open, close and punct, and its text.
 data Token = Token Text Text
@@ -144,12 +216,17 @@ rawOfNested (Nested i u kids) = (branchRaw "unit" body) {rawUnit = Just (unitKin
     ls = zip [from ..] (T.lines (unitText u))
     body = nestItems (masked (items ls (sortOn (\(Nested _ k _) -> fst (unitSpan' k)) kids)))
     unitSpan' = unitSpan
-    items [] _ = []
-    items ((n, l) : rest) ks = case ks of
-      (Nested j k sub : more) | fst (unitSpan k) == n -> ItemUnit (indentOf l) (rawOfNested (Nested j k sub)) : items (dropWhile ((<= snd (unitSpan k)) . fst) rest) more
-      _ -> case tokenise path l of
-        [] -> items rest ks
-        toks -> ItemLine (indentOf l) toks : items rest ks
+    -- A nested unit is placed where its first line stands. One that no line starts, which a span that
+    -- starts on a blank line or shares its start with a sibling would give, is placed beside the
+    -- others rather than dropped, so that every unit is in the tree.
+    items [] ks = [ItemUnit 0 (rawOfNested k) | k <- ks]
+    items ((n, l) : rest) ks = case span (\(Nested _ k _) -> fst (unitSpan k) < n) ks of
+      (stale, ks') ->
+        [ItemUnit 0 (rawOfNested k) | k <- stale] ++ case ks' of
+          (Nested j k sub : more) | fst (unitSpan k) == n -> ItemUnit (indentOf l) (rawOfNested (Nested j k sub)) : items (dropWhile ((<= snd (unitSpan k)) . fst) rest) more
+          _ -> case tokenise path l of
+            [] -> items rest ks'
+            toks -> ItemLine (indentOf l) toks : items rest ks'
     -- The unit's own name is one token of its first line, or several as a section title is: those
     -- tokens are replaced by a marker, as a unit's own name is in the green tree's semantic form.
     masked is = case is of
@@ -168,9 +245,13 @@ rawOfNested (Nested i u kids) = (branchRaw "unit" body) {rawUnit = Just (unitKin
 -- | The raw trees of the files that a list of units lie in, one per path, each unit tagged with its
 -- index in the list, so a result can name the units it was given. The first line's own name is masked.
 rawOfUnits :: [Unit] -> [(FilePath, Raw)]
-rawOfUnits us =
+rawOfUnits = rawOfIndexed . zip [0 ..]
+
+-- | The same for units that already have the indices they are to be tagged with.
+rawOfIndexed :: [(Int, Unit)] -> [(FilePath, Raw)]
+rawOfIndexed us =
   [ (path, maskOwnNames (branchRaw "file" (map rawOfNested (nestUnits group))))
   | (path, group) <- Map.toList byPath
   ]
   where
-    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us]
+    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- us]

@@ -5,7 +5,17 @@
 -- within a bound. ref:DEC-matcher-node-passes ref:DEC-matcher-normal-form
 module Canon.MatchTest (tests) where
 
-import Canon.IR.Green (Role (..), leaf, node)
+import Canon.Antlr4.Interpret (readSourceFile)
+import Canon.Config (Config (..))
+import Canon.IR.Build (Built (..))
+import Canon.IR.Load (greenOfText)
+import Canon.Profile (profileForPath)
+import Canon.Project (Project (..), loadProject, projectInterpreters)
+import Control.Monad (forM)
+import Data.Maybe (catMaybes)
+import System.FilePath (makeRelative)
+
+import Canon.IR.Green (Role (..), leaf, node, units)
 import qualified Canon.IR.Green as G
 import Canon.Match (Result (..), matchTrees)
 import Canon.Match.Gum (defaultThresholds)
@@ -21,7 +31,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import GHC.Clock (getMonotonicTime)
-import Hedgehog (Property, assert, evalIO, forAll, property, withTests, (===))
+import Hedgehog (Property, assert, evalIO, failure, forAll, property, withTests, (===))
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Test.Tasty (TestTree, testGroup)
@@ -44,6 +54,7 @@ tests =
     , testProperty "a continuation between units a truth says are distinct is linked, and none is rejected" prop_distinct
     , testProperty "refactor names follow the table and the signature" prop_names
     , testProperty "the green tree reader drops comments and tags units" prop_greenReader
+    , testProperty "real files read from their green trees match themselves, and a renamed unit continues" prop_realFiles
     ]
 
 body :: [Text] -> Text
@@ -186,3 +197,45 @@ prop_distinct = withTests 1 $ property $ do
       m = matcher old new
   judge m old new (truth "g" 3) === Rejected
   judge m old new (truth "f" 1) === Linked
+
+-- | The matcher on trees read from real files of this repository : each file,
+-- matched against itself, continues every unit it has and has no edge, and the same file with one
+-- unit's name replaced throughout continues that unit too. ref:DEC-matcher-node-passes
+prop_realFiles :: Property
+prop_realFiles = withTests 1 $ property $ do
+  loaded <- evalIO (loadProject ".")
+  project <- either (const failure) pure loaded
+  interpreters <- evalIO (projectInterpreters project)
+  let files = ["src/Canon/Match.hs", "src/Canon/Match/Gum.hs", "src/Canon/Match/Tree.hs", "src/Canon/Replay/Report.hs", "src/Canon/Span.hs", "src/Canon/Antlr4/Syntax.hs"]
+  trees <- evalIO . fmap catMaybes . forM files $ \path -> do
+    source <- readSourceFile path
+    pure $ case profileForPath (configLanguages (projectConfig project)) path of
+      Just (lang, profile)
+        | Just (Right interpreter) <- Map.lookup lang interpreters
+        , Right built <- greenOfText interpreter lang profile path path source ->
+            Just (path, source, builtGreen built, lang, profile, interpreter)
+      _ -> Nothing
+  length trees === length files
+  mapM_ check trees
+  where
+    check (path, source, g, lang, profile, interpreter) = do
+      let (raw, count) = rawOfGreen 0 g
+          tree = treeOfRaw (maskOwnNames raw)
+          result = matchTrees defaultThresholds Map.empty [(path, tree)] [(path, tree)]
+      assert (count > 0)
+      sort (resContinued result) === [(i, i) | i <- [0 .. count - 1]]
+      resEdges result === []
+      resEnded result === []
+      resNew result === []
+      -- The same file with its first unit's name replaced everywhere.
+      case units g of
+        ((u, _) : _) | Just old <- Just (G.unitName u), T.length old > 2, T.isInfixOf old source -> do
+          let renamed = T.replace old (old <> "Renamed") source
+          case greenOfText interpreter lang profile path path renamed of
+            Right built -> do
+              let (raw', count') = rawOfGreen 0 (builtGreen built)
+                  after = matchTrees defaultThresholds Map.empty [(path, tree)] [(path, treeOfRaw (maskOwnNames raw'))]
+              count' === count
+              assert (0 `elem` map fst (resContinued after))
+            Left _ -> pure ()
+        _ -> pure ()

@@ -18,7 +18,7 @@ module Canon.Match.Gum
 import Canon.Match.Tree
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
-import Data.List (foldl', sortOn)
+import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Ord (Down (..))
 import qualified Data.Text as T

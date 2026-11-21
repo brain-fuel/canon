@@ -9,7 +9,7 @@ module Canon.Replay.Cli
   , defaultRepositories
   ) where
 
-import Canon.Match.Replay (matcherAt)
+import Canon.Match.Replay (greenMatcherAt, greenMatchersAt)
 import Canon.Replay
 import Canon.Replay.Corpus
 import Canon.Replay.Extract
@@ -91,13 +91,22 @@ parseOptions args = case args of
       [(n, "")] -> Right n
       _ -> Left ("not a number: " ++ v)
 
-matchers :: [(Text, Matcher)]
+-- A matcher as the harness runs it: on a commit's whole delta, so that one can use its green trees.
+type DeltaMatcher = Delta -> Matching
+
+onUnits :: Matcher -> DeltaMatcher
+onUnits m d = m (deltaOld d) (deltaNew d)
+
+matchers :: [(Text, DeltaMatcher)]
 matchers =
-  [ ("path-kind-name", pathKindName)
-  , ("exact-text", exactText)
-  , ("similarity-probe", similarity defaultThresholds)
-  , ("node-passes", matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds))
+  [ ("path-kind-name", onUnits pathKindName)
+  , ("exact-text", onUnits exactText)
+  , ("similarity-probe", onUnits (similarity defaultThresholds))
+  , ("node-passes", greenAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds))
   ]
+
+greenAt :: Double -> Double -> DeltaMatcher
+greenAt t e d = greenMatcherAt t e (deltaOldTrees d) (deltaNewTrees d) (deltaOld d) (deltaNew d)
 
 -- | Runs a command line and returns the exit code, writing the report to standard output.
 runReplay :: [String] -> IO ExitCode
@@ -132,10 +141,10 @@ replayRepository extractor options wantCandidates (name, path) = do
         Left err -> pure (RepoReport name (optionRange options) 0 0 [err] [], [])
         Right cs -> do
           pass <- newIORef (Pass Map.empty 0 0 [])
-          (skipped, _) <- replayCommits extractor path cs $ \delta -> do
+          (skipped, _) <- replayCommitsWith (not wantCandidates) extractor path cs $ \delta -> do
             timed <- forM matchers $ \(mname, matcher) -> do
               start <- getMonotonicTime
-              let m = matcher (deltaOld delta) (deltaNew delta)
+              let m = matcher delta
               _ <- evaluate (length (matchContinued m) + length (matchEnded m) + length (matchNew m) + length (matchAmbiguous m) + length (matchEdges m))
               end <- getMonotonicTime
               pure (mname, m, end - start)
@@ -159,8 +168,9 @@ report extractor options = do
   reports <- mapM (fmap fst . replayRepository extractor options False) (optionRepositories options)
   truths <- readTruths (optionTruth options)
   judgedFull <- judgeTruths extractor options truths
-  let judged = [(candidateKind c, rs) | (c, rs) <- judgedFull]
-      unresolved = [(c, o) | (c, rs) <- judgedFull, Just o <- [lookup "node-passes" rs], o `notElem` [Correct, Rejected]]
+  let judged = [(candidateKind c, rs) | (c, rs, _) <- judgedFull]
+      unresolved = [(c, o) | (c, rs, _) <- judgedFull, Just o <- [lookup "node-passes" rs], o `notElem` [Correct, Rejected]]
+      labels = [(candidateKind c, l) | (c, _, l) <- judgedFull, candidateKind c /= "negative"]
   let sweepRows = if optionSweep options then Just () else Nothing
   sweep <- maybe (pure Nothing) (const (Just <$> sweepTruths extractor options truths)) sweepRows
   let text =
@@ -168,6 +178,7 @@ report extractor options = do
           [ renderReport reports
           , "\n"
           , renderTruthReport (length truths) judged
+          , renderLabels "node-passes" labels
           , renderUnresolved "node-passes" unresolved
           , maybe "" (\rows -> "\n" <> renderSweep rows) sweep
           , if optionTimings options then "\n" <> renderTimings reports else ""
@@ -186,16 +197,20 @@ readTruths path = do
         Right ts -> pure ts
         Left err -> hPutStrLn stderr (path ++ ": " ++ err) >> pure []
 
--- The delta of each commit a truth names, read once, with the truths in it.
-truthDeltas :: Extractor -> Options -> [Truth] -> IO [(Delta, [Truth])]
-truthDeltas extractor options truths = fmap concat . forM (Map.toList grouped) $ \((repo, hash), ts) ->
+-- Each commit a truth names, read once and handed to a function with the truths in it, whose answer is
+-- forced and kept while the delta is dropped, because the deltas hold the commits' green trees and
+-- all of them together do not fit in memory.
+withTruthDeltas :: Extractor -> Options -> [Truth] -> (Delta -> [Truth] -> IO a) -> IO [a]
+withTruthDeltas extractor options truths act = fmap concat . forM (Map.toList grouped) $ \((repo, hash), ts) ->
   case lookup repo (optionRepositories options) of
     Nothing -> pure []
     Just path -> do
       let commit = CommitInfo hash Nothing ""
       parent <- parentOf path hash
-      delta <- replayCommit extractor path commit {commitParent = parent}
-      pure [(d, ts) | Right d <- [delta]]
+      delta <- replayCommitWith True extractor path commit {commitParent = parent}
+      case delta of
+        Right d -> (: []) <$> act d ts
+        Left _ -> pure []
   where
     grouped = Map.fromListWith (flip (++)) [((candidateRepo (truthCandidate t), candidateCommit (truthCandidate t)), [t]) | t <- truths]
 
@@ -206,29 +221,33 @@ parentOf path hash = do
     Right (c : _) -> commitParent c
     _ -> Nothing
 
-judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)])]
-judgeTruths extractor options truths = do
-  deltas <- truthDeltas extractor options truths
-  pure
-    [ (truthCandidate t, [(name, judge (matcher (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t) | (name, matcher) <- matchers])
-    | (d, ts) <- deltas
-    , t <- ts
-    ]
+judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text)]
+judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
+  let matchings = [(name, matcher d) | (name, matcher) <- matchers]
+      rows = [(truthCandidate t, [(name, judge m (deltaOld d) (deltaNew d) t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m (deltaOld d) (deltaNew d) t) | t <- ts]
+  start <- getMonotonicTime
+  _ <- evaluate (length (show [(map snd rs, l) | (_, rs, l) <- rows]))
+  end <- getMonotonicTime
+  when (optionTimings options) $
+    hPutStrLn stderr (T.unpack (commitHash (deltaCommit d)) ++ " old units " ++ show (length (deltaOld d)) ++ " new units " ++ show (length (deltaNew d)) ++ " matched in " ++ show (end - start) ++ " s")
+  pure rows
 
 sweepTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [((Double, Double), Tally)])]
 sweepTruths extractor options truths = do
-  deltas <- truthDeltas extractor options truths
-  let family name ts make =
-        ( name
-        , [ ((t, e), tally [judge (make t e (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | (d, xs) <- deltas, x <- xs])
-          | t <- ts
-          , e <- [thresholdMargin defaultThresholds]
-          ]
-        )
-  -- The node passes cost seconds per commit, so their grid is coarser than the probe's.
+  let epsilon = thresholdMargin defaultThresholds
+      probePoints = [(fromIntegral k / 100, epsilon) | k <- [30, 35 .. 90 :: Int]]
+      -- The node passes build their trees once per commit and run each point on them; the biggest
+      -- commits take minutes a point, so the grid is five points: T of 0.3, 0.5, 0.7 and 0.9, and a wide
+      -- epsilon of 0.2 at the default T.
+      passPoints = [(t, epsilon) | t <- [0.3, 0.5, 0.7, 0.9]] ++ [(0.5, 0.2)]
+  perDelta <- withTruthDeltas extractor options truths $ \d ts -> do
+    let probe = [[judge (similarity (Thresholds t e) (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | x <- ts] | (t, e) <- probePoints]
+        passes = [[judge m (deltaOld d) (deltaNew d) x | x <- ts] | m <- greenMatchersAt passPoints (deltaOldTrees d) (deltaNewTrees d) (deltaOld d) (deltaNew d)]
+    _ <- evaluate (length (show (probe, passes)))
+    pure (probe, passes)
   pure
-    [ family "similarity-probe" [fromIntegral k / 100 | k <- [30, 35 .. 90 :: Int]] (\t e -> similarity (Thresholds t e))
-    , family "node-passes" [0.3, 0.5, 0.7, 0.9] matcherAt
+    [ ("similarity-probe", [(point, tally (concat [probe !! i | (probe, _) <- perDelta])) | (i, point) <- zip [0 ..] probePoints])
+    , ("node-passes", [(point, tally (concat [passes !! i | (_, passes) <- perDelta])) | (i, point) <- zip [0 ..] passPoints])
     ]
 
 mine :: Extractor -> Options -> IO ExitCode
