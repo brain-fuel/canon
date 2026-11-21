@@ -12,6 +12,7 @@ module Canon.Replay.Report
   , tally
   , precision
   , recall
+  , rejection
   , RepoReport (..)
   , renderReport
   , renderTruthReport
@@ -62,12 +63,17 @@ addMatching olds news m seconds s =
     , statSeconds = statSeconds s + seconds
     }
 
--- | What a matcher did with one confirmed refactor.
+-- | What a matcher did with one truth entry. A confirmed refactor is 'Correct', 'Wrong', 'Refused'
+-- or 'Missed'. A negative entry, whose relation is distinct or ambiguous, is 'Rejected' when the
+-- matcher left the pair unlinked and 'Linked' when it linked what it should not have. A truth whose
+-- units cannot be found is 'Unlocated'. ref:DEC-replay-negatives
 data Outcome
   = Correct
   | Wrong
   | Refused
   | Missed
+  | Rejected
+  | Linked
   | Unlocated
   deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -77,8 +83,19 @@ data Outcome
 -- extraction is judged by edges alone, because the function it left keeps continuing. A link to anything else is
 -- wrong, a tie is a refusal, and no link at all is a miss. A truth whose units cannot be found,
 -- because a file failed to parse, is unlocated and counts in neither precision nor recall.
+--
+-- A negative entry is judged the other way round, by continuation alone: an edge that says a unit
+-- descends from another is not a claim that it continues it, so a copy may be derived from its
+-- original without being it. A distinct pair is 'Linked' when the matcher continues the old unit as
+-- the new one and 'Rejected' otherwise, including when it refuses on a tie. An ambiguous entry
+-- names a unit that two or more candidates fit equally well, the new unit being one of them, so the
+-- matcher is 'Linked' when it continues the old unit as anything and 'Rejected' when it refuses or
+-- ends it. ref:DEC-replay-negatives
 judge :: Matching -> [Unit] -> [Unit] -> Truth -> Outcome
 judge m olds news t = case (locate olds (candidateOld c), locate news (candidateNew c)) of
+  (Just o, Just n)
+    | candidateRelation c == "distinct" -> if (o, n) `elem` matchContinued m then Linked else Rejected
+    | candidateRelation c == "ambiguous" -> if any ((== o) . fst) (matchContinued m) then Linked else Rejected
   (Just o, Just n) ->
     let links = if candidateRelation c == "derives" then [edgeTo e | e <- matchEdges m, edgeFrom e == o] else linksFrom m o
      in if n `elem` links
@@ -108,10 +125,16 @@ tally os = Tally (Map.fromListWith (+) [(o, 1) | o <- os])
 count :: Outcome -> Tally -> Int
 count o (Tally m) = Map.findWithDefault 0 o m
 
--- | Of the links a matcher made for confirmed refactors, the share that were right; one when it
--- made none, because a matcher that links nothing is wrong about nothing.
+-- | Of the links a matcher made for the truth, the share that were right; one when it made none,
+-- because a matcher that links nothing is wrong about nothing. A link to a negative entry's pair
+-- is a wrong link, so a matcher that links everything that looks alike is penalised here.
 precision :: Tally -> Double
-precision t = ratio (count Correct t) (count Correct t + count Wrong t)
+precision t = ratio (count Correct t) (count Correct t + count Wrong t + count Linked t)
+
+-- | Of the negative entries that could be located, the share the matcher left unlinked; one when
+-- there are none.
+rejection :: Tally -> Double
+rejection t = ratio (count Rejected t) (count Rejected t + count Linked t)
 
 -- | Of the confirmed refactors that could be located, the share the matcher linked correctly.
 recall :: Tally -> Double
@@ -165,16 +188,18 @@ renderTimings reports =
           ]
     )
 
--- | Precision and recall of each matcher against the truth, overall and by refactor kind, with the
--- outcomes that make them, so a number is never shown without what it is made of.
+-- | Precision, recall and rejection of each matcher against the truth, overall and by refactor
+-- kind (negative entries are the kind negative), with the outcomes that make them, so a number is
+-- never shown without what it is made of.
 renderTruthReport :: Int -> [(Text, [(Text, Outcome)])] -> Text
 renderTruthReport total judged =
   T.unlines
-    ( ("truth: " <> num total <> " confirmed refactors")
+    ( ("truth: " <> num total <> " entries, " <> num negatives <> " of them negative")
         : concatMap matcher (Map.toList byMatcher)
     )
   where
     byMatcher = Map.fromListWith (flip (++)) [(name, [(kind, o)]) | (kind, rs) <- judged, (name, o) <- rs]
+    negatives = length [() | (kind, _) <- judged, kind == "negative"]
     matcher (name, rs) =
       let overall = tally (map snd rs)
        in ("  matcher " <> name <> "  " <> summary overall)
@@ -183,15 +208,17 @@ renderTruthReport total judged =
               ]
     summary t =
       "correct " <> num (count Correct t) <> "  wrong " <> num (count Wrong t) <> "  refused " <> num (count Refused t) <> "  missed " <> num (count Missed t) <> "  unlocated " <> num (count Unlocated t)
-        <> "  precision " <> fixed (precision t) <> "  recall " <> fixed (recall t)
+        <> "  rejected " <> num (count Rejected t) <> "  linked " <> num (count Linked t)
+        <> "  precision " <> fixed (precision t) <> "  recall " <> fixed (recall t) <> "  rejection " <> fixed (rejection t)
 
 -- | The threshold sweep: for each similarity T and margin epsilon, the stand-in matcher's outcomes
--- on the truth, so the starting points can be moved to where precision holds and recall is best.
+-- on the truth, positives and negatives, so the starting points can be moved to where precision
+-- holds, recall is best and the negatives stay rejected. ref:DEC-replay-negatives
 renderSweep :: [((Double, Double), Tally)] -> Text
 renderSweep rows =
   T.unlines
     ( "threshold sweep of the similarity stand-in (T, epsilon)"
-        : [ "  T " <> fixed t <> "  epsilon " <> fixed e <> "  correct " <> num (count Correct y) <> "  wrong " <> num (count Wrong y) <> "  refused " <> num (count Refused y) <> "  missed " <> num (count Missed y) <> "  precision " <> fixed (precision y) <> "  recall " <> fixed (recall y)
+        : [ "  T " <> fixed t <> "  epsilon " <> fixed e <> "  correct " <> num (count Correct y) <> "  wrong " <> num (count Wrong y) <> "  refused " <> num (count Refused y) <> "  missed " <> num (count Missed y) <> "  rejected " <> num (count Rejected y) <> "  linked " <> num (count Linked y) <> "  precision " <> fixed (precision y) <> "  recall " <> fixed (recall y) <> "  rejection " <> fixed (rejection y)
           | ((t, e), y) <- rows
           ]
     )

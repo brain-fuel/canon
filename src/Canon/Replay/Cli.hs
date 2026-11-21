@@ -215,8 +215,8 @@ sweepTruths extractor options truths = do
   deltas <- truthDeltas extractor options truths
   pure
     [ ((t, e), tally [judge (similarity (Thresholds t e) (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | (d, xs) <- deltas, x <- xs])
-    | t <- [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
-    , e <- [0, 0.05, 0.1, 0.2]
+    | t <- [fromIntegral k / 100 | k <- [30, 35 .. 90 :: Int]]
+    , e <- [thresholdMargin defaultThresholds]
     ]
 
 mine :: Extractor -> Options -> IO ExitCode

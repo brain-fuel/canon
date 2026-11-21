@@ -1095,3 +1095,16 @@ DEC-replay-tuning:
   opened: 0.3.0
   decided: 0.3.0
   refs: [DEC-extraction-cache]
+
+DEC-replay-negatives:
+  status: decided
+  question: How does the replay truth say what a matcher must not link, so that T and epsilon can be tuned from both sides?
+  answer: |
+    The truth file carries negative entries beside the confirmed refactors, each with kind negative and a relation of distinct or ambiguous, mined from the same histories and confirmed by reading both units at both commits. A distinct entry is a pair of near-identical units that are different lineages: siblings written to one template (per-target emitters, per-file readers, instances of two classes for one type), a unit copied and kept beside its original, or a deleted unit and an unrelated new one that read alike. An ambiguous entry is an old unit with two or more equally good candidates, whose right answer is no continuation. Each records its measured similarity, the token overlap with the unit's own name masked that the similarity probe uses, so a sweep over T can be read against it.
+
+    A negative is judged by continuation alone. A distinct pair is wrong when the matcher continues the old unit as the new one, and an ambiguous entry is wrong when it continues the old unit as anything; a derives edge is not a claim of continuation, so a copy may descend from its original without being it. A refusal on a tie and a unit left ended or new both count as rejection. Precision now counts a link to a negative's pair beside a wrong link to a refactor, and rejection, the share of negatives left unlinked, is reported beside recall. The sweep runs T from 0.3 to 0.9 in steps of 0.05 at the fixed epsilon of 0.05, because the margin is judged on the ambiguous entries and the sweep of epsilon on the positives alone had no effect.
+
+    The mined negatives are honest about what history offers. Where a near-copy sits beside a surviving original the baselines never link it, so those entries test the real matcher and not the probe; only a deleted unit and an unrelated new one, of which the three histories hold few, move the probe's score, and none scores above 0.6. At T of 0.5 the probe links two of them, at 0.50 and 0.57, and at 0.6 and above none, so the sweep supports a T no lower than 0.6 on the pairs confirmed so far and says nothing between 0.6 and 0.9 until negatives of that similarity are found.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-replay-tuning]

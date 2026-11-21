@@ -35,6 +35,13 @@ and this project adheres to
   scores them against a hand-confirmed truth file, `mine` writes reviewable
   refactor candidates, and `promote` confirms them. Nothing runs in
   `stack test` beyond a synthetic repository.
+- Negative entries in the replay truth: 45 pairs of near-identical units that are different
+  lineages (`relation: distinct`) and 6 old units with several equally good candidates
+  (`relation: ambiguous`), mined from canon, lawspec and ricestax and confirmed by reading both
+  units at both commits. A matcher that continues a distinct pair, or continues an ambiguous
+  unit as anything, is wrong. The truth report now counts these in precision and reports a
+  rejection rate, and the threshold sweep runs T from 0.3 to 0.9 in steps of 0.05 at the fixed
+  epsilon of 0.05. ref:DEC-replay-negatives
 
 ## [0.2.5] - 2026-11-20
 
