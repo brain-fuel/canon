@@ -27,6 +27,8 @@ import Canon.Project
 import Canon.Folio (Block (..), Document (..))
 import Canon.Registry (Reference (..), Registry (..))
 import Canon.IR.Edn (printIr, readIr)
+import Canon.Lineage (LineageCommand, parseLineage)
+import Canon.Lineage.Run (runLineage, runNameRefactor)
 import Canon.IR.Green (encodeText, render)
 import Canon.Highlight (classifierFor, highlightLines, plainLines)
 import Canon.Profile (Embedding (..), Profile (..))
@@ -65,6 +67,8 @@ data Command
   | CommandSite FilePath
   | CommandSpit FilePath
   | CommandSlurp FilePath
+  | CommandLineage LineageCommand
+  | CommandNameRefactor Text Text
   | CommandUsage
   deriving (Eq, Show)
 
@@ -91,6 +95,8 @@ parseCommand arguments = case arguments of
   ["site", out] -> CommandSite out
   ["spit", "--view", "ir", path] -> CommandSpit path
   ["slurp", "--view", "ir", path] -> CommandSlurp path
+  ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
+  (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
@@ -123,6 +129,13 @@ usage =
     , "  canon tangle [--check] [--manifest] [<page>...]       write every source the project's Folio pages tangle to, or with --check report the stale ones; --manifest lists the blocks"
     , "  canon spit --view ir <file>                           print the file's lossless tree as canonical EDN, to standard output only"
     , "  canon slurp --view ir <file.edn>                      read that EDN back, check its hashes, and print the file it holds"
+    , "  canon lineage [<rev>|<rev>..<rev>|--worktree] [--all]  list the matcher's decisions for a change, each with an id and its evidence; a unit that did not change is left out unless --all"
+    , "  canon lineage set <id> continues <unit>|new|ended|distinct [<unit>]|derives <unit>  assert the answer to a decision, in canonical_registry/edges (--in <change>, --note <why>)"
+    , "  canon lineage unset <id>                              withdraw an assertion, named by its file or by the decision it settled; deleting the file does the same"
+    , "  canon move <old-unit> <new-unit>                      assert that the old unit continues as the new one"
+    , "  canon split <old-unit> <new-unit>...                  assert that the old unit ended and the new ones came from it"
+    , "  canon merge <old-unit>... into <new-unit>             assert that the first old unit continues as the new one and the rest end into it"
+    , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
 
@@ -197,6 +210,8 @@ runCommand command = case command of
       Right text -> case readIr text of
         Left err -> report (T.pack path <> ": " <> err) >> pure (ExitFailure 1)
         Right (encoding, green) -> BS.putStr (encodeText encoding (render green)) >> pure ExitSuccess
+  CommandLineage c -> runLineage c
+  CommandNameRefactor signature name -> runNameRefactor signature name
   CommandSite out -> withProject $ \project -> do
     here <- getCurrentDirectory
     result <- renderSite project (T.pack (takeFileName here)) out

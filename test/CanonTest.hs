@@ -2,6 +2,7 @@
 module CanonTest (tests) where
 
 import Canon (Command (..), dispatch, parseCommand, usage, version)
+import Canon.Lineage (LineageCommand (..), Spec (..), Verb (..))
 import Hedgehog (property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testProperty)
@@ -32,4 +33,16 @@ tests =
           parseCommand ["spit", "x.hs"] === CommandUsage
           parseCommand ["spit", "--view", "red", "x.hs"] === CommandUsage
           parseCommand ["slurp", "--view", "ir"] === CommandUsage
+        , testProperty "lineage, move, split, merge and name-refactor are commands" $
+        withTests 1 $ property $ do
+          parseCommand ["lineage"] === CommandLineage (LineageList Worktree False)
+          parseCommand ["lineage", "HEAD~1..HEAD"] === CommandLineage (LineageList (Range "HEAD~1" "HEAD") False)
+          parseCommand ["lineage", "set", "ab12cd34", "distinct"] === CommandLineage (LineageSet Worktree "ab12cd34" (SayDistinct Nothing) "")
+          parseCommand ["lineage", "unset", "ab12cd34"] === CommandLineage (LineageUnset Worktree "ab12cd34")
+          parseCommand ["move", "a", "b"] === CommandLineage (LineageMove Worktree "a" "b" "")
+          parseCommand ["split", "a", "b", "c"] === CommandLineage (LineageSplit Worktree "a" ["b", "c"] "")
+          parseCommand ["merge", "a", "b", "into", "c"] === CommandLineage (LineageMerge Worktree ["a", "b"] "c" "")
+          parseCommand ["name-refactor", "inline", "Extract"] === CommandNameRefactor "inline" "Extract"
+          parseCommand ["lineage", "set", "ab12", "explode"] === CommandUsage
+          parseCommand ["merge", "a", "b"] === CommandUsage
     ]

@@ -6,6 +6,7 @@ module Canon.Replay.Git
   , Change (..)
   , commitsIn
   , changesOf
+  , changesOfWorktree
   , blobText
   , emptyTree
   ) where
@@ -63,6 +64,19 @@ changesOf repository commit = do
   pure $ case result of
     Left err -> Left (renderGitError err)
     Right out -> Right (parseChanges (filter (not . T.null) (T.splitOn "\0" out)))
+
+-- | The files the working tree changed against the last commit, renames detected, the files git does
+-- not track and does not ignore included as added. A file git reports with no new blob is read from
+-- the working tree.
+changesOfWorktree :: FilePath -> IO (Either Text [Change])
+changesOfWorktree repository = do
+  tracked <- runGit repository ["diff", "--raw", "-M", "-z", "--no-color", "HEAD"]
+  untracked <- runGit repository ["ls-files", "--others", "--exclude-standard", "-z"]
+  pure $ case (tracked, untracked) of
+    (Left err, _) -> Left (renderGitError err)
+    (_, Left err) -> Left (renderGitError err)
+    (Right out, Right fresh) ->
+      Right (parseChanges (filter (not . T.null) (T.splitOn "\0" out)) ++ [Change 'A' (T.unpack p) (T.unpack p) Nothing Nothing 0 | p <- filter (not . T.null) (T.splitOn "\0" fresh)])
 
 parseChanges :: [Text] -> [Change]
 parseChanges fields = case fields of

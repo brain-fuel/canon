@@ -26,6 +26,7 @@ module Canon.Project
   , folioProfiles
   , tangleProject
   , projectInterpreters
+  , grammarFingerprint
   ) where
 
 import Canon.Antlr4.Interpret
@@ -300,6 +301,13 @@ profileBytes profile = do
     readOrEmpty path = do
       present <- doesFileExist path
       if present then LBS.readFile path else pure LBS.empty
+
+-- | The bytes every language's grammar reads from: the profile and the lexer and parser files it
+-- names, with the grammars beside them, as they are on disk now, in the order of the languages.
+-- Whatever is derived from a parse can be keyed on a digest of them, so that a change to a grammar,
+-- committed or not, invalidates it. ref:DEC-extraction-cache
+grammarFingerprint :: Project -> IO LBS.ByteString
+grammarFingerprint project = LBS.concat <$> mapM (\(_, profile) -> profileBytes (resolveProfile project profile)) (Map.toList (configLanguages (projectConfig project)))
 
 projectCacheParts :: Project -> IO [LBS.ByteString]
 projectCacheParts project = do

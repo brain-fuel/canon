@@ -22,6 +22,8 @@ import qualified Data.ByteString as BS
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
+import qualified Data.Vector as V
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
@@ -46,6 +48,7 @@ data Options = Options
   , optionPerKind :: Int
   , optionTimings :: Bool
   , optionSweep :: Bool
+  , optionHistory :: Bool
   , optionOut :: Maybe FilePath
   , optionPromote :: [(Text, Text)]
   }
@@ -60,13 +63,13 @@ defaultRepositories =
 
 defaultOptions :: String -> Options
 defaultOptions command =
-  Options command [] "HEAD" 300 "." (Just (".canon-cache")) 120 "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False Nothing []
+  Options command [] "HEAD" 300 "." (Just (".canon-cache")) 120 "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing []
 
 -- | Reads the command and its flags, or says what is wrong with them.
 parseOptions :: [String] -> Either String Options
 parseOptions args = case args of
   (command : rest) | command `elem` ["report", "mine", "promote"] -> go (defaultOptions command) rest
-  _ -> Left "usage: canon-replay (report|mine|promote) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--seconds N] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--sweep] [--out FILE] [ID=NOTE]..."
+  _ -> Left "usage: canon-replay (report|mine|promote) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--seconds N] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--out FILE] [ID=NOTE]..."
   where
     go o [] = Right o {optionRepositories = if null (optionRepositories o) then defaultRepositories else optionRepositories o}
     go o (flag : rest) = case (flag, rest) of
@@ -83,6 +86,7 @@ parseOptions args = case args of
       ("--per-kind", v : more) -> number v >>= \n -> go o {optionPerKind = n} more
       ("--timings", _) -> go o {optionTimings = True} rest
       ("--sweep", _) -> go o {optionSweep = True} rest
+      ("--history", _) -> go o {optionHistory = True} rest
       ("--out", v : more) -> go o {optionOut = Just v} more
       (assignment, _)
         | optionCommand o == "promote", (cid, '=' : note) <- break (== '=') assignment -> go o {optionPromote = optionPromote o ++ [(T.pack cid, T.pack note)]} rest
@@ -97,12 +101,55 @@ type DeltaMatcher = Delta -> Matching
 onUnits :: Matcher -> DeltaMatcher
 onUnits m d = m (deltaOld d) (deltaNew d)
 
+-- | Runs a matcher on a delta without the files git reports as renamed with the same blob. Such a
+-- file has the same units before and after, in the same order, so they are paired by position and
+-- only the rest is matched; a rename of a directory of thousands of files would otherwise hold
+-- every one of them in memory and match each against its own copy. A file whose two sides do not
+-- have as many units is left to the matcher. ref:DEC-replay-report-default
+withIdenticalRenames :: DeltaMatcher -> DeltaMatcher
+withIdenticalRenames matcher d
+  | null paired = matcher d
+  | otherwise =
+      Matching
+        { matchContinued = [(back oldBack o, back newBack n) | (o, n) <- matchContinued m] ++ pairs
+        , matchEnded = [back oldBack o | o <- matchEnded m]
+        , matchNew = [back newBack n | n <- matchNew m]
+        , matchAmbiguous = [(back oldBack o, [back newBack n | n <- ns]) | (o, ns) <- matchAmbiguous m]
+        , matchEdges = [e {edgeFrom = back oldBack (edgeFrom e), edgeTo = back newBack (edgeTo e)} | e <- matchEdges m]
+        , matchNames = [(back oldBack o, back newBack n, name) | (o, n, name) <- matchNames m]
+        }
+  where
+    renamed = [(changeOldPath c, changeNewPath c) | c <- deltaChanges d, changeStatus c == 'R', changeOldBlob c /= Nothing, changeOldBlob c == changeNewBlob c]
+    byPath units = Map.fromListWith (flip (++)) [(unitPath u, [i]) | (i, u) <- zip [0 :: Int ..] units]
+    oldIndex = byPath (deltaOld d)
+    newIndex = byPath (deltaNew d)
+    paired = [(op, np, o, n) | (op, np) <- renamed, Just o <- [Map.lookup op oldIndex], Just n <- [Map.lookup np newIndex], length o == length n]
+    pairs = concat [zip o n | (_, _, o, n) <- paired]
+    droppedOld = Set.fromList (concat [o | (_, _, o, _) <- paired])
+    droppedNew = Set.fromList (concat [n | (_, _, _, n) <- paired])
+    kept dropped units = [(i, u) | (i, u) <- zip [0 :: Int ..] units, Set.notMember i dropped]
+    oldKept = kept droppedOld (deltaOld d)
+    newKept = kept droppedNew (deltaNew d)
+    oldBack = V.fromList (map fst oldKept)
+    newBack = V.fromList (map fst newKept)
+    back v i = v V.! i
+    droppedOldPaths = Set.fromList [op | (op, _, _, _) <- paired]
+    droppedNewPaths = Set.fromList [np | (_, np, _, _) <- paired]
+    reduced =
+      d
+        { deltaOld = map snd oldKept
+        , deltaNew = map snd newKept
+        , deltaOldTrees = [t | t@(p, _) <- deltaOldTrees d, Set.notMember p droppedOldPaths]
+        , deltaNewTrees = [t | t@(p, _) <- deltaNewTrees d, Set.notMember p droppedNewPaths]
+        }
+    m = matcher reduced
+
 matchers :: [(Text, DeltaMatcher)]
 matchers =
   [ ("path-kind-name", onUnits pathKindName)
   , ("exact-text", onUnits exactText)
   , ("similarity-probe", onUnits (similarity defaultThresholds))
-  , ("node-passes", greenAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds))
+  , ("node-passes", withIdenticalRenames (greenAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds)))
   ]
 
 greenAt :: Double -> Double -> DeltaMatcher
@@ -165,12 +212,12 @@ replayRepository extractor options wantCandidates (name, path) = do
 
 report :: Extractor -> Options -> IO ExitCode
 report extractor options = do
-  reports <- mapM (fmap fst . replayRepository extractor options False) (optionRepositories options)
+  reports <- if optionHistory options then mapM (fmap fst . replayRepository extractor options False) (optionRepositories options) else pure []
   truths <- readTruths (optionTruth options)
   judgedFull <- judgeTruths extractor options truths
-  let judged = [(candidateKind c, rs) | (c, rs, _) <- judgedFull]
-      unresolved = [(c, o) | (c, rs, _) <- judgedFull, Just o <- [lookup "node-passes" rs], o `notElem` [Correct, Rejected]]
-      labels = [(candidateKind c, l) | (c, _, l) <- judgedFull, candidateKind c /= "negative"]
+  let judged = [(candidateKind c, rs) | (c, rs, _, _) <- judgedFull]
+      unresolved = [(c, o, as) | (c, rs, _, as) <- judgedFull, Just o <- [lookup "node-passes" rs], o `notElem` [Correct, Rejected]]
+      labels = [(candidateKind c, l) | (c, _, l, _) <- judgedFull, candidateKind c /= "negative"]
   let sweepRows = if optionSweep options then Just () else Nothing
   sweep <- maybe (pure Nothing) (const (Just <$> sweepTruths extractor options truths)) sweepRows
   let text =
@@ -221,12 +268,12 @@ parentOf path hash = do
     Right (c : _) -> commitParent c
     _ -> Nothing
 
-judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text)]
+judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text, [Text])]
 judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
   let matchings = [(name, matcher d) | (name, matcher) <- matchers]
-      rows = [(truthCandidate t, [(name, judge m (deltaOld d) (deltaNew d) t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m (deltaOld d) (deltaNew d) t) | t <- ts]
+      rows = [(truthCandidate t, [(name, judge m (deltaOld d) (deltaNew d) t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m (deltaOld d) (deltaNew d) t, maybe [] (\m -> continuedAs m (deltaOld d) (deltaNew d) t) (lookup "node-passes" matchings)) | t <- ts]
   start <- getMonotonicTime
-  _ <- evaluate (length (show [(map snd rs, l) | (_, rs, l) <- rows]))
+  _ <- evaluate (length (show [(map snd rs, l, as) | (_, rs, l, as) <- rows]))
   end <- getMonotonicTime
   when (optionTimings options) $
     hPutStrLn stderr (T.unpack (commitHash (deltaCommit d)) ++ " old units " ++ show (length (deltaOld d)) ++ " new units " ++ show (length (deltaNew d)) ++ " matched in " ++ show (end - start) ++ " s")

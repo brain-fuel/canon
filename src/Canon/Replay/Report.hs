@@ -19,6 +19,7 @@ module Canon.Replay.Report
   , renderSweep
   , renderUnresolved
   , refactorLabel
+  , continuedAs
   , renderLabels
   , renderTimings
   ) where
@@ -237,12 +238,14 @@ sweepRows name rows =
 -- | The entries a matcher did not get right, one line each: the outcome, the kind, the repository, the
 -- units before and after, in a stable order. Wrong and linked entries are the matcher's mistakes,
 -- missed and refused ones its gaps.
-renderUnresolved :: Text -> [(Candidate, Outcome)] -> Text
+renderUnresolved :: Text -> [(Candidate, Outcome, [Text])] -> Text
 renderUnresolved name rows =
   T.unlines
     ( ("not resolved by " <> name <> " (" <> num (length rows) <> ")")
-        : [ "  " <> T.pack (show o) <> "  " <> candidateKind c <> "  " <> candidateRepo c <> "  " <> refName (candidateOld c) <> " (" <> T.pack (refPath (candidateOld c)) <> ") -> " <> refName (candidateNew c) <> " (" <> T.pack (refPath (candidateNew c)) <> ")"
-          | (c, o) <- sortOn (\(c', o') -> (show o', candidateKind c', candidateId c')) rows
+        : concat
+          [ ("  " <> T.pack (show o) <> "  " <> candidateKind c <> "  " <> candidateRepo c <> "  " <> refName (candidateOld c) <> " (" <> T.pack (refPath (candidateOld c)) <> ") -> " <> refName (candidateNew c) <> " (" <> T.pack (refPath (candidateNew c)) <> ")")
+              : ["      the matcher continued it as " <> T.intercalate ", " as | not (null as)]
+          | (c, o, as) <- sortOn (\(c', o', _) -> (show o', candidateKind c', candidateId c')) rows
           ]
     )
 
@@ -258,6 +261,13 @@ refactorLabel m olds news t = do
       ++ [name | (a, b, name) <- matchNames m, a == o, b == n]
   where
     c = truthCandidate t
+
+-- | The units, by name and path, the matcher continued a truth's old unit as, so that a report says
+-- what it did when it linked what it should not have.
+continuedAs :: Matching -> [Unit] -> [Unit] -> Truth -> [Text]
+continuedAs m olds news t = case locate olds (candidateOld (truthCandidate t)) of
+  Nothing -> []
+  Just o -> [unitName u <> " (" <> T.pack (unitPath u) <> ")" | (a, b) <- matchContinued m, a == o, Just u <- [listToMaybe (drop b news)]]
 
 -- | How often each kind of confirmed refactor was given each name, so that a report says what the
 -- classifier called what it found.

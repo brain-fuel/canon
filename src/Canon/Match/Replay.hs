@@ -8,6 +8,9 @@ module Canon.Match.Replay
   , matcherAt
   , greenMatcherAt
   , greenMatchersAt
+  , greenSides
+  , nodeBudget
+  , resultMatching
   , rawOfIndexed
   , tagGreen
   , rawOfUnits
@@ -57,12 +60,19 @@ greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t
 greenMatchersAt :: [(Double, Double)] -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> [Matching]
 greenMatchersAt points oldTrees newTrees olds news = [matchSides t margin oldForest newForest | (t, margin) <- points]
   where
-    oldForest = forestOf (side kept oldTrees olds)
-    newForest = forestOf (side kept newTrees news)
-    side allowed greens us = [(path, treeOfRaw raw) | (path, raw) <- sideRaws [g | g@(path, _) <- greens, Set.member path allowed] us]
-    -- A commit that rewrites many large files would hold millions of nodes, so green trees are used
-    -- for files in path order until the two sides together reach a budget, and the rest are read from
-    -- the text of their units. The same files are chosen on both sides, so that a move still matches.
+    (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
+    oldForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- oldRaws]
+    newForest = forestOf [(path, treeOfRaw raw) | (path, raw) <- newRaws]
+
+-- | The raw trees the matcher reads for the two sides of a commit, one per path, each unit tagged
+-- with its index in the list it came from. A commit that rewrites many large files would hold
+-- millions of nodes, so green trees are used for files in path order until the two sides together
+-- reach a budget, and the rest are read from the text of their units. The same files are chosen on
+-- both sides, so that a move still matches.
+greenSides :: [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> ([(FilePath, Raw)], [(FilePath, Raw)])
+greenSides oldTrees newTrees olds news = (side oldTrees olds, side newTrees news)
+  where
+    side greens us = sideRaws [g | g@(path, _) <- greens, Set.member path kept] us
     sizes = Map.fromListWith (+) [(path, rawSize raw) | (path, raw) <- oldTrees ++ newTrees]
     kept = Set.fromList (takeWhileTotal nodeBudget (Map.toList sizes))
     takeWhileTotal budget entries = case entries of
@@ -70,14 +80,18 @@ greenMatchersAt points oldTrees newTrees olds news = [matchSides t margin oldFor
       _ -> []
 
 matchSides :: Double -> Double -> Forest -> Forest -> Matching
-matchSides t margin oldForest newForest = Matching continued ended fresh ambiguous edges names
+matchSides t margin oldForest newForest = resultMatching (matchForests (Thresholds t margin) Map.empty oldForest newForest)
+
+-- | A result as the replay harness's matching: asserted edges carry that origin and derived ones
+-- theirs.
+resultMatching :: Result -> Matching
+resultMatching result = Matching continued ended fresh ambiguous edges names
   where
-    result = matchForests (Thresholds t margin) Map.empty oldForest newForest
     continued = resContinued result
     ended = resEnded result
     fresh = resNew result
     ambiguous = resAmbiguous result
-    edges = [Edge (namedFrom e) (namedTo e) (namedName e) Derived | e <- resEdges result]
+    edges = [Edge (namedFrom e) (namedTo e) (namedName e) Derived | e <- resEdges result] ++ [Edge (namedFrom e) (namedTo e) (namedName e) Asserted | e <- resPinnedEdges result]
     names = [(namedFrom e, namedTo e, namedName e) | e <- resNamed result]
 
 -- The raw trees of one side: for each path, the green tree with its units tagged, and the text of the

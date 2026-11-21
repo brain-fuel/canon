@@ -71,6 +71,34 @@ and this project adheres to
   unit as anything, is wrong. The truth report now counts these in precision and reports a
   rejection rate, and the threshold sweep runs T from 0.3 to 0.9 in steps of 0.05 at the fixed
   epsilon of 0.05. ref:DEC-replay-negatives
+- `canon lineage` lists the matcher's decisions for a change (the working tree against `HEAD`, a
+  commit against its parent, or `a..b`): continued, ended, new, ambiguous and derived edges, each
+  with a short stable id and its evidence (score, what decided it, normal-form steps, refactor name,
+  candidates). `canon lineage set <id> continues <unit>|new|ended|distinct|derives <unit>` writes the
+  answer as one small EDN file under `canonical_registry/edges/`, named by its own BLAKE3 digest;
+  `canon lineage unset <id>` or deleting the file withdraws it; editing it is supported.
+  `canon move`, `canon split` and `canon merge` write the common assertions, and
+  `canon name-refactor <signature> <name>` records the author's name for a refactor shape in
+  `canonical_registry/names/refactors.edn`. The matcher honours assertions before it derives: asserted
+  pairs are fixed, asserted-distinct pairs are never joined, and the rest is derived around them,
+  deterministically. How-to: `docs/how-to/reverse-a-matcher-decision.md`.
+  ref:DEC-lineage-assertions
+- `canon-replay report` now reads only the commits the truth names by default, so it finishes in
+  minutes. `--history` (with `--range` and `--limit`) replays whole histories and `--sweep` sweeps
+  the thresholds; both are opt-in. The cache key now includes a digest of every language's grammar
+  files and of the parser, green tree and extraction source as they are on disk, so a grammar or
+  parser change invalidates cached units and trees. How-to: `docs/how-to/replay-report.md`.
+  ref:DEC-replay-report-default
+
+### Fixed
+
+- The matcher no longer links a unit to one of several equally good copies. A match between units
+  that differ in name or place is now checked against every free unit of the same kind, so a rule
+  copied beside its twin is ambiguous whichever twin the one-to-one node mapping took (localModifier
+  to modifier in the replay truth). ref:DEC-matcher-rivals
+- A signature change on the lossless tree is named Change Function Declaration, not Extract
+  Function: the arity is read from the structure of the left-hand side, which the green tree nests
+  under the node before the right-hand side. ref:DEC-matcher-rivals
 
 ## [0.2.5] - 2026-11-20
 

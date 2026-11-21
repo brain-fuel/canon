@@ -13,6 +13,8 @@ module Canon.Match.Tree
   , rawOfGreen
   , maskOwnNames
   , rawSize
+  , rawAddress
+  , rawUnits
   , renderRaw
   , parseRaw
   , plainName
@@ -29,14 +31,16 @@ module Canon.Match.Tree
   , descendantsOf
   ) where
 
+import Canon.Blake3 (blake3Hex)
 import Canon.IR.Green (Green, Role (..), Unit (..), greenBody, isComment)
 import qualified Canon.IR.Green as G
 import Data.Bits (shiftR, xor)
 import Data.Char (isAlphaNum, isSpace, ord)
-import Data.List (foldl', sortOn)
+import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
 import qualified Data.Vector as V
 import Data.Word (Word64)
 
@@ -359,3 +363,16 @@ parseRaw text = do
 -- | The number of nodes in a raw tree.
 rawSize :: Raw -> Int
 rawSize r = 1 + sum (map rawSize (rawKids r))
+
+-- | The address of a unit: the BLAKE3 digest, in lower-case hexadecimal, of its matcher form, which
+-- is its subtree without comments, with its own name masked and without the name it is called by,
+-- so a reformat, a comment edit and a rename leave it alone. Two units of one form share an
+-- address, which is why an assertion also carries the unit's path and name to tell copies apart.
+-- ref:DEC-lineage-assertions
+rawAddress :: Raw -> Text
+rawAddress r = T.pack (blake3Hex (TE.encodeUtf8 (renderRaw r {rawUnit = fmap (\(kind, _) -> (kind, T.empty)) (rawUnit r)})))
+
+-- | Every unit of a raw tree in pre-order with the tag a caller gave it, its kind and its name; the
+-- address is lazy, because a digest is worth taking only of the units asked about.
+rawUnits :: Raw -> [(Int, Text, Text, Text)]
+rawUnits r = [(rawTag r, kind, name, rawAddress r) | Just (kind, name) <- [rawUnit r], rawTag r >= 0] ++ concatMap rawUnits (rawKids r)

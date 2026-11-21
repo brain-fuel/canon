@@ -1138,7 +1138,7 @@ DEC-matcher-normal-form:
   answer: |
     By comparing under a normal form, only over what the change introduced or removed. A helper is introduced when the new side has a unit whose name the old side lacks and whose whole form is not that of an old unit that is gone, and removed by the mirror rule; a unit with the form of an old unit that still stands under its own name is a copy or an extraction of it, not a rename of it. Only introduced and removed helpers are inlined, so an existing helper is never mistaken for extracted code and two long-lived units never pair. For each candidate pair of an old and a new unit, a helper the new unit calls, transitively to depth three, counts as drawn from the old unit when at least half of T of its nodes are among the nodes the old unit has and the new unit lacks, so that a copy of a unit that stays is never an extraction; a helper the old unit calls counts as inlined into the new unit by the mirror test. The two sides, with their helpers, are then compared by Dice over the multiset of the semantic hashes of their own nodes, and the pair scores the higher of that and the plain score. A pair a helper explains is not offered as a continuation of the helper. A match that used helpers gives a derived edge from the old unit to each extracted helper, or from each inlined helper to the new unit, and the helper itself stays new or ended. The residual rule is what finds an extraction from a unit that is already 95 percent unchanged, as stepCode and closeDoBlocks are; and the form rule finds the one where the old body became the helper and the caller is a new, thin wrapper of the same name, as onEmit and emitToken are.
 
-    Implemented steps: inline, and params to the extent that a helper that holds the whole of the old unit with another arity is a signature change, and rehome to the extent that a continuation across file, kind or container is named a move. Not implemented, because they need grammar labels for binding, clause and instance that no grammar declares yet: subst (extract and inline variable) and cases (conditional and dispatch). They are unresolved, not approximated. Parameter counts are read heuristically from the first equals sign or parenthesis of the unit's own tokens.
+    Implemented steps: inline, and params to the extent that a helper that holds the whole of the old unit with another arity is a signature change, and rehome to the extent that a continuation across file, kind or container is named a move. Not implemented, because they need grammar labels for binding, clause and instance that no grammar declares yet: subst (extract and inline variable) and cases (conditional and dispatch). They are unresolved, not approximated. Parameter counts are read from the tree: on a text tree the words before the first equals sign or the commas of the first parenthesis, and on the lossless tree the arguments of the application that stands before the right-hand side, so the green tree sees a parameter that was added to a function (see DEC-matcher-rivals).
   opened: 0.3.0
   decided: 0.3.0
   refs: [DEC-matcher-node-passes, fowler-refactoring, refactoringminer]
@@ -1151,6 +1151,41 @@ DEC-matcher-refactor-names:
   opened: 0.3.0
   decided: 0.3.0
   refs: [DEC-matcher-normal-form]
+
+DEC-matcher-rivals:
+  status: decided
+  question: Why was localModifier linked to modifier when the truth marks it ambiguous, and how does the matcher see a second candidate the node mapping cannot?
+  answer: |
+    The node mapping is one to one, so when a rule is copied only one copy receives the old rule's nodes, and the unit derivation, which takes its candidates from the mapping's votes, never saw the other copy. localModifier in Scala3Parser.g4 had two new candidates, modifier in ScalaParser.g4 and its identical copy under canonically_commented, and was linked to whichever the mapping happened to take. The fix is general, with no entry named: a continuation between units that are not the same by name and place is checked against every free unit of the same kind on either side, free meaning not matched, not asserted and not an extracted helper, and the match is ambiguous when another unit reaches T by Dice of the unit's own semantic hashes within epsilon of the matched one. The check is a bound on sizes first (the best Dice two bags can have is twice the smaller over the sum), so a commit with many renames does not pay for it.
+
+    Signature changes were named Extract Function because the arity read nothing on the lossless tree: the equals sign sits inside the node that holds the right-hand side, so there were no words before it. The arity is now read from the structure: the node before the right-hand side, followed down while it has one child, is an application whose first child is the function and whose others are its parameters; a left-hand side that is not a plain application has no arity and shifts nothing. Where a grammar puts parameters elsewhere, as in parentheses, the first bracket group is read as before on a text tree, and a lossless tree whose grammar has no such group reports no arity, which is unresolved, not approximated.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-matcher-node-passes, DEC-matcher-normal-form]
+
+DEC-lineage-assertions:
+  status: decided
+  question: How does a person reverse a decision the matcher made about a change, from the command line or by editing a file, and what does the matcher do with the answer?
+  answer: |
+    Precedent: Lean 4 and Idris 2 keep elaboration separate from what the author states, and SPARK and Why3 keep obligations apart from the assumptions a person adds; here the matcher derives and the author's statement is data it must honour. canon lineage lists the decisions of a change, the working tree against HEAD by default, a commit against its parent, or two revisions against each other: continued, ended, new, ambiguous and derived edges, each with an eight-character id and its evidence (the score, what decided it, the normal-form steps and the refactor name, or the candidates of an ambiguity). The id is a BLAKE3 digest of the decision's kind and its units' paths, names and addresses, so it does not change when the decision is reversed. A continuation of a unit that is the same before and after is counted and left out unless asked for.
+
+    The answer is an assertion, one EDN file under canonical_registry/edges named by the BLAKE3 digest of its own text, as the design page says, so two branches that add assertions never conflict, nothing is edited and deleting the file withdraws it. Kinds: continues and distinct (a pair), new and ended (one unit), derives (an edge that is not continuation), split (the old unit ended, the new ones descend from it) and merge (the first old unit continues as the new one, the rest end into it). A unit is its address, the BLAKE3 digest of its matcher form (comments dropped, its own name masked and not part of it), with its path and name as hints that tell copies apart and tell a person which unit it is. The address is of the matcher form, not of the green tree's semantic hash, so that units read from text, which have no green node, have the same kind of address; where a green tree exists the two agree on what is equal. canon lineage set, move, split and merge write assertions, unset removes one by its file digest (six characters) or by the decision it settled, and canon name-refactor writes names/refactors.edn, a vector of signature and name.
+
+    The matcher honours assertions before deriving (Canon.Match.matchForestsPinned). A pair that continues is fixed and its units leave the pool; a pair asserted distinct is never offered; an old unit asserted ended, and a new unit asserted new, leave the pool; the rest is derived around them by the same passes, so the result is deterministic and an assertion changes only what it names and what the matcher would have paired with it. Assertions are read in the order of their file names, one that contradicts an earlier one is reported and ignored, one about units not in the change does not apply and is not an error, and a file that cannot be read is reported and skipped. Rice's Tax plays no part.
+
+    Trust boundary: the registry is the only stored state; the matcher still only derives, and nothing it derives is stored. What is bespoke is the pin interface and the EDN subset, which reuses Canon.IR.Edn, and everything is pure Haskell with no new dependency.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-matcher-node-passes, DEC-matcher-refactor-names, DEC-ir-edn-encoding]
+
+DEC-replay-report-default:
+  status: decided
+  question: What does the replay report run by default, and what invalidates what it caches?
+  answer: |
+    canon-replay report reads only the commits the truth names, 50 of them, through the per-blob caches, and prints the truth report, the unresolved entries and the refactor names. Replaying whole histories (--history, with --range and --limit) and sweeping the thresholds (--sweep) are opt-in, because each costs tens of minutes and gigabytes. The cache key holds the version of canon, the version of the replay's extraction, a digest of every language's profile and grammar files as they are on disk (the same bytes Canon.Project hashes for the check's own cache), and a digest of the source of the interpreter, the green tree and the extraction as they are on disk when the project directory holds canon's source, so that a change to a grammar or to the parser, committed or not, invalidates the cached units and trees and nothing else does.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-replay-tuning, DEC-extraction-cache]
 
 DEC-replay-negatives:
   status: decided

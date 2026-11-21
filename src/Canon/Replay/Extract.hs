@@ -8,6 +8,8 @@ module Canon.Replay.Extract
   , supportedPath
   , extractUnits
   , extractTree
+  , extractUnitsLazy
+  , extractTreeLazy
   , ledgerUnits
   , sectionUnits
   , replayExtractVersion
@@ -22,15 +24,14 @@ import Canon.IR.Load (greenOfText)
 import Canon.Match.Tree (Raw, parseRaw, rawOfGreen, renderRaw)
 import Canon.Folio (Document (..), Element (ElementHeading), scanDocument)
 import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
-import Canon.Git.Shell (runGit)
 import Canon.Model
 import Canon.Profile (Profile (..), profileForPath)
-import Canon.Project (Project (..), loadProject, projectInterpreters, renderProjectError)
+import Canon.Project (Project (..), grammarFingerprint, loadProject, projectInterpreters, renderProjectError)
 import Canon.Replay.Match (Unit (..))
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (canonVersion)
 import Control.Exception (IOException, evaluate, try)
-import Crypto.Hash.SHA256 (hash)
+import Crypto.Hash.SHA256 (hash, hashlazy)
 import qualified Data.Aeson as Aeson
 import qualified Data.Aeson.Key as Aeson.Key
 import qualified Data.Aeson.KeyMap as Aeson.KeyMap
@@ -38,13 +39,13 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as Base16
 import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isAlphaNum)
-import Data.List (isPrefixOf, isSuffixOf)
+import Data.List (isPrefixOf, isSuffixOf, sort)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import System.Directory (createDirectoryIfMissing, doesFileExist)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath ((</>), takeDirectory, takeFileName)
 import System.Timeout (timeout)
 
@@ -62,7 +63,7 @@ data Extractor = Extractor
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 1
+replayExtractVersion = 2
 
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
@@ -74,9 +75,31 @@ loadExtractor directory cache seconds = do
     Left err -> pure (Left (renderProjectError err))
     Right project -> do
       interpreters <- projectInterpreters project
-      parts <- mapM (\spec -> either (const "") T.strip <$> runGit directory ["rev-parse", spec]) ["HEAD:grammars", "HEAD:src/Canon/Extract", "HEAD:canon.yaml"]
-      let salt = T.intercalate ":" (T.pack canonVersion : T.pack (show replayExtractVersion) : parts)
+      grammars <- grammarFingerprint project
+      engine <- engineFingerprint directory
+      let digest = TE.decodeUtf8 . Base16.encode . hashlazy
+          salt = T.intercalate ":" [T.pack canonVersion, T.pack (show replayExtractVersion), digest grammars, digest engine]
       pure (Right (Extractor (projectConfig project) interpreters cache salt seconds))
+
+-- | The source of what turns text into a tree, as it is on disk in the project directory when the
+-- directory holds canon's own source: the interpreter, the green tree and the extraction. A change
+-- to any of them can change a parse, so it is part of the cache key. A project without that source
+-- has nothing to add, and the version of canon stands for it. ref:DEC-replay-tuning
+engineFingerprint :: FilePath -> IO LBS.ByteString
+engineFingerprint directory = LBS.concat <$> mapM sourcesUnder ["src/Canon/Antlr4", "src/Canon/IR", "src/Canon/Extract", "src/Canon/Match/Tree.hs", "src/Canon/Profile.hs"]
+  where
+    sourcesUnder relative = do
+      let path = directory </> relative
+      isDirectory <- doesDirectoryExist path
+      isFile <- doesFileExist path
+      if isFile
+        then LBS.readFile path
+        else
+          if isDirectory
+            then do
+              names <- listDirectory path
+              LBS.concat <$> mapM (\n -> sourcesUnder (relative </> n)) (sort names)
+            else pure LBS.empty
 
 -- | Whether a path is one the replay reads: a file a profile owns, a canonical ledger, or a page.
 supportedPath :: Extractor -> FilePath -> Bool
@@ -89,16 +112,24 @@ isLedger path = "canonical_" `isPrefixOf` takeFileName path && ".yaml" `isSuffix
 -- stored. A file that does not parse or takes longer than the limit is an error, cached too,
 -- because the answer holds until the grammar changes.
 extractUnits :: Extractor -> FilePath -> Text -> Text -> IO (Either Text [Unit])
-extractUnits extractor path blob source = do
+extractUnits extractor path blob source = extractUnitsLazy extractor path blob (Right source)
+
+-- | The same with the source as a value that is read only when the cache has no answer, so that a
+-- warm cache never asks git for the blob. The value may be an error, which is then the result.
+extractUnitsLazy :: Extractor -> FilePath -> Text -> Either Text Text -> IO (Either Text [Unit])
+extractUnitsLazy extractor path blob sourceOrError = do
   let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" [extractorSalt extractor, blob, T.pack path]))))
   cached <- maybe (pure Nothing) (`lookupUnits` key) (extractorCache extractor)
   case cached of
     Just hit -> pure hit
     Nothing -> do
-      fresh <- timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force)
-      let result = fromMaybe (Left (T.pack path <> ": timed out")) fresh
-      maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
-      pure result
+      case sourceOrError of
+        Left err -> pure (Left err)
+        Right source -> do
+          fresh <- timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force)
+          let result = fromMaybe (Left (T.pack path <> ": timed out")) fresh
+          maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
+          pure result
   where
     force result = do
       _ <- evaluate (either T.length (sum . map (\u -> T.length (unitText u) + T.length (unitName u))) result)
@@ -213,8 +244,12 @@ cachePath directory key = directory </> "replay" </> (T.unpack key ++ ".json")
 -- or built and stored. A ledger, a Folio page and a file that does not parse have none, and the
 -- matcher falls back to their units' text. ref:DEC-matcher-node-passes
 extractTree :: Extractor -> FilePath -> Text -> Text -> IO (Maybe Raw)
-extractTree extractor path blob source
-  | isLedger path || T.length source > treeSizeLimit = pure Nothing
+extractTree extractor path blob source = extractTreeLazy extractor path blob (Right source)
+
+-- | The same with the source read only when the cache has no answer.
+extractTreeLazy :: Extractor -> FilePath -> Text -> Either Text Text -> IO (Maybe Raw)
+extractTreeLazy extractor path blob sourceOrError
+  | isLedger path = pure Nothing
   | otherwise = case profileForPath (configLanguages (extractorConfig extractor)) path of
       Just (lang, profile)
         | lang /= "folio", Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> do
@@ -223,14 +258,18 @@ extractTree extractor path blob source
             cached <- maybe (pure Nothing) readTree file
             case cached of
               Just hit -> pure hit
-              Nothing -> do
-                fresh <- timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile))
-                let result = fromMaybe Nothing fresh
-                maybe (pure ()) (\f -> storeTree f result) file
-                pure result
+              Nothing -> case sourceOrError of
+                Left _ -> pure Nothing
+                Right source
+                  | T.length source > treeSizeLimit -> pure Nothing
+                  | otherwise -> do
+                      fresh <- timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile source))
+                      let result = fromMaybe Nothing fresh
+                      maybe (pure ()) (\f -> storeTree f result) file
+                      pure result
       _ -> pure Nothing
   where
-    greenRaw interpreter lang profile = case greenOfText interpreter lang profile path path source of
+    greenRaw interpreter lang profile source = case greenOfText interpreter lang profile path path source of
       Right built -> Just (fst (rawOfGreen 0 (builtGreen built)))
       Left _ -> Nothing
     evaluate' r = do

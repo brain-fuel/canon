@@ -10,10 +10,14 @@
 module Canon.Match
   ( Result (..)
   , Named (..)
+  , Decider (..)
+  , Pins (..)
+  , noPins
   , Thresholds (..)
   , defaultThresholds
   , matchTrees
   , matchForests
+  , matchForestsPinned
   ) where
 
 import Canon.Match.Gum
@@ -21,7 +25,7 @@ import Canon.Match.Refactor
 import Canon.Match.Tree
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntSet as IntSet
-import Data.List (sortOn)
+import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Ord (Down (..))
@@ -39,12 +43,36 @@ data Named = Named
   }
   deriving (Eq, Show)
 
+-- | What decided a continuation: an author's assertion, an identical semantic form, the node
+-- mapping's overlap, or the node mapping widened by the normal form's steps.
+data Decider = ByAssertion | ByIdentity | ByNodes | ByNormalForm [Step]
+  deriving (Eq, Show)
+
+-- | What the author asserted, in the tags the caller gave its units, taken as fixed before anything
+-- is derived: pairs that continue, pairs that are never joined, old units that continue nothing,
+-- new units that continue nothing, and edges that are not continuation. The rest is derived around
+-- them. ref:DEC-lineage-assertions
+data Pins = Pins
+  { pinJoin :: [(Int, Int)]
+  , pinApart :: [(Int, Int)]
+  , pinEnded :: [Int]
+  , pinNew :: [Int]
+  , pinEdges :: [(Int, Int, Text)]
+  }
+  deriving (Eq, Show)
+
+-- | No assertions.
+noPins :: Pins
+noPins = Pins [] [] [] [] []
+
 -- | What the matcher derived, in the tags the caller gave its units. A continued pair is the same
 -- unit before and after. An edge is a derived relation that is not continuation, such as a helper
 -- extracted from a unit that lives on, labelled with the refactor. A unit that is neither
 -- continued nor ended nor new is ambiguous: its best two candidates are too close to call, so the
 -- matcher refuses to guess, and the candidates are listed. The named list holds the refactor name
--- of every continued pair that changed anything a name covers.
+-- of every continued pair that changed anything a name covers. The pinned edges are the ones the
+-- author asserted, kept apart from the derived ones. The scores are those of every candidate pair
+-- the matcher weighed, and the deciders say what settled each continued pair.
 data Result = Result
   { resContinued :: [(Int, Int)]
   , resEnded :: [Int]
@@ -52,6 +80,9 @@ data Result = Result
   , resAmbiguous :: [(Int, [Int])]
   , resEdges :: [Named]
   , resNamed :: [Named]
+  , resPinnedEdges :: [Named]
+  , resScores :: Map.Map (Int, Int) Double
+  , resDeciders :: Map.Map (Int, Int) Decider
   }
   deriving (Eq, Show)
 
@@ -65,7 +96,12 @@ matchTrees th authored olds news = matchForests th authored fo fn
 
 -- | The same from forests already built.
 matchForests :: Thresholds -> Map.Map Text Text -> Forest -> Forest -> Result
-matchForests th authored fo fn = derive th authored fo fn (mapForests th fo fn)
+matchForests th authored = matchForestsPinned th authored noPins
+
+-- | The same with the author's assertions honoured first: asserted pairs are fixed, pairs asserted
+-- apart are never joined, and the rest is derived around them.
+matchForestsPinned :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Result
+matchForestsPinned th authored pins fo fn = derive th authored pins fo fn (mapForests th fo fn)
 
 type Bag = Map.Map Word64 Int
 
@@ -134,9 +170,35 @@ data Candidate = Candidate
   , candInlined :: [Int]
   }
 
-derive :: Thresholds -> Map.Map Text Text -> Forest -> Forest -> Mapping -> Result
-derive (Thresholds t margin) authored fo fn m = Result continued ended fresh ambiguous edges named
+derive :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Mapping -> Result
+derive (Thresholds t margin) authored pins fo fn m =
+  Result
+    { resContinued = continued
+    , resEnded = ended
+    , resNew = fresh
+    , resAmbiguous = ambiguous
+    , resEdges = edges
+    , resNamed = named
+    , resPinnedEdges = pinnedEdges
+    , resScores = Map.fromList [((tagO (candOld c), tagN (candNew c)), candScore c) | c <- candidates, tagO (candOld c) >= 0, tagN (candNew c) >= 0]
+    , resDeciders = deciders
+    }
   where
+    tagO i = nodeTag (nodeAt fo i)
+    tagN i = nodeTag (nodeAt fn i)
+    -- The author's assertions, from tags to the unit nodes that carry them.
+    oldByTag = IntMap.fromList [(nodeTag u, nodeId u) | u <- sideUnits so, nodeTag u >= 0]
+    newByTag = IntMap.fromList [(nodeTag u, nodeId u) | u <- sideUnits sn, nodeTag u >= 0]
+    pinnedJoins = Map.toList (Map.fromList [(o, n) | (a, b) <- pinJoin pins, Just o <- [IntMap.lookup a oldByTag], Just n <- [IntMap.lookup b newByTag]])
+    pinnedJoinOld = IntSet.fromList (map fst pinnedJoins)
+    pinnedJoinNew = IntSet.fromList (map snd pinnedJoins)
+    pinnedEndedOld = IntSet.fromList [o | a <- pinEnded pins, Just o <- [IntMap.lookup a oldByTag]]
+    pinnedFreshNew = IntSet.fromList [n | b <- pinNew pins, Just n <- [IntMap.lookup b newByTag]]
+    pinnedApart = Set.fromList [(o, n) | (a, b) <- pinApart pins, Just o <- [IntMap.lookup a oldByTag], Just n <- [IntMap.lookup b newByTag]]
+    pinnedEdges = [Named a b name [] | (a, b, name) <- pinEdges pins, IntMap.member a oldByTag, IntMap.member b newByTag]
+    pinnedCandidates = [Candidate o n 1 [] [] | (o, n) <- pinnedJoins]
+    blockedOld = IntSet.unions [pinnedJoinOld, pinnedEndedOld]
+    blockedNew = IntSet.unions [pinnedJoinNew, pinnedFreshNew]
     so = sideOf fo
     sn = sideOf fn
     votes = Map.fromListWith (+) [((eo, en), 1 :: Int) | (o, n) <- IntMap.toList (mapOld m), let eo = nodeEncl (nodeAt fo o), let en = nodeEncl (nodeAt fn n), eo >= 0, en >= 0]
@@ -154,8 +216,38 @@ derive (Thresholds t margin) authored fo fn m = Result continued ended fresh amb
     containedAt share inner outer = let k = bagSize inner in k > 0 && fromIntegral (shared inner outer) / fromIntegral k >= share
     contained = containedAt (t / 2)
     holds = containedAt t
-    candidates =
-      mapMaybe score (Map.keys (Map.union (Map.map (const ()) votes) (Map.fromList samePlace)))
+    candidates = Map.elems (Map.union (Map.fromList [((candOld c, candNew c), c) | c <- scored]) (Map.fromList [((candOld c, candNew c), c) | c <- substitutes]))
+    scored = mapMaybe score (Map.keys (Map.union (Map.map (const ()) votes) (Map.fromList samePlace)))
+    -- The node mapping is one to one, so a unit the author asserted apart from the unit the mapping
+    -- chose has no vote for any other. Such a unit is offered every free unit of its kind that
+    -- reaches T by Dice of the semantic hashes of its own nodes, so that it is derived around the
+    -- assertion rather than left unmatched.
+    apartOld = IntSet.fromList [o | (o, _) <- Set.toList pinnedApart]
+    apartNew = IntSet.fromList [n | (_, n) <- Set.toList pinnedApart]
+    free blocked w = not (IntSet.member (nodeId w) blocked)
+    substitutes =
+      [ Candidate (nodeId u) (nodeId w) d [] []
+      | u <- sideUnits so
+      , IntSet.member (nodeId u) apartOld
+      , free blockedOld u
+      , w <- sideUnits sn
+      , kindOf w == kindOf u
+      , free blockedNew w
+      , Set.notMember (nodeId u, nodeId w) pinnedApart
+      , let d = bagDice (bagOf so (nodeId u)) (bagOf sn (nodeId w))
+      , d >= t
+      ]
+        ++ [ Candidate (nodeId u) (nodeId w) d [] []
+           | w <- sideUnits sn
+           , IntSet.member (nodeId w) apartNew
+           , free blockedNew w
+           , u <- sideUnits so
+           , kindOf w == kindOf u
+           , free blockedOld u
+           , Set.notMember (nodeId u, nodeId w) pinnedApart
+           , let d = bagDice (bagOf so (nodeId u)) (bagOf sn (nodeId w))
+           , d >= t
+           ]
     score (u, v) =
       let base = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
           -- A helper counts as drawn from the old unit when its nodes are among those the old unit
@@ -175,13 +267,82 @@ derive (Thresholds t margin) authored fo fn m = Result continued ended fresh amb
     -- A helper the change introduced and a caller that holds it explain each other's pairs: the old
     -- unit does not continue as the helper, and the old helper does not continue as the caller.
     explained = Set.fromList ([(candOld c, h) | c <- candidates, h <- candExtracted c] ++ [(g, candNew c) | c <- candidates, g <- candInlined c])
-    pairs = [c | c <- candidates, Set.notMember (candOld c, candNew c) explained]
-    (accepted, ambiguousOld, ambiguousNew) = select margin pairs
+    pairs =
+      [ c
+      | c <- candidates
+      , Set.notMember (candOld c, candNew c) explained
+      , not (IntSet.member (candOld c) blockedOld)
+      , not (IntSet.member (candNew c) blockedNew)
+      , Set.notMember (candOld c, candNew c) pinnedApart
+      ]
+    (selected, ambiguousOld0, ambiguousNew0) = select margin pairs
+    -- A match between units that are not the same by name and place is checked against the units
+    -- the node mapping could not see because it is one to one: a second new unit as like the old one
+    -- as the matched one, as when a rule is copied, or a second old unit as like the new one. Such a
+    -- match is ambiguous, whichever copy the mapping happened to choose. ref:DEC-matcher-rivals
+    placeSet = Set.fromList (map fst samePlace)
+    takenNew = IntSet.fromList (map candNew selected ++ IntSet.toList blockedNew)
+    takenOld = IntSet.fromList (map candOld selected ++ IntSet.toList blockedOld)
+    helperSet = IntSet.fromList (concatMap candExtracted selected ++ concatMap candInlined selected)
+    dice = bagDice
+    bagDice a b = let k = bagSize a + bagSize b in if k == 0 then 0 else 2 * fromIntegral (shared a b) / fromIntegral k :: Double
+    kindOf n = fmap fst (nodeUnit n)
+    -- Units that share a rare hash with a bag, which every unit that reaches T against it does unless
+    -- all its hashes are common: an index from hash to units, left out for hashes in more than
+    -- sixty-four units, so that no unit is compared with every other.
+    indexOf side = Map.filter ((<= 64) . length) (Map.fromListWith (++) [(h, [i]) | (i, bag) <- IntMap.toList (sideBag side), h <- Map.keys bag])
+    twinsOf side = Map.fromListWith (++) [(nodeSem n, [n]) | n <- sideUnits side]
+    twinOld = twinsOf so
+    twinNew = twinsOf sn
+    indexOld = indexOf so
+    indexNew = indexOf sn
+    nearBy index bag = IntSet.toList (IntSet.fromList (concat [Map.findWithDefault [] h index | h <- Map.keys bag]))
+    unitsOf side ids = [n | i <- ids, let n = nodeAt (sideForest side) i, isUnitNode n]
+    isUnitNode n = nodeUnit n /= Nothing
+    sizeOld = IntMap.map bagSize (sideBag so)
+    sizeNew = IntMap.map bagSize (sideBag sn)
+    -- Whether two sizes could reach T at all, since the best a pair can score is twice the smaller
+    -- over the sum.
+    reachable a b = let k = a + b in k > 0 && 2 * fromIntegral (min a b) / fromIntegral k >= (t :: Double)
+    sizeIn sizes i = IntMap.findWithDefault 0 i sizes
+    rivalsOf c =
+      let u = candOld c
+          v = candNew c
+          here = dice (bagOf so u) (bagOf sn v)
+          close x = x >= t && here - x < margin
+          newRivals = [nodeId w | w <- unitsOf sn (nearBy indexNew (bagOf so u)), nodeId w /= v, kindOf w == kindOf (nodeAt fn v), not (IntSet.member (nodeId w) takenNew), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedNew), Set.notMember (u, nodeId w) pinnedApart, reachable (sizeIn sizeOld u) (sizeIn sizeNew (nodeId w)), close (dice (bagOf so u) (bagOf sn (nodeId w)))]
+          oldRivals = [nodeId w | w <- unitsOf so (nearBy indexOld (bagOf sn v)), nodeId w /= u, kindOf w == kindOf (nodeAt fo u), not (IntSet.member (nodeId w) takenOld), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedOld), Set.notMember (nodeId w, v) pinnedApart, reachable (sizeIn sizeOld (nodeId w)) (sizeIn sizeNew v), close (dice (bagOf so (nodeId w)) (bagOf sn v))]
+          -- A unit of exactly the matched one's form is a rival even when another unit has taken it,
+          -- since which of two copies a unit continues is then a guess: a rule copied into two files
+          -- and renamed in both is ambiguous for each old copy.
+          twinsNew = [nodeId w | w <- Map.findWithDefault [] (nodeSem (nodeAt fn v)) twinNew, nodeId w /= v, kindOf w == kindOf (nodeAt fn v), not (IntSet.member (nodeId w) blockedNew), Set.notMember (u, nodeId w) pinnedApart]
+          twinsOld = [nodeId w | w <- Map.findWithDefault [] (nodeSem (nodeAt fo u)) twinOld, nodeId w /= u, kindOf w == kindOf (nodeAt fo u), not (IntSet.member (nodeId w) blockedOld), Set.notMember (nodeId w, v) pinnedApart]
+       in (c, nub (newRivals ++ twinsNew), nub (oldRivals ++ twinsOld))
+    checked = [rivalsOf c | c <- selected, Set.notMember (candOld c, candNew c) placeSet]
+    doubted = [(c, ns, os) | (c, ns, os) <- checked, not (null ns && null os)]
+    doubtedPairs = Set.fromList [(candOld c, candNew c) | (c, _, _) <- doubted]
+    accepted = pinnedCandidates ++ [c | c <- selected, Set.notMember (candOld c, candNew c) doubtedPairs]
+    ambiguousOld = ambiguousOld0 ++ [(candOld c, candNew c : ns) | (c, ns, _) <- doubted, not (null ns)] ++ [(u', [candNew c]) | (c, _, os) <- doubted, u' <- os]
+    ambiguousNew = ambiguousNew0 ++ [(candNew c, candOld c : os) | (c, _, os) <- doubted, not (null os)]
+    deciders =
+      Map.fromList
+        [ ((a, b), how)
+        | c <- accepted
+        , let a = tagO (candOld c)
+        , let b = tagN (candNew c)
+        , a >= 0
+        , b >= 0
+        , let how
+                | IntSet.member (candOld c) pinnedJoinOld = ByAssertion
+                | not (null (candExtracted c) && null (candInlined c)) = ByNormalForm [Inline]
+                | nodeSem (nodeAt fo (candOld c)) == nodeSem (nodeAt fn (candNew c)) = ByIdentity
+                | otherwise = ByNodes
+        ]
     matchedOld = IntSet.fromList [candOld c | c <- accepted]
     matchedNew = IntSet.fromList [candNew c | c <- accepted]
     tagged f ids = [nodeTag (nodeAt f i) | i <- ids, nodeTag (nodeAt f i) >= 0]
     continued = [(a, b) | c <- sortOn (\x -> (candOld x, candNew x)) accepted, let a = nodeTag (nodeAt fo (candOld c)), let b = nodeTag (nodeAt fn (candNew c)), a >= 0, b >= 0]
-    ambiguousOldSet = IntSet.fromList (map fst ambiguousOld)
+    ambiguousOldSet = IntSet.fromList (map fst ambiguousOld ++ concatMap snd ambiguousNew)
     ambiguousNewSet = IntSet.fromList (concatMap snd ambiguousOld ++ map fst ambiguousNew)
     ended = tagged fo [nodeId u | u <- sideUnits so, not (IntSet.member (nodeId u) matchedOld), not (IntSet.member (nodeId u) ambiguousOldSet)]
     fresh = tagged fn [nodeId u | u <- sideUnits sn, not (IntSet.member (nodeId u) matchedNew), not (IntSet.member (nodeId u) ambiguousNewSet)]
@@ -249,21 +410,40 @@ derive (Thresholds t margin) authored fo fn m = Result continued ended fresh amb
           name = refactorName authored kind direction (Change False False) steps
        in (steps, name)
 
--- The number of parameters a function takes, read as the words and groups before the first equals
--- sign on the line that holds it, or the commas of the first group when the language puts the
--- parameters in parentheses. Nothing when the unit has neither.
+-- The number of parameters a function takes, from the structure of the tree. A function defined by
+-- an equation has its parameters before the equals sign. On the lossless tree the equals sign sits
+-- in the node that holds the right-hand side, and the parameters are the arguments of the
+-- application that is the preceding sibling of that node: the first node under it that branches has
+-- the function's name for its first child and a parameter for each of the others. On a tree read
+-- from text the words before the equals sign are the siblings of the sign itself. A function that
+-- puts its parameters in parentheses has them in the first group, as commas. Nothing when the unit
+-- has none of these, or when its left-hand side is not a plain application.
 arityOf :: Side -> Int -> Maybe Int
 arityOf side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
-  (eq : _) ->
-    let parent = nodeAt f (nodeParent eq)
-        before = takeWhile (/= nodeId eq) (nodeKids parent)
-     in Just (length [k | k <- before, let x = nodeAt f k, if isLeaf x then nodeWord x else True])
+  (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (nodeKids (nodeAt f (nodeParent eq)))] of
+    [] -> leftHandSide (nodeAt f (nodeParent eq))
+    before -> Just (length [k | k <- before, let x = nodeAt f k, if isLeaf x then nodeWord x else True])
   [] -> case [n | n <- ownedNodes, not (isLeaf n), nodeKind n == "group"] of
     (g : _) -> Just (length [k | k <- nodeKids g, let x = nodeAt f k, isLeaf x, nodeText x == ","] + (if length (nodeKids g) > 2 then 1 else 0))
     [] -> Nothing
   where
     f = sideForest side
     ownedNodes = [n | i <- [u + 1 .. nodeEnd (nodeAt f u)], let n = nodeAt f i, nodeEncl n == u]
+    -- The node before the right-hand side among its siblings, followed down while it has one child.
+    leftHandSide rhs = do
+      let siblings = nodeKids (nodeAt f (nodeParent rhs))
+      before <- case takeWhile (/= nodeId rhs) siblings of
+        [] -> Nothing
+        ks -> Just (last ks)
+      application (nodeAt f before)
+    application n = case nodeKids n of
+      [only] -> application (nodeAt f only)
+      kids@(_ : _ : _)
+        | allSame [nodeKind (nodeAt f k) | k <- kids] -> Just (length kids - 1)
+      _ -> if isLeaf n then Just 0 else Nothing
+    allSame ks = case ks of
+      (k : rest) -> all (== k) rest
+      [] -> True
 
 -- Chooses one-to-one matches from scored candidates. A unit whose best two candidates are within
 -- the margin is ambiguous, on either side, and is taken out; among the rest, a pair that is the

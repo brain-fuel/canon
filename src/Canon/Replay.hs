@@ -6,20 +6,31 @@ module Canon.Replay
   ( Delta (..)
   , replayCommit
   , replayCommitWith
+  , replayChanges
   , replayCommits
   , replayCommitsWith
   ) where
 
-import Canon.Match.Tree (Raw)
+import Canon.Match.Replay (nodeBudget)
+import Canon.Match.Tree (Raw, rawSize)
 import Canon.Replay.Extract
 import Canon.Replay.Git
-import Canon.Replay.Match (Unit)
+import Canon.Replay.Match (Unit (..))
 import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
 import Control.Concurrent.QSem (QSem, newQSem, signalQSem, waitQSem)
-import Control.Exception (bracket_)
+import Control.Exception (IOException, bracket_, try)
+import Crypto.Hash.SHA256 (hash)
+import qualified Data.ByteString as BS
+import qualified Data.ByteString.Base16 as Base16
 import Data.Either (partitionEithers)
+import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import qualified Data.Text as T
+import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (lenientDecode)
+import System.FilePath ((</>))
+import System.IO.Unsafe (unsafeInterleaveIO)
 
 -- | One commit as a matcher sees it: the commit, the files it changed, the units of those files
 -- before and after, and the files that could not be read, which are counted rather than hidden.
@@ -45,29 +56,72 @@ replayCommitWith withTrees extractor repository commit = do
   changed <- changesOf repository commit
   case changed of
     Left err -> pure (Left err)
-    Right changes -> do
-      slots <- getNumCapabilities >>= newQSem
-      let jobs =
-            [ (changeOldPath c, blob, False) | c <- changes, changeStatus c `elem` ("MRD" :: String), supportedPath extractor (changeOldPath c), Just blob <- [changeOldBlob c]
-            ]
-              ++ [ (changeNewPath c, blob, True) | c <- changes, changeStatus c `elem` ("MRAC" :: String), supportedPath extractor (changeNewPath c), Just blob <- [changeNewBlob c]
-                 ]
-      full <- mapConcurrently (run slots) jobs
-      let results = [(p, s, u) | (p, s, u, _) <- full]
-          treeResults = [(p, s, t) | (p, s, _, t) <- full]
-          failed = [(p, e) | (p, _, Left e) <- results]
-          pick side = concat [us | (_, s, Right us) <- results, s == side]
-          trees side = [(p, t) | (p, s, Just t) <- treeResults, s == side]
-      pure (Right (Delta commit changes (pick False) (pick True) failed (trees False) (trees True)))
+    Right changes -> Right <$> replayChanges withTrees extractor repository Nothing commit changes
+
+-- | The delta of a list of changes. A side with a blob is read from git. A new side without one is
+-- read from a working tree, the directory given, which is how a change not yet committed is read;
+-- without a directory it has no text and is counted as a file that failed.
+replayChanges :: Bool -> Extractor -> FilePath -> Maybe FilePath -> CommitInfo -> [Change] -> IO Delta
+replayChanges withTrees extractor repository worktree commit changes = do
+  slots <- getNumCapabilities >>= newQSem
+  let jobs =
+        [ (changeOldPath c, False, fromGit blob, True) | c <- changes, changeStatus c `elem` ("MRD" :: String), not (identical c), supportedPath extractor (changeOldPath c), Just blob <- [changeOldBlob c]
+        ]
+          ++ [ (changeNewPath c, True, source c, not (identical c)) | c <- changes, changeStatus c `elem` ("MRAC" :: String), supportedPath extractor (changeNewPath c)
+             ]
+  full <- mapConcurrently (run slots) jobs
+  -- The trees are read after the units, in path order, until the two sides together reach the
+  -- matcher's budget, which is all it uses, so that a commit that rewrites thousands of files never
+  -- holds them all.
+  treeResults <- if withTrees then budgetedTrees slots [(p, s, a) | (p, s, _, Just a) <- full] else pure []
+  let results = [(p, s, u) | (p, s, u, _) <- full]
+      failed = [(p, e) | (p, _, Left e) <- results]
+      -- A file renamed with the same blob has the units it has after, under its old path: it is read
+      -- once, and needs no tree, since its units pair by position.
+      clones = [u {unitPath = changeOldPath c} | c <- changes, identical c, Just us <- [Map.lookup (changeNewPath c) newUnits], u <- us]
+      newUnits = Map.fromList [(p, us) | (p, True, Right us) <- results]
+      pick side = concat [us | (_, s, Right us) <- results, s == side] ++ (if side then [] else clones)
+      trees side = [(p, t) | (p, s, t) <- treeResults, s == side]
+  pure (Delta commit changes (pick False) (pick True) failed (trees False) (trees True))
   where
-    run :: QSem -> (FilePath, Text, Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe Raw)
-    run slots (path, blob, side) = bracket_ (waitQSem slots) (signalQSem slots) $ do
-      text <- blobText repository blob
-      units <- either (pure . Left) (extractUnits extractor path blob) text
-      tree <- case text of
-        Right source | withTrees, Right _ <- units -> extractTree extractor path blob source
-        _ -> pure Nothing
+    -- The blob's text is read when something needs it, once, and a warm cache never does.
+    fromGit blob = do
+      text <- unsafeInterleaveIO (blobText repository blob)
+      pure (Right (blob, text))
+    source c = case (changeNewBlob c, worktree) of
+      (Just blob, _) -> fromGit blob
+      (Nothing, Just dir) -> do
+        bytes <- try (BS.readFile (dir </> changeNewPath c))
+        pure $ case bytes of
+          Left (_ :: IOException) -> Left (T.pack (changeNewPath c) <> ": cannot be read")
+          Right content -> Right ("disk:" <> TE.decodeUtf8 (Base16.encode (hash content)), Right (TE.decodeUtf8With lenientDecode content))
+      (Nothing, Nothing) -> pure (Left (T.pack (changeNewPath c) <> ": no blob and no working tree"))
+    identical c = changeStatus c == 'R' && changeOldBlob c /= Nothing && changeOldBlob c == changeNewBlob c
+    run :: QSem -> (FilePath, Bool, IO (Either Text (Text, Either Text Text)), Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe (IO (Maybe Raw)))
+    run slots (path, side, load, wantTree) = bracket_ (waitQSem slots) (signalQSem slots) $ do
+      loaded <- load
+      units <- either (pure . Left) (\(blob, source') -> extractUnitsLazy extractor path blob source') loaded
+      let tree = case loaded of
+            Right (blob, source') | withTrees, wantTree, Right _ <- units -> Just (extractTreeLazy extractor path blob source')
+            _ -> Nothing
       pure (path, side, units, tree)
+    budgetedTrees slots actions = go nodeBudget (chunks 16 (Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])))
+      where
+        go _ [] = pure []
+        go budget (batch : rest) = do
+          loaded <- mapConcurrently (\(p, sides) -> (,) p <$> mapConcurrently (\(s, a) -> (,) s <$> bracket_ (waitQSem slots) (signalQSem slots) a) sides) batch
+          let (kept, remaining, stopped) = take' budget loaded
+          more <- if stopped then pure [] else go remaining rest
+          pure (kept ++ more)
+        take' budget [] = ([], budget, False)
+        take' budget ((p, sides) : rest) =
+          let size = sum [rawSize t | (_, Just t) <- sides]
+           in if size > budget
+                then ([], budget, True)
+                else let (more, left, stopped) = take' (budget - size) rest in ([(p, s, t) | (s, Just t) <- sides] ++ more, left, stopped)
+    chunks n xs = case splitAt n xs of
+      (a, []) -> [a | not (null a)]
+      (a, b) -> a : chunks n b
 
 -- | Replays commits in order, handing each delta to a function and keeping only what it returns,
 -- so a long history never sits in memory at once. A commit git cannot read is reported with its
