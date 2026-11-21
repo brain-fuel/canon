@@ -1,0 +1,317 @@
+# The repository as data: P1 design pass
+
+This page works through canon 0.3's open design items with examples, before any code. It covers:
+
+- the lossless tree;
+- what a semantic hash covers;
+- how the matcher derives lineage across refactors;
+- what the registry has to store;
+- how newspaper order ranks siblings.
+
+The plan this page refines is the owner's approved plan of 2026-11-20. Each section ends with the choices it leaves open.
+
+## 1. The lossless tree
+
+canon's parser today keeps one tree per rule and span (DEC-one-tree-per-span). Its leaves are only the tokens the parser reads. Whitespace skipped by the lexer and comments on the hidden channel are not in the tree.
+
+Every token still carries its start and end offsets, so the bytes between two tokens are known. The lossless tree adds them back as **trivia**: each gap becomes trivia attached to the token that follows it, as Roslyn does, and the end of the file attaches to `EOF`. No lexer change is needed, and every byte of the file belongs to exactly one leaf.
+
+A Haskell file:
+
+```haskell
+-- | Doubles a number.
+double :: Int -> Int
+double x = x * 2
+```
+
+Its green tree, printed by `canon spit --view ir` (abridged):
+
+```clojure
+#canon/node
+{:kind haskell/module
+ :sem  #blake3 "9c1e…"
+ :pres #blake3 "41aa…"
+ :children
+ [#canon/node
+  {:kind haskell/function            ; a canon unit (the grammar's `# function` label)
+   :name "double"
+   :sem  #blake3 "e07b…"
+   :pres #blake3 "77d0…"
+   :children
+   [#canon/trivia {:kind comment/doc :text "-- | Doubles a number.\n"}
+    #canon/node {:kind haskell/signature :children [#canon/token {:type VARID :text "double"} …]}
+    #canon/trivia {:kind whitespace :text "\n"}
+    #canon/node {:kind haskell/equation :children […]}]}]}
+```
+
+A green node has no position and no parent. Identical subtrees are one value, hash-consed by their presentation hash. The red layer (positions, parents, file path) is computed on demand.
+
+A file that fails to parse still becomes a tree. Recovery (matklad's resilient LL, P1 step 2) wraps the unparsed tokens in `#canon/error` nodes, so the file round-trips and every error has a location.
+
+## 2. What the semantic hash covers
+
+The **presentation hash** covers a node's exact bytes, trivia included.
+
+The **semantic hash** covers a normalised form, built as follows:
+
+1. Trivia is dropped: whitespace and comments.
+2. A unit's own name is replaced by `#self`, as in Unison. Renaming `double` keeps its address.
+3. References to other units go through their semantic hashes where canon can resolve them, and stay as names where it cannot.
+4. Local variable names are kept for now. Grammar-driven parsing does not know binders. Treating `\x -> x` and `\y -> y` as the same needs per-grammar binder declarations, which is a later step.
+
+How each edit affects the two hashes:
+
+| Edit | Presentation hash | Semantic hash | Matcher's verdict |
+|---|---|---|---|
+| Reformat or re-indent | changes | same | same lineage |
+| Edit the doc comment | changes | same | same lineage; the comment is its own node with its own digest, so its vetting verdict goes stale as today |
+| Rename `double` → `twice` | changes | same | same lineage, renamed |
+| Move `double` to another module | changes | same | same lineage, moved |
+| Rename local `x` → `n` | changes | changes | similarity match (§3) |
+| Change `* 2` to `* 3` | changes | changes | similarity match (§3) |
+
+Comments stay out of the semantic hash because canon vets them separately. A comment is a trivia node with its own presentation digest, which is what vetting rows already key on.
+
+## 3. The matcher
+
+The matcher compares the trees at two revisions, usually `HEAD` and the working tree, or a commit and its parent. It derives lineage **at unit granularity**: functions, types, sections, ledger entries and anything else the grammar labels as a unit. Edits inside a unit are "the unit changed", not lineage events.
+
+It works in three passes, each over the units the earlier passes left unmatched:
+
+1. **Exact.** Old and new units with the same semantic hash are paired. When several share a hash, they pair by same path, then same name, then nearest position.
+2. **Name and place.** A unit with the same kind, file and name is paired.
+3. **Similarity.** For each remaining pair of the same kind, the score is the Dice coefficient over their sets of subtree hashes (GumTree's bottom-up phase). A pair is matched when its score is at least the threshold *T*, greedily from the best score down.
+   - Ties are broken by same file, then same name, then smaller position distance, then the lexically smaller address.
+   - A candidate is **ambiguous** when its second-best score is within *ε* of its best. It is then not matched: the old unit ends, the new one is new, and canon prints an informational line suggesting `canon move`.
+
+What is left over has ended (old side) or is new (new side).
+
+### Worked refactors
+
+| Refactor | What the matcher derives | What the registry stores |
+|---|---|---|
+| Reformat a module | every unit: pass 1 | nothing |
+| Rename a function | pass 1 (its own name is `#self`) | nothing |
+| Move a function between modules | pass 1 | nothing |
+| Rename a function *and* edit its body | pass 3 if the score is ≥ *T* | nothing; otherwise the author runs `canon move old new` and one edge is stored |
+| Split `parse` into `parseHeader` + `parseBody`, `parse` still calling them | `parse` continues; the halves are `extracted-from parse` (§8) | nothing |
+| Split where `parse` itself disappears | proposed (§8) | `canon split parse parseHeader parseBody`, one edge |
+| Merge two near-duplicates into one | one continues; the other ends | `canon merge a b into c`, one edge |
+| Copy and paste a function | the original keeps its lineage (pass 1 on same path); the copy is new, sharing a semantic hash, which is reported as a duplicate | nothing |
+| Move a Haskell function into a Folio page's code block (tangle) | pass 1: same semantic hash, different file kind | nothing; a derived `tangles` relation links them |
+| Delete a file | its units end | nothing |
+| Generated file (git-ignored) | not in the tree; canon 0.2.5 skips it | nothing |
+| Generated file committed on purpose | ordinary units, marked by a derived `generated-by` relation when a format declares the generator | nothing |
+
+**The payoff.** Vetting rows are keyed by path and name today, so a rename or move orphans them. LawSpec's adoption this week had to move 35 rows from `component/` to `templates/component/` by hand. With lineage, a verdict follows its unit, and only a changed comment digest makes it stale.
+
+## 4. The registry
+
+The registry stores only what the matcher cannot derive. Entries refer to units by **semantic address**, never by commit, so a rebase, squash or shallow clone leaves them valid.
+
+```
+canonical_registry/
+  edges/<blake3 of the edge>.edn   one asserted correspondence per file
+  slots/<source path>.edn          slot links a format cannot carry (P1 step 6)
+  names/<namespace>.edn            published names: DEC keys, page anchors
+```
+
+One edge file:
+
+```clojure
+{:kind :split
+ :from [#canon/addr "e07b…"]
+ :to   [#canon/addr "51c2…" #canon/addr "a9f0…"]
+ :note "parse split into header and body"}
+```
+
+An edge file is named by its own hash, so two branches that add edges never conflict, and an edge is never edited. Whether an edge is still needed is checkable: an edge whose `:from` and `:to` the matcher would now derive on its own, or whose addresses appear in no revision, can be reported as stale.
+
+`canon move`, `split` and `merge` write edges. The author asserts them; Rice's Tax plays no part.
+
+## 5. Newspaper order
+
+This applies only within sibling sets a format declares reorderable, such as Haskell top-level declarations and YAML map keys, and only through `canon fmt` on an adopted family.
+
+The same module under the three candidate signals:
+
+```haskell
+module Range (normalise) where
+
+clamp :: Int -> Int -> Int -> Int        -- helper, used once
+data Range = Range Int Int               -- the exported function's type
+normalise :: Range -> Int -> Int         -- exported
+```
+
+| Signal | Order |
+|---|---|
+| (a) Export-list order first, then fan-in, then source order | `normalise`, `Range`, `clamp` |
+| (b) Top-down: callers before callees, tie-broken by source order | `normalise`, `clamp`, `Range` |
+| (c) Fan-in, descending | `Range`/`clamp` tie (fan-in 1), then `normalise` (0) |
+
+Signal (c) puts the details first, so it is the wrong shape for a newspaper. Signal (a) uses something only some formats have (an export list, `pub`, `export`), so it needs a fallback to (b) everywhere else.
+
+**Decided (owner, 2026-11-20).** The order comes in three tiers:
+
+1. The entry point (`main`, or the format's equivalent), followed by what it calls, in call order.
+2. Then the exports, top-down in call order.
+3. Then everything else, top-down in call order.
+
+"Call order" means a depth-first walk of references in the order they occur in the body. A unit appears once, at its first visit. The final tie-break is the semantic address, so the order is deterministic and independent of the original layout. For the example: `normalise`, then `Range` (its signature mentions `Range` first), then `clamp`.
+
+**Enforcement, decided.** Once a family is adopted, `canon check` fails on any file of that family that is not in canonical form, and there is no opt-out: a project that doesn't want it doesn't adopt the family. `canon fmt` must make compliance one command. The failure names the file and says to run `canon fmt <file>`.
+
+## 6. Exploring node-level lineage (open)
+
+The owner leans towards GumTree-style node lineage. Here is what it would buy and cost.
+
+**What needs identity below the unit.**
+
+- **Fact slots** (P1 step 6). A slot links one *occurrence*, such as the `0.36.1` inside a docs paragraph or a version string inside a Haskell value, to the fact it restates. With unit lineage only, every edit to the surrounding unit forces the slot to be found again by its text. With node lineage, the slot follows its occurrence.
+- **Comments on sub-unit nodes:** Haddock on a record field, a comment on a YAML key nested three deep, a paragraph inside a Folio section.
+- **Precise `context` slices.** `canon context` can show what changed inside a unit, not just that it changed.
+
+**A two-tier design that keeps the cost down.**
+
+1. **Tier 1, units, across files.** Matching works as in §3. This is the only place lineage crosses files and the only tier the registry's edges refer to.
+2. **Tier 2, nodes, within each matched pair.** For each pair of matched units, and for each file's non-unit material, GumTree runs inside the pair:
+   - a top-down pass maps identical subtrees of height ≥ 2;
+   - a bottom-up pass maps containers whose Dice score is ≥ 0.5;
+   - a recovery pass maps the leftover leaves.
+
+   Node lineage is **always derived and never asserted**. An ambiguous node mapping makes the node new, silently, because no person should be asked about expressions.
+
+Cost: GumTree is roughly quadratic in the size of the pair, but tier 1 has already cut the problem into unit-sized pieces, so it never runs file against file across the whole repository.
+
+What is lost: an expression moved from `f` into `g` is seen as deleted in `f` and new in `g`. Cross-unit sub-node moves are the one thing this design gives up.
+
+A worked tier-2 example: `double x = x * 2` becomes `double n = n * 2 + 1`.
+
+```
+old: equation(var x, binop(*, var x, lit 2))
+new: equation(var n, binop(+, binop(*, var n, lit 2), lit 1))
+
+top-down:  lit 2 ↔ lit 2   (height 1, so mapped only in recovery)
+bottom-up: binop(*) ↔ binop(*)   Dice({x,2},{n,2}) = 0.5 ≥ 0.5 → mapped
+           equation ↔ equation   container match
+recovery:  var x ↔ var n (same position under mapped parents), lit 2 ↔ lit 2
+new:       binop(+), lit 1
+```
+
+A slot on `lit 2` would follow it.
+
+**Decided (owner, round 2): whole-file node mapping, in passes that keep it near-linear.** GumTree's quadratic cost comes from comparing every container against every container. Indexing first avoids that:
+
+1. **Exact pass, over the whole change.** Hash-index every subtree of height ≥ 2 on both sides by semantic hash, and by shape hash (§7). Map equal hashes, largest subtrees first, tie-breaking as in §3. Cost: *O(n log n)*.
+2. **Container pass.** For each unmapped container on the old side, the only candidates are new containers that hold the partner of one of its mapped descendants, found through a partner → ancestor index. Score each candidate by Dice and take the best one ≥ *T*. Cost: proportional to the mapped descendants, not to *n²*.
+3. **Recovery pass.** Under each mapped parent, align the leftover children by longest common subsequence of their kinds. This is local and small.
+
+Units are then **derived from the node mapping**: a unit continues where most of its nodes map into one new unit. Cross-unit sub-expression moves are caught too, so the two-tier design above is superseded. The registry still refers only to units.
+
+## 7. Exploring the semantic hash between "own name only" and full binders (open)
+
+The owner leans towards binder-aware hashing, but wants something better than "trivia and own name" without requiring every grammar to declare its binders first. Three intermediate designs:
+
+**(A) Binder labels, per adopted grammar.** Grammars gain two label kinds next to `what =`:
+
+- `bind =` marks a binding occurrence;
+- `scope =` marks the subtree a binding covers.
+
+Hashing replaces each bound name by its de Bruijn index (the distance to its binder). A grammar without the labels falls back to "trivia and own name". Adoption is incremental: Haskell, LawSpec and Folio code blocks first. Exact and sound wherever it is declared.
+
+**(B) Shape hash for matching only.** The address stays "trivia and own name", which is conservative and never merges two different units. A second **shape hash** renames every identifier that occurs *only inside this unit* to its first-occurrence index. Matcher pass 1 also pairs units whose shape hashes are equal.
+
+The heuristic can be wrong. Two units that call different library functions used nowhere else (`map` vs `fmap`) share a shape hash. But a false match is only a lineage *proposal* inside one change, ranked after exact matches, never an identity, so the harm is bounded. It needs no grammar work and covers every language at once.
+
+**Decided (owner, round 2): (C).** **(C) Both: (B) now, (A) per grammar as each is adopted.** Where a grammar declares binders, the address itself becomes alpha-invariant and the shape hash becomes exact. Elsewhere, (B) carries matching.
+
+Worked example: `double x = x * 2` renamed to `double n = n * 2`.
+
+| | Address | Shape hash | Matched in |
+|---|---|---|---|
+| own name only | differs | – | pass 3 (Dice 0.5 → matched at *T* = 0.5, but marginal) |
+| (A) with Haskell binders | same | – | pass 1 |
+| (B) | differs | same | pass 1 (shape) |
+| (C) | same (Haskell); differs elsewhere | same | pass 1 |
+
+## 8. Extracting and inlining (owner requirement, 2026-11-20)
+
+A unit's identity must survive being split into sub-functions that it then calls. Before:
+
+```haskell
+render :: Report -> Text
+render r = header <> body
+  where
+    header = T.toUpper (title r) <> "\n"
+    body   = T.unlines (map line (rows r))
+```
+
+After:
+
+```haskell
+render :: Report -> Text
+render r = renderHeader r <> renderBody r
+
+renderHeader :: Report -> Text
+renderHeader r = T.toUpper (title r) <> "\n"
+
+renderBody :: Report -> Text
+renderBody r = T.unlines (map line (rows r))
+```
+
+Compared plainly, old and new `render` share little: Dice is about 0.2, below *T*. The matcher would end `render` and call all three units new.
+
+**Inline-aware matching (the precedent is RefactoringMiner's Extract Method detection).** This adds pass 2½, before the similarity pass:
+
+1. **Extract.** For an unmatched old unit *u*, take each candidate new unit *u′* (same name, or Dice ≥ *T*/2). Build *u′* with every call to a unit that is **new in this change** replaced by that unit's body, transitively but only through new units. If old *u* and inlined *u′* clear *T*, then *u′* continues *u*'s lineage, and each inlined unit gets a **derived** `extracted-from u` edge.
+2. **Inline**, the mirror image. Inline into old *u* the bodies of old units that **ended in this change**, then compare. A match continues *u*, and each ended unit gets a derived `inlined-into u` edge.
+
+Only units new or ended in this change are inlined, so the search stays small and an existing helper is never mistaken for extracted code. Binding names (`header`, `r`) are handled by the semantic-hash choice in §7: with binder labels or the shape hash, `where header = …` and `renderHeader r = …` normalise alike.
+
+For the example: `render` continues its lineage, and `renderHeader` and `renderBody` are new with `extracted-from render`. Their nodes map back to the `where` bindings by the tier-2 GumTree of §6, run against the inlined form. That closes the "cross-unit sub-node move" gap §6 gave up, for the extract and inline cases.
+
+**Changes to §3's table.**
+
+- Split `parse` into `parseHeader` + `parseBody`, with `parse` kept as the caller: **derived**; nothing stored.
+- Split where the original disappears and its callers now call both halves: still asserted with `canon split`, because there is no caller left to inline into. The matcher can *propose* it whenever some ended unit's body is covered by new units at ≥ *T*.
+
+## 9. Refactor-aware matching by normal form (decided, owner round 3)
+
+Identity must survive these refactors by derivation alone:
+
+- extracting and inlining functions (§8);
+- signature changes;
+- extracting and inlining variables;
+- moving a function into a type, class or module;
+- turning a conditional into dispatch, and back.
+
+One mechanism covers all of them: **compare under a normal form**. A classifier then names what happened.
+
+**The normal form.** Only for matching; an address never changes because of it (§7). Each step is a rewrite. A step applies only to what the change introduced or removed, so it cannot pair two long-lived units.
+
+| Step | Rewrites | Covers |
+|---|---|---|
+| `inline` | Replace a call to a unit new or ended in this change by its body, then beta-reduce. | Extract and inline function |
+| `subst` | Substitute a local `let`/`where` binding into its uses. | Extract and inline variable |
+| `params` | Treat parameters as positions (de Bruijn). Try the parameter permutation that maximises the mapping. Treat added or removed parameters as free, and project a parameter record's fields back to parameters. | Signature changes, parameter object |
+| `rehome` | Allow a match across unit kinds and containers (function ↔ method, instance member, record field; module A ↔ module B with a re-export). | Move into type, class or module |
+| `cases` | Desugar multiple equations and clauses to one `case`. Gather a class's instance methods into a `case` on the type. | Conditional ↔ dispatch |
+
+A step needs grammar labels saying what a call, binding, parameter, clause or instance is. It applies in a language only once that grammar declares them, as with binders in §7. Haskell, LawSpec and Folio code blocks come first. Elsewhere the shape hash and similarity passes carry the match.
+
+**Naming what happened.** Each derived match records the steps it used, in order: its **normalisation signature**, such as `inline·subst·params`.
+
+- **Known shapes** get a conventional name from a small built-in table (Fowler's catalogue). For example, `inline` means *Extract Function* when the new side gained the units and *Inline Function* when they were removed. `params` alone is *Change Function Declaration*, and `rehome` alone is *Move Function*.
+- **Unnamed shapes** fall back to a **canonical name** composed from the signature, such as *inline + reorder parameters*. It is deterministic, so the same shape always gets the same name.
+- **The author can name a shape.** `canon name-refactor 'inline·params' "Introduce helper with config"` records a published name in `canonical_registry/names/refactors.edn`. From then on, that signature reads by the author's name everywhere: messages, `canon context`, and the book's changelog. Naming is optional and never required (no tax).
+
+The names appear in check output, as in `renderHeader: Extract Function from render (derived)`, and as a relation `refactored(new, old, name)` for queries.
+
+## Open choices
+
+1. ~~Lineage granularity~~: decided, node-level and whole-file, in passes (§6).
+2. ~~Semantic hash~~: decided, (C) (§7).
+3. ~~Thresholds~~: decided. *T* = 0.5 and *ε* = 0.05, tuned by replaying LawSpec's and canon's git histories before 0.3 ships; thresholds per format only if the replay shows they are needed.
+4. ~~Newspaper signal~~: decided, §5.
+5. ~~Enforcement~~: decided, §5.
+6. ~~Refactor coverage~~: decided, normal form plus a classifier with canonical and author names (§9). Still open: whether inlining crosses files within one change. Proposed yes, since the whole-file mapping of §6 already spans the change.
