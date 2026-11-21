@@ -14,6 +14,7 @@ import qualified Canon.AttachTest
 import qualified Canon.Blake3Test
 import qualified Canon.IR.EdnTest
 import qualified Canon.IR.GreenTest
+import qualified Canon.IR.TreeTest
 import qualified Canon.CanonicalCommentTest
 import qualified Canon.DatalogTest
 import qualified Canon.DecisionsTest
@@ -98,6 +99,7 @@ main =
             , Canon.IR.GreenTest.tests
             , Canon.Extract.OracleTest.tests
             , Canon.IR.EdnTest.tests
+            , Canon.IR.TreeTest.tests
             ]
         ]
     )

@@ -9,7 +9,8 @@ module Canon.IR.Load
   ) where
 
 import qualified Data.Vector as BV
-import Canon.Antlr4.Interpret (Interpreter (..), TreeSource, interpretEventsResilient, treeOfSource, treeSourceEvents, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, treeSourceEvents, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Parse (Events, eventTree)
 import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
@@ -38,7 +39,8 @@ greenOfText interpreter language profile idPath path source = do
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
       hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source treeSource) (commentRanges profile source) hidden (errorMessage errors)) source (treeOfSource treeSource))
+      (events, toks) = treeSourceEvents treeSource
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source events toks) (commentRanges profile source) hidden (errorMessage errors)) source (eventTree events toks))
 
 -- | The message of the error a repair's error node stands for: where it is and what the grammar
 -- expected there. ref:DEC-resilient-recovery
@@ -58,8 +60,8 @@ greenOfFile interpreter language profile idPath path = do
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens
 -- the tree holds.
-unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> TreeSource -> [UnitSpan]
-unitSpans interpreter language profile idPath path source treeSource
+unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Events -> BV.Vector Token -> [UnitSpan]
+unitSpans interpreter language profile idPath path source events toks
   | language == "folio" || not (Map.null (profileEmbeds profile)) = []
   | otherwise = case root of
       Nothing -> []
@@ -67,7 +69,6 @@ unitSpans interpreter language profile idPath path source treeSource
   where
     parser = interpreterParser interpreter
     table = lineTable source
-    (events, toks) = treeSourceEvents treeSource
     tokens = [t | t <- BV.toList toks, not (isEofToken t)]
     -- A position as one number, a line and a column of at most sixteen million. ref:DEC-parser-memory
     key (Position line column) = line * 16777216 + column
