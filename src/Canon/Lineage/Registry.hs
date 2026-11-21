@@ -27,6 +27,7 @@ module Canon.Lineage.Registry
 
 import Canon.Blake3 (blake3Hex)
 import Canon.IR.Edn (Value (..), printValue, readValue)
+import Canon.Match.Tree (Address (..))
 import Control.Monad (forM)
 import qualified Data.ByteString as BS
 import Data.List (isPrefixOf, sort)
@@ -45,10 +46,12 @@ import System.FilePath (takeExtension, takeBaseName, (</>))
 data AssertKind = Continues | Distinct | New | Ended | Derives | Split | Merge
   deriving (Eq, Ord, Show, Enum, Bounded)
 
--- | A unit as an assertion names it: its address, which is what identifies it, and its path and
+-- | A unit as an assertion names it: its address, which is what identifies it (the green node's
+-- semantic hash, written @#canon/addr@, or for a unit with no green tree a text form's hash, written
+-- @#canon/text-addr@), and its path and
 -- name, which tell apart two units of one form and tell a person which unit it is.
 data UnitRef = UnitRef
-  { refAddress :: Text
+  { refAddress :: Address
   , refPath :: Text
   , refName :: Text
   }
@@ -105,11 +108,16 @@ renderAssertion a = T.unlines (closed (("{:kind :" <> kindWord (assertKind a)) :
       [] -> []
       (first : rest) -> let ls = (" " <> key <> " [" <> first) : map (T.replicate (T.length key + 3) " " <>) rest in init ls ++ [last ls <> "]"]
     unitText r =
-      "{:addr #canon/addr "
-        <> inline (VStr (refAddress r))
+      "{:addr "
+        <> addressText (refAddress r)
         <> (if T.null (refPath r) then "" else " :path " <> inline (VStr (refPath r)))
         <> (if T.null (refName r) then "" else " :name " <> inline (VStr (refName r)))
         <> "}"
+
+addressText :: Address -> Text
+addressText a = case a of
+  Semantic h -> "#canon/addr " <> inline (VStr h)
+  TextForm h -> "#canon/text-addr " <> inline (VStr h)
 
 -- | The digest of an assertion's text, in lower-case hexadecimal: the name of its file.
 assertionHash :: Assertion -> Text
@@ -151,15 +159,18 @@ parseAssertion text = do
     unit v = case v of
       VMap fs -> do
         address <- case lookup "addr" fs of
-          Just (VTag "canon/addr" (VStr a)) | not (T.null a) -> Right a
-          Just (VStr a) | not (T.null a) -> Right a
-          _ -> Left "a unit has an :addr, written #canon/addr \"...\""
+          Just v | Just a <- addressOf v -> Right a
+          _ -> Left "a unit has an :addr, written #canon/addr \"...\" or #canon/text-addr \"...\""
         let textOf k = case lookup k fs of
               Just (VStr s) -> s
               _ -> ""
         Right (UnitRef address (textOf "path") (textOf "name"))
-      VTag "canon/addr" (VStr a) -> Right (UnitRef a "" "")
+      v | Just a <- addressOf v -> Right (UnitRef a "" "")
       _ -> Left "a unit is a map with an :addr"
+    addressOf v = case v of
+      VTag "canon/addr" (VStr a) | not (T.null a) -> Just (Semantic a)
+      VTag "canon/text-addr" (VStr a) | not (T.null a) -> Just (TextForm a)
+      _ -> Nothing
 
 -- | Writes an assertion under a project root and returns the digest it is named by. An assertion
 -- already there is left as it is, since the same text has the same name.

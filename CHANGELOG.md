@@ -82,6 +82,8 @@ and this project adheres to
   `canonical_registry/names/refactors.edn`. The matcher honours assertions before it derives: asserted
   pairs are fixed, asserted-distinct pairs are never joined, and the rest is derived around them,
   deterministically. How-to: `docs/how-to/reverse-a-matcher-decision.md`.
+  A unit is named by the semantic hash of its green node (what `canon spit --view ir` prints as `:sem`),
+  or `#canon/text-addr` for a unit with no green tree; `canon lineage` uses the replay's per-blob cache.
   ref:DEC-lineage-assertions
 - `canon-replay report` now reads only the commits the truth names by default, so it finishes in
   minutes. `--history` (with `--range` and `--limit`) replays whole histories and `--sweep` sweeps

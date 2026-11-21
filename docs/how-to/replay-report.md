@@ -37,3 +37,5 @@ extraction, a digest of every language's profile and grammar files as they are o
 of the source of the interpreter, the green tree and the extraction as they are on disk. Change a
 grammar or the parser, committed or not, and the next run reads the files again; change anything else
 and nothing is read again. ref:DEC-replay-report-default
+
+`canon lineage` reads through the same cache, keyed the same way: a file in the working tree is keyed by the blob id git would give it, so it finds what a commit holding the same bytes cached.

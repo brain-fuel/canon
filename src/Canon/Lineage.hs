@@ -7,8 +7,9 @@
 --
 -- A decision's id is a digest of the units it is about, the kind of decision and nothing else, so
 -- it does not change when the decision is reversed, and an asserted decision keeps the id the
--- derived one had. A unit is named by its address (the matcher form's BLAKE3), with its path and
--- name to tell copies apart. ref:DEC-lineage-assertions
+-- derived one had. A unit is named by its address: the semantic hash of its green node, the
+-- one canon spit --view ir prints as its :sem, or, for a unit with no green tree, a differently
+-- tagged hash of its text form, so the two are never compared. Its path and name tell copies apart. ref:DEC-lineage-assertions
 module Canon.Lineage
   ( Params (..)
   , UnitInfo (..)
@@ -66,7 +67,7 @@ data UnitInfo = UnitInfo
   , unitPlace :: Text
   , unitKindOf :: Text
   , unitNameOf :: Text
-  , unitAddress :: Text
+  , unitAddress :: Address
   }
   deriving (Eq, Show)
 
@@ -114,7 +115,12 @@ unitLabel :: UnitInfo -> Text
 unitLabel u = unitPlace u <> ": " <> unitNameOf u
 
 shortAddress :: UnitInfo -> Text
-shortAddress = T.take 8 . unitAddress
+shortAddress = T.take 8 . addressDigest . unitAddress
+
+addressDigest :: Address -> Text
+addressDigest a = case a of
+  Semantic h -> h
+  TextForm h -> h
 
 -- | Analyses a change. The trees and units are the two sides as the replay reads them, so a unit is
 -- tagged by its index in its list. The assertions are resolved to tags first: one applies when every
@@ -144,7 +150,7 @@ analyse params oldTrees newTrees olds news = Analysis decisions applied infosOld
     infoN t = IntMap.lookup t newByTag
     named = Map.fromList [((namedFrom n, namedTo n), n) | n <- resNamed result]
     decisionOf kind os ns evidence refactor trivial =
-      let key = T.intercalate "\0" (T.pack (show kind) : [unitPlace u <> "\1" <> unitNameOf u <> "\1" <> unitAddress u | u <- os ++ ns])
+      let key = T.intercalate "\0" (T.pack (show kind) : [unitPlace u <> "\1" <> unitNameOf u <> "\1" <> T.pack (show (unitAddress u)) | u <- os ++ ns])
        in Decision
             { decisionId = T.take 8 (T.pack (blake3Hex (TE.encodeUtf8 key)))
             , decisionKind = kind
@@ -327,7 +333,7 @@ resolveUnit side wanted = case nub (byAddress ++ byName ++ byPlace) of
     [_] -> Left (wanted <> " names " <> T.pack (show (length us)) <> " units of one form; give path:name: " <> T.intercalate ", " (map unitLabel us))
     _ -> Left (wanted <> " names " <> T.pack (show (length us)) <> " units: " <> T.intercalate ", " [unitLabel u <> " [" <> shortAddress u <> "]" | u <- us])
   where
-    byAddress = [u | T.length wanted >= 6, T.all isHexDigit wanted, u <- side, wanted `T.isPrefixOf` unitAddress u]
+    byAddress = [u | T.length wanted >= 6, T.all isHexDigit wanted, u <- side, wanted `T.isPrefixOf` addressDigest (unitAddress u)]
     byName = [u | u <- side, unitNameOf u == wanted]
     byPlace = [u | u <- side, unitPlace u <> ":" <> unitNameOf u == wanted]
 
@@ -501,7 +507,7 @@ renderAnalysis heading everything analysis =
         ++ either (\why -> ["      ignored: " <> why]) (const []) (appliedState a)
         ++ ["      note: " <> assertNote (appliedAssertion a) | not (T.null (assertNote (appliedAssertion a)))]
     arrow a = if null (assertFrom a) || null (assertTo a) then "" else " -> "
-    refLabel r = if T.null (refPath r) && T.null (refName r) then T.take 8 (refAddress r) else refPath r <> ": " <> refName r
+    refLabel r = if T.null (refPath r) && T.null (refName r) then T.take 8 (addressDigest (refAddress r)) else refPath r <> ": " <> refName r
 
 -- | One decision: its id, kind and units on a line, then its evidence and its assertions.
 renderDecision :: Decision -> Text

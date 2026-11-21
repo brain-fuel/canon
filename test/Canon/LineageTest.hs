@@ -6,6 +6,16 @@ module Canon.LineageTest (tests) where
 
 import Canon.Lineage
 import Canon.Lineage.Registry
+import Canon.Antlr4.Interpret (readSourceFile)
+import Canon.Config (Config (..))
+import Canon.IR.Build (Built (..))
+import Canon.IR.Edn (printIr)
+import Canon.IR.Green (Encoding (..))
+import Canon.IR.Load (greenOfText)
+import Canon.Match.Replay (rawOfUnits)
+import Canon.Match.Tree (Address (..), branchRaw, maskOwnNames, rawOfGreen, rawUnits)
+import Canon.Profile (profileForPath)
+import Canon.Project (Project (..), loadProject, projectInterpreters)
 import Canon.Match (Decider (..), Result (..), Thresholds (..), defaultThresholds)
 import Canon.Replay.Match (Unit (..))
 import Control.Monad (void)
@@ -15,7 +25,7 @@ import Data.Maybe (mapMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
-import Hedgehog (Property, assert, evalIO, forAll, property, withTests, (===))
+import Hedgehog (Property, assert, evalIO, failure, forAll, property, withTests, (===))
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import System.Directory (createDirectoryIfMissing, doesFileExist, getTemporaryDirectory, removeDirectoryRecursive, removeFile)
@@ -43,6 +53,7 @@ tests =
     , testProperty "the result is deterministic with assertions present, whatever order they arrive in" prop_deterministic
     , testProperty "contradictory assertions are reported and the earlier one wins" prop_conflict
     , testProperty "the author's refactor names are written, sorted and read back" prop_names
+    , testProperty "a parsed unit is named by the semantic hash canon spit prints, a text unit by a differently tagged address" prop_addresses
     , testProperty "the commands parse" prop_parse
     ]
 
@@ -217,7 +228,8 @@ prop_roundTrip :: Property
 prop_roundTrip = withTests 50 $ property $ do
   kind <- forAll (Gen.element [minBound .. maxBound])
   names <- forAll (Gen.list (Range.singleton 2) (Gen.text (Range.singleton 6) Gen.alphaNum))
-  let unit n = UnitRef (T.replicate 64 "a" <> "") "src/x y.hs" n
+  textual <- forAll Gen.bool
+  let unit n = UnitRef ((if textual then TextForm else Semantic) (T.replicate 64 "a")) "src/x y.hs" n
       refs = map unit names
       made = case kind of
         New -> Assertion kind [] (take 1 refs) "a note \"quoted\""
@@ -236,7 +248,10 @@ prop_handEdit = withTests 1 $ property $ do
   -- Changing the kind in the file, which is how a person would flip it, is a different assertion.
   parseAssertion (T.replace ":distinct" ":continues" text) === Right made {assertKind = Continues}
   -- Reflowing the file, adding a comment and dropping the hints still read.
-  let reflowed = "; reversed by hand\n{:kind :distinct :from [{:addr #canon/addr \"" <> refAddress (oldRef base "render") <> "\"}] :to [#canon/addr \"" <> refAddress (newRef base "draw") <> "\"]}"
+  let digest r = case refAddress r of
+        TextForm h -> h
+        Semantic h -> h
+      reflowed = "; reversed by hand\n{:kind :distinct :from [{:addr #canon/text-addr \"" <> digest (oldRef base "render") <> "\"}] :to [#canon/text-addr \"" <> digest (newRef base "draw") <> "\"]}"
   fmap assertKind (parseAssertion reflowed) === Right Distinct
   -- A file that is not an assertion says why.
   assert (either (T.isInfixOf "unknown kind") (const False) (parseAssertion "{:kind :explode}"))
@@ -248,7 +263,7 @@ prop_handEdit = withTests 1 $ property $ do
   void (evalIO (writeAssertion dir made {assertKind = Derives}))
   evalIO (TIO.writeFile (edgesDirectory dir </> "broken.edn") "{:kind")
   (found, broken) <- evalIO (readAssertions dir)
-  map (assertKind . snd) found === sort [Distinct, Derives]
+  sort (map (assertKind . snd) found) === sort [Distinct, Derives]
   map fst broken === ["broken.edn"]
   evalIO (removeDirectoryRecursive dir)
 
@@ -303,7 +318,7 @@ prop_conflict = withTests 1 $ property $ do
   [(appliedId x, either (const False) (const True) (appliedState x)) | x <- analysisAssertions a] === [("111111", True), ("222222", False)]
   view a === ([("other", "other"), ("render", "draw")], [], [])
   -- An assertion about units that are not in the change does not apply and is not an error.
-  let stranger = Assertion Distinct [UnitRef "00" "z.hs" "z"] [UnitRef "11" "z.hs" "y"] ""
+  let stranger = Assertion Distinct [UnitRef (Semantic "00") "z.hs" "z"] [UnitRef (Semantic "11") "z.hs" "y"] ""
       b = analyseWith [("333333", stranger)] renameOld renameNew
   view b === view base
   [appliedState x | x <- analysisAssertions b] === [Left "does not apply to this change"]
@@ -357,3 +372,42 @@ first :: [a] -> a
 first xs = case xs of
   (x : _) -> x
   [] -> error "a list the test expected to hold something is empty"
+
+-- The address an assertion names for a parsed unit is the semantic hash the EDN view prints as that
+-- unit's :sem, and a unit with no green tree has an address of the other kind, which is written
+-- differently and never equal to a semantic one.
+prop_addresses :: Property
+prop_addresses = withTests 1 $ property $ do
+  loaded <- evalIO (loadProject ".")
+  project <- either (const failure) pure loaded
+  interpreters <- evalIO (projectInterpreters project)
+  let path = "src/Canon/Span.hs"
+  source <- evalIO (readSourceFile path)
+  (lang, profile) <- maybe failure pure (profileForPath (configLanguages (projectConfig project)) path)
+  interpreter <- case Map.lookup lang interpreters of
+    Just (Right i) -> pure i
+    _ -> failure
+  built <- either (const failure) pure (greenOfText interpreter lang profile path path source)
+  let green = builtGreen built
+      (raw, _) = rawOfGreen 0 green
+      printed = printIr Utf8 green
+      addresses = [(name, h) | (_, _, name, Semantic h) <- rawUnits (maskOwnNames raw)]
+  assert (not (null addresses))
+  -- Every unit's address is a :sem of the printed view.
+  assert (all (\(_, h) -> ("#blake3 \"" <> h <> "\"") `T.isInfixOf` printed) addresses)
+  -- A unit written into an edge file keeps it, in the green form of address.
+  let (name, h) = first addresses
+      written = renderAssertion (Assertion Ended [UnitRef (Semantic h) (T.pack path) name] [] "")
+  assert (("#canon/addr \"" <> h <> "\"") `T.isInfixOf` written)
+  fmap assertFrom (parseAssertion written) === Right [UnitRef (Semantic h) (T.pack path) name]
+  -- A unit read from text has the other kind, written #canon/text-addr, and the two never compare equal.
+  let textual = rawUnits (head' (map snd (rawOfUnits [fn path "f" ["f x = x"] 1])))
+      isText a = case a of
+        TextForm _ -> True
+        Semantic _ -> False
+  assert (not (null textual) && all (\(_, _, _, a) -> isText a) textual)
+  assert (Semantic "ab" /= TextForm "ab")
+  where
+    head' xs = case xs of
+      (x : _) -> x
+      [] -> branchRaw "empty" []

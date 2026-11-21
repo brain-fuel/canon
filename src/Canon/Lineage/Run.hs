@@ -9,6 +9,7 @@ module Canon.Lineage.Run
   ) where
 
 import Canon.Lineage
+import Canon.Cache (cacheDirectoryName)
 import Canon.Lineage.Registry
 import Canon.Match (defaultThresholds)
 import Canon.Replay
@@ -42,7 +43,7 @@ loadDelta extractor root spec = case spec of
 -- | Analyses a change in a project directory with its registry.
 analyseSpec :: FilePath -> Spec -> IO (Either Text Analysis)
 analyseSpec root spec = do
-  loaded <- loadExtractor root Nothing 120
+  loaded <- loadExtractor root (Just cacheDirectoryName) 120
   case loaded of
     Left err -> pure (Left err)
     Right extractor -> do

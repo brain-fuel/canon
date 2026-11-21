@@ -82,8 +82,8 @@ Each answer is one file under `canonical_registry/edges/`, named by the digest o
 ```
 
 `:kind` is one of `:continues`, `:distinct`, `:new`, `:ended`, `:derives`, `:split` or `:merge`. A
-unit is its `:addr`, the digest of what the matcher compares, which a rename, a reformat or a comment
-edit does not change. `:path` and `:name` are hints that tell two copies of one form apart and tell you
+unit is its `:addr`, the semantic hash of its green node (what `canon spit --view ir` prints as `:sem`), which a rename, a reformat or a comment
+edit does not change. A unit with no green tree is named `#canon/text-addr` instead, and the two never compare equal. `:path` and `:name` are hints that tell two copies of one form apart and tell you
 which unit it is. The files for each kind take these units:
 
 | Kind | `:from` | `:to` |

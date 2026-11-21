@@ -155,10 +155,13 @@ One edge file:
 
 ```clojure
 {:kind :split
- :from [#canon/addr "e07b…"]
- :to   [#canon/addr "51c2…" #canon/addr "a9f0…"]
+ :from [{:addr #canon/addr "e07b…" :path "src/Parse.hs" :name "parse"}]
+ :to   [{:addr #canon/addr "51c2…" :path "src/Parse.hs" :name "parseHeader"}
+        {:addr #canon/addr "a9f0…" :path "src/Parse.hs" :name "parseBody"}]
  :note "parse split into header and body"}
 ```
+
+A unit is named by `:addr`, the semantic hash of its green node, the same hash `canon spit --view ir` prints as the node's `:sem`. `:path` and `:name` are hints, never identity. Two units of one form, such as a copied function, share an address, so the hints tell them apart, and they tell a person reading or editing the file which unit it is. A unit with no green node (a ledger entry, a Folio section, a file that does not parse or is too large) has no semantic hash, so it is named by a hash of its text form written `#canon/text-addr`, a different tag that never compares equal to a semantic address.
 
 An edge file is named by its own hash, so two branches that add edges never conflict, and an edge is never edited. Whether an edge is still needed is checkable: an edge whose `:from` and `:to` the matcher would now derive on its own, or whose addresses appear in no revision, can be reported as stale.
 

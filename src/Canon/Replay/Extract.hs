@@ -63,7 +63,7 @@ data Extractor = Extractor
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 2
+replayExtractVersion = 3
 
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every

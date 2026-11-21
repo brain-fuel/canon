@@ -11,6 +11,7 @@ module Canon.Replay
   , replayCommitsWith
   ) where
 
+import Canon.Git.Shell (runGit)
 import Canon.Match.Replay (nodeBudget)
 import Canon.Match.Tree (Raw, rawSize)
 import Canon.Replay.Extract
@@ -92,9 +93,13 @@ replayChanges withTrees extractor repository worktree commit changes = do
       (Just blob, _) -> fromGit blob
       (Nothing, Just dir) -> do
         bytes <- try (BS.readFile (dir </> changeNewPath c))
-        pure $ case bytes of
-          Left (_ :: IOException) -> Left (T.pack (changeNewPath c) <> ": cannot be read")
-          Right content -> Right ("disk:" <> TE.decodeUtf8 (Base16.encode (hash content)), Right (TE.decodeUtf8With lenientDecode content))
+        -- The key is the blob id git would give the file, so a file in the working tree finds what a
+        -- commit holding the same bytes cached.
+        hashed <- runGit repository ["hash-object", "--", changeNewPath c]
+        pure $ case (bytes, hashed) of
+          (Left (_ :: IOException), _) -> Left (T.pack (changeNewPath c) <> ": cannot be read")
+          (Right content, Right ident) -> Right (T.strip ident, Right (TE.decodeUtf8With lenientDecode content))
+          (Right content, Left _) -> Right ("disk:" <> TE.decodeUtf8 (Base16.encode (hash content)), Right (TE.decodeUtf8With lenientDecode content))
       (Nothing, Nothing) -> pure (Left (T.pack (changeNewPath c) <> ": no blob and no working tree"))
     identical c = changeStatus c == 'R' && changeOldBlob c /= Nothing && changeOldBlob c == changeNewBlob c
     run :: QSem -> (FilePath, Bool, IO (Either Text (Text, Either Text Text)), Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe (IO (Maybe Raw)))

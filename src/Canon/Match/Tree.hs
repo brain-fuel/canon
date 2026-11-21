@@ -13,6 +13,7 @@ module Canon.Match.Tree
   , rawOfGreen
   , maskOwnNames
   , rawSize
+  , Address (..)
   , rawAddress
   , rawUnits
   , renderRaw
@@ -32,7 +33,7 @@ module Canon.Match.Tree
   ) where
 
 import Canon.Blake3 (blake3Hex)
-import Canon.IR.Green (Green, Role (..), Unit (..), greenBody, isComment)
+import Canon.IR.Green (Green, Role (..), Unit (..), greenBody, hashHex, isComment)
 import qualified Canon.IR.Green as G
 import Data.Bits (shiftR, xor)
 import Data.Char (isAlphaNum, isSpace, ord)
@@ -46,7 +47,9 @@ import Data.Word (Word64)
 
 -- | A tree as a reader builds it, before hashing: a node's kind, its token text when it is a
 -- token, whether that token is a name the language lets a program rename, the unit it is, a tag a
--- caller uses to find the unit again, and its children. A node without children is a leaf.
+-- caller uses to find the unit again, its children, and, for a unit read from a green tree, the
+-- green node's semantic hash as lower-case hexadecimal, which is the unit's address and is empty
+-- for a unit read from text. A node without children is a leaf.
 data Raw = Raw
   { rawKind :: Text
   , rawText :: Text
@@ -54,16 +57,17 @@ data Raw = Raw
   , rawUnit :: Maybe (Text, Text)
   , rawTag :: Int
   , rawKids :: [Raw]
+  , rawAddr :: Text
   }
   deriving (Eq, Show)
 
 -- | A token: its kind, its text, and whether it is a renameable name.
 leafRaw :: Text -> Text -> Bool -> Raw
-leafRaw kind text isName = Raw kind text isName Nothing (-1) []
+leafRaw kind text isName = Raw kind text isName Nothing (-1) [] T.empty
 
 -- | A branch of a kind with children.
 branchRaw :: Text -> [Raw] -> Raw
-branchRaw kind = Raw kind T.empty False Nothing (-1)
+branchRaw kind kids = Raw kind T.empty False Nothing (-1) kids T.empty
 
 -- | A hashed tree. The semantic hash covers kind, token text and children, with each unit's own
 -- name already masked, so a rename or a reformat leaves it alone. The shape hash also renames
@@ -175,7 +179,7 @@ firstSeen = go Map.empty
 -- hash leaves them out, units keep their kind and name, and each unit is tagged with its number in
 -- source order, counting from the number given, which is returned advanced.
 rawOfGreen :: Int -> Green -> (Raw, Int)
-rawOfGreen start g = case convert start g of
+rawOfGreen start g0 = case convert start g0 of
   (Just r, next) -> (r, next)
   (Nothing, next) -> (branchRaw "empty" [], next)
   where
@@ -185,15 +189,15 @@ rawOfGreen start g = case convert start g of
           G.Leaf ty text _ role
             | role == Code, T.all isSpace text -> (Nothing, n)
             | otherwise -> (Just (leafRaw ty text (role == Identifier)), n)
-          G.Node kind unit kids -> branch (Just kind) unit kids n
-          G.Error _ kids -> branch (Just "error") Nothing kids n
-    branch kind unit kids n =
+          G.Node kind unit kids -> branch x (Just kind) unit kids n
+          G.Error _ kids -> branch x (Just "error") Nothing kids n
+    branch x kind unit kids n =
       let (tagged, n1) = case unit of
             Just _ -> (n, n + 1)
             Nothing -> (-1, n)
           (rev, n2) = foldl' (\(acc, m) k -> let (c, m') = convert m k in (maybe acc (: acc) c, m')) ([], n1) kids
           children = reverse rev
-          node = Raw (maybe "node" id kind) T.empty False (fmap (\u -> (unitKind u, unitName u)) unit) tagged children
+          node = Raw (maybe "node" id kind) T.empty False (fmap (\u -> (unitKind u, unitName u)) unit) tagged children (maybe T.empty (const (T.pack (hashHex (G.semanticHash x)))) unit)
        in if null children then (Nothing, n2) else (Just node, n2)
 
 -- | One node of a forest, numbered in pre-order, with its parent, its children, the last number
@@ -315,6 +319,7 @@ renderRaw root = T.unlines (go 0 root)
         , escape (rawText r)
         , maybe T.empty (escape . fst) (rawUnit r)
         , maybe T.empty (escape . snd) (rawUnit r)
+        , rawAddr r
         ]
 
 escape :: Text -> Text
@@ -345,12 +350,12 @@ parseRaw text = do
     _ -> Nothing
   where
     row l = case T.splitOn "\t" l of
-      [d, flags, kind, txt, uk, un] -> do
+      [d, flags, kind, txt, uk, un, addr] -> do
         depth <- case reads (T.unpack d) of
           [(n, "")] -> Just (n :: Int)
           _ -> Nothing
         let unitOf = if T.index flags 1 == 'u' then Just (unescape uk, unescape un) else Nothing
-        Just (depth, Raw (unescape kind) (unescape txt) (T.index flags 0 == 'w') unitOf (-1) [])
+        Just (depth, Raw (unescape kind) (unescape txt) (T.index flags 0 == 'w') unitOf (-1) [] addr)
       _ -> Nothing
     kids d rows = case rows of
       ((d', r) : rest)
@@ -364,15 +369,23 @@ parseRaw text = do
 rawSize :: Raw -> Int
 rawSize r = 1 + sum (map rawSize (rawKids r))
 
--- | The address of a unit: the BLAKE3 digest, in lower-case hexadecimal, of its matcher form, which
--- is its subtree without comments, with its own name masked and without the name it is called by,
--- so a reformat, a comment edit and a rename leave it alone. Two units of one form share an
--- address, which is why an assertion also carries the unit's path and name to tell copies apart.
+-- | The address of a unit, as the registry names it. A unit read from a green tree is named by the
+-- green node's semantic hash, which is what @canon spit --view ir@ prints as its @:sem@, so a
+-- reformat, a comment edit and a rename of the unit leave it alone. A unit read from text, a ledger,
+-- a Folio page or a file with no green tree, has no such hash and is named by a different kind of
+-- address, the BLAKE3 of its matcher form, so the two can never be confused or compared.
 -- ref:DEC-lineage-assertions
-rawAddress :: Raw -> Text
-rawAddress r = T.pack (blake3Hex (TE.encodeUtf8 (renderRaw r {rawUnit = fmap (\(kind, _) -> (kind, T.empty)) (rawUnit r)})))
+data Address = Semantic Text | TextForm Text
+  deriving (Eq, Ord, Show)
 
--- | Every unit of a raw tree in pre-order with the tag a caller gave it, its kind and its name; the
--- address is lazy, because a digest is worth taking only of the units asked about.
-rawUnits :: Raw -> [(Int, Text, Text, Text)]
+-- | The address of a unit node of a raw tree.
+rawAddress :: Raw -> Address
+rawAddress r
+  | not (T.null (rawAddr r)) = Semantic (rawAddr r)
+  | otherwise = TextForm (T.pack (blake3Hex (TE.encodeUtf8 (renderRaw r {rawUnit = fmap (\(kind, _) -> (kind, T.empty)) (rawUnit r)}))))
+
+-- | Every unit of a raw tree in pre-order with the tag a caller gave it, its kind, its name and its
+-- address; the address is lazy, because a digest of a text form is worth taking only of the units
+-- asked about.
+rawUnits :: Raw -> [(Int, Text, Text, Address)]
 rawUnits r = [(rawTag r, kind, name, rawAddress r) | Just (kind, name) <- [rawUnit r], rawTag r >= 0] ++ concatMap rawUnits (rawKids r)
