@@ -29,33 +29,43 @@ double :: Int -> Int
 double x = x * 2
 ```
 
-Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar reads layout whitespace as tokens, so here the gaps are leaves rather than trivia, and this small file is one unit):
+Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar reads layout whitespace as tokens, so here the gaps are leaves rather than trivia, and the unit is on the innermost node that holds it, the declarations, not the module):
 
 ```clojure
 #canon/ir
 {:version 1
+ :encoding :utf-8
  :root
  #canon/node
  {:kind "module"
-  :unit {:kind "function" :name "double"}
-  :sem #blake3 "c3bc…"
+  :sem #blake3 "0c8f…"
   :pres #blake3 "c6d8…"
-  :shape #blake3 "34fb…"
   :children
   [#canon/node
    {:kind "body"
     :children
     [#canon/node
-     {:kind "canonicalComment"
-      :labels ["why"]
+     {:kind "topdecls"
+      :unit {:kind "function" :name "double"}   ; the unit sits on the innermost node that holds it
+      :sem #blake3 "2e8c…"
+      :pres #blake3 "fbb3…"
+      :shape #blake3 "0921…"
       :children
-      [#canon/leaf {:type "DOC_OPEN" :text "-- |" :role :code}
-       #canon/node
-       {:kind "docPart"
+      [#canon/node
+       {:kind "topdecl"
         :children
-        [#canon/leaf {:type "DOC_WORD" :text "Doubles" :role :identifier :trivia [#canon/trivia {:kind :whitespace :text " "}]}]}
-       …]}
-     …]}
+        [#canon/node
+         {:kind "canonicalComment"
+          :labels ["why"]
+          :children
+          [#canon/leaf {:type "DOC_OPEN" :text "-- |" :role :code}
+           #canon/node
+           {:kind "docPart"
+            :children
+            [#canon/leaf {:type "DOC_WORD" :text "Doubles" :role :identifier :trivia [#canon/trivia {:kind :whitespace :text " "}]}]}
+           …]}
+         …]}
+       …]}]}
    #canon/leaf {:type "NEWLINE" :text "\n" :role :code}
    #canon/leaf {:type "EOF" :text "" :role :code}]}}
 ```

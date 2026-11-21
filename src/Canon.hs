@@ -27,7 +27,7 @@ import Canon.Project
 import Canon.Folio (Block (..), Document (..))
 import Canon.Registry (Reference (..), Registry (..))
 import Canon.IR.Edn (printIr, readIr)
-import Canon.IR.Green (render)
+import Canon.IR.Green (encodeText, render)
 import Canon.Highlight (classifierFor, highlightLines, plainLines)
 import Canon.Profile (Embedding (..), Profile (..))
 import Canon.Weave (Highlight, pagePath, renderIndex, renderPage)
@@ -189,14 +189,14 @@ runCommand command = case command of
     result <- greenOfProjectFile project path
     case result of
       Left err -> report err >> pure (ExitFailure 1)
-      Right (_, green) -> BS.putStr (TE.encodeUtf8 (printIr green)) >> pure ExitSuccess
+      Right (encoding, green) -> BS.putStr (TE.encodeUtf8 (printIr encoding green)) >> pure ExitSuccess
   CommandSlurp path -> do
     bytes <- BS.readFile path
     case TE.decodeUtf8' bytes of
       Left err -> report (T.pack (path ++ ": not UTF-8: " ++ show err)) >> pure (ExitFailure 1)
       Right text -> case readIr text of
         Left err -> report (T.pack path <> ": " <> err) >> pure (ExitFailure 1)
-        Right green -> BS.putStr (TE.encodeUtf8 (render green)) >> pure ExitSuccess
+        Right (encoding, green) -> BS.putStr (encodeText encoding (render green)) >> pure ExitSuccess
   CommandSite out -> withProject $ \project -> do
     here <- getCurrentDirectory
     result <- renderSite project (T.pack (takeFileName here)) out

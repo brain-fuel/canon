@@ -35,7 +35,11 @@ and this project adheres to
   rebuilt tree, and prints the file. Nothing is written into the repository. `Canon.IR.Edn` is pure
   Haskell with no dependency, and its laws (read after print is the tree, print after read is the
   text, the bytes and the hashes survive) are tested on random trees and on the whole corpus.
-  ref:DEC-ir-edn-encoding
+  The document records the encoding the file was read in (`:encoding :utf-8` or `:latin-1`), so
+  `slurp` writes the file's own bytes even for a file that is not UTF-8. ref:DEC-ir-edn-encoding
+- A unit is tagged on the innermost node that holds it. A file that is one declaration used to have
+  its unit on the module node, the outermost node with the same extent; the unit now goes down
+  through the chain of single-child nodes to the declaration. ref:DEC-lossless-green-tree
 - `canon-replay`, a separate executable that replays a repository's git history
   to measure refactor matchers: `report` classifies every unit of each commit's
   changed files under the baselines (path, kind and name; exact text) and

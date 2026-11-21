@@ -2,7 +2,7 @@
 -- a reader changes from what a reformatter does: reformatting and renaming a unit leave the semantic
 -- hash alone, an alpha-rename of a local leaves the shape hash alone, and each changes the
 -- presentation hash. ref:DEC-lossless-green-tree ref:DEC-ir-hash-encoding
-module Canon.IR.GreenTest (tests, Read' (..), corpusProjects, readProject) where
+module Canon.IR.GreenTest (tests, corpusProjects) where
 
 import Canon.Antlr4.Interpret (Interpreter, readSourceFile)
 import Canon.Config (Config (..))
@@ -41,6 +41,7 @@ tests =
     , testProperty "alpha-renaming a unit-local identifier keeps the shape hash and changes the semantic hash" prop_alphaRenamingAUnitLocalIdentifierKeepsTheShapeHashAndChangesTheSemanticHash
     , testProperty "the hashes separate a rename and a reformat from an edit on the design page's example" prop_theHashesSeparateARenameAndAReformatFromAnEditOnTheDesignPagesExample
     , testProperty "a pragma changes the semantic hash and a comment does not" prop_aPragmaChangesTheSemanticHashAndACommentDoesNot
+    , testProperty "a unit goes to the innermost node that holds it, not to the module above it" prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt
     , testProperty "the red view finds every leaf at its offset and every unit's parents" prop_theRedViewFindsEveryLeafAtItsOffsetAndEveryUnitsParents
     ]
 
@@ -85,6 +86,36 @@ readProject dir = do
             t2 <- getCPUTime
             pure [Read' path source built (picos t0 t1) (picos t1 t2)]
           _ -> pure []
+
+-- | A file that is one function is not a module that is one function: the unit sits below the
+-- module, on the innermost node holding the function's tokens, and a file of several declarations
+-- has each unit over its own text only. ref:DEC-lossless-green-tree
+prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt :: Property
+prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt = withTests 1 . property $ do
+  env <- haskell
+  one <- treeOf env "-- | Doubles a number.\ndouble :: Int -> Int\ndouble x = x * 2\n"
+  assert (not (hasUnit one))
+  case units one of
+    [(u, g)] -> do
+      unitName u === "double"
+      assert (greenKind g /= Just "module")
+      assert (greenKind g /= Just "body")
+    other -> annotate (show (map fst other)) >> failure
+  many <- treeOf env "-- | Doubles a number.\ndouble :: Int -> Int\ndouble x = x * 2\n\n-- | Adds one.\nincr :: Int -> Int\nincr x = x + 1\n"
+  assert (not (hasUnit many))
+  case units many of
+    [(u1, g1), (u2, g2)] -> do
+      (unitName u1, unitName u2) === ("double", "incr")
+      assert ("double x" `T.isInfixOf` render g1 && not ("incr" `T.isInfixOf` render g1))
+      assert ("incr x" `T.isInfixOf` render g2 && not ("double" `T.isInfixOf` render g2))
+    other -> annotate (show (map fst other)) >> failure
+  where
+    hasUnit g = case greenBody g of
+      Node _ (Just _) _ -> True
+      _ -> False
+    greenKind g = case greenBody g of
+      Node kind _ _ -> Just kind
+      _ -> Nothing
 
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte :: Property
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . property $ do

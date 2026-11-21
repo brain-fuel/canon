@@ -7,14 +7,14 @@ module Canon.IR.Load
   , greenOfFile
   ) where
 
-import Canon.Antlr4.Interpret (Interpreter (..), interpretText, readSourceFile, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretText, readSourceFileEncoded, renderInterpretError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Parse (ParseTree, treeTokens)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
 import Canon.CommentScan (scanCommentsWith)
 import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromTree)
 import Canon.IR.Build
-import Canon.IR.Green (Unit (..))
+import Canon.IR.Green (Encoding, Unit (..))
 import Canon.Model
 import Canon.Profile (Profile (..))
 import qualified Data.Text as T
@@ -36,12 +36,13 @@ greenOfText interpreter language profile idPath path source = do
       hidden = either (const []) (filter (\t -> tokenChannel t /= defaultChannelName)) (interpreterTokenize interpreter source)
   pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree) (commentRanges profile source) hidden) source tree)
 
--- | Reads a file and builds its green tree, returning the source it was read as, since a file that
--- is not UTF-8 is read as Latin-1 and the tree prints that text.
-greenOfFile :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> IO (Either Text (Text, Built))
+-- | Reads a file and builds its green tree, returning the encoding the file was read with and the
+-- source it was read as, since a file that is not UTF-8 is read as Latin-1 and the tree prints that
+-- text; the encoding turns the text back into the file's bytes.
+greenOfFile :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> IO (Either Text (Encoding, Text, Built))
 greenOfFile interpreter language profile idPath path = do
-  source <- readSourceFile path
-  pure (fmap (source,) (greenOfText interpreter language profile idPath path source))
+  (encoding, source) <- readSourceFileEncoded path
+  pure (fmap (encoding,source,) (greenOfText interpreter language profile idPath path source))
 
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens
