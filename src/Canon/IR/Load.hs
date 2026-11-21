@@ -7,7 +7,7 @@ module Canon.IR.Load
   , greenOfFile
   ) where
 
-import Canon.Antlr4.Interpret (Interpreter (..), interpretText, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretTextTokens, readSourceFileEncoded, renderInterpretError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Parse (ParseTree, treeTokens)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
@@ -30,10 +30,10 @@ import Data.Text (Text)
 -- path and the display path are the ones extraction takes.
 greenOfText :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text Built
 greenOfText interpreter language profile idPath path source = do
-  tree <- either (Left . renderInterpretError) Right (interpretText interpreter (profileStart profile) path source)
+  (allTokens, tree) <- either (Left . renderInterpretError) Right (interpretTextTokens Nothing interpreter (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
-      hidden = either (const []) (filter (\t -> tokenChannel t /= defaultChannelName)) (interpreterTokenize interpreter source)
+      hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens
   pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree) (commentRanges profile source) hidden) source tree)
 
 -- | Reads a file and builds its green tree, returning the encoding the file was read with and the

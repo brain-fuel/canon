@@ -80,6 +80,12 @@ and this project adheres to
   `.gitignore` files and excludes, so generated files need not be listed again
   under `ignore` in `canon.yaml`. A file tracked despite a pattern is still
   checked, and outside a repository only canon's own patterns apply.
+- Reading a large file takes less memory and time. The Haskell layout lexer's state and every
+  token had lazy fields that each kept the state they were made from alive, and the lexer built its
+  token list through a recursion that held a frame per token, so a 2 MB module held every layout
+  state at once; the fields are strict and the loop is a tail call. A green tree is built from one
+  lexing of the file instead of two. The replay builds trees for files up to 1,000,000 characters,
+  not 150,000. ref:DEC-parser-memory
 
 ## [0.2.4] - 2026-11-20
 

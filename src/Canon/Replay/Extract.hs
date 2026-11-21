@@ -237,11 +237,13 @@ extractTree extractor path blob source
       _ <- evaluate (maybe 0 (T.length . renderRaw) r)
       pure r
 
--- | The longest file, in characters, whose green tree the replay builds: the parser's memory grows
--- with the file, a generated file of tens of thousands of lines takes gigabytes, and a file over the
--- limit is matched by the text of its units instead. ref:DEC-parser-memory
+-- | The longest file, in characters, whose green tree the replay builds. The parser's memory is
+-- linear in the file, about a kilobyte of resident memory for each character at the green tree
+-- and the matcher's tree together, so the limit bounds what one file costs: a file over it is
+-- matched by the text of its units instead. It was 150,000 when the lexer kept every layout
+-- state of a file alive and a 150,000-character file cost gigabytes. ref:DEC-parser-memory
 treeSizeLimit :: Int
-treeSizeLimit = 150000
+treeSizeLimit = 1000000
 
 -- A stored tree is a header line, none for a file with no tree or tree for one with, then the tree.
 readTree :: FilePath -> IO (Maybe (Maybe Raw))

@@ -14,14 +14,16 @@ import Canon.Span (Position (..))
 import Data.Text (Text)
 import qualified Data.Text as T
 
--- | A token with its type, text, offsets, channel, and position.
+-- | A token with its type, text, offsets, channel, and position. Every field is strict, so a token
+-- never holds a thunk naming the lexer state that made it, which kept every state of a long file
+-- alive. ref:DEC-parser-memory
 data Token = Token
-  { tokenType :: Name
-  , tokenText :: Text
-  , tokenStart :: Int
-  , tokenEnd :: Int
-  , tokenChannel :: Name
-  , tokenPosition :: Position
+  { tokenType :: !Name
+  , tokenText :: !Text
+  , tokenStart :: !Int
+  , tokenEnd :: !Int
+  , tokenChannel :: !Name
+  , tokenPosition :: !Position
   }
   deriving (Eq, Ord, Show)
 

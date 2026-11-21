@@ -10,6 +10,7 @@ module Canon.Antlr4.Interpret
   , readSourceFileEncoded
   , interpretText
   , interpretTextWith
+  , interpretTextTokens
   , parseWithStrayComments
   , strayCommentRules
   , renderInterpretError
@@ -120,9 +121,16 @@ interpretText = interpretTextWith Nothing
 
 -- | Parses text reading the conditional branches a build selects. ref:DEC-preprocessor-builds
 interpretTextWith :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ParseTree
-interpretTextWith choice interpreter start path source = do
+interpretTextWith choice interpreter start path source = snd <$> interpretTextTokens choice interpreter start path source
+
+-- | Parses text as interpretTextWith does and returns the tokens the lexer made, on every channel,
+-- with the tree, so that a caller that needs the hidden tokens does not lex the file a second time,
+-- which took a fifth of the time to read a file. ref:DEC-parser-memory
+interpretTextTokens :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree)
+interpretTextTokens choice interpreter start path source = do
   toks <- either (Left . InterpretLexError path) Right (interpreterTokenizeWith interpreter choice source)
-  either (Left . InterpretParseError path) Right (parseWithStrayComments (predicateHookFor (interpreterParser interpreter)) (interpreterParser interpreter) start toks)
+  tree <- either (Left . InterpretParseError path) Right (parseWithStrayComments (predicateHookFor (interpreterParser interpreter)) (interpreterParser interpreter) start toks)
+  pure (toks, tree)
 
 -- | The comment rules a parser grammar names in its strayComment options: rules whose matches may
 -- stand anywhere in a file, as a doc comment may, though the grammar accepts them only where they
