@@ -422,3 +422,19 @@ apt-blair-walker-1988:
   kind: paper
   title: Towards a Theory of Declarative Knowledge
   locator: https://doi.org/10.1016/B978-0-934613-40-8.50006-3
+blake3sum:
+  kind: package
+  title: "blake3sum: BLAKE3 library and b3sum-compatible CLI with a batch HashMany API"
+  locator: https://goforge.dev/blake3sum
+blake3-spec:
+  kind: article
+  title: "The BLAKE3 specification and official test vectors"
+  locator: https://github.com/BLAKE3-team/BLAKE3
+roslyn-red-green-trees:
+  kind: article
+  title: "Roslyn's red-green trees: immutable position-free green nodes with trivia attached to tokens, and red views computed on demand"
+  locator: https://ericlippert.com/2012/06/08/red-green-trees/
+unison-hashing:
+  kind: article
+  title: "Unison: the big idea (content-addressed code) and unison-hashing-v2 ABT cycle hashing"
+  locator: https://www.unison-lang.org/docs/the-big-idea/
