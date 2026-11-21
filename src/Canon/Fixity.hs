@@ -30,6 +30,7 @@ module Canon.Fixity
   , Import (..)
   , moduleFacts
   , importedFixities
+  , importedFixitiesFrom
   ) where
 
 import Canon.Antlr4.Pratt (Assoc (..))
@@ -50,7 +51,7 @@ data Exports = Exports
   , exportModules :: [Text]
   , exportMembers :: Bool
   }
-  deriving (Eq, Show)
+  deriving (Eq, Show, Read)
 
 -- | One import: the module, whether the list hides, and the names it lists, with whether it lists
 -- members of a type or class.
@@ -61,7 +62,7 @@ data Import = Import
   , importQualified :: Bool
   , importAlias :: Maybe Text
   }
-  deriving (Eq, Show)
+  deriving (Eq, Show, Read)
 
 -- | What a module's text says about fixity.
 data ModuleFacts = ModuleFacts
@@ -70,7 +71,7 @@ data ModuleFacts = ModuleFacts
   , factsDeclared :: Map.Map Text (Assoc, Int)
   , factsImports :: [Import]
   }
-  deriving (Eq, Show)
+  deriving (Eq, Show, Read)
 
 -- | Reads a module's text. Comments, pragmas, strings and character literals are blanked first, so
 -- what is left is read by line: a declaration starts at a line with no indentation, and a fixity
@@ -253,9 +254,14 @@ blank = T.pack . go ' ' (0 :: Int) . T.unpack
 -- what its imports passed on in the round before, so import cycles end and a module is read once
 -- per round however many modules import it.
 importedFixities :: [(FilePath, Text)] -> Map.Map FilePath (Map.Map Text (Assoc, Int))
-importedFixities sources = Map.filter (not . Map.null) (environmentsOf final)
+importedFixities sources = importedFixitiesFrom [(path, moduleFacts text) | (path, text) <- sources]
+
+-- | The same from modules already read, which a caller that keeps what it read for each file, as the
+-- replay does for each blob, passes instead of the text.
+importedFixitiesFrom :: [(FilePath, ModuleFacts)] -> Map.Map FilePath (Map.Map Text (Assoc, Int))
+importedFixitiesFrom modules = Map.filter (not . Map.null) (environmentsOf final)
   where
-    facts = Map.fromList [(path, moduleFacts text) | (path, text) <- sources]
+    facts = Map.fromList modules
     byName = Map.fromListWith (++) [(n, [path]) | (path, f) <- Map.toList facts, Just n <- [factsName f]]
 
     -- The file a module name names for an importer: the candidate sharing most directories with it.

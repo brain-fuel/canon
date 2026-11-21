@@ -49,6 +49,7 @@ tokens {
 
 options {
     superClass = TypeScriptLexerBase;
+    canonResync = 'function class export import';
 }
 
 // canon: in the canonically commented dialect a JSDoc or TSDoc comment is a canonical comment on the

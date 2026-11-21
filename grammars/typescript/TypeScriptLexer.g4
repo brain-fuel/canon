@@ -42,6 +42,7 @@ channels {
 
 options {
     superClass = TypeScriptLexerBase;
+    canonResync = 'function class export import';
 }
 
 // canon: a hashbang line, which only the first line of a file may hold, as in the JavaScript grammar.

@@ -73,6 +73,7 @@ data LexError
   | LexEmptyModeStack Position
   | LexUnknownCommand Name Name
   | LexInvalidLiteral Name Text
+  | LexUnclosed Position Name
   deriving (Eq, Show)
 
 -- | Renders a lexing failure with its position.
@@ -84,6 +85,7 @@ renderLexError e = case e of
   LexUnknownMode pos mode -> at pos ("unknown lexer mode " <> nameText mode)
   LexEmptyModeStack pos -> at pos "popMode with an empty mode stack"
   LexUnknownCommand rule command -> T.concat ["lexer rule ", nameText rule, " uses unknown command ", nameText command]
+  LexUnclosed pos mode -> at pos ("a construct of mode " <> nameText mode <> " is not closed before a declaration starts")
   LexInvalidLiteral rule literal -> T.concat ["lexer rule ", nameText rule, " has an invalid literal '", literal, "'"]
   where
     at (Position line column) message = T.concat [T.pack (show line), ":", T.pack (show column), ": ", message]
@@ -95,6 +97,9 @@ data LexerTable = LexerTable
   , tableRules :: BV.Vector CompiledRule
   , tableCaseInsensitive :: Bool
   , tableStarters :: Map Name (BV.Vector [CompiledRule])
+  , tableResync :: [Text]
+  -- ^ The words that start a declaration at the start of a line, where a construct still open at the
+  -- end of the file is closed, from the grammar's canonResync option.
   }
 
 data CompiledAtom
@@ -146,7 +151,7 @@ buildLexerTable grammar = do
   let compiled = foldCharClasses ci (BV.fromList (map (compileRule ci indexOf) allLexerRules))
       withStart = BV.imap (\i r -> r {compiledCanStart = startPredicate compiled i}) compiled
       modes = Map.fromList [(m, [indexOf Map.! lexerRuleName l | l <- rs]) | (m, rs) <- modeGroups]
-  Right (LexerTable modes withStart ci (Map.map (starters withStart) modes))
+  Right (LexerTable modes withStart ci (Map.map (starters withStart) modes) (resyncOption (grammarOptions stripped)))
   where
     validateRule l = mapM_ (validateElement (lexerRuleName l)) (lexerRuleElements l)
     validateElement rule e = case e of
@@ -469,6 +474,12 @@ classRun env test = go
 charAt :: Env -> Int -> Maybe Char
 charAt env p = envInput env V.!? p
 
+-- | The words of the canonResync option, which name what starts a declaration. ref:DEC-resilient-recovery
+resyncOption :: [Option] -> [Text]
+resyncOption opts = case [lit | Option (Name "canonResync") (OptionValueString lit) <- opts] of
+  (lit : _) -> either (const []) T.words (decodeStringLiteral lit)
+  [] -> []
+
 caseInsensitiveOption :: [Option] -> Bool
 caseInsensitiveOption opts =
   case [v | Option (Name "caseInsensitive") (OptionValueName (QualifiedName (Name v :| []))) <- opts] of
@@ -526,6 +537,9 @@ data LexState s = LexState
   , stateModes :: [Name]
   , stateMoreStart :: Maybe Int
   , stateHooks :: !s
+  , stateEntry :: Maybe (Int, [Token], [LexRepair], LexState s)
+  -- ^ Where the lexer left its base mode, with what it had made and its state then, for a recovery
+  -- that closes a construct still open at the end.
   }
 
 -- | Tokenizes with the hooks the grammar selects, which is what every caller wants.
@@ -560,7 +574,7 @@ tokenizeResilientWith hooks table source = case tokenizeCore True hooks table so
   Left err -> ([], [LexRepair 0 (T.length source) err])
 
 tokenizeCore :: Bool -> LexerHooks s -> LexerTable -> Text -> Either LexError ([Token], [LexRepair])
-tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks))
+tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks) Nothing)
   where
     input = V.fromList (T.unpack source)
     env = Env input (tableRules table) (tableCaseInsensitive table) (\_ _ -> True)
@@ -571,6 +585,13 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
     -- all that is held while it is read, not a frame and a hook state for each of them.
     -- ref:DEC-parser-memory
     go acc repairs st
+      | stateOffset st >= n, resilient, Just (from, acc0, repairs0, st0) <- stateEntry st, length (stateModes st) > 1, Just resume <- resyncAfter from =
+          -- A construct is still open at the end, as a template literal never closed is: it ends where
+          -- a line that starts a declaration begins, as an error, and lexing resumes there in the base
+          -- mode, with what it was in when the construct opened.
+          let token = mkToken lines' input unlexableTokenName from resume defaultChannelName
+              repair = LexRepair from resume (LexUnclosed (positionAt lines' from) (head' (stateModes st)))
+           in go (token : acc0) (repair : repairs0) st0 {stateOffset = resume, stateModes = [defaultMode], stateMoreStart = Nothing, stateEntry = Nothing}
       | stateOffset st >= n =
           let (emitted, _) = hooksOnEmit hooks (mkToken lines' input eofTokenName n n defaultChannelName) (stateHooks st)
            in Right (reverse acc ++ emitted, reverse repairs)
@@ -583,6 +604,21 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
                in case longest (candidatesAt st mode rules p) of
                     Nothing -> fault acc repairs st (LexNoMatch (positionAt lines' p) mode) (resynchronise st mode rules (p + 1)) st
                     Just (e, altIndex, rule) -> emit acc repairs st rule altIndex e
+
+    head' modes = case modes of
+      (m : _) -> m
+      [] -> defaultMode
+
+    -- The offset of the first line after an offset that starts with one of the grammar's resync
+    -- words, the keywords with which a declaration begins, at the start of the line.
+    resyncAfter from = case [q | q <- [from + 1 .. n - 1], input V.! (q - 1) == '\n', any (startsWord q) (tableResync table)] of
+      (q : _) -> Just q
+      [] -> Nothing
+    startsWord q word =
+      let w = T.unpack word
+          len = length w
+       in q + len <= n && [input V.! (q + k) | k <- [0 .. len - 1]] == w && (q + len == n || not (isNameChar (input V.! (q + len))))
+    isNameChar c = c == '_' || c == '$' || isAlpha c || (c >= '0' && c <= '9')
 
     -- The rules that match from an offset, with the end and alternative each gives.
     candidatesAt st mode rules p =
@@ -623,7 +659,7 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
       let alternative = compiledAlternatives rule !! altIndex
           start = fromMaybe (stateOffset st) (stateMoreStart st)
           matched = T.pack (V.toList (V.slice start (end - start) input))
-          lookahead = T.pack (V.toList (V.slice end (min 2 (n - end)) input))
+          lookahead = T.pack (V.toList (V.slice end (min 12 (n - end)) input))
           (hookState, actionEffects) = foldl' runAction (stateHooks st, []) (compiledActions alternative)
           runAction (s, effects) text = let (s', more) = hooksOnAction hooks (compiledName rule) text matched lookahead s in (s', effects ++ more)
           checked = do
@@ -640,7 +676,11 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
             Right applied ->
               let text = T.pack (V.toList (V.slice start (end - start) input))
                   token = mkToken lines' input (appliedType applied) start end (appliedChannel applied)
-                  next more = LexState end (appliedModes applied) more
+                  entryAfter = case (length (stateModes st) > 1, length (appliedModes applied) > 1) of
+                    (False, True) -> Just (start, acc, repairs, st)
+                    (_, False) -> Nothing
+                    _ -> stateEntry st
+                  next more hookS = LexState end (appliedModes applied) more hookS entryAfter
                in if appliedSkip applied
                     then go acc repairs (next Nothing hookState)
                     else

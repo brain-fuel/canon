@@ -17,4 +17,5 @@ tokens {
 
 options {
     superClass = TypeScriptJsxLexerBase;
+    canonResync = 'function class export import';
 }

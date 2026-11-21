@@ -66,7 +66,7 @@ import qualified Data.Text as T
 
 -- | How operators of one level group.
 data Assoc = LeftAssoc | RightAssoc | NonAssoc
-  deriving (Eq, Show)
+  deriving (Eq, Show, Read)
 
 -- | The operator table of one rule: what its operands and operators are, and the fixity of each
 -- operator by its spelling.
