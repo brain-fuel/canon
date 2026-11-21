@@ -16,13 +16,15 @@ module Canon.Extract.Grammar
   , exportRequires
   , unitsFromTree
   , unitsFromEvents
+  , unitsFromEventsOver
   ) where
 
 import Canon.Extract.Calm (calmUnits)
 import Canon.Antlr4.Comment (Comment (..))
 import Canon.Antlr4.Interpret
 import Canon.Antlr4.Lexical (lineTable, positionAt)
-import Canon.Antlr4.Parse (EventNode, EventView (..), Events, ParseTree (..), eventNodeTree, eventRoot, eventTokenNodes, eventTokens, eventTree, eventView, treeEvents, treeTokens)
+import Canon.Antlr4.Parse (EventNode, EventView (..), Events, ParseTree (..), eventNodeTree, eventRoot, eventTokenNodes, eventTokens, eventTreeOver, eventView, treeEvents, treeTokens)
+import Canon.Antlr4.TokenStream (TokenStream, streamOfVector)
 import Canon.Antlr4.Syntax (Alternative (..), Block (..), EbnfSuffix (..), Element (..), Grammar (..), Label (..), LabeledAlternative (..), Name (..), ParserRule (..), Quantifier (OneOrMore), Rule (..), nameText)
 import Canon.Antlr4.Token (Token (..), isEofToken)
 import Canon.Attach (attachPreceding, firstContentLine, topOfFileComment)
@@ -290,14 +292,19 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
 -- is built, and a unit's nodes are kept as positions in the events, so what is held while the units
 -- are found is the events, the tokens and the units. ref:DEC-event-parser
 unitsFromEvents :: Text -> Profile -> Map.Map Name [Maybe AlternativePlan] -> Bool -> FilePath -> FilePath -> Text -> Events -> BV.Vector Token -> Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)
-unitsFromEvents language profile plans exportsDeclared idPath path source events toks
+unitsFromEvents language profile plans exportsDeclared idPath path source events = unitsFromEventsOver language profile plans exportsDeclared idPath path source events . streamOfVector
+
+-- | The same over the tokens as a stream held flat, which is how a parse's tokens are held.
+-- ref:DEC-data-oriented-tree
+unitsFromEventsOver :: Text -> Profile -> Map.Map Name [Maybe AlternativePlan] -> Bool -> FilePath -> FilePath -> Text -> Events -> TokenStream -> Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)
+unitsFromEventsOver language profile plans exportsDeclared idPath path source events toks
   | language == "calm" = calmFromTree idPath path source (eventNodeTree et tree)
   | otherwise =
   case [i | i@(_ : _ : _) <- group (sort (map unitId (allUnits root)))] of
     [] -> Right (root, fileDecisions ++ fileDecision ++ decisions, unbound, hiddenOwn)
     duplicates -> Left (GrammarDuplicateUnitIds (map NonEmpty.head (map NonEmpty.fromList duplicates)))
   where
-    et = eventTree events toks
+    et = eventTreeOver events toks
     tree = eventRoot
     view = eventView et
     evidence = DerivedFromParse path

@@ -26,6 +26,7 @@ module Canon.IR.Build
 import Canon.Antlr4.Parse (EventNode, EventTree, EventView (..), errorTokenName, eventRoot, eventTokenNodes, eventView)
 import Canon.Antlr4.Syntax (EbnfSuffix (..), Grammar (..), LexerAlternative (..), LexerAtom (..), LexerElement (..), LexerRule (..), Mode (..), Name (..), Quantifier (..), Rule (..), Terminal (..))
 import Canon.Antlr4.Token (Token (..), defaultChannelName, eofTokenName, isEofToken)
+import Canon.Antlr4.TokenStream (TokenStream, streamLength, streamTokens)
 import Canon.IR.Green (Green, greenOfTree)
 import Canon.IR.Layout
 import Canon.IR.Tree (commentLabels, fromFlat)
@@ -67,7 +68,7 @@ data BuildOptions = BuildOptions
   { buildIsIdentifier :: Name -> Text -> Bool
   , buildUnits :: [UnitSpan]
   , buildComments :: [(Int, Int)]
-  , buildHidden :: [Token]
+  , buildHidden :: TokenStream
   , buildErrorMessage :: Int -> Text
   }
 
@@ -101,13 +102,13 @@ lay options source et = do
   let spans0 = buildUnits options
   length spans0 `seq` pure ()
   let visibleCount = length (visibleTokens et)
-      hiddenCount = length (buildHidden options)
+      hiddenCount = streamLength (buildHidden options)
       tokenCapacity = visibleCount + hiddenCount + 1
   fb <- newFB (countRules et eventRoot + tokenCapacity + 2) tokenCapacity
   hiddenG <- newGrow tokenCapacity
   startG <- newGrow tokenCapacity
   endG <- newGrow tokenCapacity
-  readTokens options source fb hiddenG startG endG (mergeHidden (buildHidden options) (visibleTokens et))
+  readTokens options source fb hiddenG startG endG (mergeHidden (streamTokens (buildHidden options)) (visibleTokens et))
   kept <- sizeGrow startG
   starts <- sliceGrow startG
   ends <- sliceGrow endG

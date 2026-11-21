@@ -19,6 +19,9 @@ decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/data/
 decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/alternativePlans:
   digest: sha256:a2a0ef4da0423181
   verdict: pending
+decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/calmFromTree:
+  digest: sha256:df7b816a97d0ba15
+  verdict: pending
 decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/commentBody:
   digest: sha256:4995cbf38d9d1617
   verdict: pending
@@ -54,6 +57,12 @@ decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/funct
   verdict: pending
 decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/renderGrammarExtractError:
   digest: sha256:3229ce9fc2ef1715
+  verdict: pending
+decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/unitsFromEvents:
+  digest: sha256:3f698b358d49e38c
+  verdict: pending
+decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/unitsFromEventsOver:
+  digest: sha256:53ab6cb17293f6f7
   verdict: pending
 decision/haskell/src/Canon/Extract/Grammar.hs/module/Canon.Extract.Grammar/function/unitsFromTree:
   digest: sha256:378559d09c0960f2

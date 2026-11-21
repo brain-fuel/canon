@@ -9,13 +9,14 @@ module Canon.IR.Load
   ) where
 
 import qualified Data.Vector as BV
-import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, treeSourceEvents, readSourceFileEncoded, renderInterpretError)
-import Canon.Antlr4.Parse (Events, eventTree)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsStream, treeSourceStream, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Parse (Events, eventTreeOver)
+import Canon.Antlr4.TokenStream (TokenStream, streamOffChannel, streamTokens)
 import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
 import Canon.CommentScan (scanCommentsWith)
-import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromEvents)
+import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromEventsOver)
 import Canon.IR.Build
 import Canon.IR.Green (Encoding, Unit (..))
 import Canon.Model
@@ -35,12 +36,12 @@ import Data.Text (Text)
 -- path and the display path are the ones extraction takes.
 greenOfText :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text Built
 greenOfText interpreter language profile idPath path source = do
-  (allTokens, treeSource, errors) <- either (Left . renderInterpretError) Right (interpretEventsResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
+  (allTokens, treeSource, errors) <- either (Left . renderInterpretError) Right (interpretEventsStream Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
-      hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens
-      (events, toks) = treeSourceEvents treeSource
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source events toks) (commentRanges profile source) hidden (errorMessage errors)) source (eventTree events toks))
+      hidden = streamOffChannel defaultChannelName allTokens
+      (events, toks) = treeSourceStream treeSource
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source events toks) (commentRanges profile source) hidden (errorMessage errors)) source (eventTreeOver events toks))
 
 -- | The message of the error a repair's error node stands for: where it is and what the grammar
 -- expected there. ref:DEC-resilient-recovery
@@ -60,7 +61,7 @@ greenOfFile interpreter language profile idPath path = do
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens
 -- the tree holds.
-unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Events -> BV.Vector Token -> [UnitSpan]
+unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Events -> TokenStream -> [UnitSpan]
 unitSpans interpreter language profile idPath path source events toks
   | language == "folio" || not (Map.null (profileEmbeds profile)) = []
   | otherwise = case root of
@@ -69,12 +70,13 @@ unitSpans interpreter language profile idPath path source events toks
   where
     parser = interpreterParser interpreter
     table = lineTable source
-    tokens = [t | t <- BV.toList toks, not (isEofToken t)]
+    -- The tokens are made from the stream each time they are read, so none is held between the two passes.
+    tokens () = [t | t <- streamTokens toks, not (isEofToken t)]
     -- A position as one number, a line and a column of at most sixteen million. ref:DEC-parser-memory
     key (Position line column) = line * 16777216 + column
     -- Only the positions the units name are looked up, so one pass over the tokens finds each, the
     -- first token that has it, and no map of every token's position is held.
-    root = case unitsFromEvents language profile (alternativePlans parser) (exportLabelsDeclared parser) idPath path source events toks of
+    root = case unitsFromEventsOver language profile (alternativePlans parser) (exportLabelsDeclared parser) idPath path source events toks of
       Left _ -> Nothing
       Right (r, _, _, _) -> Just r
     spanOf (startOffsets, endOffsets) u = do
@@ -83,7 +85,7 @@ unitSpans interpreter language profile idPath path source events toks
       s <- IntMap.lookup (key from) startOffsets
       e <- IntMap.lookup (key to) endOffsets
       pure (UnitSpan (Unit kind name) s e)
-    firsts wanted keyOf offsetOf = IntMap.fromListWith (\_ old -> old) [(k, offsetOf t) | t <- tokens, let k = keyOf t, IntSet.member k wanted]
+    firsts wanted keyOf offsetOf = IntMap.fromListWith (\_ old -> old) [(k, offsetOf t) | t <- tokens (), let k = keyOf t, IntSet.member k wanted]
     lookups us =
       ( firsts (IntSet.fromList [key from | u <- us, let Span from _ = whereSpan (answerValue (unitWhere u))]) (key . tokenPosition) tokenStart
       , firsts (IntSet.fromList [key to | u <- us, let Span _ to = whereSpan (answerValue (unitWhere u))]) (key . positionAt table . tokenEnd) tokenEnd
