@@ -28,6 +28,7 @@ import qualified Canon.ReplayTest
 import qualified Canon.TangleTest
 import qualified Canon.HighlightTest
 import qualified Canon.Extract.GrammarTest
+import qualified Canon.Extract.OracleTest
 import qualified Canon.Extract.RustTest
 import qualified Canon.Extract.CSharpTest
 import qualified Canon.Extract.FSharpTest
@@ -95,6 +96,7 @@ main =
             , Canon.HighlightTest.tests
             , Canon.Blake3Test.tests
             , Canon.IR.GreenTest.tests
+            , Canon.Extract.OracleTest.tests
             , Canon.IR.EdnTest.tests
             ]
         ]

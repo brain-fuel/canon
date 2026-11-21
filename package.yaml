@@ -106,6 +106,7 @@ tests:
     - time
     - directory
     - filepath
+    - vector
 
 benchmarks:
   canon-memory:
