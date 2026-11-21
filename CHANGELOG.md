@@ -24,6 +24,9 @@ and this project adheres to
 - Three hashes per node, all BLAKE3-256: the presentation hash of the exact bytes, the semantic hash
   of the form without trivia, comments or the unit's own name (pragmas stay in it), and the shape hash, which also
   renames the identifiers local to a unit. The encoding is in `DEC-ir-hash-encoding`.
+- Reformatting never changes a semantic hash: whitespace-only tokens and branches they leave
+  empty are left out of the form, and a unit's span ignores them, so where a layout grammar places
+  a trailing newline does not change a unit's tag or its hash.
 - `Canon.Blake3`, a pure Haskell BLAKE3 ported from LawSpec with the official test vectors, so
   hashes agree on the native and WebAssembly builds.
 

@@ -123,11 +123,11 @@ treeOf (interpreter, profile) source = case greenOfText interpreter "haskell" pr
   Right built -> pure (builtGreen built)
   Left _ -> discard
 
--- | An edit that changes only whitespace or comments.
+-- | An edit that changes only whitespace or comments. Each names a line of the original source.
 data Edit
   = TrailingSpaces Int Int
-  | BlankAfterBlank Int
-  | CommentAfterBlank Int Text
+  | CommentBefore Int Bool Text
+  | BlankBefore Int
   | DocWord Int Text
   deriving (Show)
 
@@ -135,29 +135,62 @@ genEdit :: Gen Edit
 genEdit =
   Gen.choice
     [ TrailingSpaces <$> Gen.int (Range.linear 0 400) <*> Gen.int (Range.linear 1 4)
-    , BlankAfterBlank <$> Gen.int (Range.linear 0 400)
-    , CommentAfterBlank <$> Gen.int (Range.linear 0 400) <*> Gen.text (Range.linear 1 12) Gen.alpha
+    , CommentBefore <$> Gen.int (Range.linear 0 400) <*> Gen.bool <*> Gen.text (Range.linear 1 12) Gen.alpha
+    , BlankBefore <$> Gen.int (Range.linear 0 400)
     , DocWord <$> Gen.int (Range.linear 0 400) <*> Gen.text (Range.linear 1 12) Gen.alpha
     ]
 
--- | Applies an edit to the lines of a source where it is safe: trailing spaces never go on the last
--- line, where the Haskell lexer's layout tokens change with them; a comment goes only after a blank
--- line and before a line at column zero that is no comment, and a doc word only to a one-line doc
--- comment.
-applyEdit :: [Text] -> Edit -> [Text]
-applyEdit ls edit = case edit of
-  TrailingSpaces i n
-    | i < length ls - 1 -> at i (\l -> [l <> T.replicate n " "])
-    | otherwise -> ls
-  BlankAfterBlank i -> at i (\l -> if T.null (T.strip l) then [l, l] else [l])
-  CommentAfterBlank i txt -> case drop i ls of
-    (l : next : _) | T.null (T.strip l), Just (c, _) <- T.uncons next, c /= ' ', not ("--" `T.isPrefixOf` next), not ("{-" `T.isPrefixOf` next) -> at i (\x -> [x, "-- " <> txt])
-    _ -> ls
-  DocWord i txt -> case drop i ls of
-    (l : next : _) | "-- | " `T.isPrefixOf` l, not ("--" `T.isPrefixOf` T.strip next) -> at i (\x -> [x <> " " <> txt])
-    _ -> ls
+-- | The offsets that lie strictly inside a token or a block comment of a tree, which no edit may
+-- fall in because it would change the token or the comment rather than the space around them.
+protectedOffsets :: Green -> [(Int, Int)]
+protectedOffsets green = concatMap protect (redLeaves (redRoot "x.hs" green))
   where
-    at i f = take i ls ++ concatMap f (take 1 (drop i ls)) ++ drop (i + 1) ls
+    protect l = case greenBody (redGreen l) of
+      Leaf _ text trivia _ ->
+        let start = redOffset l + sum (map (T.length . triviaText) trivia)
+            blocks = [(o, o + T.length (triviaText p)) | (p, o) <- zip trivia (scanl (+) (redOffset l) (map (T.length . triviaText) trivia)), triviaKind p == Skipped, "{-" `T.isInfixOf` triviaText p]
+         in (start, start + T.length text) : blocks
+      _ -> []
+
+-- | Applies edits to the lines of a source, each addressed by the line's number in the original, so
+-- that edits never move one another, and keeping only the edits the Haskell layout rule and the
+-- dialect allow:
+--
+-- * Nothing is inserted or appended at an offset strictly inside a token or a block comment, which
+--   would edit the token or the comment and not the space around it; the offsets come from the
+--   original's tree.
+-- * A comment line may go before any line, at column zero or at that line's indentation, since
+--   Haskell reads a comment as whitespace for layout. It does not go directly after a comment line,
+--   where it would stand inside a doc comment or between one and the declaration it documents.
+-- * A blank line goes only before a line at column zero that is no comment, and not directly after
+--   a comment line, for the same reason, so it falls between top-level declarations.
+-- * A doc word goes only on a one-line doc comment, where it is a word of the comment.
+applyEdits :: [(Int, Int)] -> [Text] -> [Edit] -> [Text]
+applyEdits protected ls edits = concat [Map.findWithDefault [] i before ++ [l <> Map.findWithDefault "" i suffix] | (i, l) <- zip [0 ..] ls]
+  where
+    lineStarts = scanl (\o l -> o + T.length l + 1) 0 ls
+    startOf i = lineStarts !! i
+    endOf i = startOf i + T.length (ls !! i)
+    inside o = any (\(s, e) -> s < o && o < e) protected
+    line i = if i < length ls then Just (ls !! i) else Nothing
+    isComment' l = "--" `T.isPrefixOf` T.stripStart l || "-}" `T.isSuffixOf` T.stripEnd l
+    previous i = if i > 0 then ls !! (i - 1) else ""
+    before = Map.fromListWith (flip (++)) [(i, new) | Just (i, new) <- map insertion edits]
+    suffix =
+      Map.fromListWith (<>) $
+        [(i, T.replicate n " ") | TrailingSpaces j n <- edits, let i = j `mod` length ls, not (inside (endOf i))]
+          ++ [(i, " " <> txt) | DocWord j txt <- edits, let i = j `mod` length ls, "-- | " `T.isPrefixOf` (ls !! i), not ("--" `T.isPrefixOf` T.stripStart (ls !! (min (i + 1) (length ls - 1))))]
+    insertion edit = case edit of
+      CommentBefore j indent txt
+        | not (inside (startOf i)), not ("--" `T.isPrefixOf` T.stripStart (previous i)) ->
+            Just (i, [(if indent then T.takeWhile (== ' ') (ls !! i) else "") <> "-- " <> txt])
+        where
+          i = j `mod` length ls
+      BlankBefore j
+        | Just l <- line i, Just (c, _) <- T.uncons l, c /= ' ', not (isComment' l), not (isComment' (previous i)), not (inside (startOf i)) -> Just (i, [""])
+        where
+          i = j `mod` length ls
+      _ -> Nothing
 
 prop_reformattingKeepsTheSemanticHashAndChangesThePresentationHash :: Property
 prop_reformattingKeepsTheSemanticHashAndChangesThePresentationHash = withTests 40 . property $ do
@@ -165,8 +198,8 @@ prop_reformattingKeepsTheSemanticHashAndChangesThePresentationHash = withTests 4
   path <- forAll (Gen.element haskellSources)
   edits <- forAll (Gen.list (Range.linear 1 8) genEdit)
   source <- evalIO (readSourceFile path)
-  let edited = T.intercalate "\n" (foldl applyEdit (T.splitOn "\n" source) edits)
   before <- treeOf language source
+  let edited = T.intercalate "\n" (applyEdits (protectedOffsets before) (T.splitOn "\n" source) edits)
   after <- treeOf language edited
   render after === edited
   if edited == source

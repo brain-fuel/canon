@@ -267,20 +267,26 @@ tagDirective = 7
 -- | The serialisation of a node's form: the grammar labels and the node kind, with the unit's kind
 -- where it is a unit, then its children between an open and a close tag, a token as its type and
 -- text, and a name the caller replaces as the caller says. A token that is only whitespace, as a
--- layout token such as a newline is, is left out like trivia. A subtree read as a comment is left
+-- layout token such as a newline is, is left out like trivia, and so is a branch left empty by that. A subtree read as a comment is left
 -- out whole. Every string is its UTF-8 length as a LEB128 integer, then the bytes, so no two
 -- different forms serialise alike. ref:DEC-ir-hash-encoding
 encode :: (Text -> Text -> Role -> BB.Builder) -> Green -> BB.Builder
-encode leafOf g
-  | isComment g = mempty
-  | otherwise = case greenBody g of
-      Node kind unit kids -> BB.word8 tagOpen <> string kind <> labels <> unitPart unit <> foldMap (encode leafOf) kids <> BB.word8 tagClose
-      Error _ kids -> BB.word8 tagError <> labels <> foldMap (encode leafOf) kids <> BB.word8 tagClose
-      Leaf ty text _ role
-        | role == Code, not (T.null text), T.all isSpace text -> mempty
-        | otherwise -> labels <> leafOf ty text role
+encode leafOf g = maybe mempty id (form g)
   where
-    labels = varint (length (greenLabels g)) <> foldMap string (greenLabels g)
+    form n
+      | isComment n = Nothing
+      | otherwise = case greenBody n of
+          Node kind unit kids -> branch kids (BB.word8 tagOpen <> string kind <> labels n <> unitPart unit)
+          Error _ kids -> branch kids (BB.word8 tagError <> labels n)
+          Leaf ty text _ role
+            | role == Code, not (T.null text), T.all isSpace text -> Nothing
+            | otherwise -> Just (labels n <> leafOf ty text role)
+    -- A branch whose children all leave the form, as one holding only a newline does, leaves it
+    -- too, so that where layout puts whitespace never changes the form.
+    branch kids opening = case [k | Just k <- map form kids] of
+      [] | not (null kids) -> Nothing
+      parts -> Just (opening <> mconcat parts <> BB.word8 tagClose)
+    labels n = varint (length (greenLabels n)) <> foldMap string (greenLabels n)
     unitPart unit = case unit of
       Nothing -> BB.word8 0
       Just u -> BB.word8 1 <> string (unitKind u)

@@ -82,8 +82,11 @@ buildGreen options source tree = Built (finish (addEof wrapped)) untagged
     raw = case rawNodes of
       [single] -> single
       many -> RBranch [] "root" Nothing many (hull many)
-    starts = Set.fromList [tokenStart t | t <- tokens, realToken t]
-    ends = Set.fromList [tokenEnd t | t <- tokens, realToken t]
+    -- Where units may start and end is read off the text the tokens cover, not off their types: a
+    -- layout grammar's virtual tokens can be laid over the whitespace after the last real token.
+    extents = [e | (False, Spec _ _ _ _ (Just e)) <- specs]
+    starts = Set.fromList (map fst extents)
+    ends = Set.fromList (map snd extents)
     spans = sortOn (\u -> (unitSpanStart u, negate (unitSpanEnd u))) (mapMaybe (normalise starts ends) (buildUnits options))
     (wrapped, untagged) = tag spans (appendLeft raw leftover)
     addEof r
@@ -128,9 +131,11 @@ appendLeft r left = case [RLeaf [] spec | (_, spec@(Spec _ _ _ text _)) <- left,
     RBranch ls k u kids e -> RBranch ls k u (kids ++ extras) e
     RLeaf {} -> RBranch [] "root" Nothing (r : extras) Nothing
 
--- | A token that holds source text: virtual tokens a layout hook inserts hold none.
+-- | A token that holds source text and not only whitespace: virtual tokens a layout hook inserts
+-- hold none, and the newline and space tokens a layout grammar reads are whitespace wherever the
+-- layout puts them, so neither takes part in where a unit starts and ends.
 realToken :: Token -> Bool
-realToken t = not (isEofToken t) && tokenEnd t > tokenStart t
+realToken t = not (isEofToken t) && tokenEnd t > tokenStart t && not (T.all isSpace (tokenText t))
 
 -- | Lays a token over the source: the gap before it becomes its trivia and its own bytes its text.
 -- A token that starts before the cursor, or holds nothing, is a virtual token and takes no bytes, so
@@ -141,7 +146,7 @@ readToken roleFor (cursor, remaining) (extra, t)
   | tokenStart t >= cursor && tokenEnd t > tokenStart t =
       let (gap, afterGap) = T.splitAt (tokenStart t - cursor) remaining
           (text, afterText) = T.splitAt (tokenEnd t - tokenStart t) afterGap
-          extent' = if extra || tokenChannel t /= defaultChannelName then Nothing else Just (tokenStart t, tokenEnd t)
+          extent' = if extra || tokenChannel t /= defaultChannelName || T.all isSpace text then Nothing else Just (tokenStart t, tokenEnd t)
        in ((cursor + T.length gap + T.length text, afterText), (extra, Spec ty (roleFor t text) (splitTrivia gap) text extent'))
   | otherwise = ((cursor, remaining), (extra, Spec ty Code [] T.empty Nothing))
   where
