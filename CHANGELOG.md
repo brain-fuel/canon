@@ -8,6 +8,19 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- The lossless green tree. `Canon.IR.Build` builds a tree from a parse and its source in
+  which every byte belongs to exactly one leaf: whitespace and skipped comments are trivia on the
+  token that follows them and the end of the file is on `EOF`, so `render` gives the source back
+  exactly. Units are tagged from the same extraction `canon check` runs. `Canon.IR.Red` adds
+  positions, parents and the file path on demand.
+- Three hashes per node, all BLAKE3-256: the presentation hash of the exact bytes, the semantic hash
+  of the form without trivia, comments or the unit's own name, and the shape hash, which also
+  renames the identifiers local to a unit. The encoding is in `DEC-ir-hash-encoding`.
+- `Canon.Blake3`, a pure Haskell BLAKE3 ported from LawSpec with the official test vectors, so
+  hashes agree on the native and WebAssembly builds.
+
 ## [0.2.5] - 2026-11-20
 
 ### Changed

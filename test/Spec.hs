@@ -9,6 +9,8 @@ import qualified Canon.Antlr4.RuleGraphTest
 import qualified Canon.Antlr4.RoundTripTest
 import qualified Canon.Antlr4.VendoredTest
 import qualified Canon.AttachTest
+import qualified Canon.Blake3Test
+import qualified Canon.IR.GreenTest
 import qualified Canon.CanonicalCommentTest
 import qualified Canon.DecisionsTest
 import qualified Canon.ExemptionsTest
@@ -76,6 +78,8 @@ main =
             , Canon.ParityTest.tests
             , Canon.TangleTest.tests
             , Canon.HighlightTest.tests
+            , Canon.Blake3Test.tests
+            , Canon.IR.GreenTest.tests
             ]
         ]
     )
