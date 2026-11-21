@@ -10,6 +10,7 @@ import qualified Canon.Antlr4.RoundTripTest
 import qualified Canon.Antlr4.VendoredTest
 import qualified Canon.AttachTest
 import qualified Canon.CanonicalCommentTest
+import qualified Canon.DatalogTest
 import qualified Canon.DecisionsTest
 import qualified Canon.ExemptionsTest
 import qualified Canon.IgnoreTest
@@ -70,6 +71,7 @@ main =
             , Canon.AttachTest.tests
             , Canon.Model.CheckTest.tests, Canon.Model.IdTest.tests
             , Canon.Antlr4.InterpretTest.tests
+            , Canon.DatalogTest.tests
             , Canon.DecisionsTest.tests
             , Canon.IgnoreTest.tests
             , Canon.ProjectTest.tests

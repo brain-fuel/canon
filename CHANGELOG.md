@@ -8,6 +8,15 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.3's checks. It
+  reads Soufflé-style rules with recursion, stratified negation, comparisons and optional `.decl`
+  types, rejects unsafe, ill-typed, arity-inconsistent or unstratifiable programs with a line and
+  column, and evaluates semi-naively with indexed joins. Facts and query answers have a JSON form.
+  Not yet reachable from the command line. ref:DEC-datalog-syntax,
+  DEC-datalog-stratification, DEC-datalog-evaluation, DEC-datalog-json
+
 ## [0.2.5] - 2026-11-20
 
 ### Changed

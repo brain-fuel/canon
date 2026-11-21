@@ -410,3 +410,15 @@ REQ-human-vetting:
   kind: requirement
   title: canon records every piece of canonical material for a human verdict, keeps each verdict as a signed record, reports material whose verdict is missing, stale, or overdue, and keeps its records in step with the material as it is renamed or removed
   locator: README.md
+souffle-docs:
+  kind: documentation
+  title: The Soufflé language and its documentation
+  locator: https://souffle-lang.github.io/
+foundations-of-databases:
+  kind: documentation
+  title: Foundations of Databases, by Abiteboul, Hull and Vianu, chapters 13 and 15
+  locator: http://webdam.inria.fr/Alice/
+apt-blair-walker-1988:
+  kind: paper
+  title: Towards a Theory of Declarative Knowledge
+  locator: https://doi.org/10.1016/B978-0-934613-40-8.50006-3

@@ -1,3 +1,8 @@
+---
+id: canon.repository-ir
+kind: explanation
+title: The repository as data, a design pass for canon 0.3
+---
 # The repository as data: P1 design pass
 
 This page works through canon 0.3's open design items with examples, before any code. It covers:
