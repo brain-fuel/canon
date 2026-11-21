@@ -1,6 +1,9 @@
 decision/haskell/test/Canon/FixityTest.hs/module/Canon.FixityTest:
   digest: sha256:46ebaafed31368d9
   verdict: pending
+decision/haskell/test/Canon/FixityTest.hs/module/Canon.FixityTest/function/chainShapes:
+  digest: sha256:49dfd025b5d1ece8
+  verdict: pending
 decision/haskell/test/Canon/FixityTest.hs/module/Canon.FixityTest/function/dollarSplice:
   digest: sha256:d2b350a7d4448a66
   verdict: pending

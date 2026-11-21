@@ -21,7 +21,8 @@ import Canon.Antlr4.Token (Token (..), defaultChannelName, eofTokenName, isEofTo
 import Canon.IR.Green
 import Control.Monad.State.Strict (State, get, put, runState)
 import Data.Char (isAlpha, isAlphaNum, isSpace)
-import Data.List (sortOn)
+import Data.List (foldl', sortOn)
+import qualified Data.IntSet as IntSet
 import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
@@ -86,8 +87,13 @@ data Raw
 -- is wrapped in a node of kind unit. A tree without an end-of-file token is given one, so that the
 -- last bytes of the file always have a leaf to belong to. ref:DEC-lossless-green-tree
 buildGreen :: BuildOptions -> Text -> ParseTree -> Built
-buildGreen options source tree = hasEof `seq` Built (finish (addEof wrapped)) untagged
+buildGreen options source tree = hasEof `seq` unitList `seq` extentsKnown `seq` Built (finish (addEof wrapped)) untagged
   where
+    -- The units, which are read off the parse tree, and where the tokens lie are asked for before the
+    -- tree is walked, so that nothing holds the tree once it has been converted and its nodes are
+    -- freed as it goes. ref:DEC-parser-memory
+    unitList = let us = buildUnits options in length us `seq` us
+    extentsKnown = IntSet.size starts `seq` IntSet.size ends
     tokens = treeTokens tree
     -- Asked first and once, so that the end of the parse tree is not held by a thunk that asks later.
     hasEof = any isEofToken tokens
@@ -99,10 +105,11 @@ buildGreen options source tree = hasEof `seq` Built (finish (addEof wrapped)) un
       many -> branch [] "root" Nothing many
     -- Where units may start and end is read off the text the tokens cover, not off their types: a
     -- layout grammar's virtual tokens can be laid over the whitespace after the last real token.
-    extents = [(s, e) | Spec False _ _ _ _ s e <- specs, s >= 0]
-    starts = Set.fromList (map fst extents)
-    ends = Set.fromList (map snd extents)
-    spans = sortOn (\u -> (unitSpanStart u, negate (unitSpanEnd u))) (mapMaybe (normalise starts ends) (buildUnits options))
+    (starts, ends) = foldl' extentsOf (IntSet.empty, IntSet.empty) specs
+    extentsOf (!ss, !es) spec = case spec of
+      Spec False _ _ _ _ s e | s >= 0 -> (IntSet.insert s ss, IntSet.insert e es)
+      _ -> (ss, es)
+    spans = sortOn (\u -> (unitSpanStart u, negate (unitSpanEnd u))) (mapMaybe (normalise starts ends) unitList)
     (wrapped, untagged) = tag spans (appendLeft raw leftover)
     addEof r
       | hasEof = r
@@ -243,10 +250,10 @@ extent r = case r of
 -- | Moves a unit's span onto real tokens: a span extraction took may end at a virtual token or
 -- start before one, so it starts at the first real token at or after it and ends at the last real
 -- token's end at or before it.
-normalise :: Set.Set Int -> Set.Set Int -> UnitSpan -> Maybe UnitSpan
+normalise :: IntSet.IntSet -> IntSet.IntSet -> UnitSpan -> Maybe UnitSpan
 normalise starts ends u = do
-  s <- Set.lookupGE (unitSpanStart u) starts
-  e <- Set.lookupLE (unitSpanEnd u) ends
+  s <- IntSet.lookupGE (unitSpanStart u) starts
+  e <- IntSet.lookupLE (unitSpanEnd u) ends
   if s < e then Just u {unitSpanStart = s, unitSpanEnd = e} else Nothing
 
 -- | Tags units onto a raw tree, outermost first. A unit whose span is exactly a node's tokens tags

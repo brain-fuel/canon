@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -fno-cse #-}
 -- | Loading a file into the green tree reuses what canon already knows: the interpreter parses it,
 -- and extraction finds its units from the grammar's own labels, so the tree is tagged with the
 -- same kinds and names a check reports and no second reading of a language exists.
@@ -7,7 +8,7 @@ module Canon.IR.Load
   , greenOfFile
   ) where
 
-import Canon.Antlr4.Interpret (Interpreter (..), interpretTextResilient, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, treeOfSource, readSourceFileEncoded, renderInterpretError)
 import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Parse (ParseTree, treeTokens)
@@ -31,11 +32,11 @@ import Data.Text (Text)
 -- path and the display path are the ones extraction takes.
 greenOfText :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text Built
 greenOfText interpreter language profile idPath path source = do
-  (allTokens, tree, errors) <- either (Left . renderInterpretError) Right (interpretTextResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
+  (allTokens, treeSource, errors) <- either (Left . renderInterpretError) Right (interpretEventsResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
       hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree) (commentRanges profile source) hidden (errorMessage errors)) source tree)
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source (treeOfSource treeSource)) (commentRanges profile source) hidden (errorMessage errors)) source (treeOfSource treeSource))
 
 -- | The message of the error a repair's error node stands for: where it is and what the grammar
 -- expected there. ref:DEC-resilient-recovery

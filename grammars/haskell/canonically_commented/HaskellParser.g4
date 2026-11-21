@@ -1315,7 +1315,7 @@ exp
 //   operators qop
 //   negation 6 -
 //   declarations infixl infixr infix
-//   scopes open VOCURLY { close VCCURLY } separate SEMI ; global class
+//   scopes open VOCURLY { close VCCURLY } separate SEMI ; global class statements do mdo lets let
 //   infixr 9 .
 //   infixl 9 ! !! //
 //   infixr 8 ^ ^^ **

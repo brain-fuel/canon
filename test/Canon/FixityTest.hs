@@ -215,6 +215,10 @@ scopedAndQualified = withTests 1 . property $ do
   letShapes <- rhsShapes i "T.hs" (withBody "x = let infixr 5 <+>; p <+> q = p in a <+> b <+> c\ny = a <+> b <+> c")
   drop (length letShapes - 1) letShapes === ["((a <+> b) <+> c)"]
   take 1 letShapes === ["(let infixr 5 <+> ; p <+> q = p in a <+> b <+> c)"] `orElse` take 1 letShapes
+  -- A let statement of a do block scopes over the statements after it, to the end of the block, and
+  -- not past it.
+  doShapes <- chainShapes i (withBody "f = do\n  let infixr 5 <+>\n      p <+> q = p\n  return (a <+> b <+> c)\ng = do\n  let r = 1\n  return (a <+> b <+> c)\nh = a <+> b <+> c")
+  doShapes === ["(a <+> (b <+> c))", "((a <+> b) <+> c)", "((a <+> b) <+> c)"]
   -- A class's fixity is the method's, which the whole module sees.
   classShapes <- rhsShapes i "T.hs" (withBody "class C a where\n  infixr 5 <+>\n  (<+>) :: a -> a -> a\ny = a <+> b <+> c")
   drop (length classShapes - 1) classShapes === ["(a <+> (b <+> c))"]
@@ -224,3 +228,13 @@ scopedAndQualified = withTests 1 . property $ do
   rhsShapes withProject "B.hs" b >>= \s -> take 2 s === ["(a Q.<+> (b Q.<+> c))", "((a <+> b) <+> c)"]
   where
     orElse _ y = y
+
+-- | The grouping of every infix expression that reads @a <+> b <+> c@, in order of appearance.
+chainShapes :: Interpreter -> Text -> PropertyT IO [Text]
+chainShapes interpreter source = case interpretText interpreter (Name "module") "T.hs" source of
+  Left err -> annotate (show err) >> failure
+  Right tree -> pure [bracket e | e <- treeRuleNodes (Name "infixexp") tree, T.concat (map tokenText (treeTokens e)) == "a<+>b<+>c", isJoined e]
+  where
+    isJoined e = case e of
+      RuleNode _ _ kids -> length kids == 3
+      _ -> False

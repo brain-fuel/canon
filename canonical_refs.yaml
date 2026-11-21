@@ -469,6 +469,14 @@ ghc-renamer:
   kind: code
   title: "GHC's renamer re-associates an infix expression after parsing, from the fixities in scope (GHC.Rename.Expr, mkOpAppRn and mkNegAppRn), so the parser produces a flat chain"
   locator: https://gitlab.haskell.org/ghc/ghc/-/blob/master/compiler/GHC/Rename/Expr.hs
+rust-analyzer-syntax:
+  kind: documentation
+  title: "Syntax in rust-analyzer: the parser emits events, which a separate step turns into a rowan green tree"
+  locator: https://github.com/rust-lang/rust-analyzer/blob/master/docs/book/src/contributing/syntax.md
+rowan:
+  kind: code
+  title: "rowan, the green and red syntax tree library of rust-analyzer, by matklad"
+  locator: https://github.com/rust-analyzer/rowan
 matklad-resilient-ll:
   kind: article
   title: Resilient LL Parsing Tutorial

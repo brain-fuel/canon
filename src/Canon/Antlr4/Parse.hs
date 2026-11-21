@@ -20,6 +20,12 @@ module Canon.Antlr4.Parse
   , declarationStart
   , runPrepared
   , runPreparedDiagnosing
+  , runPreparedEvents
+  , Events
+  , treeEvents
+  , eventsTree
+  , eventsTreeOfTokens
+  , tokensVector
   , spliceTokens
   , errorTokenName
   , isErrorToken
@@ -71,6 +77,9 @@ import System.IO.Unsafe (unsafePerformIO)
 import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, when)
 import Control.Monad.State.Strict (execState, gets, modify)
+import Control.Monad.ST (runST)
+import Data.Int (Int32)
+import Data.STRef (newSTRef, readSTRef, writeSTRef)
 import Data.List (sortOn)
 import Data.Ord (Down (..))
 import Data.IORef (IORef, newIORef, readIORef, writeIORef)
@@ -375,6 +384,7 @@ data Prepared = Prepared
   , preparedRun :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
   , preparedRunDiagnosing :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
   , preparedStarts :: [Name] -> Token -> Bool
+  , preparedRunEvents :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError Events, Recognized)
   }
 
 -- | Whether a token can start one of the named rules, by their first sets: the tokens at which a
@@ -421,6 +431,15 @@ predicateReach = 2
 runPrepared :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
 runPrepared = preparedRun
 
+-- | The same, with the tree as a stream of events, made as the tree is built, so the tree is never
+-- held whole and the recognizer's table is free when the call returns. ref:DEC-event-parser
+runPreparedEvents :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError Events, Recognized)
+runPreparedEvents = preparedRunEvents
+
+-- | The tokens of a prepared token list, in order.
+tokensVector :: Tokens -> BV.Vector Token
+tokensVector (Tokens toks _) = toks
+
 -- | The same, with a function that says what a failure at an index expected and which rules it was
 -- in, made from the table of this parse. ref:DEC-resilient-recovery
 runPreparedDiagnosing :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
@@ -429,7 +448,7 @@ runPreparedDiagnosing = preparedRunDiagnosing
 -- | Compiles a parser grammar for a start rule and a list of visible tokens. ref:DEC-parser-memory
 -- ref:DEC-stray-comments
 prepareParser :: PredicateHook -> Grammar ann -> Name -> [Token] -> Prepared
-prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) (\e t -> let (r, m, _) = run e t in (r, m)) run startsOf
+prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) (\e t -> let (r, m, _) = run False e t in (r, m)) (run False) startsOf (\e t -> let (r, m, _) = run True e t in (fmap treeEvents r, m))
   where
     startsOf names =
       let first = foldr unionFirst emptyFirst [fst (firstTable BV.! i) | name <- names, Just i <- [Map.lookup name ruleIndex]]
@@ -499,8 +518,11 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
       (x : _) -> x
       [] -> error "empty group"
 
-    run earlier (Tokens toks classOfPos) = (result, Recognized memo, diagnose)
+    run lazyNodes earlier (Tokens toks classOfPos) = (result, Recognized memo, diagnose)
       where
+        -- With lazy nodes a node's children are built when they are read, which is what lets a consumer
+        -- that reads the tree once, as the events are made from it, free it as it goes.
+        mkNode name i kids = if lazyNodes then RuleNode name i kids else node name i kids
         result
           | not (Map.member start ruleIndex) = Left (ParseUnknownStartRule start)
           | not (null undefined') = Left (ParseUndefinedRules undefined')
@@ -786,7 +808,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
         treesAt r prec p = case ruleShapes (compiled BV.! r) of
           Just shapes -> leftRecursiveB r shapes prec p
           Nothing -> case activePratt r of
-            Just pr -> fst (prattExpression (prattTable pr) (prattOps pr (\rule context q e -> buildTree rule context q e) TokenNode (node (ruleName' (compiled BV.! r)) 0)) prec p)
+            Just pr -> fst (prattExpression (prattTable pr) (prattOps pr (\rule context q e -> buildTree rule context q e) TokenNode (mkNode (ruleName' (compiled BV.! r)) 0)) prec p)
             Nothing -> case Map.lookup r groupOf of
               Just members -> groupTreesB members p r
               Nothing -> evalRuleB True entryOfB r p
@@ -807,7 +829,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
 
         evalRuleB cached look r p =
           let rule = compiled BV.! r
-           in oneTreePerEnd [(node (ruleName' rule) i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
+           in oneTreePerEnd [(mkNode (ruleName' rule) i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
 
         evalAlternativeB cached look alt p = evalAlternativeFromB cached p look alt p
 
@@ -870,14 +892,14 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
         leftRecursiveB r shapes prec pos =
           let name = ruleName' (compiled BV.! r)
               baseEvals = [(i, step pos) | (i, sh, pr) <- shapes, Just step <- [baseB r sh pr]]
-              base = oneTreePerEnd [(node name i (children []), q) | (i, rs) <- baseEvals, (children, q) <- rs]
+              base = oneTreePerEnd [(mkNode name i (children []), q) | (i, rs) <- baseEvals, (children, q) <- rs]
               paths = foldl' climbFrom IntMap.empty (map snd base)
               climbed = [(wrap tree, e) | (tree, q) <- base, (wrap, e) <- paths IntMap.! q]
               climbFrom seen q
                 | IntMap.member q seen = seen
                 | otherwise =
                     let attempts = [(i, extensionB r sh pr q) | (i, sh, pr) <- shapes, pr >= prec, isExtension sh]
-                        extended = oneTreePerEnd [(\tree -> node name i (tree : children []), q') | (i, rs) <- attempts, (children, q') <- rs, q' > q]
+                        extended = oneTreePerEnd [(\tree -> mkNode name i (tree : children []), q') | (i, rs) <- attempts, (children, q') <- rs, q' > q]
                         memo' = foldl' climbFrom seen (map snd extended)
                         deeper = [(wrap . step, e) | (step, q') <- extended, (wrap, e) <- memo' IntMap.! q']
                      in LIntMap.insert q (oneTreePerEnd (deeper ++ [(id, q)])) memo'
@@ -1447,3 +1469,97 @@ manyB greedy m start = fst (visit (IntSet.singleton start) id start) []
       | otherwise =
           let (out, seen') = visit (IntSet.insert mid seen) (prefix . c) mid
            in (acc . out, seen')
+
+-- | A parse tree as a flat stream of events, after rust-analyzer's parser and rowan's green trees: a
+-- rule starts (its name, its alternative and how many words it takes up, so a reader can skip it), a
+-- token is read (its index among the tokens, which a tree lists in order), a label marks the next
+-- element, and a rule finishes. It is a vector of 32-bit words, a few bytes a node where the tree is
+-- about fifty, with the names and labels in two small tables. ref:DEC-event-parser
+data Events = Events
+  { eventWords :: !(V.Vector Int32)
+  , eventNames :: !(BV.Vector Name)
+  , eventLabels :: !(BV.Vector Text)
+  }
+
+-- | The events of a tree, made as the tree is read, so a tree whose children are built when read is
+-- freed as it is turned into events. ref:DEC-event-parser
+treeEvents :: ParseTree -> Events
+treeEvents tree = runST $ do
+  buffer0 <- UMV.new 4096
+  bufferRef <- newSTRef buffer0
+  lengthRef <- newSTRef (0 :: Int)
+  namesRef <- newSTRef (Map.empty :: Map Name Int)
+  labelsRef <- newSTRef (Map.empty :: Map Text Int)
+  tokenRef <- newSTRef (0 :: Int)
+  let push w = do
+        n <- readSTRef lengthRef
+        buffer <- readSTRef bufferRef
+        buffer' <-
+          if n < UMV.length buffer
+            then pure buffer
+            else do
+              grown <- UMV.grow buffer (UMV.length buffer)
+              writeSTRef bufferRef grown
+              pure grown
+        UMV.unsafeWrite buffer' n (fromIntegral w)
+        writeSTRef lengthRef (n + 1)
+      intern ref key = do
+        table <- readSTRef ref
+        case Map.lookup key table of
+          Just i -> pure i
+          Nothing -> do
+            let i = Map.size table
+            writeSTRef ref (Map.insert key i table)
+            pure i
+      go t = case t of
+        TokenNode _ -> do
+          k <- readSTRef tokenRef
+          writeSTRef tokenRef (k + 1)
+          push (k * 4 + 1)
+        Labeled label inner -> do
+          i <- intern labelsRef label
+          push (i * 4 + 2)
+          go inner
+        RuleNode name alternative kids -> do
+          i <- intern namesRef name
+          start <- readSTRef lengthRef
+          push (i * 4)
+          push alternative
+          push 0
+          mapM_ go kids
+          push 3
+          end <- readSTRef lengthRef
+          buffer <- readSTRef bufferRef
+          UMV.unsafeWrite buffer (start + 2) (fromIntegral (end - start))
+  go tree
+  n <- readSTRef lengthRef
+  buffer <- readSTRef bufferRef
+  frozen <- V.freeze (UMV.slice 0 n buffer)
+  names <- readSTRef namesRef
+  labels <- readSTRef labelsRef
+  pure (Events frozen (BV.fromList (map fst (sortOn snd (Map.toList names)))) (BV.fromList (map fst (sortOn snd (Map.toList labels)))))
+
+-- | The same over tokens in a list.
+eventsTreeOfTokens :: Events -> [Token] -> ParseTree
+eventsTreeOfTokens events = eventsTree events . BV.fromList
+
+-- | The tree of some events over the tokens they were made from, each node built when it is read.
+-- ref:DEC-event-parser
+eventsTree :: Events -> BV.Vector Token -> ParseTree
+eventsTree (Events ws names labels) toks = nodeAt 0
+  where
+    w :: Int -> Int
+    w i = fromIntegral (V.unsafeIndex ws i)
+    nodeAt i =
+      let x = w i
+       in case x `mod` 4 of
+            1 -> TokenNode (toks BV.! (x `div` 4))
+            2 -> Labeled (labels BV.! (x `div` 4)) (nodeAt (i + 1))
+            _ -> RuleNode (names BV.! (x `div` 4)) (w (i + 1)) (kids (i + 3) (i + w (i + 2) - 1))
+    kids i stop
+      | i >= stop = []
+      | otherwise = nodeAt i : kids (i + size i) stop
+    size i = case w i `mod` 4 of
+      1 -> 1
+      2 -> 1 + size (i + 1)
+      _ -> w (i + 2)

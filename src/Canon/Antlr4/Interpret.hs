@@ -15,6 +15,10 @@ module Canon.Antlr4.Interpret
   , interpretTextTokens
   , interpretTextResilient
   , parseWithStrayComments
+  , parseWithStrayCommentsEvents
+  , TreeSource (..)
+  , treeOfSource
+  , interpretEventsResilient
   , strayCommentRules
   , renderInterpretError
   ) where
@@ -36,6 +40,7 @@ import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as Map
+import qualified Data.Vector as BV
 import qualified Data.Set as Set
 import System.FilePath (normalise, takeDirectory, (</>))
 import qualified Data.ByteString as BS
@@ -195,6 +200,21 @@ interpretTextResilient choice interpreter declarations start path source = do
       LexEmptyMatch _ rule -> "lexer rule " <> nameText rule <> " matched the empty string"
       other -> renderLexError other
 
+-- | The same as interpretTextResilient, with the tree as it was made, so that a caller that reads
+-- the tree more than once, or only once, derives it each time and holds none, as the green tree's
+-- builder does. ref:DEC-event-parser
+interpretEventsResilient :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError ([Token], TreeSource, [SyntaxError])
+interpretEventsResilient choice interpreter declarations start path source = do
+  let (toks, repairs) = interpreterTokenizeResilient interpreter choice source
+      grammar = grammarFor interpreter path
+      hook = predicateHookFor grammar
+  if not (null repairs)
+    then fmap (\(toks', tree, errors) -> (toks', SourceTree tree, errors)) (interpretTextResilient choice interpreter declarations start path source)
+    else case parseWithStrayCommentsEvents hook grammar start toks of
+      Right treeSource -> Right (toks, treeSource, [])
+      Left (ParseNoParse _) -> fmap (\(toks', tree, errors) -> (toks', SourceTree tree, errors)) (interpretTextResilient choice interpreter declarations start path source)
+      Left err -> Left (InterpretParseError path err)
+
 -- | The comment rules a parser grammar names in its strayComment options: rules whose matches may
 -- stand anywhere in a file, as a doc comment may, though the grammar accepts them only where they
 -- document something or where it labels them orphan. ref:DEC-stray-comments
@@ -218,9 +238,25 @@ strayReach = 256
 -- it, which is where the first parse stopped when no stray comment comes shortly before it. A
 -- grammar that names no strayComment rule parses as before. ref:DEC-stray-comments
 parseWithStrayComments :: PredicateHook -> Grammar ann -> Name -> [Token] -> Either ParseError ParseTree
-parseWithStrayComments hook grammar start toks = case runPrepared prepared Nothing initial of
-  (Left (ParseNoParse failure), table) | not (null strays) -> recover (length visible) initial [] failure table
-  (other, _) -> other
+parseWithStrayComments hook grammar start toks = treeOfSource <$> parseWithStrayCommentsEvents hook grammar start toks
+
+-- | A parse as it was made: a stream of events over the visible tokens when the first parse read the
+-- file, from which a tree is derived each time one is asked for, or the tree a recovery made.
+-- ref:DEC-event-parser
+data TreeSource = SourceEvents Events (BV.Vector Token) | SourceTree ParseTree
+
+-- | The tree of a parse, built from its events when it came as events.
+treeOfSource :: TreeSource -> ParseTree
+treeOfSource source = case source of
+  SourceEvents events toks -> eventsTree events toks
+  SourceTree tree -> tree
+
+-- | The same as parseWithStrayComments, without turning the events of a first parse back into a tree.
+parseWithStrayCommentsEvents :: PredicateHook -> Grammar ann -> Name -> [Token] -> Either ParseError TreeSource
+parseWithStrayCommentsEvents hook grammar start toks = case runPreparedEvents prepared Nothing initial of
+  (Right events, _) -> Right (SourceEvents events (tokensVector initial))
+  (Left (ParseNoParse failure), table) | not (null strays) -> SourceTree <$> recover (length visible) initial [] failure table
+  (Left other, _) -> Left other
   where
     strays = strayCommentRules grammar
     visible = filter ((== defaultChannelName) . tokenChannel) toks
