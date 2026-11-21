@@ -10,7 +10,9 @@
 -- pragmas, replaces a unit's own name by a marker, and for the shape hash renames the identifiers
 -- that occur only inside the node, so that the matcher can tell a rename or a reformat from an edit.
 module Canon.IR.Green
-  ( Green (..)
+  ( Green
+  , greenLabels
+  , greenBody
   , Body (..)
   , Trivia (..)
   , TriviaKind (..)
@@ -40,6 +42,7 @@ import Canon.Blake3 (blake3, hexOf)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
+import Data.Primitive.SmallArray (SmallArray, indexSmallArray, sizeofSmallArray, smallArrayFromListN)
 import Data.Char (isAlphaNum, isSpace)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (listToMaybe)
@@ -85,16 +88,16 @@ data TriviaKind = Whitespace | Skipped
 -- core from the first to the last non-whitespace character, and its trailing whitespace, so a
 -- comment that holds spaces stays one piece.
 data Trivia = Trivia
-  { triviaKind :: TriviaKind
-  , triviaText :: Text
+  { triviaKind :: !TriviaKind
+  , triviaText :: {-# UNPACK #-} !Text
   }
   deriving (Eq, Show)
 
 -- | What the extraction labels say a node is: the unit kind, such as function, and the unit's name,
 -- so that the matcher can pair units and the hash can replace the name. ref:DEC-lossless-green-tree
 data Unit = Unit
-  { unitKind :: Text
-  , unitName :: Text
+  { unitKind :: !Text
+  , unitName :: !Text
   }
   deriving (Eq, Ord, Show)
 
@@ -107,85 +110,126 @@ data Role = Code | Identifier | Comment | Directive
 -- | What a node is. A branch is a rule with its optional unit tag and children, a leaf is a token
 -- with its type, its source text, its leading trivia and its role; an error wraps the tokens a failed parse could
 -- not place, and is only a constructor until recovery builds it. ref:DEC-lossless-green-tree
+--
+-- This is a view of a 'Green', made when asked for: the tree itself is stored compactly
+-- (ref:DEC-parser-memory), and a view's children are a list made from the node's array.
 data Body
   = Node Text (Maybe Unit) [Green]
   | Leaf Text Text [Trivia] Role
   | Error Text [Green]
   deriving (Eq, Show)
 
--- | What is worked out once per node and shared, so that asking a node for its hash again costs
--- nothing: its width in characters and its two stored hashes.
-data Cached = Cached
-  { cachedWidth :: Int
-  , cachedPresentation :: Hash
-  , cachedSemantic :: Hash
-  }
+-- | What a node holds besides its kind and children, when it holds anything: the labels it was read
+-- under and the unit it is. Most nodes hold neither, and all of those share the one constructor.
+data Extras = NoExtras | Extras ![Text] !(Maybe Unit)
 
-instance Eq Cached where
-  _ == _ = True
+-- | A green node, stored as compactly as a tree of this shape can be: the kind and token type are the
+-- one text the grammar gave every node of the rule, a token's text is a slice of the file's own text,
+-- the width in characters is worked out when the node is built, and the children are an array, or the
+-- child itself for the single-child chains grammars make of every expression level. It has no
+-- position and no parent. The hashes are not stored; they are worked out from the subtree when asked,
+-- since every caller asks once for a node. ref:DEC-lossless-green-tree ref:DEC-parser-memory
+data Green
+  = GBranch !Text !Extras !Int !(SmallArray Green)
+  | GChain !Text !Extras !Int !Green
+  | GError !Text !Extras !Int !(SmallArray Green)
+  | GLeaf !Text !Extras !Int {-# UNPACK #-} !Text [Trivia] !Role
 
-instance Show Cached where
-  show _ = "_"
+instance Eq Green where
+  a == b = greenWidth a == greenWidth b && greenLabels a == greenLabels b && greenBody a == greenBody b
 
--- | A green node: the grammar labels it was read under, such as why or what, its body, and its
--- cached width and hashes. It has no position and no parent. ref:DEC-lossless-green-tree
-data Green = Green
-  { greenLabels :: [Text]
-  , greenBody :: Body
-  , greenCached :: Cached
-  }
-  deriving (Eq, Show)
+instance Show Green where
+  showsPrec d g = showParen (d > 10) (showString "Green {greenLabels = " . shows (greenLabels g) . showString ", greenBody = " . shows (greenBody g) . showString "}")
 
--- | Builds a node, tying the cached values to the node so they are computed only when asked for.
-make :: [Text] -> Body -> Green
-make labels body = self
+-- The labels and the unit are evaluated as far as they go, so that a node never holds a thunk that
+-- holds the parse it was read from.
+extrasOf :: [Text] -> Maybe Unit -> Extras
+extrasOf labels unit = case (labels, unit) of
+  ([], Nothing) -> NoExtras
+  _ -> foldr seq () labels `seq` maybe () (`seq` ()) unit `seq` Extras labels unit
+
+-- | The grammar labels a node was read under, such as why or what.
+greenLabels :: Green -> [Text]
+greenLabels g = case extras g of
+  NoExtras -> []
+  Extras labels _ -> labels
+
+extras :: Green -> Extras
+extras g = case g of
+  GBranch _ e _ _ -> e
+  GChain _ e _ _ -> e
+  GError _ e _ _ -> e
+  GLeaf _ e _ _ _ _ -> e
+
+-- | What a node is, as a view that holds no more than the node does.
+greenBody :: Green -> Body
+greenBody g = case g of
+  GBranch kind e _ kids -> Node kind (unitOf e) (arrayList kids)
+  GChain kind e _ kid -> Node kind (unitOf e) [kid]
+  GError message _ _ kids -> Error message (arrayList kids)
+  GLeaf ty _ _ text trivia role -> Leaf ty text trivia role
   where
-    self = Green labels body (Cached width (presentationOf self) (semanticOf self))
-    width = case body of
-      Node _ _ kids -> sum (map greenWidth kids)
-      Error _ kids -> sum (map greenWidth kids)
-      Leaf _ text trivia _ -> T.length text + sum (map (T.length . triviaText) trivia)
+    unitOf e = case e of
+      NoExtras -> Nothing
+      Extras _ u -> u
 
--- | Builds a branch, because a hash cached in a node must be the node's own.
+arrayList :: SmallArray a -> [a]
+arrayList arr = go 0
+  where
+    n = sizeofSmallArray arr
+    go i
+      | i >= n = []
+      | otherwise = indexSmallArray arr i : go (i + 1)
+
+-- | The children of a node, which a leaf has none of.
+kidsOf :: Green -> [Green]
+kidsOf g = case g of
+  GBranch _ _ _ kids -> arrayList kids
+  GChain _ _ _ kid -> [kid]
+  GError _ _ _ kids -> arrayList kids
+  GLeaf {} -> []
+
+-- | Builds a branch. The width is added up here, once, from the children's.
 node :: [Text] -> Text -> Maybe Unit -> [Green] -> Green
-node labels kind unit kids = make labels (Node kind unit kids)
+node labels kind unit kids = case kids of
+  [kid] -> GChain kind e (greenWidth kid) kid
+  _ -> GBranch kind e (sum (map greenWidth kids)) (smallArrayFromListN (length kids) kids)
+  where
+    e = extrasOf labels unit
 
 -- | Builds a token leaf from its type, text, trivia and role.
 leaf :: [Text] -> Text -> Text -> [Trivia] -> Role -> Green
-leaf labels ty text trivia role = make labels (Leaf ty text trivia role)
+leaf labels ty text trivia role = GLeaf ty (extrasOf labels Nothing) (T.length text + sum (map (T.length . triviaText) trivia)) text trivia role
 
 -- | Builds an error node, which later recovery uses to keep an unparsed file whole.
 errorNode :: [Text] -> Text -> [Green] -> Green
-errorNode labels message kids = make labels (Error message kids)
+errorNode labels message kids = GError message (extrasOf labels Nothing) (sum (map greenWidth kids)) (smallArrayFromListN (length kids) kids)
 
 -- | The characters a node covers, trivia included, which the red view adds up to find offsets.
 greenWidth :: Green -> Int
-greenWidth = cachedWidth . greenCached
+greenWidth g = case g of
+  GBranch _ _ w _ -> w
+  GChain _ _ w _ -> w
+  GError _ _ w _ -> w
+  GLeaf _ _ w _ _ _ -> w
 
 -- | Prints a node's source exactly, so that nothing the tree holds is ever lost.
 render :: Green -> Text
 render = TL.toStrict . TB.toLazyText . renderB
 
 renderB :: Green -> TB.Builder
-renderB g = case greenBody g of
-  Node _ _ kids -> foldMap renderB kids
-  Error _ kids -> foldMap renderB kids
-  Leaf _ text trivia _ -> foldMap (TB.fromText . triviaText) trivia <> TB.fromText text
+renderB g = case g of
+  GLeaf _ _ _ text trivia _ -> foldMap (TB.fromText . triviaText) trivia <> TB.fromText text
+  _ -> foldMap renderB (kidsOf g)
 
 -- | The hash of the exact bytes, which changes with any edit and so tells the presentation apart.
 presentationHash :: Green -> Hash
-presentationHash = cachedPresentation . greenCached
-
-presentationOf :: Green -> Hash
-presentationOf g = Hash (blake3 (TE.encodeUtf8 (render g)))
+presentationHash g = Hash (blake3 (TE.encodeUtf8 (render g)))
 
 -- | The hash of the node's form with trivia and comments dropped and a unit's own name replaced, so
 -- a reformat, a comment edit and a rename of the unit leave it unchanged.
 semanticHash :: Green -> Hash
-semanticHash = cachedSemantic . greenCached
-
-semanticOf :: Green -> Hash
-semanticOf g = digest "canon-ir-semantic-1" (encode (selfLeaf (ownName g)) g)
+semanticHash g = digest "canon-ir-semantic-1" (encode (selfLeaf (ownName g)) g)
   where
     selfLeaf self ty text role = case self of
       Just (sty, stext)
@@ -217,10 +261,9 @@ identifierCounts g = Map.fromListWith (+) [(key, 1) | key <- identifierOccurrenc
 identifierOccurrences :: Green -> [(Text, Text)]
 identifierOccurrences g
   | isComment g = []
-  | otherwise = case greenBody g of
-      Node _ _ kids -> concatMap identifierOccurrences kids
-      Error _ kids -> concatMap identifierOccurrences kids
-      Leaf ty text _ role -> [(ty, text) | role == Identifier]
+  | otherwise = case g of
+      GLeaf ty _ _ text _ role -> [(ty, text) | role == Identifier]
+      _ -> concatMap identifierOccurrences (kidsOf g)
 
 firstOccurrences :: Green -> [(Text, Text)]
 firstOccurrences g = go Map.empty (identifierOccurrences g)
@@ -240,24 +283,26 @@ commentLabels = ["why", "orphan", "file"]
 -- language's comment syntax finds as a comment. The hidden channel alone does not make a comment,
 -- because a pragma is on it too.
 isComment :: Green -> Bool
-isComment g = any (`elem` commentLabels) (greenLabels g) || case greenBody g of
-  Leaf _ _ _ role -> role == Comment
+isComment g = any (`elem` commentLabels) (greenLabels g) || case g of
+  GLeaf _ _ _ _ _ role -> role == Comment
   _ -> False
 
 -- | Every unit node of a tree, outermost first, which is what the matcher pairs.
 units :: Green -> [(Unit, Green)]
-units g = case greenBody g of
-  Node _ (Just u) kids -> (u, g) : concatMap units kids
-  Node _ Nothing kids -> concatMap units kids
-  Error _ kids -> concatMap units kids
-  Leaf {} -> []
+units g = case g of
+  GLeaf {} -> []
+  _ -> [(u, g) | Just u <- [unitOfNode g]] ++ concatMap units (kidsOf g)
+  where
+    unitOfNode n = case n of
+      GBranch _ (Extras _ u) _ _ -> u
+      GChain _ (Extras _ u) _ _ -> u
+      _ -> Nothing
 
 -- | Every leaf of a tree in source order.
 leaves :: Green -> [Green]
-leaves g = case greenBody g of
-  Node _ _ kids -> concatMap leaves kids
-  Error _ kids -> concatMap leaves kids
-  Leaf {} -> [g]
+leaves g = case g of
+  GLeaf {} -> [g]
+  _ -> concatMap leaves (kidsOf g)
 
 -- | The token a unit calls itself by: the first identifier in the unit, outside comments, whose
 -- text is the unit's name with its qualifier, arity and ordinal dropped. A unit whose name is not

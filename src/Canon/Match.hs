@@ -420,23 +420,23 @@ derive (Thresholds t margin) authored pins fo fn m =
 -- has none of these, or when its left-hand side is not a plain application.
 arityOf :: Side -> Int -> Maybe Int
 arityOf side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
-  (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (nodeKids (nodeAt f (nodeParent eq)))] of
+  (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (kidsOf f (nodeAt f (nodeParent eq)))] of
     [] -> leftHandSide (nodeAt f (nodeParent eq))
     before -> Just (length [k | k <- before, let x = nodeAt f k, if isLeaf x then nodeWord x else True])
   [] -> case [n | n <- ownedNodes, not (isLeaf n), nodeKind n == "group"] of
-    (g : _) -> Just (length [k | k <- nodeKids g, let x = nodeAt f k, isLeaf x, nodeText x == ","] + (if length (nodeKids g) > 2 then 1 else 0))
+    (g : _) -> Just (length [k | k <- kidsOf f g, let x = nodeAt f k, isLeaf x, nodeText x == ","] + (if length (kidsOf f g) > 2 then 1 else 0))
     [] -> Nothing
   where
     f = sideForest side
     ownedNodes = [n | i <- [u + 1 .. nodeEnd (nodeAt f u)], let n = nodeAt f i, nodeEncl n == u]
     -- The node before the right-hand side among its siblings, followed down while it has one child.
     leftHandSide rhs = do
-      let siblings = nodeKids (nodeAt f (nodeParent rhs))
+      let siblings = kidsOf f (nodeAt f (nodeParent rhs))
       before <- case takeWhile (/= nodeId rhs) siblings of
         [] -> Nothing
         ks -> Just (last ks)
       application (nodeAt f before)
-    application n = case nodeKids n of
+    application n = case kidsOf f n of
       [only] -> application (nodeAt f only)
       kids@(_ : _ : _)
         | allSame [nodeKind (nodeAt f k) | k <- kids] -> Just (length kids - 1)
