@@ -6,7 +6,7 @@ module Canon.IR.GreenTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter, readSourceFile)
 import Canon.Config (Config (..))
-import Canon.IR.Build (Built (..))
+import Canon.IR.Build (Built (..), UnitSpan (..))
 import Canon.IR.Green
 import Canon.IR.Load (greenOfText)
 import Canon.IR.Red
@@ -14,7 +14,9 @@ import Canon.Project (Project (..), loadProject, projectFiles, projectInterprete
 import Canon.Profile (Profile, profileForPath)
 import Canon.Walk (Walked (..), findSupportedFiles)
 import Control.Monad (filterM, forM)
-import Data.List (nub, sort)
+import Control.Exception (evaluate)
+import Data.List (nub, sort, sortOn)
+import System.CPUTime (getCPUTime)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (isJust)
 import Data.Text (Text)
@@ -50,7 +52,11 @@ corpusProjects = do
 
 -- | A file the corpus read: its path, the text it was read as, and its tree or the reason it was not
 -- parsed.
-data Read' = Read' FilePath Text (Either Text Built)
+data Read' = Read' FilePath Text (Either Text Built) Integer Integer
+
+-- | Picoseconds between two clock readings as milliseconds.
+picos :: Integer -> Integer -> Integer
+picos from to = (to - from) `div` 1000000000
 
 -- | Every file of a project that a language profile owns, parsed. A project's walk skips its ignored
 -- files, so canon's own grammars are added whole.
@@ -69,18 +75,28 @@ readProject dir = do
         Just (lang, profile) -> case Map.lookup lang interpreters of
           Just (Right interpreter) -> do
             source <- readSourceFile path
-            pure [Read' path source (greenOfText interpreter lang profile (makeRelative (normalise dir) (normalise path)) path source)]
+            t0 <- getCPUTime
+            let built = greenOfText interpreter lang profile (makeRelative (normalise dir) (normalise path)) path source
+            _ <- evaluate (either (const 0) (T.length . render . builtGreen) built)
+            t1 <- getCPUTime
+            _ <- evaluate (either (const 0) (length . show . semanticHash . builtGreen) built)
+            _ <- evaluate (either (const 0) (length . show . presentationHash . builtGreen) built)
+            t2 <- getCPUTime
+            pure [Read' path source built (picos t0 t1) (picos t1 t2)]
           _ -> pure []
 
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte :: Property
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . property $ do
   projects <- evalIO corpusProjects
   results <- evalIO (concat <$> mapM readProject projects)
-  let parsed = [(p, s, b) | Read' p s (Right b) <- results]
-      unparsed = [p | Read' p _ (Left _) <- results]
+  let parsed = [(p, s, b) | Read' p s (Right b) _ _ <- results]
+      unparsed = [p | Read' p _ (Left _) _ _ <- results]
       differ = [p | (p, s, b) <- parsed, render (builtGreen b) /= s]
       untagged = sum [length (builtUntagged b) | (_, _, b) <- parsed]
       taggedUnits = sum [length (units (builtGreen b)) | (_, _, b) <- parsed]
+  let slowest = take 3 (reverse (sortOn (\(_, n, _, _, _) -> n) [(p, T.length s, ms, ms, hs) | Read' p s (Right _) ms hs <- results]))
+  evalIO (putStrLn ("largest files: " ++ show [(p, n, "parse+tree ms " ++ show ms, "hash ms " ++ show hs) | (p, n, _, ms, hs) <- slowest]))
+  evalIO (putStrLn ("untagged: " ++ show [(p, unitKind (unitSpanUnit u), unitName (unitSpanUnit u)) | (p, _, b) <- parsed, u <- builtUntagged b]))
   evalIO (putStrLn ("round trip: " ++ show (length parsed) ++ " parsed, " ++ show (length unparsed) ++ " not parsed, " ++ show (length differ) ++ " differ; units tagged " ++ show taggedUnits ++ ", untagged " ++ show untagged))
   annotate (unlines (take 20 differ))
   differ === []
