@@ -17,7 +17,7 @@ import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromT
 import Canon.IR.Build
 import Canon.IR.Green (Encoding, Unit (..))
 import Canon.Model
-import Canon.Profile (Profile (..))
+import Canon.Profile (Profile (..), UnitRule (..))
 import qualified Data.Text as T
 import Canon.Span (Located (..), Position (..), Span (..))
 import qualified Data.Map.Strict as Map
@@ -31,7 +31,7 @@ import Data.Text (Text)
 -- path and the display path are the ones extraction takes.
 greenOfText :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text Built
 greenOfText interpreter language profile idPath path source = do
-  (allTokens, tree, errors) <- either (Left . renderInterpretError) Right (interpretTextResilient Nothing interpreter (profileStart profile) path source)
+  (allTokens, tree, errors) <- either (Left . renderInterpretError) Right (interpretTextResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
       hidden = filter (\t -> tokenChannel t /= defaultChannelName) allTokens

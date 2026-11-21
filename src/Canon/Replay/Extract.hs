@@ -62,11 +62,12 @@ data Extractor = Extractor
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
--- changes the trees and the semantic hashes of the files they hold, and 4 since the tree cache holds
--- each unit's semantic hash. The key also holds digests of the grammars and of the parser source as
+-- changes the trees and the semantic hashes of the files they hold, 4 since the tree cache holds
+-- each unit's semantic hash, and 5 since the table is run as a Pratt loop with the Report's negation
+-- and errors, and recovery keeps declarations apart (ref:DEC-resilient-recovery). The key also holds digests of the grammars and of the parser source as
 -- they are on disk, which cover the parser's own changes. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 4
+replayExtractVersion = 5
 
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every

@@ -27,13 +27,37 @@ and this project adheres to
   `file:1:20: syntax error at ";" (SEMI): expected ID`, in place of `no parse at token`.
 - Operator tables. A grammar declares a table for a rule whose operators are a flat chain in a
   comment block, `// canon-pratt: infixexp` followed by indented lines naming the operands and
-  operators and listing `infixl`, `infixr`, `infix`, `prefix` and `postfix` fixities by level, which
-  ANTLR ignores, and the parser groups that rule's children with a Pratt loop, so `a + b * c - d`
-  nests by the fixities rather than reading as one flat chain. The Haskell grammar declares the
-  fixities of the Report and the base library for `infixexp`, and the C# grammar its single-loop
-  left-associative levels. Recognition and failure positions are unchanged; the trees of chains of
-  two or more operators, and the semantic hashes of the units holding them, change, and the replay's
-  extraction version is 2. ref:DEC-pratt-tables
+  operators and listing `infixl`, `infixr`, `infix`, `prefix`, `postfix` and `negation` fixities by
+  level, which ANTLR ignores, and the parser runs the table as a Pratt loop: it recognizes the rule
+  with binding powers and builds the nested tree directly, with no regrouping afterwards, so
+  `a + b * c ^ d ^ e` nests by the fixities. Operators of one level that disagree in
+  associativity, and non-associative ones chained without parentheses, are a syntax error at the
+  second operator, as in Haskell. The Haskell grammar declares the fixities of the Report and the
+  base library for `infixexp` and the Report's negation, a prefix minus at level 6 (so `- x ^ 2` is
+  `-(x ^ 2)` and `a * - b` is an error, as in Haskell 2010); the C# grammar its single-loop
+  left-associative levels. Recognition outside the rules with tables is unchanged, and the trees of
+  Haskell files with no operator chain and no negation are too; the trees and semantic hashes of the
+  units holding a chain or a negation change, and the replay's extraction version is 5.
+  ref:DEC-pratt-tables
+- Program fixities. `infixl`, `infixr` and `infix` declarations in a Haskell module, wherever they
+  stand and after the use too, replace or extend the grammar's table for that file, backquoted names
+  and lists of operators included; and the fixities the project's modules declare reach the modules
+  that import them, found by reading each module's name, exports, imports and declarations as text
+  (`Canon.Fixity`), through export and import lists, `hiding` and re-exported modules. A module that
+  cannot be resolved, or an operator nothing fixes, takes the Report's default, `infixl 9`, and is
+  never found to disagree with another operator. The imported fixities are part of the extraction
+  cache's key. ref:DEC-pratt-tables
+- Resilient recovery keeps the declarations apart. A repair does not take a span across the start
+  of a declaration (a token that can start a unit rule, first of its line and no deeper than the
+  span's start) or a brace without its partner, so a broken function is one small error node and
+  the declarations after it are units with the hashes they have without the error; a span may now
+  end at the failing token when it can follow. Kotlin's broken function no longer loses the
+  functions after it. ref:DEC-resilient-recovery
+- The lexer recovers. Source no rule reads, and a rule whose command cannot be carried out (a
+  closing parenthesis in Kotlin with none open), become one token of type `<unlexable>` for the
+  smallest span, lexing goes on, and the parser reads the token as an error, so every file has a
+  tree that prints its bytes back. The error says `lexical error: ...; set aside N characters`.
+  ref:DEC-resilient-recovery
 - A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.3's checks. It
   reads Soufflé-style rules with recursion, stratified negation, comparisons and optional `.decl`
   types, rejects unsafe, ill-typed, arity-inconsistent or unstratifiable programs with a line and

@@ -5,6 +5,7 @@ module Canon.Antlr4.Token
   , eofTokenName
   , defaultChannelName
   , hiddenChannelName
+  , unlexableTokenName
   , isEofToken
   , renderToken
   ) where
@@ -38,6 +39,13 @@ defaultChannelName = Name "DEFAULT_TOKEN_CHANNEL"
 -- | The name of the channel ANTLR calls HIDDEN.
 hiddenChannelName :: Name
 hiddenChannelName = Name "HIDDEN"
+
+-- | The type of the token that stands for source the lexer could not read: the smallest span from
+-- where no rule matched, or where a rule's command could not be carried out, to where lexing went
+-- on. It is on the default channel and no terminal of any grammar names it, so the parser's
+-- recovery sets it aside as an error. ref:DEC-resilient-recovery
+unlexableTokenName :: Name
+unlexableTokenName = Name "<unlexable>"
 
 -- | Tells the end-of-input token, which spans and slices must exclude.
 isEofToken :: Token -> Bool

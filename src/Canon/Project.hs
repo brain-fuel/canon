@@ -38,6 +38,8 @@ import Canon.Decisions
 import Canon.Exemptions
 import Canon.Version (canonVersion, patchCompatible, renderVersion)
 import Canon.Extract.Grammar
+import Canon.Fixity (importedFixities)
+import Canon.Antlr4.Pratt (renderFixities)
 import Canon.Git.Shell (gitIgnoredPaths, runGit, shellGitProvider)
 import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
@@ -459,7 +461,7 @@ extractFile project path = do
           (d : _) -> Right (let Extraction m fs = pageExtraction config d in Extraction m (fs ++ frontMatterFindings d ++ findings))
           [] -> Left (T.pack path <> ": " <> T.intercalate "; " (map renderFinding findings))
     Just (lang, profile) -> do
-      loaded <- loadProfileInterpreter (resolveProfile project profile)
+      loaded <- loadProjectInterpreter project profile
       case loaded of
         Left err -> pure (Left (renderInterpretError err))
         Right interpreter -> either (Left . renderGrammarExtractError) Right <$> extractWithProfile shellGitProvider config lang profile interpreter (idPathOf project path) path
@@ -471,7 +473,7 @@ greenOfProjectFile :: Project -> FilePath -> IO (Either Text (Encoding, Green))
 greenOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
   Nothing -> pure (Left (T.pack path <> ": no language profile matches this path"))
   Just (lang, profile) -> do
-    loaded <- loadProfileInterpreter (resolveProfile project profile)
+    loaded <- loadProjectInterpreter project profile
     case loaded of
       Left err -> pure (Left (renderInterpretError err))
       Right interpreter -> fmap (fmap (\(encoding, _, built) -> (encoding, builtGreen built))) (greenOfFile interpreter lang profile (idPathOf project path) path)
@@ -485,12 +487,12 @@ syntaxErrorsOfProjectFile project path = case profileForPath (configLanguages (p
   Just (lang, profile)
     | lang == "folio" || not (Map.null (profileEmbeds profile)) -> pure (Right [])
     | otherwise -> do
-        loaded <- loadProfileInterpreter (resolveProfile project profile)
+        loaded <- loadProjectInterpreter project profile
         case loaded of
           Left err -> pure (Left (renderInterpretError err))
           Right interpreter -> do
             (_, source) <- readSourceFileEncoded path
-            pure $ case interpretTextResilient Nothing interpreter (profileStart profile) path source of
+            pure $ case interpretTextResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source of
               Left err -> Left (renderInterpretError err)
               Right (_, _, errors) -> Right (map (renderSyntaxError path) errors)
 
@@ -509,6 +511,8 @@ extractCached project interpreters grammarBytes projectParts path = do
                  , LBS.fromStrict (TE.encodeUtf8 dirty)
                  , maybe LBS.empty (\(lang, _) -> Map.findWithDefault LBS.empty lang grammarBytes) profileFor
                  , LBS.fromStrict (TE.encodeUtf8 (T.pack path))
+                 , -- The fixities the file's imports bring change how its operators group.
+                   LBS.fromStrict (TE.encodeUtf8 (case profileFor >>= \(lang, _) -> Map.lookup lang interpreters of Just (Right i) -> renderFixities (interpreterFixities i path); _ -> ""))
                  ]
           )
   cached <- lookupCached (projectDirectory project) key
@@ -540,10 +544,25 @@ checkExtraction project assessments (path, extraction) = case extraction of
   where
     config = projectConfig project
 
+-- | The interpreter of a profile, with the fixities the files of the project that the language's
+-- grammar lets a program declare bring to the files that import them, found by reading the
+-- project's modules of that language (Canon.Fixity). A grammar with no such tables has none, and
+-- no file is read for it. ref:DEC-pratt-tables
+loadProjectInterpreter :: Project -> Profile -> IO (Either InterpretError Interpreter)
+loadProjectInterpreter project profile = do
+  loaded <- loadProfileInterpreter (resolveProfile project profile)
+  case loaded of
+    Right interpreter | interpreterDeclaresFixities interpreter -> do
+      walked <- projectFiles project Nothing
+      let mine = [p | p <- walkedFiles walked, any (`T.isSuffixOf` T.pack (takeFileName p)) (profileExtensions profile)]
+      sources <- mapM (\p -> (,) p <$> readSourceFile p) mine
+      pure (Right (withImportedFixities (importedFixities sources) interpreter))
+    other -> pure other
+
 -- | One interpreter per language of the project, keyed by the language's name, for extraction
 -- and for highlighting alike. ref:DEC-highlight-by-lexer
 projectInterpreters :: Project -> IO (Map.Map Text (Either InterpretError Interpreter))
-projectInterpreters project = Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> loadProfileInterpreter (resolveProfile project profile)) (Map.toList (configLanguages (projectConfig project)))
+projectInterpreters project = Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> loadProjectInterpreter project profile) (Map.toList (configLanguages (projectConfig project)))
 
 -- | The languages of the project that embed another: the Folio pages. ref:DEC-folio-language
 folioProfiles :: Project -> [(Text, Profile)]
@@ -574,7 +593,7 @@ tangleProject project only = case folioProfiles project of
          in pure (Right (docs, tangled, findings ++ unknown ++ own))
   where
     scanLanguage walked wanted (_, profile) = do
-      loaded <- loadProfileInterpreter (resolveProfile project profile)
+      loaded <- loadProjectInterpreter project profile
       case loaded of
         Left err -> pure (Left (renderInterpretError err))
         Right interpreter -> do

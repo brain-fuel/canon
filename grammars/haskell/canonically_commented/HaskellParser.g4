@@ -1311,8 +1311,10 @@ exp
     ;
 
 // canon-pratt: infixexp
-//   operands exp10 exp10p
+//   operands exp10
 //   operators qop
+//   negation 6 -
+//   declarations infixl infixr infix
 //   infixr 9 .
 //   infixl 9 ! !! //
 //   infixr 8 ^ ^^ **
@@ -1332,22 +1334,21 @@ exp
 //   infixr 0 $ $! `seq`
 //   infixl 0 `on`
 //   infixl 9 default
-// A declared table groups the flat chain by the fixities of the Haskell Report and the base library;
-// a fixity a program declares for its own operator is not known here, so an operator the table does
-// not name takes the Report's default, infixl 9. ref:DEC-pratt-tables
-/** An expression built from operands and infix operators; the operators are grouped by their fixities, those of the Report and the base library, from the table above. */
+// The table above is the grammar of this rule: the parser reads an infix expression as a Pratt loop
+// over the table's fixities, the Haskell Report's and the base library's, with those the program
+// declares for its own operators over them (a fixity declaration anywhere in the file, and the ones
+// its imported modules declare), and an operator no table names takes the Report's default, infixl 9.
+// A prefix minus is a negation at level 6, as in the Report, and two operators of one level that do
+// not agree in associativity, or two that are not associative, are a syntax error. The alternatives
+// below say what the loop reads, for a reader and for the parser's first set. ref:DEC-pratt-tables
+/** An expression built from operands, infix operators and a prefix minus; the operators are grouped by their fixities, from the table above and the program's own declarations. */
 infixexp
-    : exp10 (qop exp10p)*
+    : '-'? exp10 (qop '-'? exp10)*
     ;
 
-/** An operand of an infix expression. */
-exp10p
-    : exp10
-    ;
-
-/** A possibly negated function application or a keyword expression. */
+/** A function application or a keyword expression. */
 exp10
-    : '-'? fexp
+    : fexp
     ;
 
 // canon: a type application may stand between arguments, as in ExG @Int 1 Nothing, not only last.

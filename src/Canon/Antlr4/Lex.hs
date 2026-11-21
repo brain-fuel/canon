@@ -12,6 +12,8 @@ module Canon.Antlr4.Lex
   , buildLexerTable
   , tokenize
   , tokenizeWith
+  , tokenizeResilientWith
+  , LexRepair (..)
   ) where
 
 import Canon.Antlr4.Escape (CharSetItem (..), decodeCharSet, decodeStringLiteral)
@@ -532,9 +534,33 @@ tokenize grammar source = do
   table <- buildLexerTable grammar
   tokenizeWith noHooks table source
 
+-- | A span of source the lexer could not read, with what stopped it, from the offset it starts at
+-- to the offset where lexing went on. ref:DEC-resilient-recovery
+data LexRepair = LexRepair
+  { lexRepairStart :: Int
+  , lexRepairEnd :: Int
+  , lexRepairError :: LexError
+  }
+  deriving (Eq, Show)
+
 -- | Tokenizes with explicit hooks, for tests and for grammars whose adaptor is chosen by the caller.
 tokenizeWith :: LexerHooks s -> LexerTable -> Text -> Either LexError [Token]
-tokenizeWith hooks table source = go [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks))
+tokenizeWith hooks table source = fst <$> tokenizeCore False hooks table source
+
+-- | Tokenizes as tokenizeWith does, and where it cannot read, sets the smallest span aside as a token
+-- of type unlexableTokenName and goes on, so every character of the source is in a token and
+-- lexing never fails. Where no rule matches at an offset the span runs to the nearest offset at
+-- which some rule does; where a rule matched but its command cannot be carried out, as a popMode
+-- that has no mode to return to (a closing parenthesis with none open, in Kotlin), the span is the
+-- text it matched; and where a rule matched the empty text without changing mode, it is one
+-- character. The repairs are returned with the tokens. ref:DEC-resilient-recovery
+tokenizeResilientWith :: LexerHooks s -> LexerTable -> Text -> ([Token], [LexRepair])
+tokenizeResilientWith hooks table source = case tokenizeCore True hooks table source of
+  Right result -> result
+  Left err -> ([], [LexRepair 0 (T.length source) err])
+
+tokenizeCore :: Bool -> LexerHooks s -> LexerTable -> Text -> Either LexError ([Token], [LexRepair])
+tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] Nothing (hooksInitial hooks))
   where
     input = V.fromList (T.unpack source)
     env = Env input (tableRules table) (tableCaseInsensitive table) (\_ _ -> True)
@@ -544,22 +570,42 @@ tokenizeWith hooks table source = go [] (LexState 0 [defaultMode] Nothing (hooks
     -- The tokens made so far are kept in reverse and the loop is a tail call, so a file's tokens are
     -- all that is held while it is read, not a frame and a hook state for each of them.
     -- ref:DEC-parser-memory
-    go acc st
+    go acc repairs st
       | stateOffset st >= n =
           let (emitted, _) = hooksOnEmit hooks (mkToken lines' input eofTokenName n n defaultChannelName) (stateHooks st)
-           in Right (reverse acc ++ emitted)
-      | otherwise = do
-          mode <- currentMode st
-          rules <- maybe (Left (LexUnknownMode (positionAt lines' (stateOffset st)) mode)) Right (Map.lookup mode (tableModes table))
-          let p = stateOffset st
-              current = input V.! p
-              startable = case Map.lookup mode (tableStarters table) of
-                Just byChar | current < '\128' -> byChar BV.! fromEnum current
-                _ -> [rule | index <- rules, let rule = tableRules table BV.! index, not (compiledFragment rule), compiledCanStart rule current]
-              candidates = [(e, i, rule) | rule <- startable, (e, i) <- matchRuleAlternatives (envFor st rule p) rule p]
-          case longest candidates of
-            Nothing -> Left (LexNoMatch (positionAt lines' p) mode)
-            Just (e, altIndex, rule) -> emit acc st rule altIndex e
+           in Right (reverse acc ++ emitted, reverse repairs)
+      | otherwise = case currentMode st of
+          Left err -> fault acc repairs st err (stateOffset st + 1) (st {stateModes = [defaultMode]})
+          Right mode -> case Map.lookup mode (tableModes table) of
+            Nothing -> fault acc repairs st (LexUnknownMode (positionAt lines' (stateOffset st)) mode) (stateOffset st + 1) (st {stateModes = [defaultMode]})
+            Just rules ->
+              let p = stateOffset st
+               in case longest (candidatesAt st mode rules p) of
+                    Nothing -> fault acc repairs st (LexNoMatch (positionAt lines' p) mode) (resynchronise st mode rules (p + 1)) st
+                    Just (e, altIndex, rule) -> emit acc repairs st rule altIndex e
+
+    -- The rules that match from an offset, with the end and alternative each gives.
+    candidatesAt st mode rules p =
+      let current = input V.! p
+          startable = case Map.lookup mode (tableStarters table) of
+            Just byChar | current < '\128' -> byChar BV.! fromEnum current
+            _ -> [rule | index <- rules, let rule = tableRules table BV.! index, not (compiledFragment rule), compiledCanStart rule current]
+       in [(e, i, rule) | rule <- startable, (e, i) <- matchRuleAlternatives (envFor st rule p) rule p]
+
+    -- The nearest offset from which some rule matches, or the end of the source.
+    resynchronise st mode rules q
+      | q >= n = n
+      | not (null (candidatesAt st mode rules q)) = q
+      | otherwise = resynchronise st mode rules (q + 1)
+
+    -- Where lexing cannot go on, it fails, or sets the span aside and goes on from its end.
+    fault acc repairs st err end st'
+      | not resilient = Left err
+      | otherwise =
+          let start = stateOffset st
+              end' = max (start + 1) (min n end)
+              token = mkToken lines' input unlexableTokenName start end' defaultChannelName
+           in go (token : acc) (LexRepair start end' err : repairs) st' {stateOffset = end', stateMoreStart = Nothing}
 
     -- A semantic predicate is asked of the hooks, which know the base lexer's state, with the text
     -- matched up to the predicate; a grammar without hooks has every predicate hold, as before.
@@ -573,31 +619,36 @@ tokenizeWith hooks table source = go [] (LexState 0 [defaultMode] Nothing (hooks
 
     currentMode st = maybe (Left (LexEmptyModeStack (positionAt lines' (stateOffset st)))) Right (listToMaybe (stateModes st))
 
-    emit acc st rule altIndex end = do
+    emit acc repairs st rule altIndex end =
       let alternative = compiledAlternatives rule !! altIndex
           start = fromMaybe (stateOffset st) (stateMoreStart st)
           matched = T.pack (V.toList (V.slice start (end - start) input))
           lookahead = T.pack (V.toList (V.slice end (min 2 (n - end)) input))
           (hookState, actionEffects) = foldl' runAction (stateHooks st, []) (compiledActions alternative)
           runAction (s, effects) text = let (s', more) = hooksOnAction hooks (compiledName rule) text matched lookahead s in (s', effects ++ more)
-      commandEffects <- mapM (commandEffect (compiledName rule)) (compiledCommands alternative)
-      applied <- applyEffects (positionAt lines' (stateOffset st)) (actionEffects ++ commandEffects) (Applied (compiledName rule) defaultChannelName False False (stateModes st))
-      -- An empty match is progress only if it changes mode, as Go's grammar relies on; otherwise
-      -- it would repeat forever.
-      if end == stateOffset st && appliedModes applied == stateModes st
-        then Left (LexEmptyMatch (positionAt lines' (stateOffset st)) (compiledName rule))
-        else Right ()
-      let text = T.pack (V.toList (V.slice start (end - start) input))
-          token = mkToken lines' input (appliedType applied) start end (appliedChannel applied)
-          next more = LexState end (appliedModes applied) more
-      if appliedSkip applied
-        then go acc (next Nothing hookState)
-        else
-          if appliedMore applied
-            then go acc (next (Just start) hookState)
-            else do
-              let (emitted, hookState') = hooksOnEmit hooks token {tokenText = text} hookState
-              hookState' `seq` go (foldl' (flip (:)) acc emitted) (next Nothing hookState')
+          checked = do
+            commandEffects <- mapM (commandEffect (compiledName rule)) (compiledCommands alternative)
+            applied <- applyEffects (positionAt lines' (stateOffset st)) (actionEffects ++ commandEffects) (Applied (compiledName rule) defaultChannelName False False (stateModes st))
+            -- An empty match is progress only if it changes mode, as Go's grammar relies on; otherwise
+            -- it would repeat forever.
+            if end == stateOffset st && appliedModes applied == stateModes st
+              then Left (LexEmptyMatch (positionAt lines' (stateOffset st)) (compiledName rule))
+              else Right applied
+       in case checked of
+            Left err@(LexEmptyMatch _ _) -> fault acc repairs st err (stateOffset st + 1) st
+            Left err -> fault acc repairs st err end st
+            Right applied ->
+              let text = T.pack (V.toList (V.slice start (end - start) input))
+                  token = mkToken lines' input (appliedType applied) start end (appliedChannel applied)
+                  next more = LexState end (appliedModes applied) more
+               in if appliedSkip applied
+                    then go acc repairs (next Nothing hookState)
+                    else
+                      if appliedMore applied
+                        then go acc repairs (next (Just start) hookState)
+                        else
+                          let (emitted, hookState') = hooksOnEmit hooks token {tokenText = text} hookState
+                           in hookState' `seq` go (foldl' (flip (:)) acc emitted) repairs (next Nothing hookState')
 
     commandEffect rule command = case knownLexerCommand command of
       Just LexerSkip -> Right EffectSkip
