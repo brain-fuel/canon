@@ -220,9 +220,6 @@ decision/antlr4/grammars/haskell/canonically_commented/HaskellParser.g4/grammarD
 decision/antlr4/grammars/haskell/canonically_commented/HaskellParser.g4/grammarDefinition/HaskellParser/parserRule/exp10:
   digest: sha256:c0f1ea028135271b
   verdict: pending
-decision/antlr4/grammars/haskell/canonically_commented/HaskellParser.g4/grammarDefinition/HaskellParser/parserRule/exp10p:
-  digest: sha256:b50a86ef072368ea
-  verdict: pending
 decision/antlr4/grammars/haskell/canonically_commented/HaskellParser.g4/grammarDefinition/HaskellParser/parserRule/export_member:
   digest: sha256:760d2f2f6b1cf18a
   verdict: pending

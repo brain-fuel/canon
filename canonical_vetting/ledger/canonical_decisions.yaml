@@ -1,6 +1,9 @@
 ledger/DEC-binding-label:
   digest: sha256:b0cf632ed0a4a605
   verdict: pending
+ledger/DEC-blake3-port:
+  digest: sha256:b3765595a3f74bfb
+  verdict: pending
 ledger/DEC-cabal-file:
   digest: sha256:dfd2b88294658470
   verdict: pending
@@ -40,11 +43,26 @@ ledger/DEC-comment-reasons:
 ledger/DEC-comment-vetting:
   digest: sha256:4eabd539af66900a
   verdict: pending
+ledger/DEC-compact-trees:
+  digest: sha256:fedbb82084a993fa
+  verdict: pending
 ledger/DEC-csharp-dialect:
   digest: sha256:98864746889d3fe9
   verdict: pending
 ledger/DEC-csharp-grammar:
   digest: sha256:b6a9fe5be1a79af9
+  verdict: pending
+ledger/DEC-datalog-evaluation:
+  digest: sha256:3c5763acadc827bd
+  verdict: pending
+ledger/DEC-datalog-json:
+  digest: sha256:f222e3903f8edc21
+  verdict: pending
+ledger/DEC-datalog-stratification:
+  digest: sha256:904f71c174edd972
+  verdict: pending
+ledger/DEC-datalog-syntax:
+  digest: sha256:3c42ec2b79f5497a
   verdict: pending
 ledger/DEC-decision-ledger:
   digest: sha256:dd2281a0692cc38c
@@ -148,11 +166,20 @@ ledger/DEC-hidden-label:
 ledger/DEC-highlight-by-lexer:
   digest: sha256:4ef328196c0c655f
   verdict: pending
+ledger/DEC-honour-gitignore:
+  digest: sha256:c682ac90c041d985
+  verdict: pending
 ledger/DEC-human-sign-off:
   digest: sha256:32f9d9a0ab3fc0db
   verdict: pending
 ledger/DEC-inherited-label:
   digest: sha256:3cdc90969723c0d8
+  verdict: pending
+ledger/DEC-ir-edn-encoding:
+  digest: sha256:be53a95193c30064
+  verdict: pending
+ledger/DEC-ir-hash-encoding:
+  digest: sha256:fe39fbab877ce406
   verdict: pending
 ledger/DEC-java-grammar:
   digest: sha256:0b0683d07fcf6b8a
@@ -187,14 +214,32 @@ ledger/DEC-layout-parse-error-rule:
 ledger/DEC-lexer-performance:
   digest: sha256:dca6ced29add11cc
   verdict: pending
+ledger/DEC-lineage-assertions:
+  digest: sha256:7c2239d038fdadae
+  verdict: pending
 ledger/DEC-loop-memo:
   digest: sha256:7873ff5d2697b66f
+  verdict: pending
+ledger/DEC-lossless-green-tree:
+  digest: sha256:dac4d298ad0e018a
   verdict: pending
 ledger/DEC-make-dialect:
   digest: sha256:e99f6d60743dd647
   verdict: pending
 ledger/DEC-marker-label:
   digest: sha256:7a98330e37874066
+  verdict: pending
+ledger/DEC-matcher-node-passes:
+  digest: sha256:28114c229af34228
+  verdict: pending
+ledger/DEC-matcher-normal-form:
+  digest: sha256:c4bf678b22d0681a
+  verdict: pending
+ledger/DEC-matcher-refactor-names:
+  digest: sha256:06e843bf652f1f4e
+  verdict: pending
+ledger/DEC-matcher-rivals:
+  digest: sha256:9e443417bd153fac
   verdict: pending
 ledger/DEC-more-languages:
   digest: sha256:7328fc399b651ef5
@@ -226,6 +271,9 @@ ledger/DEC-parser-predicates:
 ledger/DEC-path-id-segments:
   digest: sha256:24c42b3c2f137a9a
   verdict: pending
+ledger/DEC-pratt-tables:
+  digest: sha256:d9f099c8e15786fa
+  verdict: pending
 ledger/DEC-precedence-climbing:
   digest: sha256:0a49bcdd56ffadc0
   verdict: pending
@@ -247,8 +295,23 @@ ledger/DEC-python-dialect:
 ledger/DEC-python-grammar:
   digest: sha256:6149d7676babb36a
   verdict: pending
+ledger/DEC-replay-holdout:
+  digest: sha256:6f54a7d8d771a9b1
+  verdict: pending
+ledger/DEC-replay-negatives:
+  digest: sha256:d04bc96a1531c9d1
+  verdict: pending
+ledger/DEC-replay-report-default:
+  digest: sha256:5e4edf30b1c7df73
+  verdict: pending
+ledger/DEC-replay-tuning:
+  digest: sha256:7f37d2e7354f9640
+  verdict: pending
 ledger/DEC-required-orphan-labels:
   digest: sha256:bf2b6c07605a617e
+  verdict: pending
+ledger/DEC-resilient-recovery:
+  digest: sha256:65cdd75bcfe26187
   verdict: pending
 ledger/DEC-rule-identifiers-as-keys:
   digest: sha256:de31364138f0e89b
@@ -297,6 +360,9 @@ ledger/DEC-tangle-in-canon:
   verdict: pending
 ledger/DEC-tangle-output-format:
   digest: sha256:6064ca1c79c9b7c7
+  verdict: pending
+ledger/DEC-tax-opt-out:
+  digest: sha256:c07b43388c635a5d
   verdict: pending
 ledger/DEC-test-requirement-check:
   digest: sha256:56f3c5e9c108597d

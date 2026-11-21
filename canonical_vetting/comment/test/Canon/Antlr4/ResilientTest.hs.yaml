@@ -1,0 +1,33 @@
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest:
+  digest: sha256:e96b8c0a5cb38446
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/data/Case:
+  digest: sha256:9b748e2f67af31d5
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/errorMessages:
+  digest: sha256:507b04058ba665a7
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/languageOf:
+  digest: sha256:6a61414f922daae6
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/lexerText:
+  digest: sha256:7091ea5b50e626bd
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/mended:
+  digest: sha256:7c3c1e7310da1b37
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/messageLine:
+  digest: sha256:1074b21784c3e2ab
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/repairsStayInsideDeclarations:
+  digest: sha256:625ff0b4d87b6265
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/survivorsKeepHashes:
+  digest: sha256:ed38b0e295f63e14
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/tests:
+  digest: sha256:1b696bdd90d4f5c2
+  verdict: pending
+decision/haskell/test/Canon/Antlr4/ResilientTest.hs/module/Canon.Antlr4.ResilientTest/function/treeOf:
+  digest: sha256:547e50d0d26ae58a
+  verdict: pending

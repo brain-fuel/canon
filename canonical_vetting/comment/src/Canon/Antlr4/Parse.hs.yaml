@@ -4,8 +4,14 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse:
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/CompiledAlternative:
   digest: sha256:cd77397bfed6a3e3
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Diagnosis:
+  digest: sha256:38e2e53aa0aff4e9
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Entry:
   digest: sha256:7e43b025684dfe4a
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Frame:
+  digest: sha256:f7f577d6b2f61c88
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Memo:
   digest: sha256:63cc39629d0c6581
@@ -19,11 +25,20 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/ParseF
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/ParseTree:
   digest: sha256:44b4a3d727a5afa6
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/PrattRef:
+  digest: sha256:a8a8148a79547052
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/PrattRule:
+  digest: sha256:ddea2c58b36f5de1
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Prepared:
   digest: sha256:fc1624dea6d5a9d7
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Tokens:
   digest: sha256:73e30042039d1141
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Walk:
+  digest: sha256:29374713414116df
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/appendEnds:
   digest: sha256:904a06eac767c85c
@@ -31,11 +46,29 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ap
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/compiledFirstSets:
   digest: sha256:c97f8564ed573388
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/computeFollow:
+  digest: sha256:07dbca5ad1865842
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/declarationStart:
+  digest: sha256:75260e1c0c007223
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/describeFound:
+  digest: sha256:f4bdf8aef21a67ee
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/errorTokenName:
+  digest: sha256:74558ede8aec5303
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/expectedPhrase:
+  digest: sha256:72e7c62c2f47d068
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/hPutParseTree:
   digest: sha256:0c529e0eb68a831d
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/inProgress:
   digest: sha256:6d678963820004ff
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/isErrorToken:
+  digest: sha256:fd0f4511dfce2ba8
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/loopParents:
   digest: sha256:632b6b97b816f5dc
@@ -109,11 +142,20 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ru
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/runPrepared:
   digest: sha256:d587a20684ffe322
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/runPreparedDiagnosing:
+  digest: sha256:564d954b4466f6e6
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/seededMemo:
   digest: sha256:c1c36d0bfc3ff0bf
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/shapeBody:
+  digest: sha256:fa0ea96d9d03c30b
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/sliceTokens:
   digest: sha256:8d1d02687253e93f
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/spliceTokens:
+  digest: sha256:e16bb70122414578
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/tokenAt:
   digest: sha256:e2beb5a7e429ed52

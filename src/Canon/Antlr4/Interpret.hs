@@ -8,6 +8,8 @@ module Canon.Antlr4.Interpret
   , interpretFile
   , readSourceFile
   , readSourceFileEncoded
+  , withImportedFixities
+  , interpreterDeclaresFixities
   , interpretText
   , interpretTextWith
   , interpretTextTokens
@@ -18,11 +20,11 @@ module Canon.Antlr4.Interpret
   ) where
 
 import Canon.Antlr4.Lex
-import Canon.Antlr4.Lex.Adaptor (directiveSyntax, hooksForGrammarWith, preprocesses)
+import Canon.Antlr4.Lex.Adaptor (directiveSyntax, hooksForGrammarWith, preprocesses, retokenizerFor)
 import Canon.Antlr4.Parse
 import qualified Canon.Antlr4.Grammar as G4
 import Canon.Antlr4.Predicate (predicateHookFor)
-import Canon.Antlr4.Pratt (prattDeclarations)
+import Canon.Antlr4.Pratt (Assoc, PrattTable (..), grammarWithFixities, prattDeclarations, prattTablesOf)
 import Canon.Antlr4.Resilient (SyntaxError, parseResilient)
 import Canon.Antlr4.Read (ReadError (..), readGrammarFile, readResultGrammar, renderReadError)
 import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
@@ -35,7 +37,7 @@ import Data.List.NonEmpty (NonEmpty (..))
 import qualified Data.List.NonEmpty as NonEmpty
 import qualified Data.Map.Lazy as Map
 import qualified Data.Set as Set
-import System.FilePath (takeDirectory, (</>))
+import System.FilePath (normalise, takeDirectory, (</>))
 import qualified Data.ByteString as BS
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -50,9 +52,29 @@ data Interpreter = Interpreter
   , interpreterTable :: LexerTable
   , interpreterTokenize :: Text -> Either LexError [Token]
   , interpreterTokenizeWith :: Choice -> Text -> Either LexError [Token]
+  , interpreterTokenizeResilient :: Choice -> Text -> ([Token], [LexRepair])
   , interpreterPreprocesses :: Bool
   , interpreterDirectives :: DirectiveSyntax
+  , interpreterFixities :: FilePath -> Map.Map Text (Assoc, Int)
+  -- ^ The fixities the imports of a file bring, for a grammar whose operator tables let a program
+  -- declare its own. ref:DEC-pratt-tables
   }
+
+-- | The interpreter with the fixities each file's imports bring, by the file's normalised path. A
+-- file not in the map has none. ref:DEC-pratt-tables
+withImportedFixities :: Map.Map FilePath (Map.Map Text (Assoc, Int)) -> Interpreter -> Interpreter
+withImportedFixities byPath interpreter =
+  let normalised = Map.fromList [(normalise path, fixities) | (path, fixities) <- Map.toList byPath]
+   in interpreter {interpreterFixities = \path -> Map.findWithDefault Map.empty (normalise path) normalised}
+
+-- | Whether the parser grammar has an operator table that lets a program declare fixities, so
+-- that the fixities a file imports are worth finding. ref:DEC-pratt-tables
+interpreterDeclaresFixities :: Interpreter -> Bool
+interpreterDeclaresFixities interpreter = any (not . null . prattDeclared) (prattTablesOf (interpreterParser interpreter))
+
+-- | The parser grammar for a file: the interpreter's, with the fixities the file's imports bring.
+grammarFor :: Interpreter -> FilePath -> Grammar Span
+grammarFor interpreter path = grammarWithFixities (interpreterFixities interpreter path) (interpreterParser interpreter)
 
 -- | Reading, lexing, and parsing can each fail, and a user needs to know which stage did.
 data InterpretError
@@ -123,8 +145,10 @@ build :: FilePath -> Grammar Span -> Grammar Span -> Either InterpretError Inter
 build lexerPath lexerGrammar parserGrammar = do
   table <- either (Left . InterpretLexError lexerPath) Right (buildLexerTable lexerGrammar)
   let tokenizer choice = case hooksForGrammarWith choice lexerGrammar of
-        SomeHooks hooks -> tokenizeWith hooks table
-  Right (Interpreter lexerGrammar parserGrammar table (tokenizer Nothing) tokenizer (preprocesses lexerGrammar) (directiveSyntax lexerGrammar))
+        SomeHooks hooks -> fmap (retokenizerFor lexerGrammar) . tokenizeWith hooks table
+      resilient choice = case hooksForGrammarWith choice lexerGrammar of
+        SomeHooks hooks -> \source -> let (toks, repairs) = tokenizeResilientWith hooks table source in (retokenizerFor lexerGrammar toks, repairs)
+  Right (Interpreter lexerGrammar parserGrammar table (tokenizer Nothing) tokenizer resilient (preprocesses lexerGrammar) (directiveSyntax lexerGrammar) (const Map.empty))
 
 -- | Parses text with a start rule and returns the tree, taking the path only for messages.
 interpretText :: Interpreter -> Name -> FilePath -> Text -> Either InterpretError ParseTree
@@ -140,24 +164,36 @@ interpretTextWith choice interpreter start path source = snd <$> interpretTextTo
 interpretTextTokens :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree)
 interpretTextTokens choice interpreter start path source = do
   toks <- either (Left . InterpretLexError path) Right (interpreterTokenizeWith interpreter choice source)
-  tree <- either (Left . InterpretParseError path) Right (parseWithStrayComments (predicateHookFor (interpreterParser interpreter)) (interpreterParser interpreter) start toks)
+  let grammar = grammarFor interpreter path
+  tree <- either (Left . InterpretParseError path) Right (parseWithStrayComments (predicateHookFor grammar) grammar start toks)
   pure (toks, tree)
 
 -- | Parses text as interpretTextTokens does, and where the file does not parse, repairs the parse
 -- (Canon.Antlr4.Resilient) rather than fail: the tree holds an error node where the grammar could
 -- not read, and each error comes with where it is and what was expected. A file that parses has no
--- errors. A lexing failure, which has no tree to repair, is still a failure. ref:DEC-resilient-recovery
-interpretTextResilient :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree, [SyntaxError])
-interpretTextResilient choice interpreter start path source = do
-  toks <- either (Left . InterpretLexError path) Right (interpreterTokenizeWith interpreter choice source)
-  let grammar = interpreterParser interpreter
+-- errors. Source the lexer cannot read is set aside as a token of its own and becomes an error
+-- node too, so lexing does not fail either, and every file has a tree that prints its bytes back.
+-- The named rules are the grammar's declarations, which a repair does not skip over.
+-- ref:DEC-resilient-recovery
+interpretTextResilient :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree, [SyntaxError])
+interpretTextResilient choice interpreter declarations start path source = do
+  let (toks, repairs) = interpreterTokenizeResilient interpreter choice source
+      grammar = grammarFor interpreter path
       hook = predicateHookFor grammar
-  case parseWithStrayComments hook grammar start toks of
-    Right tree -> Right (toks, tree, [])
-    Left (ParseNoParse _) -> case parseResilient hook grammar start toks of
-      Right (tree, errors) -> Right (toks, tree, errors)
+      reasons = Map.fromList [(lexRepairStart r, renderLexReason (lexRepairError r)) | r <- repairs]
+      repaired = parseResilient hook grammar start declarations reasons toks
+  if not (null repairs)
+    then either (Left . InterpretParseError path) (\(tree, errors) -> Right (toks, tree, errors)) repaired
+    else case parseWithStrayComments hook grammar start toks of
+      Right tree -> Right (toks, tree, [])
+      Left (ParseNoParse _) -> either (Left . InterpretParseError path) (\(tree, errors) -> Right (toks, tree, errors)) repaired
       Left err -> Left (InterpretParseError path err)
-    Left err -> Left (InterpretParseError path err)
+  where
+    renderLexReason err = case err of
+      LexNoMatch _ mode -> "no lexer rule of mode " <> nameText mode <> " matches"
+      LexEmptyModeStack _ -> "a closing construct with nothing open"
+      LexEmptyMatch _ rule -> "lexer rule " <> nameText rule <> " matched the empty string"
+      other -> renderLexError other
 
 -- | The comment rules a parser grammar names in its strayComment options: rules whose matches may
 -- stand anywhere in a file, as a doc comment may, though the grammar accepts them only where they

@@ -5,6 +5,7 @@ module Canon.Antlr4.Lex.Adaptor
   , antlrLexerHooks
   , hooksForGrammar
   , hooksForGrammarWith
+  , retokenizerFor
   , preprocesses
   , directiveSyntax
   ) where
@@ -17,7 +18,7 @@ import Canon.Antlr4.Lex.Groovy (groovyLexerHooks)
 import Canon.Antlr4.Lex.Go (goLexerHooks)
 import Canon.Antlr4.Lex.HCL (hclLexerHooks)
 import Canon.Antlr4.Lex.YAML (yamlLexerHooks)
-import Canon.Antlr4.Lex.Haskell (haskellLayoutHooks)
+import Canon.Antlr4.Lex.Haskell (haskellLayoutHooks, retagSplices)
 import Canon.Antlr4.Lex.JavaScript (javaScriptHooks, typeScriptHooks, typeScriptJsxHooks)
 import Canon.Antlr4.Lex.Python (pythonHooks)
 import Canon.Antlr4.Lex.Rust (rustLexerHooks)
@@ -122,3 +123,10 @@ directiveSyntax grammar = case superClassOf grammar of
 
 superClassOf :: Grammar ann -> [Name]
 superClassOf grammar = [NonEmpty.last v | Option (Name "superClass") (OptionValueName (QualifiedName v)) <- grammarOptions grammar]
+
+-- | What a grammar's base lexer does to the tokens after lexing, for what its lexer rules cannot
+-- tell apart: Haskell's splice opener from the operator. ref:DEC-haskell-grammar-fixes
+retokenizerFor :: Grammar ann -> [Token] -> [Token]
+retokenizerFor grammar = case superClassOf grammar of
+  (Name "HaskellBaseLexer" : _) -> retagSplices
+  _ -> id

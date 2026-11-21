@@ -13,8 +13,8 @@ import qualified Data.List.NonEmpty as NonEmpty
 
 -- | A line and column, both one-based as editors count.
 data Position = Position
-  { positionLine :: Int
-  , positionColumn :: Int
+  { positionLine :: !Int
+  , positionColumn :: !Int
   }
   deriving (Eq, Ord, Show)
 

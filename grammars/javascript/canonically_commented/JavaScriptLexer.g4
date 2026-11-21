@@ -41,6 +41,7 @@ channels {
 
 options {
     superClass = JavaScriptLexerBase;
+    canonResync = 'function class export import';
 }
 
 // Insert here @header for C++ lexer.

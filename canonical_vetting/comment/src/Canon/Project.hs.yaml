@@ -25,17 +25,29 @@ decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/extractAll:
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/extractFile:
   digest: sha256:f44383d8c463e2a3
   verdict: pending
+decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/findingFails:
+  digest: sha256:9e407e35dbc6b8c9
+  verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/folioExtractions:
   digest: sha256:72015fc32d5a4299
   verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/folioProfiles:
   digest: sha256:77ff73f6b6111e5d
   verdict: pending
+decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/grammarFingerprint:
+  digest: sha256:39ca15d82118e63f
+  verdict: pending
+decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/greenOfProjectFile:
+  digest: sha256:08b7193f4fc630c6
+  verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/ingestProject:
   digest: sha256:db14165ca26df587
   verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/loadProject:
   digest: sha256:c75b093ce2d7dfb0
+  verdict: pending
+decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/loadProjectInterpreter:
+  digest: sha256:27a8de66aee07a71
   verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/lockstepFindings:
   digest: sha256:131cf8abf3b69c7a
@@ -63,6 +75,9 @@ decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/surveyProjec
   verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/surveyReport:
   digest: sha256:1d6b2b2192a8a9e1
+  verdict: pending
+decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/syntaxErrorsOfProjectFile:
+  digest: sha256:acd0ff5bd364388d
   verdict: pending
 decision/haskell/src/Canon/Project.hs/module/Canon.Project/function/tangleProject:
   digest: sha256:9cd3325d7a138566

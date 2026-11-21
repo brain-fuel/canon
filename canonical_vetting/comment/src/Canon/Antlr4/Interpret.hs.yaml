@@ -7,14 +7,26 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/dat
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/data/Interpreter:
   digest: sha256:6bf1304c9a0bad67
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/grammarFor:
+  digest: sha256:93b35b565725a066
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretFile:
   digest: sha256:b04885133b2630fb
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretText:
   digest: sha256:5ff434118cedb44c
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretTextResilient:
+  digest: sha256:26671d930fd7696e
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretTextTokens:
+  digest: sha256:551dcdfaef16a4cf
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretTextWith:
   digest: sha256:869e2a974fabf84e
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpreterDeclaresFixities:
+  digest: sha256:2b087c7677a4ff12
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/loadCombinedInterpreter:
   digest: sha256:0cc3580fc4a6cc03
@@ -31,6 +43,9 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/fun
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/readSourceFile:
   digest: sha256:f2cabcfda9d81a61
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/readSourceFileEncoded:
+  digest: sha256:0c6b165135534be2
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/renderInterpretError:
   digest: sha256:3614c1ca38f40ae0
   verdict: pending
@@ -42,4 +57,7 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/fun
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/strayWindow:
   digest: sha256:fb426c27c6f94d9b
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/withImportedFixities:
+  digest: sha256:3fbb1fcb3442eeb0
   verdict: pending

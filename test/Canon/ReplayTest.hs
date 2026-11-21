@@ -3,8 +3,17 @@
 -- rename and one extraction. ref:DEC-replay-tuning
 module Canon.ReplayTest (tests) where
 
+import Canon.Antlr4.Interpret (Interpreter)
 import Canon.Config (Config (..))
 import Canon.Git.Shell (runGit)
+import Canon.IR.Build (Built (..))
+import Canon.IR.Green (hashHex, semanticHash, units)
+import qualified Canon.IR.Green as G
+import Canon.IR.Load (greenOfText)
+import Canon.Profile (profileForPath)
+import Canon.Project (Project (..), greenOfProjectFile, loadProject)
+import qualified Data.Map.Strict as Map
+import System.Directory (getCurrentDirectory)
 import Canon.Replay.Cli (Options (..), defaultRepositories, parseOptions)
 import Canon.Replay
 import Canon.Replay.Corpus
@@ -30,6 +39,7 @@ tests =
     , testProperty "the similarity probe pairs a renamed unit only when it leads the margin" probeMargin
     , testProperty "a negative entry is linked only when the matcher links a pair it must not" negativeJudging
     , testProperty "a candidates file and a truth file survive a round trip" fileRoundTrip
+    , testProperty "a unit has one address through the replay's extraction and through canon spit on the same commit" oneAddress
     , testProperty "a synthetic history yields its rename, its extraction, and the outcome of each" syntheticHistory
     , testProperty "every language canon has a grammar for is read by default, and the flag restricts it" languagesRead
     , testProperty "a Haskell function unit holds its signature and every equation, whatever the patterns" haskellEquations
@@ -243,3 +253,40 @@ haskellEquations = withTests 1 $ property $ do
             mine === [(from, from + length ls - 1)]
         )
         (zip shapes starts)
+
+-- | The units of a module as the replay reads it at a commit, with the fixities the commit's own
+-- modules bring, and as `canon spit --view ir` reads the same checkout, have the same semantic
+-- hashes, which name them; and both differ from the units read with no fixities.
+oneAddress :: Property
+oneAddress = withTests 1 $ property $ do
+  found <- evalIO $ withScratch "address" $ \root -> do
+    here <- getCurrentDirectory
+    template <- readFile (here </> "lang_samples/haskell-tetris/canon.yaml")
+    let replace from to text = T.unpack (T.replace (T.pack from) (T.pack to) (T.pack text))
+    writeFile (root </> "canon.yaml") (replace "root: source" "root: ." (replace "../../grammars" (here </> "grammars") template))
+    let git = runGit root . (["-c", "user.name=t", "-c", "user.email=t@example.com"] ++)
+        moduleA = unlines ["module A ((<+>)) where", "infixr 5 <+>", "(<+>) :: Int -> Int -> Int", "a <+> b = a"]
+        moduleB = unlines ["module B where", "import A", "x :: Int", "x = 1 <+> 2 <+> 3"]
+    _ <- runGit root ["init", "--quiet"]
+    writeFile (root </> "A.hs") moduleA
+    writeFile (root </> "B.hs") moduleB
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "two modules"]
+    loaded <- loadExtractor root Nothing 60
+    project <- loadProject root
+    case (loaded, project) of
+      (Right extractor, Right p) -> do
+        revision <- withRevisionFixities extractor root "HEAD"
+        spat <- greenOfProjectFile p (root </> "B.hs")
+        let profile = profileForPath (configLanguages (projectConfig p)) "B.hs"
+            viaReplay e = case (profileForPath (configLanguages (extractorConfig e)) "B.hs", Map.lookup "haskell" (extractorInterpreters e)) of
+              (Just (lang, prof), Just (Right interpreter)) -> either (const Nothing) (Just . builtGreen) (greenOfText interpreter lang prof "B.hs" "B.hs" (T.pack moduleB))
+              _ -> Nothing
+            hashes g = [(G.unitName u, hashHex (semanticHash h)) | (u, h) <- units g]
+        pure (fmap (hashes . snd) (either (const Nothing) Just spat), fmap hashes (viaReplay revision), fmap hashes (viaReplay extractor), profile /= Nothing)
+      _ -> pure (Nothing, Nothing, Nothing, False)
+  case found of
+    (Just spit, Just replayed, Just plain, True) -> do
+      replayed === spit
+      assert (replayed /= plain)
+    _ -> assert False

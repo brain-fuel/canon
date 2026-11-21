@@ -17,6 +17,7 @@ module Canon.Antlr4.Parse
   , Tokens
   , prepareParser
   , preparedTokens
+  , declarationStart
   , runPrepared
   , runPreparedDiagnosing
   , spliceTokens
@@ -38,7 +39,7 @@ module Canon.Antlr4.Parse
   ) where
 
 import Canon.Antlr4.Escape (decodeStringLiteral)
-import Canon.Antlr4.Pratt (PrattTable (..), infixPower, postfixPower, prattTablesOf, prefixPower, spellingOf)
+import Canon.Antlr4.Pratt (PrattConflict (..), PrattOps (..), PrattTable (..), Declared (..), declaredFixities, importedFixitiesOf, prattConflicts, prattContexts, prattExplain, prattExpression, prattTablesOf, spellingOf, withFixities, withScopes)
 import Canon.Antlr4.Query (allRules, undefinedRuleReferences)
 import Canon.Antlr4.RuleGraph (leftCornerGraph, stronglyConnectedRuleGroups)
 import Canon.Antlr4.Syntax
@@ -78,9 +79,9 @@ import qualified Data.Vector.Unboxed.Mutable as UMV
 -- | A tree of rule nodes, tokens, and labeled subtrees; labels are kept because the extraction rules
 -- are labels. ref:DEC-grammar-carries-extraction-rules
 data ParseTree
-  = RuleNode Name Int [ParseTree]
-  | TokenNode Token
-  | Labeled Text ParseTree
+  = RuleNode !Name {-# UNPACK #-} !Int [ParseTree]
+  | TokenNode !Token
+  | Labeled !Text !ParseTree
   deriving (Eq, Show)
 
 -- | Where a parse failed and what it expected, for the message a user sees.
@@ -261,8 +262,20 @@ data CompiledRule = CompiledRule
   { ruleName' :: Name
   , ruleAlternatives :: [CompiledAlternative]
   , ruleShapes :: Maybe [(Int, Shape, Int)]
-  , rulePratt :: Maybe PrattTable
+  , rulePratt :: Maybe PrattRule
   }
+
+-- | A rule's operator table with its operands and operators resolved against the grammar's rules, so
+-- the Pratt loop that reads the rule asks the recognizer for them by index. ref:DEC-pratt-tables
+data PrattRule = PrattRule
+  { prattSelf :: Int
+  , prattTable :: PrattTable
+  , prattOperandRefs :: [PrattRef]
+  , prattOperatorRules :: Maybe [Int]
+  }
+
+-- | An operand: a rule, or a token type.
+data PrattRef = RefRule Int | RefToken Name
 
 isExtension :: Shape -> Bool
 isExtension sh = case sh of
@@ -361,7 +374,14 @@ data Prepared = Prepared
   { preparedClass :: Token -> Maybe Int
   , preparedRun :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
   , preparedRunDiagnosing :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
+  , preparedStarts :: [Name] -> Token -> Bool
   }
+
+-- | Whether a token can start one of the named rules, by their first sets: the tokens at which a
+-- declaration may begin, which a recovery does not skip over. A name that is no rule is none.
+-- ref:DEC-resilient-recovery
+declarationStart :: Prepared -> [Name] -> Token -> Bool
+declarationStart = preparedStarts
 
 -- | What a failure at a token index tells: the terminals the grammar would have taken there, and
 -- the rules active there from the outermost in, each with where it started and which tokens may
@@ -409,8 +429,11 @@ runPreparedDiagnosing = preparedRunDiagnosing
 -- | Compiles a parser grammar for a start rule and a list of visible tokens. ref:DEC-parser-memory
 -- ref:DEC-stray-comments
 prepareParser :: PredicateHook -> Grammar ann -> Name -> [Token] -> Prepared
-prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) (\e t -> let (r, m, _) = run e t in (r, m)) run
+prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) (\e t -> let (r, m, _) = run e t in (r, m)) run startsOf
   where
+    startsOf names =
+      let first = foldr unionFirst emptyFirst [fst (firstTable BV.! i) | name <- names, Just i <- [Map.lookup name ruleIndex]]
+       in \tok -> not (isErrorToken tok) && canStart first tok
     stripped = fmap (const ()) grammar
     sourceRules = [p | RuleParser p <- allRules stripped]
     ruleIndex = Map.fromList (zip (map parserRuleName sourceRules) [0 ..])
@@ -421,16 +444,27 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     firstTable = computeFirst sourceRules ruleIndex
     followTable = computeFollow sourceRules ruleIndex firstTable startIndex
     (_, numbered) = numberLoops (map (withTable . compileRule admitsOf ruleIndex firstTable) sourceRules)
-    -- A rule with a declared operator table that is not left recursive is read as a Pratt loop.
+    -- A rule with a declared operator table that is not left recursive is read as a Pratt loop, with
+    -- the fixities the file declares for itself, and then those its imports bring, over the table's.
     -- ref:DEC-pratt-tables
-    tables = Map.fromList [(prattRule t, t) | t <- prattTablesOf grammar]
+    imported = importedFixitiesOf grammar
+    tables = Map.fromList [(prattRule t, withTable' t) | t <- prattTablesOf grammar]
+    withTable' t =
+      let declared = declaredFixities t [(tokenText tok, tokenStart tok) | tok <- visible]
+       in withScopes (declaredScoped declared) (withFixities (Map.union (declaredTop declared) imported) t)
     withTable r = case ruleShapes r of
-      Nothing -> r {rulePratt = Map.lookup (ruleName' r) tables}
+      Nothing -> r {rulePratt = resolvePratt <$> Map.lookup (ruleName' r) tables}
       Just _ -> r
+    resolvePratt t =
+      PrattRule
+        (ruleIndex Map.! prattRule t)
+        t
+        [maybe (RefToken n) RefRule (Map.lookup n ruleIndex) | n <- prattOperands t]
+        (fmap (\names -> [i | n <- names, Just i <- [Map.lookup n ruleIndex]]) (prattOperators t))
     compiled = BV.fromList numbered
     loops = BV.fromList (concatMap ruleLoops numbered)
     -- The memo key of a rule at a precedence level: a left-recursive rule has an entry per level.
-    precStride = 2 + maximum (0 : [length shapes | r <- numbered, Just shapes <- [ruleShapes r]])
+    precStride = 2 + maximum (0 : [length shapes | r <- numbered, Just shapes <- [ruleShapes r]] ++ [prattContexts (prattTable pr) | r <- numbered, Just pr <- [rulePratt r]])
 
     -- Tokens fall into classes by type, and by text where a parser rule or alternative names a
     -- literal, and each class has its candidate rules: those nullable or whose first set admits the
@@ -495,8 +529,64 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           | otherwise = memoised memo p (r * precStride + prec) (entryAt r prec p)
 
         entryAt r prec p = case ruleShapes (compiled BV.! r) of
-          Nothing -> computeR r p
+          Nothing -> case activePratt r of
+            Just pr -> prattEntryR pr prec p
+            Nothing -> computeR r p
           Just shapes -> leftRecursiveR r shapes prec p
+
+        -- A rule with a table is read as a Pratt loop unless it is part of a left-recursive group,
+        -- which the fixpoint reads. ref:DEC-pratt-tables
+        activePratt r = case rulePratt (compiled BV.! r) of
+          Just pr | not (Map.member r groupOf) -> Just pr
+          _ -> Nothing
+
+        prattEntryR pr prec p =
+          let (results, reached) = prattExpression (prattTable pr) (prattOps pr (\_ _ _ _ -> ()) (const ()) (const ())) prec p
+           in toEntry (map snd results, max p reached)
+
+        -- What the Pratt loop asks of the parser: the operands and operators at a position, read
+        -- from the entries of the rules that name them, and the expression after an operator, which
+        -- is this rule at a context. The recognizer's results are nothing but ends and the builder's
+        -- are trees, so one loop serves both. ref:DEC-pratt-tables
+        prattOps :: PrattRule -> (Int -> Int -> Int -> Int -> a) -> (Token -> a) -> ([a] -> a) -> PrattOps a
+        prattOps pr treeOf tokenOf join = PrattOps operandsAt operatorsAt recurse join offsetAt
+          where
+            self = prattSelf pr
+            offsetAt p = maybe maxBound tokenStart (toks BV.!? p)
+            table = prattTable pr
+            operandsAt p =
+              let reads' = [operandAt ref p | ref <- prattOperandRefs pr]
+               in (oneTreePerEnd (concatMap fst reads'), maximum (p : map snd reads'))
+            operandAt ref p
+              | Just tok <- errorAt p = ([(tokenOf tok, p + 1)], p + 1)
+              | otherwise = case ref of
+                  RefRule i -> let entry = lookupR i 0 p in ([(treeOf i 0 p e, e) | e <- entryEnds entry], entryFurthest entry)
+                  RefToken name -> case toks BV.!? p of
+                    Just tok | tokenType tok == name -> ([(tokenOf tok, p + 1)], p + 1)
+                    _ -> ([], p)
+            operatorsAt p = case prattOperatorRules pr of
+              Nothing -> case toks BV.!? p of
+                Just tok
+                  | not (isErrorToken tok)
+                  , Map.member (tokenText tok) (prattInfix table) || Map.member (tokenText tok) (prattPrefix table) || Map.member (tokenText tok) (prattPostfix table) ->
+                      ([(tokenOf tok, p + 1, tokenText tok)], p + 1)
+                _ -> ([], p)
+              Just rules
+                | isErrorAt p -> ([], p)
+                | otherwise ->
+                    let entries = [(i, lookupR i 0 p) | i <- rules]
+                        spelled = [(treeOf i 0 p e, e, spellingOf [tokenText t | k <- [p .. e - 1], Just t <- [toks BV.!? k]]) | (i, entry) <- entries, e <- entryEnds entry]
+                     in (firstPerEnd spelled, maximum (p : map (entryFurthest . snd) entries))
+            recurse context q =
+              let entry = lookupR self context q
+               in ([(treeOf self context q e, e) | e <- entryEnds entry], entryFurthest entry, [])
+            firstPerEnd results = go IntSet.empty results
+              where
+                go seen rs = case rs of
+                  [] -> []
+                  (r@(_, e, _) : more)
+                    | IntSet.member e seen -> go seen more
+                    | otherwise -> r : go (IntSet.insert e seen) more
 
         entryOfR r p = lookupR r 0 p
 
@@ -622,9 +712,11 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
         -- from the start rule over the table: a rule whose entry reached the failing index is walked,
         -- element by element, through the positions its elements reach, and each terminal asked at
         -- the failing index is an expected one. ref:DEC-resilient-recovery
-        diagnose f = Diagnosis (Set.toList (walkExpected final)) frames
+        -- A failure at an operator the Pratt loop refused says so, in place of the terminals tried
+        -- there, which are those the enclosing rules would have taken. ref:DEC-pratt-tables
+        diagnose f = Diagnosis (Set.toList (if Set.null (walkConflicts final) then walkExpected final else walkConflicts final)) frames
           where
-            final = execState (exploreRule startIndex 0) (Walk Set.empty Set.empty [])
+            final = execState (exploreRule startIndex 0) (Walk Set.empty Set.empty [] Set.empty)
             frames = [Frame (ruleName' (compiled BV.! r)) q (\tok -> canStart (followTable BV.! r) tok) | (r, q) <- sortOn (\(_, q) -> Down q) (reverse (walkFrames final))]
             exploreRule r q = do
               seen <- gets walkSeen
@@ -632,6 +724,12 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
                 then pure ()
                 else do
                   modify (\w -> w {walkSeen = Set.insert (r, q) seen, walkFrames = (r, q) : walkFrames w})
+                  case activePratt r of
+                    Just pr -> do
+                      let table = prattTable pr
+                          ops = (prattOps pr (\_ _ _ _ -> ()) (const ()) (const ())) {opsRecurse = \context at -> prattExplain table ops context at}
+                      forM_ [conflictExpected c | c <- prattConflicts table ops 0 q, conflictAt c == f] (\d -> modify (\w -> w {walkConflicts = Set.insert d (walkConflicts w)}))
+                    Nothing -> pure ()
                   let rule = compiled BV.! r
                       shaped = [a | Just shapes <- [ruleShapes rule], (_, sh, _) <- shapes, a <- [shapeBody sh]]
                   forM_ (ruleAlternatives rule ++ shaped) (\alt -> walkElements (compiledAlternativeElements alt) (IntSet.singleton q))
@@ -687,9 +785,11 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
 
         treesAt r prec p = case ruleShapes (compiled BV.! r) of
           Just shapes -> leftRecursiveB r shapes prec p
-          Nothing -> case Map.lookup r groupOf of
-            Just members -> groupTreesB members p r
-            Nothing -> evalRuleB True entryOfB r p
+          Nothing -> case activePratt r of
+            Just pr -> fst (prattExpression (prattTable pr) (prattOps pr (\rule context q e -> buildTree rule context q e) TokenNode (node (ruleName' (compiled BV.! r)) 0)) prec p)
+            Nothing -> case Map.lookup r groupOf of
+              Just members -> groupTreesB members p r
+              Nothing -> evalRuleB True entryOfB r p
 
         -- A member of a left-recursive group at a position is built from the iteration that settled,
         -- each iteration reading its members there from the iteration before, as the recognizer did.
@@ -707,7 +807,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
 
         evalRuleB cached look r p =
           let rule = compiled BV.! r
-           in oneTreePerEnd [(ruleNode rule i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
+           in oneTreePerEnd [(node (ruleName' rule) i (children []), e) | (i, alt) <- zip [0 ..] (ruleAlternatives rule), (children, e) <- evalAlternativeB cached look alt p]
 
         evalAlternativeB cached look alt p = evalAlternativeFromB cached p look alt p
 
@@ -793,64 +893,6 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           ShapeSuffix rest -> evalAlternativeB True entryOfB rest q
           _ -> []
 
--- | A rule's node, its children grouped by the rule's operator table when it has one.
-ruleNode :: CompiledRule -> Int -> [ParseTree] -> ParseTree
-ruleNode rule i children = case rulePratt rule of
-  Just table -> prattNode table (ruleName' rule) i children
-  Nothing -> node (ruleName' rule) i children
-
--- | What a child of a rule with an operator table is: an operand, or an operator with its spelling.
-data PrattItem = PrattOperand ParseTree | PrattOperator Text ParseTree
-
--- | Groups a rule's children by its operator table, as a Pratt loop does: an operand is read, and
--- then, while the next operator binds at least as tightly as the loop's power, the operator and the
--- operand after it are read at the operator's right power and the two are joined under a node of
--- the rule, so a left-associative chain nests to the left and a right-associative one to the
--- right. A prefix operator takes the operand after it at its own power and a postfix operator the
--- operand before it. Children that are not operands and operators, a chain the table cannot read,
--- or a rule with no operator among its children are left as the grammar read them, so no tree that
--- was right changes. ref:DEC-pratt-tables
-prattNode :: PrattTable -> Name -> Int -> [ParseTree] -> ParseTree
-prattNode table name i children = case traverse classify children of
-  Just items
-    | any isOperator items, Just (tree, []) <- expression 0 items -> tree
-  _ -> node name i children
-  where
-    classify child = case child of
-      RuleNode n _ _
-        | maybe False (n `elem`) (prattOperators table) -> Just (PrattOperator (spellingOf (map tokenText (treeTokens child))) child)
-        | n `elem` prattOperands table -> Just (PrattOperand child)
-      TokenNode tok
-        | tokenType tok `elem` prattOperands table -> Just (PrattOperand child)
-        | Nothing <- prattOperators table -> Just (PrattOperator (spellingOf [tokenText tok]) child)
-      _ -> Nothing
-    isOperator item = case item of
-      PrattOperator _ _ -> True
-      PrattOperand _ -> False
-    join kids = node name i kids
-    expression minPower items = do
-      (left, rest) <- prefixOrOperand items
-      climb minPower left rest
-    prefixOrOperand items = case items of
-      PrattOperand t : rest -> Just (t, rest)
-      PrattOperator spelling t : rest
-        | Just power <- prefixPower table spelling -> do
-            (operand, rest') <- expression power rest
-            Just (join [t, operand], rest')
-      _ -> Nothing
-    climb minPower left items = case items of
-      PrattOperator spelling t : rest
-        | Just power <- postfixPower table spelling, power >= minPower, endsOperand rest -> climb minPower (join [left, t]) rest
-        | Just (leftPower, rightPower) <- infixPower table spelling, leftPower >= minPower -> do
-            (right, rest') <- expression rightPower rest
-            climb minPower (join [left, t, right]) rest'
-      _ -> Just (left, items)
-    -- An operator after an operand is postfix when no operand or prefix operator follows it.
-    endsOperand rest = case rest of
-      PrattOperand _ : _ -> False
-      PrattOperator spelling _ : _ -> Nothing == prefixPower table spelling
-      [] -> True
-
 -- | The first result reaching an end; the builder asks only for ends the recognizer found.
 pick :: Int -> [(a, Int)] -> a
 pick e results = case [x | (x, e') <- results, e' == e] of
@@ -871,6 +913,7 @@ data Walk = Walk
   { walkSeen :: Set (Int, Int)
   , walkExpected :: Set Text
   , walkFrames :: [(Int, Int)]
+  , walkConflicts :: Set Text
   }
 
 -- | The tokens that may follow each rule, as first sets: what follows an occurrence of the rule in

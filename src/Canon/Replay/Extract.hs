@@ -20,7 +20,8 @@ module Canon.Replay.Extract
   , replayExtractVersion
   ) where
 
-import Canon.Antlr4.Interpret (Interpreter, InterpretError, interpretText, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), InterpretError, interpretText, renderInterpretError)
+import Canon.Antlr4.Pratt (renderFixities)
 import Canon.Config (Config (..))
 import Canon.Extract.Folio (pageExtraction)
 import Canon.Extract.Grammar (Extraction (..), extractWithProfileText, renderGrammarExtractError)
@@ -120,11 +121,21 @@ withParseMemory extractor source = bracket_ (waitQSemN (extractorMemory extracto
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
--- changes the trees and the semantic hashes of the files they hold, and 4 since the tree cache holds
--- each unit's semantic hash. The key also holds digests of the grammars and of the parser source as
+-- changes the trees and the semantic hashes of the files they hold, 4 since the tree cache holds
+-- each unit's semantic hash, and 5 since the table is run as a Pratt loop with the Report's negation
+-- and errors, and recovery keeps declarations apart (ref:DEC-resilient-recovery). The key also holds digests of the grammars and of the parser source as
 -- they are on disk, which cover the parser's own changes. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 4
+replayExtractVersion = 5
+
+-- | The fixities the imports of a file bring, as part of its cache key, since they decide how its
+-- operators group. They are those of the revision the extractor was made for
+-- (Canon.Replay.withRevisionFixities), and none for a language that lets no program declare them.
+-- ref:DEC-pratt-tables
+fixityKey :: Extractor -> FilePath -> Text
+fixityKey extractor path = case profileForPath (configLanguages (extractorConfig extractor)) path of
+  Just (lang, _) | Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> renderFixities (interpreterFixities interpreter path)
+  _ -> ""
 
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
@@ -211,7 +222,7 @@ extractUnits extractor path blob source = extractUnitsLazy extractor path blob (
 -- warm cache never asks git for the blob. The value may be an error, which is then the result.
 extractUnitsLazy :: Extractor -> FilePath -> Text -> Either Text Text -> IO (Either Text [Unit])
 extractUnitsLazy extractor path blob sourceOrError = do
-  let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" [extractorSalt extractor, blob, T.pack path]))))
+  let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" [extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))
   cached <- maybe (pure Nothing) (`lookupUnits` key) (extractorCache extractor)
   case cached of
     Just hit -> pure hit
@@ -346,7 +357,7 @@ extractTreeLazy extractor path blob sourceOrError
   | otherwise = case profileForPath (configLanguages (extractorConfig extractor)) path of
       Just (lang, profile)
         | lang /= "folio", Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> do
-            let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" ["tree", extractorSalt extractor, blob, T.pack path]))))
+            let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" ["tree", extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))
                 file = fmap (\dir -> dir </> "replay-tree" </> (T.unpack key ++ ".tree")) (extractorCache extractor)
             cached <- maybe (pure Nothing) readTree file
             case cached of

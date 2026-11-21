@@ -18,6 +18,7 @@ import qualified Canon.CanonicalCommentTest
 import qualified Canon.DatalogTest
 import qualified Canon.DecisionsTest
 import qualified Canon.ExemptionsTest
+import qualified Canon.FixityTest
 import qualified Canon.IgnoreTest
 import qualified Canon.ProjectTest
 import qualified Canon.ParityTest
@@ -70,6 +71,7 @@ main =
             , Canon.Antlr4.CommentTest.tests
             , Canon.Antlr4.RoundTripTest.tests
             , Canon.Antlr4.QueryTest.tests
+            , Canon.FixityTest.tests
             , Canon.Antlr4.RuleGraphTest.tests
             , Canon.Model.YamlTest.tests
             , Canon.ExemptionsTest.tests

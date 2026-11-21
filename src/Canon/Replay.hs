@@ -7,15 +7,22 @@ module Canon.Replay
   , replayCommit
   , replayCommitWith
   , replayChanges
+  , withRevisionFixities
   , replayCommits
   , replayCommitsWith
   ) where
 
 import Canon.Git.Shell (runGit)
+import Canon.Antlr4.Interpret (Interpreter, interpreterDeclaresFixities, withImportedFixities)
+import Canon.Fixity (ModuleFacts, importedFixitiesFrom, moduleFacts)
 import Canon.Match.Replay (nodeBudget)
 import Canon.Match.Tree (Raw, rawSize)
 import Canon.Replay.Extract
+import Canon.Profile (profileOwns)
+import Canon.Config (Config (..))
 import Canon.Replay.Git
+import System.Directory (createDirectoryIfMissing, doesFileExist)
+import Text.Read (readMaybe)
 import Canon.Replay.Match (Unit (..))
 import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
@@ -30,7 +37,7 @@ import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (lenientDecode)
-import System.FilePath ((</>))
+import System.FilePath (takeDirectory, (</>))
 import System.IO.Unsafe (unsafeInterleaveIO)
 
 -- | One commit as a matcher sees it: the commit, the files it changed, the units of those files
@@ -63,14 +70,20 @@ replayCommitWith withTrees extractor repository commit = do
 -- read from a working tree, the directory given, which is how a change not yet committed is read;
 -- without a directory it has no text and is counted as a file that failed.
 replayChanges :: Bool -> Extractor -> FilePath -> Maybe FilePath -> CommitInfo -> [Change] -> IO Delta
-replayChanges withTrees extractor repository worktree commit changes = do
+replayChanges withTrees extractor0 repository worktree commit changes = do
   slots <- getNumCapabilities >>= newQSem
+  -- Each side reads its files with the fixities of its own revision, the commit's and its parent's,
+  -- as `canon spit` reads the files of a checkout. ref:DEC-pratt-tables
+  extractorBefore <- maybe (pure extractor0) (withRevisionFixities extractor0 repository) (commitParent commit)
+  extractorAfter <- withRevisionFixities extractor0 repository (commitHash commit)
+  let extractor = extractorAfter
+      extractorOf side = if side then extractorAfter else extractorBefore
   let jobs =
         [ (changeOldPath c, False, fromGit blob, True) | c <- changes, changeStatus c `elem` ("MRD" :: String), not (identical c), supportedPath extractor (changeOldPath c), Just blob <- [changeOldBlob c]
         ]
           ++ [ (changeNewPath c, True, source c, not (identical c)) | c <- changes, changeStatus c `elem` ("MRAC" :: String), supportedPath extractor (changeNewPath c)
              ]
-  full <- mapConcurrently (run slots) jobs
+  full <- mapConcurrently (run slots extractorOf) jobs
   -- The trees are read after the units, in path order, until the two sides together reach the
   -- matcher's budget, which is all it uses, so that a commit that rewrites thousands of files never
   -- holds them all.
@@ -102,12 +115,12 @@ replayChanges withTrees extractor repository worktree commit changes = do
           (Right content, Left _) -> Right ("disk:" <> TE.decodeUtf8 (Base16.encode (hash content)), Right (TE.decodeUtf8With lenientDecode content))
       (Nothing, Nothing) -> pure (Left (T.pack (changeNewPath c) <> ": no blob and no working tree"))
     identical c = changeStatus c == 'R' && changeOldBlob c /= Nothing && changeOldBlob c == changeNewBlob c
-    run :: QSem -> (FilePath, Bool, IO (Either Text (Text, Either Text Text)), Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe (IO (Maybe Raw)))
-    run slots (path, side, load, wantTree) = bracket_ (waitQSem slots) (signalQSem slots) $ do
+    run :: QSem -> (Bool -> Extractor) -> (FilePath, Bool, IO (Either Text (Text, Either Text Text)), Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe (IO (Maybe Raw)))
+    run slots extractorOf (path, side, load, wantTree) = bracket_ (waitQSem slots) (signalQSem slots) $ do
       loaded <- load
-      units <- either (pure . Left) (\(blob, source') -> extractUnitsLazy extractor path blob source') loaded
+      units <- either (pure . Left) (\(blob, source') -> extractUnitsLazy (extractorOf side) path blob source') loaded
       let tree = case loaded of
-            Right (blob, source') | withTrees, wantTree, Right _ <- units -> Just (extractTreeLazy extractor path blob source')
+            Right (blob, source') | withTrees, wantTree, Right _ <- units -> Just (extractTreeLazy (extractorOf side) path blob source')
             _ -> Nothing
       pure (path, side, units, tree)
     budgetedTrees slots actions = go nodeBudget (chunks 16 (Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])))
@@ -145,3 +158,43 @@ replayCommitsWith withTrees extractor repository commits handle = do
       case delta of
         Left err -> pure (Left (commitHash commit <> ": " <> err))
         Right d -> Right <$> handle d
+
+-- | The extractor reading the files of a revision with the fixities the revision's own modules bring
+-- to the modules that import them: the fixity declarations of every module of a language that lets a
+-- program declare them, read from the revision's tree, each module's facts kept in the cache by its
+-- blob so a revision costs a listing and the blobs not seen before. Everything else is unchanged.
+-- ref:DEC-pratt-tables
+withRevisionFixities :: Extractor -> FilePath -> Text -> IO Extractor
+withRevisionFixities extractor repository revision
+  | null declaring = pure extractor
+  | otherwise = do
+      listed <- runGit repository ["ls-tree", "-r", T.unpack revision]
+      case listed of
+        Left _ -> pure extractor
+        Right out -> do
+          let entries = [(T.unpack (T.drop 1 path), T.words meta) | line <- T.lines out, let (meta, path) = T.breakOn "\t" line, not (T.null path)]
+              modules = [(path, blob) | (path, [_, "blob", blob]) <- entries, any (\(_, profile) -> profileOwns profile path) declaringProfiles]
+          facts <- mapM (\(path, blob) -> fmap ((,) path) <$> factsOf blob) modules
+          let environment = importedFixitiesFrom [m | Just m <- facts]
+          pure extractor {extractorInterpreters = Map.mapWithKey (\lang interpreter -> if lang `elem` map fst declaringProfiles then withImportedFixities environment <$> interpreter else interpreter) (extractorInterpreters extractor)}
+  where
+    declaring = [lang | (lang, Right interpreter) <- Map.toList (extractorInterpreters extractor), interpreterDeclaresFixities interpreter]
+    declaringProfiles = [(lang, profile) | (lang, profile) <- Map.toList (configLanguages (extractorConfig extractor)), lang `elem` declaring]
+    factsOf :: Text -> IO (Maybe ModuleFacts)
+    factsOf blob = do
+      let file = fmap (\dir -> dir </> "replay-fixity" </> T.unpack blob) (extractorCache extractor)
+      cached <- case file of
+        Just f -> do
+          present <- doesFileExist f
+          if present then readMaybe <$> readFile f else pure Nothing
+        Nothing -> pure Nothing
+      case cached of
+        Just hit -> pure (Just hit)
+        Nothing -> do
+          text <- blobText repository blob
+          case text of
+            Left _ -> pure Nothing
+            Right source -> do
+              let facts = moduleFacts source
+              maybe (pure ()) (\f -> createDirectoryIfMissing True (takeDirectory f) >> writeFile f (show facts)) file
+              pure (Just facts)

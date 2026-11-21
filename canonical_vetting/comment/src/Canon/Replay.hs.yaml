@@ -1,0 +1,24 @@
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay:
+  digest: sha256:105fc34f0c2d43ea
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/data/Delta:
+  digest: sha256:9538b0a4c608f580
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/function/replayChanges:
+  digest: sha256:da23eb4af14db86b
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/function/replayCommit:
+  digest: sha256:301dc2c4b082c4d0
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/function/replayCommitWith:
+  digest: sha256:19f2adebfb4abf6a
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/function/replayCommits:
+  digest: sha256:642c5891948e466a
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/function/replayCommitsWith:
+  digest: sha256:dce7107369449475
+  verdict: pending
+decision/haskell/src/Canon/Replay.hs/module/Canon.Replay/function/withRevisionFixities:
+  digest: sha256:fd0d7881c3f02e4c
+  verdict: pending

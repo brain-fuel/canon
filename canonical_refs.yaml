@@ -461,6 +461,14 @@ matklad-pratt:
   kind: article
   title: Simple but Powerful Pratt Parsing
   locator: https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html
+haskell-report-2010:
+  kind: documentation
+  title: "Haskell 2010 Language Report, section 10.6, Fixity Resolution (the algorithm, and its errors for operators of one precedence that differ in associativity, for non-associative operators chained, and for a prefix minus after an operator of precedence 6 or more)"
+  locator: https://www.haskell.org/onlinereport/haskell2010/haskellch10.html#x17-18100010.6
+ghc-renamer:
+  kind: code
+  title: "GHC's renamer re-associates an infix expression after parsing, from the fixities in scope (GHC.Rename.Expr, mkOpAppRn and mkNegAppRn), so the parser produces a flat chain"
+  locator: https://gitlab.haskell.org/ghc/ghc/-/blob/master/compiler/GHC/Rename/Expr.hs
 matklad-resilient-ll:
   kind: article
   title: Resilient LL Parsing Tutorial

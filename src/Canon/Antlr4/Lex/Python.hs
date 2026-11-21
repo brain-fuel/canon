@@ -42,21 +42,26 @@ onAction _ action matched lookahead s
   | calls action "onNewLine" =
       let spaces = T.filter (`notElem` ("\r\n\f" :: String)) matched
           blankOrCommentNext = T.length lookahead >= 2 && T.head lookahead `elem` ("\r\n\f#" :: String)
-       in if pyOpened s > 0 || blankOrCommentNext
-            then (s, [EffectSkip])
+          -- A bracket still open at a line that starts at the left margin with a declaration is not
+          -- closed: it is dropped there, and the parser sets what it held aside as an error, so the
+          -- declarations after it are lexed with their indentation. ref:DEC-resilient-recovery
+          startsDeclaration = T.null spaces && any (`T.isPrefixOf` lookahead) ["def ", "class ", "async def ", "@"]
+          s' = if pyOpened s > 0 && startsDeclaration then s {pyOpened = 0} else s
+       in if pyOpened s' > 0 || blankOrCommentNext
+            then (s', [EffectSkip])
             else
               let indent = indentation spaces
-                  previous = case pyIndents s of
+                  previous = case pyIndents s' of
                     (i : _) -> i
                     [] -> 0
                in if indent == previous
-                    then (s, [])
+                    then (s', [])
                     else
                       if indent > previous
-                        then (s {pyIndents = indent : pyIndents s, pyPending = ["INDENT"]}, [])
+                        then (s' {pyIndents = indent : pyIndents s', pyPending = ["INDENT"]}, [])
                         else
-                          let (popped, rest) = span (> indent) (pyIndents s)
-                           in (s {pyIndents = rest, pyPending = map (const "DEDENT") popped}, [])
+                          let (popped, rest) = span (> indent) (pyIndents s')
+                           in (s' {pyIndents = rest, pyPending = map (const "DEDENT") popped}, [])
   | otherwise = (s, [])
 
 -- | Tabs count to the next multiple of eight, as the base class counts them.
