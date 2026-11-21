@@ -48,7 +48,6 @@ data Options = Options
   , optionLimit :: Int
   , optionProject :: FilePath
   , optionCache :: Maybe FilePath
-  , optionSeconds :: Int
   , optionCandidates :: FilePath
   , optionTruth :: FilePath
   , optionPerKind :: Int
@@ -76,13 +75,13 @@ defaultRepositories =
 
 defaultOptions :: String -> Options
 defaultOptions command =
-  Options command [] "HEAD" 300 "." (Just (".canon-cache")) 120 "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25
+  Options command [] "HEAD" 300 "." (Just (".canon-cache")) "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25
 
 -- | Reads the command and its flags, or says what is wrong with them.
 parseOptions :: [String] -> Either String Options
 parseOptions args = case args of
   (command : rest) | command `elem` ["report", "mine", "promote", "units", "explain"] -> go (defaultOptions command) rest
-  _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--seconds N] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
+  _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
   where
     go o [] = Right o {optionRepositories = [(name, fromMaybe path (lookup name given)) | (name, path) <- defaultRepositories, let given = optionRepositories o] ++ [r | r@(name, _) <- optionRepositories o, name `notElem` map fst defaultRepositories]}
     go o (flag : rest) = case (flag, rest) of
@@ -93,7 +92,6 @@ parseOptions args = case args of
       ("--limit", v : more) -> number v >>= \n -> go o {optionLimit = n} more
       ("--project", v : more) -> go o {optionProject = v} more
       ("--cache", v : more) -> go o {optionCache = Just v} more
-      ("--seconds", v : more) -> number v >>= \n -> go o {optionSeconds = n} more
       ("--candidates", v : more) -> go o {optionCandidates = v} more
       ("--truth", v : more) -> go o {optionTruth = v} more
       ("--per-kind", v : more) -> number v >>= \n -> go o {optionPerKind = n} more
@@ -175,7 +173,7 @@ runReplay :: [String] -> IO ExitCode
 runReplay args = case parseOptions args of
   Left message -> hPutStrLn stderr message >> pure (ExitFailure 2)
   Right options -> do
-    loaded <- loadExtractorWith (optionLanguages options) (optionProject options) (optionCache options) (optionSeconds options)
+    loaded <- loadExtractorWith (optionLanguages options) (optionProject options) (optionCache options)
     case loaded of
       Left err -> TIO.hPutStrLn stderr err >> pure (ExitFailure 1)
       Right extractor -> case optionCommand options of

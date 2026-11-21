@@ -415,15 +415,15 @@ nodeAt :: Forest -> Int -> Node
 nodeAt f i =
   Node
     { nodeId = i
-    , nodeInfo = forestInfos f `V.unsafeIndex` i
-    , nodeTag = fromIntegral (forestTags f `UV.unsafeIndex` i)
-    , nodeSem = forestSems f `UV.unsafeIndex` i
-    , nodeShape = forestShapes f `UV.unsafeIndex` i
-    , nodeSize = fromIntegral (forestSizes f `UV.unsafeIndex` i)
-    , nodeHeight = fromIntegral (forestHeights f `UV.unsafeIndex` i)
-    , nodeParent = fromIntegral (forestParents f `UV.unsafeIndex` i)
-    , nodeFile = fromIntegral (forestFileNos f `UV.unsafeIndex` i)
-    , nodeEncl = fromIntegral (forestEncls f `UV.unsafeIndex` i)
+    , nodeInfo = forestInfos f V.! i
+    , nodeTag = fromIntegral (forestTags f UV.! i)
+    , nodeSem = forestSems f UV.! i
+    , nodeShape = forestShapes f UV.! i
+    , nodeSize = fromIntegral (forestSizes f UV.! i)
+    , nodeHeight = fromIntegral (forestHeights f UV.! i)
+    , nodeParent = fromIntegral (forestParents f UV.! i)
+    , nodeFile = fromIntegral (forestFileNos f UV.! i)
+    , nodeEncl = fromIntegral (forestEncls f UV.! i)
     }
 
 -- | How many nodes a forest has, its root included.

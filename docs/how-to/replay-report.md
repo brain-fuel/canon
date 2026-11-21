@@ -51,6 +51,10 @@ language's units are found before replaying its history. `explain` prints, for e
 where the matcher continued the old unit, what it was ambiguous between, the edges from it and the best
 scores of the candidates it weighed.
 
+## What makes the answer the same every time
+
+No result depends on time or on how canon was compiled. Extraction has no time limit, so a file is read as a tree or as the text of its units by its size alone (a file of more than a million characters has no tree), and nothing the replay or `canon lineage` decides reads a clock. `tools/determinism-check.sh` builds `canon-replay` at -O0, -O1 and -O2, each in a work directory of its own, replays the commits of `test/replay/determinism.yaml` and fails on a byte of difference; `--lint` builds each level under `-dcore-lint` and `--fresh` parses every file again at each level. ref:DEC-matcher-determinism
+
 ## What it costs in memory
 
 The default report peaks at about 1.8 GB resident, with a warm or a cold cache: a commit's trees are

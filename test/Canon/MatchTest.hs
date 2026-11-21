@@ -17,7 +17,7 @@ import System.FilePath (makeRelative)
 
 import Canon.IR.Green (Role (..), leaf, node, units)
 import qualified Canon.IR.Green as G
-import Canon.Match (Named (..), Result (..), matchTrees)
+import Canon.Match (Named (..), Result (..), matchForests, matchTrees)
 import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPairs, partnerOf)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
@@ -64,6 +64,7 @@ tests =
     , testProperty "parameters are counted from the green tree of each language that groups them" prop_parameterCounts
     , testProperty "the forest's questions agree with the tree of hashes they replace, and a mapping answers the same both ways, on real files" prop_forestQuestions
     , testProperty "the forest built from raw trees in one pass is the forest of their hashed trees, node for node" prop_forestOfRaw
+    , testProperty "sixty units moved between two files and renamed in place all continue, and the mapping pairs are those listed" prop_fixedMapping
     , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
     ]
 
@@ -357,7 +358,7 @@ prop_textIdentity = withTests 1 $ property $ do
 -- ref:DEC-matcher-normal-form
 prop_parameterCounts :: Property
 prop_parameterCounts = withTests 1 $ property $ do
-  loaded <- evalIO (loadExtractorWith AllLanguages "." Nothing 60)
+  loaded <- evalIO (loadExtractorWith AllLanguages "." Nothing)
   extractor <- either (const failure) pure loaded
   let cases =
         [ ("a.rs", "fn add(a: i32) -> i32 { a }\n", "fn add(a: i32, b: i32) -> i32 { a + b }\n")
@@ -438,3 +439,36 @@ prop_forestQuestions = withTests 1 $ property $ do
   assert (not (null pairs))
   assert (and [partnerOf Old mapping o == Just n && partnerOf New mapping n == Just o | (o, n) <- pairs])
   assert (and [o == n | (o, n) <- pairs])
+
+-- | Sixty units over two files, the odd ones moved to the other file and the even ones renamed in
+-- place, all with a number of their own, so every one of them has exactly one continuation. The
+-- answer is fixed by the input: which units continue, that none ends, is new or is ambiguous, and how
+-- many pairs the node mapping holds. A pure function of its input gives it however it is compiled; it
+-- failed when the module of the mapping was compiled with full laziness and common-subexpression
+-- elimination off, where GHC 9.10.3's float-in pass made a lookup answer with the wrong variable.
+-- ref:DEC-matcher-determinism
+prop_fixedMapping :: Property
+prop_fixedMapping = withTests 1 $ property $ do
+  let unitOf i name =
+        (branchRaw "unit" [leafRaw "id" name True, leafRaw "sym" "=" False, branchRaw "group" [leafRaw "open" "(" False, leafRaw "num" (T.pack (show i)) False, leafRaw "id" (T.pack ("v" ++ show i)) True, leafRaw "close" ")" False], leafRaw "num" (T.pack (show (i * 7 + 3))) False])
+          { rawUnit = Just ("function", name)
+          , rawTag = i
+          }
+      file path us = (path, maskOwnNames (branchRaw "file" us))
+      nameOf i = T.pack ("f" ++ show i)
+      oldFiles = [file "a.hs" [unitOf i (nameOf i) | i <- [0 .. 29]], file "b.hs" [unitOf i (nameOf i) | i <- [30 .. 59]]]
+      newName i = if even i then nameOf i <> "x" else nameOf i
+      home i = if odd i == (i < 30) then "b.hs" else "a.hs"
+      newFiles = [file path [unitOf i (newName i) | i <- [0 .. 59], home i == path] | path <- ["a.hs", "b.hs"]]
+      oldForest = forestOfRaw oldFiles
+      newForest = forestOfRaw newFiles
+      result = matchForests defaultThresholds Map.empty oldForest newForest
+      pairs = mappedPairs (mapForests defaultThresholds oldForest newForest)
+  sort (resContinued result) === [(i, i) | i <- [0 .. 59]]
+  resEnded result === []
+  resNew result === []
+  resAmbiguous result === []
+  length pairs === length (sort pairs)
+  length pairs === expectedMappedPairs
+  where
+    expectedMappedPairs = 543

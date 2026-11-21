@@ -38,7 +38,6 @@ import Canon.Replay.Match (Unit (..))
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (canonVersion)
 import Control.Concurrent.QSemN (QSemN, newQSemN, signalQSemN, waitQSemN)
-import Control.Monad (when)
 import Control.Exception (IOException, bracket_, evaluate, try)
 import Crypto.Hash.SHA256 (hash, hashlazy)
 import qualified Data.Aeson as Aeson
@@ -51,13 +50,12 @@ import Data.Char (isAlphaNum)
 import Data.List (isPrefixOf, isSuffixOf, sort)
 import qualified Data.Map.Strict as Map
 import qualified Data.Yaml as Yaml
-import Data.Maybe (fromMaybe, isJust)
+import Data.Maybe (isJust)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath ((</>), takeDirectory, takeFileName)
-import System.Timeout (timeout)
 
 -- | What a replay extracts with: the project whose grammars and profiles are used, the interpreters
 -- loaded once, where results are cached, and a digest of what the extraction depends on, so a
@@ -67,7 +65,6 @@ data Extractor = Extractor
   , extractorInterpreters :: Map.Map Text (Either InterpretError Interpreter)
   , extractorCache :: Maybe FilePath
   , extractorSalt :: Text
-  , extractorSeconds :: Int
   , extractorNested :: [FilePath]
   , extractorMemory :: QSemN
   }
@@ -141,14 +138,14 @@ fixityKey extractor path = case profileForPath (configLanguages (extractorConfig
 -- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
 -- revision is read the same way. The cache directory, when given, holds the extractions.
-loadExtractor :: FilePath -> Maybe FilePath -> Int -> IO (Either Text Extractor)
+loadExtractor :: FilePath -> Maybe FilePath -> IO (Either Text Extractor)
 loadExtractor = loadExtractorWith ConfiguredLanguages
 
 -- | The same with the languages chosen: all of those canon has a grammar for (the table in
 -- tools/replay-languages.yaml under the project directory, added to what its canon.yaml
 -- configures), only the configured ones, or a named few. ref:DEC-replay-languages
-loadExtractorWith :: Languages -> FilePath -> Maybe FilePath -> Int -> IO (Either Text Extractor)
-loadExtractorWith selection directory cache seconds = do
+loadExtractorWith :: Languages -> FilePath -> Maybe FilePath -> IO (Either Text Extractor)
+loadExtractorWith selection directory cache = do
   loaded <- loadProject directory
   table <- if selection == ConfiguredLanguages then pure (Right Map.empty) else readLanguageTable (directory </> "tools" </> "replay-languages.yaml")
   case (loaded, table) of
@@ -167,7 +164,7 @@ loadExtractorWith selection directory cache seconds = do
       let digest = TE.decodeUtf8 . Base16.encode . hashlazy
           salt = T.intercalate ":" [T.pack canonVersion, T.pack (show replayExtractVersion), digest grammars, digest engine]
       memory <- newQSemN parseCharacters
-      pure (Right (Extractor (projectConfig project) interpreters cache salt seconds [] memory))
+      pure (Right (Extractor (projectConfig project) interpreters cache salt [] memory))
 
 readLanguageTable :: FilePath -> IO (Either Text (Map.Map Text Profile))
 readLanguageTable path = do
@@ -214,8 +211,9 @@ isLedger :: FilePath -> Bool
 isLedger path = "canonical_" `isPrefixOf` takeFileName path && ".yaml" `isSuffixOf` path
 
 -- | The units of a file as its text reads, found in the cache by the blob's hash or extracted and
--- stored. A file that does not parse or takes longer than the limit is an error, cached too,
--- because the answer holds until the grammar changes.
+-- stored. A file that does not parse is an error, cached too, because the answer holds until the
+-- grammar changes. Nothing here depends on time: no extraction is cut short, so what a file gives is
+-- a function of its text and the grammar, however busy the machine is. ref:DEC-matcher-determinism
 extractUnits :: Extractor -> FilePath -> Text -> Text -> IO (Either Text [Unit])
 extractUnits extractor path blob source = extractUnitsLazy extractor path blob (Right source)
 
@@ -231,10 +229,8 @@ extractUnitsLazy extractor path blob sourceOrError = do
       case sourceOrError of
         Left err -> pure (Left err)
         Right source -> do
-          fresh <- withParseMemory extractor source (timeout (extractorSeconds extractor * 1000000) (extractFresh extractor path source >>= force))
-          let result = fromMaybe (Left (T.pack path <> ": timed out")) fresh
-          -- A timeout says how busy the machine was, not what the file is, so it is not kept.
-          when (isJust fresh) (maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor))
+          result <- withParseMemory extractor source (extractFresh extractor path source >>= force)
+          maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
           pure result
   where
     force result = do
@@ -369,9 +365,8 @@ extractTreeLazy extractor path blob sourceOrError
                 Right source
                   | T.length source > treeSizeLimit -> pure Nothing
                   | otherwise -> do
-                      fresh <- withParseMemory extractor source (timeout (extractorSeconds extractor * 1000000) (evaluate' (greenRaw interpreter lang profile source)))
-                      let result = fromMaybe Nothing fresh
-                      when (isJust fresh) (maybe (pure ()) (\f -> storeTree f result) file)
+                      result <- withParseMemory extractor source (evaluate' (greenRaw interpreter lang profile source))
+                      maybe (pure ()) (\f -> storeTree f result) file
                       pure result
       _ -> pure Nothing
   where

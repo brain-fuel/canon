@@ -7,6 +7,7 @@ module Canon.Git.Shell
   , gitIgnoredPaths
   , GitRunner
   , setGitRunner
+  , processRunner
   ) where
 
 import Canon.Git.Commit (CommitHash (..))
@@ -63,6 +64,7 @@ gitIgnoredPaths directory = do
         , not (T.null path)
         ]
 
+-- | The runner that starts a git process, which a host with no processes replaces and a test can wrap.
 processRunner :: GitRunner
 processRunner directory arguments = do
   result <- try (readProcess (proc "git" ("-C" : directory : arguments)))
