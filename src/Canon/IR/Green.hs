@@ -6,9 +6,9 @@
 --
 -- Each node has three hashes, all BLAKE3-256 (Canon.Blake3). The presentation hash is of the
 -- node's exact bytes. The semantic hash and the shape hash are of a canonical serialisation of the
--- node's form, which ref:DEC-ir-hash-encoding records: it drops trivia and comments, replaces a
--- unit's own name by a marker, and for the shape hash renames the identifiers that occur only
--- inside the node, so that the matcher can tell a rename or a reformat from an edit.
+-- node's form, which ref:DEC-ir-hash-encoding records: it drops trivia and comments but keeps
+-- pragmas, replaces a unit's own name by a marker, and for the shape hash renames the identifiers
+-- that occur only inside the node, so that the matcher can tell a rename or a reformat from an edit.
 module Canon.IR.Green
   ( Green (..)
   , Body (..)
@@ -16,6 +16,7 @@ module Canon.IR.Green
   , TriviaKind (..)
   , Unit (..)
   , Hash (..)
+  , Role (..)
   , node
   , leaf
   , errorNode
@@ -37,7 +38,7 @@ import Canon.Blake3 (blake3, hexOf)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Builder as BB
 import qualified Data.ByteString.Lazy as BL
-import Data.Char (isAlphaNum)
+import Data.Char (isAlphaNum, isSpace)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (listToMaybe)
 import Data.Word (Word8)
@@ -81,13 +82,18 @@ data Unit = Unit
   }
   deriving (Eq, Ord, Show)
 
+-- | What a leaf is to the semantic form: ordinary code, a name the grammar treats as an identifier,
+-- a comment, or a hidden-channel token that is not a comment, such as a pragma or a preprocessor
+-- directive, which changes what the program means and so stays in the form. ref:DEC-ir-hash-encoding
+data Role = Code | Identifier | Comment | Directive
+  deriving (Eq, Ord, Show)
+
 -- | What a node is. A branch is a rule with its optional unit tag and children, a leaf is a token
--- with its type, its source text, its leading trivia, whether it was on the hidden channel, and
--- whether the grammar treats its type as a name; an error wraps the tokens a failed parse could
+-- with its type, its source text, its leading trivia and its role; an error wraps the tokens a failed parse could
 -- not place, and is only a constructor until recovery builds it. ref:DEC-lossless-green-tree
 data Body
   = Node Text (Maybe Unit) [Green]
-  | Leaf Text Text [Trivia] Bool Bool
+  | Leaf Text Text [Trivia] Role
   | Error Text [Green]
   deriving (Eq, Show)
 
@@ -122,15 +128,15 @@ make labels body = self
     width = case body of
       Node _ _ kids -> sum (map greenWidth kids)
       Error _ kids -> sum (map greenWidth kids)
-      Leaf _ text trivia _ _ -> T.length text + sum (map (T.length . triviaText) trivia)
+      Leaf _ text trivia _ -> T.length text + sum (map (T.length . triviaText) trivia)
 
 -- | Builds a branch, because a hash cached in a node must be the node's own.
 node :: [Text] -> Text -> Maybe Unit -> [Green] -> Green
 node labels kind unit kids = make labels (Node kind unit kids)
 
--- | Builds a token leaf from its type, text, trivia, channel and name-ness.
-leaf :: [Text] -> Text -> Text -> [Trivia] -> Bool -> Bool -> Green
-leaf labels ty text trivia hidden identifier = make labels (Leaf ty text trivia hidden identifier)
+-- | Builds a token leaf from its type, text, trivia and role.
+leaf :: [Text] -> Text -> Text -> [Trivia] -> Role -> Green
+leaf labels ty text trivia role = make labels (Leaf ty text trivia role)
 
 -- | Builds an error node, which later recovery uses to keep an unparsed file whole.
 errorNode :: [Text] -> Text -> [Green] -> Green
@@ -148,7 +154,7 @@ renderB :: Green -> TB.Builder
 renderB g = case greenBody g of
   Node _ _ kids -> foldMap renderB kids
   Error _ kids -> foldMap renderB kids
-  Leaf _ text trivia _ _ -> foldMap (TB.fromText . triviaText) trivia <> TB.fromText text
+  Leaf _ text trivia _ -> foldMap (TB.fromText . triviaText) trivia <> TB.fromText text
 
 -- | The hash of the exact bytes, which changes with any edit and so tells the presentation apart.
 presentationHash :: Green -> Hash
@@ -165,9 +171,11 @@ semanticHash = cachedSemantic . greenCached
 semanticOf :: Green -> Hash
 semanticOf g = digest "canon-ir-semantic-1" (encode (selfLeaf (ownName g)) g)
   where
-    selfLeaf self ty text identifier = case self of
-      Just (sty, stext) | identifier, ty == sty, text == stext -> selfMarker ty
-      _ -> plainLeaf ty text identifier
+    selfLeaf self ty text role = case self of
+      Just (sty, stext)
+        | role == Identifier, ty == sty, text == stext -> selfMarker ty
+        | role == Directive -> BB.word8 tagDirective <> string ty <> string (replaceWord stext text)
+      _ -> plainLeaf ty text role
 
 -- | The hash of the semantic form with every identifier that occurs only inside the node renamed
 -- to its first-occurrence index, given the identifier counts of the whole file. It lets the matcher
@@ -179,10 +187,11 @@ shapeHash fileCounts g = digest "canon-ir-shape-1" (encode leafOf g)
     inside = identifierCounts g
     locals = [key | key <- firstOccurrences g, Just key /= self, Map.lookup key fileCounts == Map.lookup key inside]
     index = Map.fromList (zip locals [0 :: Int ..])
-    leafOf ty text identifier
-      | identifier, Just (ty, text) == self = selfMarker ty
-      | identifier, Just i <- Map.lookup (ty, text) index = BB.word8 tagRenamed <> string ty <> varint i
-      | otherwise = plainLeaf ty text identifier
+    leafOf ty text role
+      | role == Identifier, Just (ty, text) == self = selfMarker ty
+      | role == Identifier, Just i <- Map.lookup (ty, text) index = BB.word8 tagRenamed <> string ty <> varint i
+      | role == Directive, Just (_, stext) <- self = BB.word8 tagDirective <> string ty <> string (replaceWord stext text)
+      | otherwise = plainLeaf ty text role
 
 -- | The identifiers of a subtree outside comments, each with its number of occurrences, which is
 -- how the shape hash tells an identifier local to a unit from one the rest of the file uses.
@@ -195,7 +204,7 @@ identifierOccurrences g
   | otherwise = case greenBody g of
       Node _ _ kids -> concatMap identifierOccurrences kids
       Error _ kids -> concatMap identifierOccurrences kids
-      Leaf ty text _ hidden identifier -> [(ty, text) | identifier, not hidden]
+      Leaf ty text _ role -> [(ty, text) | role == Identifier]
 
 firstOccurrences :: Green -> [(Text, Text)]
 firstOccurrences g = go Map.empty (identifierOccurrences g)
@@ -211,11 +220,12 @@ firstOccurrences g = go Map.empty (identifierOccurrences g)
 commentLabels :: [Text]
 commentLabels = ["why", "orphan", "file"]
 
--- | Whether a node is a comment: read under a comment label, or a token the lexer put on the
--- hidden channel.
+-- | Whether a node is a comment: read under a comment label, or a token inside a range the
+-- language's comment syntax finds as a comment. The hidden channel alone does not make a comment,
+-- because a pragma is on it too.
 isComment :: Green -> Bool
 isComment g = any (`elem` commentLabels) (greenLabels g) || case greenBody g of
-  Leaf _ _ _ hidden _ -> hidden
+  Leaf _ _ _ role -> role == Comment
   _ -> False
 
 -- | Every unit node of a tree, outermost first, which is what the matcher pairs.
@@ -245,34 +255,45 @@ ownName g = case greenBody g of
     plainName name = T.takeWhile (\c -> isAlphaNum c || c `elem` ("_'$" :: String)) (T.takeWhileEnd (/= '.') (fst (T.breakOn "/" (fst (T.breakOn "#" name)))))
 
 -- The form's tags: a node opens with one and closes with another, so the stream needs no counts.
-tagOpen, tagClose, tagToken, tagSelf, tagRenamed, tagError :: Word8
+tagOpen, tagClose, tagToken, tagSelf, tagRenamed, tagError, tagDirective :: Word8
 tagOpen = 1
 tagClose = 2
 tagToken = 3
 tagSelf = 4
 tagRenamed = 5
 tagError = 6
+tagDirective = 7
 
 -- | The serialisation of a node's form: the grammar labels and the node kind, with the unit's kind
 -- where it is a unit, then its children between an open and a close tag, a token as its type and
--- text, and a name the caller replaces as the caller says. A subtree read as a comment is left
+-- text, and a name the caller replaces as the caller says. A token that is only whitespace, as a
+-- layout token such as a newline is, is left out like trivia. A subtree read as a comment is left
 -- out whole. Every string is its UTF-8 length as a LEB128 integer, then the bytes, so no two
 -- different forms serialise alike. ref:DEC-ir-hash-encoding
-encode :: (Text -> Text -> Bool -> BB.Builder) -> Green -> BB.Builder
+encode :: (Text -> Text -> Role -> BB.Builder) -> Green -> BB.Builder
 encode leafOf g
   | isComment g = mempty
   | otherwise = case greenBody g of
       Node kind unit kids -> BB.word8 tagOpen <> string kind <> labels <> unitPart unit <> foldMap (encode leafOf) kids <> BB.word8 tagClose
       Error _ kids -> BB.word8 tagError <> labels <> foldMap (encode leafOf) kids <> BB.word8 tagClose
-      Leaf ty text _ _ identifier -> labels <> leafOf ty text identifier
+      Leaf ty text _ role
+        | role == Code, not (T.null text), T.all isSpace text -> mempty
+        | otherwise -> labels <> leafOf ty text role
   where
     labels = varint (length (greenLabels g)) <> foldMap string (greenLabels g)
     unitPart unit = case unit of
       Nothing -> BB.word8 0
       Just u -> BB.word8 1 <> string (unitKind u)
 
-plainLeaf :: Text -> Text -> Bool -> BB.Builder
+plainLeaf :: Text -> Text -> Role -> BB.Builder
 plainLeaf ty text _ = BB.word8 tagToken <> string ty <> string text
+
+-- | A directive's text with the unit's own name, wherever it stands as a whole word, replaced by a
+-- marker character, so that a pragma naming the unit, such as INLINE, survives a rename.
+replaceWord :: Text -> Text -> Text
+replaceWord name = T.concat . map (\w -> if w == name then "\SOH" else w) . T.groupBy (\a b -> wordChar a == wordChar b)
+  where
+    wordChar c = isAlphaNum c || c `elem` ("_'$" :: String)
 
 selfMarker :: Text -> BB.Builder
 selfMarker ty = BB.word8 tagSelf <> string ty

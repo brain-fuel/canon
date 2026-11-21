@@ -40,6 +40,7 @@ tests =
     , testProperty "renaming a unit keeps its semantic hash" prop_renamingAUnitKeepsItsSemanticHash
     , testProperty "alpha-renaming a unit-local identifier keeps the shape hash and changes the semantic hash" prop_alphaRenamingAUnitLocalIdentifierKeepsTheShapeHashAndChangesTheSemanticHash
     , testProperty "the hashes separate a rename and a reformat from an edit on the design page's example" prop_theHashesSeparateARenameAndAReformatFromAnEditOnTheDesignPagesExample
+    , testProperty "a pragma changes the semantic hash and a comment does not" prop_aPragmaChangesTheSemanticHashAndACommentDoesNot
     , testProperty "the red view finds every leaf at its offset and every unit's parents" prop_theRedViewFindsEveryLeafAtItsOffsetAndEveryUnitsParents
     ]
 
@@ -139,12 +140,15 @@ genEdit =
     , DocWord <$> Gen.int (Range.linear 0 400) <*> Gen.text (Range.linear 1 12) Gen.alpha
     ]
 
--- | Applies an edit to the lines of a source where it is safe: a comment goes only after a blank
+-- | Applies an edit to the lines of a source where it is safe: trailing spaces never go on the last
+-- line, where the Haskell lexer's layout tokens change with them; a comment goes only after a blank
 -- line and before a line at column zero that is no comment, and a doc word only to a one-line doc
 -- comment.
 applyEdit :: [Text] -> Edit -> [Text]
 applyEdit ls edit = case edit of
-  TrailingSpaces i n -> at i (\l -> [l <> T.replicate n " "])
+  TrailingSpaces i n
+    | i < length ls - 1 -> at i (\l -> [l <> T.replicate n " "])
+    | otherwise -> ls
   BlankAfterBlank i -> at i (\l -> if T.null (T.strip l) then [l, l] else [l])
   CommentAfterBlank i txt -> case drop i ls of
     (l : next : _) | T.null (T.strip l), Just (c, _) <- T.uncons next, c /= ' ', not ("--" `T.isPrefixOf` next), not ("{-" `T.isPrefixOf` next) -> at i (\x -> [x, "-- " <> txt])
@@ -184,7 +188,7 @@ genSameLength name = case T.uncons name of
 renameWithin :: Red -> (Text, Text) -> Text -> Text
 renameWithin scope (ty, text) new = foldr replace (redSource scope) targets
   where
-    targets = [(redTextStart l, T.length text) | l <- redLeaves scope, Leaf lty ltext _ _ True <- [greenBody (redGreen l)], lty == ty, ltext == text, not (isComment (redGreen l))]
+    targets = [(redTextStart l, T.length text) | l <- redLeaves scope, Leaf lty ltext _ Identifier <- [greenBody (redGreen l)], lty == ty, ltext == text, not (isComment (redGreen l))]
     replace (o, n) s = T.take o s <> new <> T.drop (o + n) s
 
 -- | The identifiers a node's text already holds, so that a fresh name collides with none of them.
@@ -297,3 +301,33 @@ prop_theHashesSeparateARenameAndAReformatFromAnEditOnTheDesignPagesExample = wit
   reformatted <- read' (T.replace " * " "   *   " (example "double" "x" "2"))
   semanticOf reformatted === semanticOf base
   presentationOf reformatted /== presentationOf base
+
+-- | A pragma means something to the compiler, so adding, removing or changing one changes the
+-- semantic hash of the unit it stands in and of the file, and a comment does neither, though every
+-- one of them changes the presentation hash and none loses a byte.
+prop_aPragmaChangesTheSemanticHashAndACommentDoesNot :: Property
+prop_aPragmaChangesTheSemanticHashAndACommentDoesNot = withTests 1 . property $ do
+  language <- haskell
+  let withLines extra = T.unlines (extra ++ ["-- | The example module.", "module Example where", "", "-- | Doubles a number."] ++ inlineLine ++ ["double :: Int -> Int", "double x = x * 2"])
+      inlineLine = []
+      build source = do
+        g <- treeOf language source
+        render g === source
+        case [h | (u, h) <- units g, unitKind u == "function"] of
+          [h] -> pure (g, h)
+          _ -> annotate "expected one function unit" >> failure
+      withInline pragma = T.unlines ["-- | The example module.", "module Example where", "", "-- | Doubles a number.", pragma, "double :: Int -> Int", "double x = x * 2"]
+  (plain, plainUnit) <- build (withLines [])
+  (language', _) <- build (withLines ["{-# LANGUAGE Strict #-}"])
+  semanticHash language' /== semanticHash plain
+  (_, inlined) <- build (withInline "{-# INLINE double #-}")
+  semanticHash inlined /== semanticHash plainUnit
+  (_, noinline) <- build (withInline "{-# NOINLINE double #-}")
+  semanticHash noinline /== semanticHash inlined
+  (_, renamed) <- build (T.replace "double" "twice" (withInline "{-# INLINE double #-}"))
+  semanticHash renamed === semanticHash inlined
+  (commented, commentedUnit) <- build (T.replace "Doubles a number." "Doubles any number, twice over." (withLines []))
+  semanticHash commented === semanticHash plain
+  semanticHash commentedUnit === semanticHash plainUnit
+  (_, plainComment) <- build (T.replace "double x" "-- note\ndouble x" (withLines []))
+  semanticHash plainComment === semanticHash plainUnit

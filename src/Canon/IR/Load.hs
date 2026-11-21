@@ -10,13 +10,15 @@ module Canon.IR.Load
 import Canon.Antlr4.Interpret (Interpreter (..), interpretText, readSourceFile, renderInterpretError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Parse (ParseTree, treeTokens)
-import Canon.Antlr4.Token (Token (..), isEofToken)
+import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
+import Canon.CommentScan (scanCommentsWith)
 import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromTree)
 import Canon.IR.Build
 import Canon.IR.Green (Unit (..))
 import Canon.Model
 import Canon.Profile (Profile (..))
-import Canon.Span (Span (..))
+import qualified Data.Text as T
+import Canon.Span (Located (..), Position (..), Span (..))
 import qualified Data.Map.Strict as Map
 import Data.Maybe (mapMaybe)
 import qualified Data.Set as Set
@@ -31,7 +33,8 @@ greenOfText interpreter language profile idPath path source = do
   tree <- either (Left . renderInterpretError) Right (interpretText interpreter (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree)) source tree)
+      hidden = either (const []) (filter (\t -> tokenChannel t /= defaultChannelName)) (interpreterTokenize interpreter source)
+  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source tree) (commentRanges profile source) hidden) source tree)
 
 -- | Reads a file and builds its green tree, returning the source it was read as, since a file that
 -- is not UTF-8 is read as Latin-1 and the tree prints that text.
@@ -61,3 +64,25 @@ unitSpans interpreter language profile idPath path source tree
       s <- Map.lookup from startOffsets
       e <- Map.lookup to endOffsets
       pure (UnitSpan (Unit kind name) s e)
+
+-- | The character ranges of a file's comments, from the scan canon uses to find comments under the
+-- profile's comment syntax. A dialect profile declares none, since its comments are tokens the
+-- lexer skips or the grammar reads as canonical comments, so a hidden token there is never a
+-- comment: a pragma stays in the tree. ref:DEC-ir-hash-encoding
+commentRanges :: Profile -> Text -> [(Int, Int)]
+commentRanges profile source = [(offsetOf from, offsetOf to) | Located (Span from to) _ <- scanCommentsWith (profileComments profile) source]
+  where
+    starts = Map.fromList (zip [1 :: Int ..] (lineStarts 0 (T.unpack source)))
+    offsetOf (Position line column) = Map.findWithDefault 0 line starts + column - 1
+    lineStarts offset s = offset : case s of
+      [] -> []
+      ('\r' : '\n' : rest) -> lineStarts (offset + 2) rest
+      ('\r' : rest) -> lineStarts (offset + 1) rest
+      ('\n' : rest) -> lineStarts (offset + 1) rest
+      (_ : rest) -> skip (offset + 1) rest
+    skip offset s = case s of
+      [] -> []
+      ('\r' : '\n' : rest) -> lineStarts (offset + 2) rest
+      ('\r' : rest) -> lineStarts (offset + 1) rest
+      ('\n' : rest) -> lineStarts (offset + 1) rest
+      (_ : rest) -> skip (offset + 1) rest

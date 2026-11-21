@@ -64,7 +64,7 @@ redEnd r = redOffset r + greenWidth (redGreen r)
 -- put a cursor on it.
 redTextStart :: Red -> Int
 redTextStart r = case redLeaves r of
-  (l : _) | Leaf _ _ trivia _ _ <- greenBody (redGreen l) -> redOffset l + sum (map (T.length . triviaText) trivia)
+  (l : _) | Leaf _ _ trivia _ <- greenBody (redGreen l) -> redOffset l + sum (map (T.length . triviaText) trivia)
   _ -> redOffset r
 
 -- | The one-based line and column of an offset in the file.

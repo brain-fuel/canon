@@ -17,7 +17,7 @@ import Canon.Antlr4.Parse (ParseTree (..), treeTokens)
 import Canon.Antlr4.Syntax (EbnfSuffix (..), Grammar (..), LexerAlternative (..), LexerAtom (..), LexerElement (..), LexerRule (..), Mode (..), Name (..), Quantifier (..), Rule (..), Terminal (..))
 import Canon.Antlr4.Token (Token (..), defaultChannelName, eofTokenName, isEofToken)
 import Canon.IR.Green
-import Control.Monad.State.Strict (State, evalState, get, put)
+import Control.Monad.State.Strict (State, get, put, runState)
 import Data.Char (isAlpha, isAlphaNum, isSpace)
 import Data.List (mapAccumL, sortOn)
 import qualified Data.Map.Strict as Map
@@ -37,9 +37,17 @@ data UnitSpan = UnitSpan
 
 -- | What the builder needs beyond the parse: the units extraction found, and how the grammar tells
 -- a name from a keyword or a literal.
+--
+-- A token on the hidden channel is a comment only when the language's comment syntax says so, as
+-- the character ranges in buildComments, which come from the scan canon already uses to find
+-- comments; any other hidden token, such as a pragma, is meaningful. The parser never reads hidden
+-- tokens, so buildHidden lists the meaningful ones the tree lacks, and they are placed as leaves
+-- where they occur. ref:DEC-ir-hash-encoding
 data BuildOptions = BuildOptions
   { buildIsIdentifier :: Name -> Text -> Bool
   , buildUnits :: [UnitSpan]
+  , buildComments :: [(Int, Int)]
+  , buildHidden :: [Token]
   }
 
 -- | A tree and the unit spans that matched no node, which are reported rather than hidden because a
@@ -49,10 +57,10 @@ data Built = Built
   , builtUntagged :: [UnitSpan]
   }
 
--- | A leaf as read from the source before it is tied into a tree: its token type, whether the
--- token was on the hidden channel, its trivia, the source text it covers, and where its token lay,
--- which is nothing for the end of file.
-data Spec = Spec Name Bool [Trivia] Text (Maybe (Int, Int))
+-- | A leaf as read from the source before it is tied into a tree: its token type, its role, its
+-- trivia, the source text it covers, and where its token lay, which is nothing for the end of file
+-- and for a hidden token, so that a pragma beside a unit never moves the unit's extent.
+data Spec = Spec Name Role [Trivia] Text (Maybe (Int, Int))
 
 -- | A tree under construction: it still knows where its tokens lie, which tagging needs and the
 -- finished green tree must not hold.
@@ -68,21 +76,57 @@ buildGreen :: BuildOptions -> Text -> ParseTree -> Built
 buildGreen options source tree = Built (finish (addEof wrapped)) untagged
   where
     tokens = treeTokens tree
-    (rest, specs) = mapAccumL readToken (0, source) tokens
-    raw = evalState (convert tree) specs
+    merged = mergeHidden (buildHidden options) tokens
+    (rest, specs) = mapAccumL (readToken (roleOf options)) (0, source) merged
+    (rawNodes, leftover) = runState (convert tree) specs
+    raw = case rawNodes of
+      [single] -> single
+      many -> RBranch [] "root" Nothing many (hull many)
     starts = Set.fromList [tokenStart t | t <- tokens, realToken t]
     ends = Set.fromList [tokenEnd t | t <- tokens, realToken t]
     spans = sortOn (\u -> (unitSpanStart u, negate (unitSpanEnd u))) (mapMaybe (normalise starts ends) (buildUnits options))
-    (wrapped, untagged) = tag spans raw
+    (wrapped, untagged) = tag spans (appendLeft raw leftover)
     addEof r
       | any isEofToken tokens = r
       | otherwise = case r of
           RBranch ls k u kids ext -> RBranch ls k u (kids ++ [eofLeaf]) ext
           RLeaf {} -> RBranch [] "root" Nothing [r, eofLeaf] Nothing
-    eofLeaf = RLeaf [] (Spec eofTokenName False (splitTrivia (snd rest)) T.empty Nothing)
+    eofLeaf = RLeaf [] (Spec eofTokenName Code (splitTrivia (snd rest)) T.empty Nothing)
     finish r = case r of
       RBranch ls k u kids _ -> node ls k u (map finish kids)
-      RLeaf ls (Spec ty hidden trivia text _) -> leaf ls (nameText ty) text trivia hidden (not hidden && buildIsIdentifier options ty text)
+      RLeaf ls (Spec ty role trivia text _) -> leaf ls (nameText ty) text trivia role
+
+-- | Puts the hidden tokens the tree lacks among the tree's tokens by offset, each before the first
+-- real token that starts at or after it, so a hidden token takes the place it has in the source.
+-- The flag marks a hidden token.
+mergeHidden :: [Token] -> [Token] -> [(Bool, Token)]
+mergeHidden extras ts = case (extras, ts) of
+  ([], _) -> map (False,) ts
+  (_, []) -> map (True,) extras
+  (e : es, t : more)
+    | (realToken t || isEofToken t) && (isEofToken t || tokenStart t >= tokenStart e) -> (True, e) : mergeHidden es ts
+    | otherwise -> (False, t) : mergeHidden extras more
+
+-- | The role of a token: a hidden token inside a comment range is a comment, any other hidden token
+-- with text is a directive, and the rest are names or ordinary code.
+roleOf :: BuildOptions -> Token -> Text -> Role
+roleOf options t text
+  | hidden && T.all isSpace text = Code
+  | hidden && any (\(s, e) -> s <= tokenStart t && tokenEnd t <= e) (buildComments options) = Comment
+  | hidden = Directive
+  | buildIsIdentifier options (tokenType t) text = Identifier
+  | otherwise = Code
+  where
+    hidden = tokenChannel t /= defaultChannelName
+
+-- | Adds the specs the tree did not consume, which are hidden tokens after the last token, before
+-- the end of file the builder adds.
+appendLeft :: Raw -> [(Bool, Spec)] -> Raw
+appendLeft r left = case [RLeaf [] spec | (_, spec@(Spec _ _ _ text _)) <- left, not (T.null text)] of
+  [] -> r
+  extras -> case r of
+    RBranch ls k u kids e -> RBranch ls k u (kids ++ extras) e
+    RLeaf {} -> RBranch [] "root" Nothing (r : extras) Nothing
 
 -- | A token that holds source text: virtual tokens a layout hook inserts hold none.
 realToken :: Token -> Bool
@@ -91,17 +135,17 @@ realToken t = not (isEofToken t) && tokenEnd t > tokenStart t
 -- | Lays a token over the source: the gap before it becomes its trivia and its own bytes its text.
 -- A token that starts before the cursor, or holds nothing, is a virtual token and takes no bytes, so
 -- the gap stays for the real token after it. The end-of-file token takes everything that is left.
-readToken :: (Int, Text) -> Token -> ((Int, Text), Spec)
-readToken (cursor, remaining) t
-  | isEofToken t = ((cursor + T.length remaining, T.empty), Spec ty hidden (splitTrivia remaining) T.empty Nothing)
+readToken :: (Token -> Text -> Role) -> (Int, Text) -> (Bool, Token) -> ((Int, Text), (Bool, Spec))
+readToken roleFor (cursor, remaining) (extra, t)
+  | isEofToken t = ((cursor + T.length remaining, T.empty), (extra, Spec ty Code (splitTrivia remaining) T.empty Nothing))
   | tokenStart t >= cursor && tokenEnd t > tokenStart t =
       let (gap, afterGap) = T.splitAt (tokenStart t - cursor) remaining
           (text, afterText) = T.splitAt (tokenEnd t - tokenStart t) afterGap
-       in ((cursor + T.length gap + T.length text, afterText), Spec ty hidden (splitTrivia gap) text (Just (tokenStart t, tokenEnd t)))
-  | otherwise = ((cursor, remaining), Spec ty hidden [] T.empty Nothing)
+          extent' = if extra || tokenChannel t /= defaultChannelName then Nothing else Just (tokenStart t, tokenEnd t)
+       in ((cursor + T.length gap + T.length text, afterText), (extra, Spec ty (roleFor t text) (splitTrivia gap) text extent'))
+  | otherwise = ((cursor, remaining), (extra, Spec ty Code [] T.empty Nothing))
   where
     ty = tokenType t
-    hidden = tokenChannel t /= defaultChannelName
 
 -- | Cuts a gap into its leading whitespace, its core and its trailing whitespace.
 splitTrivia :: Text -> [Trivia]
@@ -115,19 +159,34 @@ splitTrivia gap
     trailing = T.drop (T.length core) afterLeading
 
 -- | Turns a parse tree into a raw tree, consuming one spec per token in source order.
-convert :: ParseTree -> State [Spec] Raw
+convert :: ParseTree -> State [(Bool, Spec)] [Raw]
 convert = go []
   where
     go labels t = case t of
-      Labeled l inner -> go (labels ++ [l]) inner
+      Labeled l inner
+        | l `elem` commentLabels -> do
+            extras <- hiddenBefore
+            rest <- go (labels ++ [l]) inner
+            pure (extras ++ rest)
+        | otherwise -> go (labels ++ [l]) inner
       RuleNode name _ kids -> do
-        children <- mapM (go []) kids
-        pure (RBranch labels (nameText name) Nothing children (hull children))
+        children <- concat <$> mapM (go []) kids
+        pure [RBranch labels (nameText name) Nothing children (hull children)]
       TokenNode _ -> do
+        extras <- hiddenBefore
         specs <- get
         case specs of
-          (spec : more) -> put more >> pure (RLeaf labels spec)
+          ((_, spec) : more) -> put more >> pure (extras ++ [RLeaf labels spec])
           [] -> error "convert: fewer specs than tokens"
+    -- The hidden tokens that stand before the next token of the tree become leaves beside it.
+    hiddenBefore = do
+      specs <- get
+      case specs of
+        ((True, spec@(Spec _ _ _ text _)) : more) -> do
+          put more
+          rest <- hiddenBefore
+          pure ([RLeaf [] spec | not (T.null text)] ++ rest)
+        _ -> pure []
 
 -- | The first start and the last end of a list of raw trees that have tokens.
 hull :: [Raw] -> Maybe (Int, Int)
