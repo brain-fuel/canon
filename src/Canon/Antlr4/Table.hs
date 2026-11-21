@@ -42,6 +42,7 @@ data Entry
   = Failed {-# UNPACK #-} !Int
   | Ended {-# UNPACK #-} !Int {-# UNPACK #-} !Int
   | Ends !(V.Vector Int) {-# UNPACK #-} !Int
+  deriving (Show)
 
 -- | An entry from the ends a rule reached and the furthest index it reached.
 toEntry :: ([Int], Int) -> Entry

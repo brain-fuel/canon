@@ -12,11 +12,11 @@ module Canon.Antlr4.Predicate.Groovy
 import Canon.Antlr4.Parse (PredicateHook)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..))
+import Canon.Antlr4.TokenStream (TokenStream, streamLength, (!?))
 import Data.Char (isAlpha, isUpper)
 import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
-import qualified Data.Vector as BV
 
 -- | The predicates of GroovyParser, read with _input.LT(1) as the token the parse has reached. A
 -- predicate written with a leading ! holds when the call it negates fails. The counters of switch
@@ -39,23 +39,23 @@ groovyPredicates predicate toks from at
     negated value = if "!" `T.isPrefixOf` T.strip predicate then not value else value
     next = pastDocComments toks at
     typeAt k = tokenTypeAt toks (next + k - 1)
-    textAt k = maybe "" tokenText (toks BV.!? (next + k - 1))
+    textAt k = maybe "" tokenText (toks !? (next + k - 1))
 
 -- | The index of the first token at or after i that is not part of a Groovydoc comment or one of the
 -- newlines after it.
-pastDocComments :: BV.Vector Token -> Int -> Int
+pastDocComments :: TokenStream -> Int -> Int
 pastDocComments toks i
   | tokenTypeAt toks i == "DOC_BLOCK_OPEN" = pastDocComments toks (afterNewlines (afterClose i))
   | otherwise = i
   where
     afterClose k
-      | k >= BV.length toks = k
+      | k >= streamLength toks = k
       | tokenTypeAt toks k == "DOC_BLOCK_CLOSE" = k + 1
       | otherwise = afterClose (k + 1)
     afterNewlines k = if tokenTypeAt toks k == "NL" then afterNewlines (k + 1) else k
 
-tokenTypeAt :: BV.Vector Token -> Int -> Text
-tokenTypeAt toks i = maybe "EOF" (nameText . tokenType) (toks BV.!? i)
+tokenTypeAt :: TokenStream -> Int -> Text
+tokenTypeAt toks i = maybe "EOF" (nameText . tokenType) (toks !? i)
 
 startsWord :: Text -> Bool
 startsWord t = case T.uncons t of
@@ -66,7 +66,7 @@ startsWord t = case T.uncons t of
 -- expression, not a declaration of b, unless its first word is a primitive type, a modifier, or
 -- capitalized, or an assignment, type arguments, or brackets follow; an annotation starts a
 -- declaration unless a loop follows it.
-invalidLocalVariableDeclaration :: BV.Vector Token -> Int -> Bool
+invalidLocalVariableDeclaration :: TokenStream -> Int -> Bool
 invalidLocalVariableDeclaration toks at
   | dottedGeneric = False
   | otherwise =
@@ -86,11 +86,11 @@ invalidLocalVariableDeclaration toks at
            in (n - 1, typeAt n, typeAt n `elem` ["LT", "LBRACK"])
         else (1, typeAt 2, False)
     firstType = typeAt index
-    next = maybe ' ' fst (T.uncons (maybe "" tokenText (toks BV.!? (at + index - 1))))
+    next = maybe ' ' fst (T.uncons (maybe "" tokenText (toks !? (at + index - 1))))
     modifierTypes = ["ABSTRACT", "FINAL", "NATIVE", "PRIVATE", "PROTECTED", "PUBLIC", "STATIC", "STRICTFP", "SYNCHRONIZED", "TRANSIENT", "VOLATILE", "DEF", "VAR", "VAL", "DEFAULT", "SEALED", "NON_SEALED"]
 
 -- | SemanticPredicates.isAnnotatedLoopStatement: annotations followed by for, while, or do.
-annotatedLoopStatement :: BV.Vector Token -> Int -> Bool
+annotatedLoopStatement :: TokenStream -> Int -> Bool
 annotatedLoopStatement toks at = tokenTypeAt toks (skipAnnotations at) `elem` ["FOR", "WHILE", "DO"]
   where
     skipAnnotations i
@@ -101,7 +101,7 @@ annotatedLoopStatement toks at = tokenTypeAt toks (skipAnnotations at) `elem` ["
       | tokenTypeAt toks i == "LPAREN" = closeFrom (i + 1) (1 :: Int)
       | otherwise = i
     closeFrom i depth
-      | depth == 0 || i >= BV.length toks = i
+      | depth == 0 || i >= streamLength toks = i
       | otherwise = case tokenTypeAt toks i of
           "LPAREN" -> closeFrom (i + 1) (depth + 1)
           "RPAREN" -> closeFrom (i + 1) (depth - 1)
@@ -112,7 +112,7 @@ annotatedLoopStatement toks at = tokenTypeAt toks (skipAnnotations at) `elem` ["
 -- expression with an operator outside brackets is not a path, and a path ends in arguments or a
 -- closure when its last bracket group is a parenthesis or a brace opened after its first token. A
 -- new expression's own arguments and body are its creator, not a path element.
-followingArgumentsOrClosure :: BV.Vector Token -> Int -> Int -> Bool
+followingArgumentsOrClosure :: TokenStream -> Int -> Int -> Bool
 followingArgumentsOrClosure toks from at
   | at <= from = False
   | any (`elem` operators) depthZero = False
@@ -154,10 +154,10 @@ followingArgumentsOrClosure toks from at
 -- | Whether the name the parse has reached, followed by a parenthesis, is the name of the class,
 -- enum, record, or trait whose body holds it: the nearest unclosed brace before the member, and the
 -- type keyword before that brace with no brace or semicolon between.
-constructorName :: BV.Vector Token -> Int -> Int -> Bool
+constructorName :: TokenStream -> Int -> Int -> Bool
 constructorName toks from at =
   tokenTypeAt toks (at + 1) == "LPAREN"
-    && maybe False (\name -> fmap tokenText (toks BV.!? at) == Just name) (enclosingBrace (from - 1) (0 :: Int) >>= typeName)
+    && maybe False (\name -> fmap tokenText (toks !? at) == Just name) (enclosingBrace (from - 1) (0 :: Int) >>= typeName)
   where
     enclosingBrace k depth
       | k < 0 = Nothing
@@ -170,6 +170,6 @@ constructorName toks from at =
       | k < 0 = Nothing
       | otherwise = case tokenTypeAt toks k of
           t
-            | t `elem` ["CLASS", "ENUM", "RECORD", "TRAIT"] -> tokenText <$> toks BV.!? (k + 1)
+            | t `elem` ["CLASS", "ENUM", "RECORD", "TRAIT"] -> tokenText <$> toks !? (k + 1)
             | t `elem` ["LBRACE", "RBRACE", "SEMI"] -> Nothing
             | otherwise -> keyword (k - 1)

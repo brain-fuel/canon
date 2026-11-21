@@ -37,6 +37,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/PrattR
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Prepared:
   digest: sha256:fc1624dea6d5a9d7
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/TokenTest:
+  digest: sha256:8fad6baa43c50a62
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Tokens:
   digest: sha256:73e30042039d1141
   verdict: pending
@@ -73,6 +76,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ev
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/eventTree:
   digest: sha256:f2ae9e39ad2faab5
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/eventTreeOver:
+  digest: sha256:f742d6af13b1d9d6
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/eventView:
   digest: sha256:c6afcdcc1faa2eb4
   verdict: pending
@@ -81,6 +87,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ev
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/eventsTreeOfTokens:
   digest: sha256:6d1d0ed51adfd638
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/eventsTreeOver:
+  digest: sha256:cc0484270020a007
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/expectedPhrase:
   digest: sha256:72e7c62c2f47d068
@@ -91,8 +100,14 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ex
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/hPutParseTree:
   digest: sha256:0c529e0eb68a831d
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/isEofAt:
+  digest: sha256:807c683732715f78
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/isErrorToken:
   digest: sha256:fd0f4511dfce2ba8
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/isErrorTokenAt:
+  digest: sha256:0a7d7cf1e0a4b4a4
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/loopParents:
   digest: sha256:632b6b97b816f5dc
@@ -127,6 +142,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/pa
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/parseVisibleTokensWith:
   digest: sha256:dcc92c5b2885901e
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/passes:
+  digest: sha256:43be74bf3596443e
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/pattern-RuleNode:
   digest: sha256:5b42d7ac22f71fa4
   verdict: pending
@@ -138,6 +156,12 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/pr
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/prepareParser:
   digest: sha256:007cc33ab55f5612
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/prepareParserOver:
+  digest: sha256:bb29bed9fb2eb32e
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/preparedStream:
+  digest: sha256:60f010656f2e574b
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/preparedTokens:
   digest: sha256:b27497e438f258db
@@ -183,6 +207,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/to
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/tokensList:
   digest: sha256:ace33a9cbe1491ef
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/tokensStream:
+  digest: sha256:1f6ba4eb50065d2e
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/tokensVector:
   digest: sha256:ef2fe374d004338b

@@ -14,12 +14,12 @@ import Canon.Antlr4.Predicate.Groovy (groovyPredicates)
 import Canon.Antlr4.Query (grammarOptions)
 import Canon.Antlr4.Syntax
 import Canon.Antlr4.Token (Token (..))
+import Canon.Antlr4.TokenStream (TokenStream, streamLength, streamTokensFrom, (!?))
 import Data.Char (isAlpha, isAlphaNum, isUpper)
 import Data.Maybe (listToMaybe)
 import qualified Data.List.NonEmpty as NonEmpty
 import Data.Text (Text)
 import qualified Data.Text as T
-import qualified Data.Vector as BV
 
 -- | The predicate hook a parser grammar's superClass selects; every predicate holds otherwise.
 predicateHookFor :: Grammar ann -> PredicateHook
@@ -43,12 +43,12 @@ csharpPredicates predicate toks from at
   | otherwise = True
   where
     calls method = method `T.isInfixOf` predicate
-    touching i j = case (toks BV.!? i, toks BV.!? j) of
+    touching i j = case (toks !? i, toks !? j) of
       (Just a, Just b) -> tokenEnd a == tokenStart b
       _ -> False
     implicitlyTyped =
-      let typeAt = until (\k -> maybe True (not . isPrefixKeyword) (toks BV.!? k)) (+ 1) from
-       in case (toks BV.!? typeAt, toks BV.!? (typeAt + 1)) of
+      let typeAt = until (\k -> maybe True (not . isPrefixKeyword) (toks !? k)) (+ 1) from
+       in case (toks !? typeAt, toks !? (typeAt + 1)) of
             (Just t, Just next) -> tokenText t == "var" && startsName (tokenText next)
             _ -> False
     isPrefixKeyword t = tokenText t `elem` ["await", "using", "ref", "readonly", "scoped"]
@@ -84,16 +84,16 @@ javaScriptPredicates predicate toks _ at
     argumentOf method = case T.breakOn ("." <> method <> "(\"") predicate of
       (_, rest) | not (T.null rest) -> Just (T.takeWhile (/= '"') (T.drop (T.length method + 3) rest))
       _ -> Nothing
-    textAt i = tokenText <$> toks BV.!? i
+    textAt i = tokenText <$> toks !? i
     isDoc t = let ty = nameText (tokenType t) in "DOC_" `T.isPrefixOf` ty || "FILE_DOC_" `T.isPrefixOf` ty
-    code = until (\i -> maybe True (not . isDoc) (toks BV.!? i)) (+ 1) at
+    code = until (\i -> maybe True (not . isDoc) (toks !? i)) (+ 1) at
     codeText = textAt code
-    previous = until (\i -> i < 0 || maybe True (not . isDoc) (toks BV.!? i)) (subtract 1) (at - 1)
-    lineBreak = case (toks BV.!? previous, toks BV.!? code) of
+    previous = until (\i -> i < 0 || maybe True (not . isDoc) (toks !? i)) (subtract 1) (at - 1)
+    lineBreak = case (toks !? previous, toks !? code) of
       (Just before, Just after) -> endLine before < positionLine (tokenPosition after)
       _ -> False
     endLine t = positionLine (tokenPosition t) + T.count "\n" (tokenText t)
-    methodAhead = case (toks BV.!? code, textAt (code + 1)) of
+    methodAhead = case (toks !? code, textAt (code + 1)) of
       (Just name, Just "(") | maybe False (\(c, _) -> isAlphaNum c || c `elem` ("_$" :: String)) (T.uncons (tokenText name)) ->
         textAt (closing (code + 2) (1 :: Int)) `elem` [Just "{", Just ":"]
       _ -> False
@@ -103,7 +103,7 @@ javaScriptPredicates predicate toks _ at
         | t `elem` ["(", "[", "{"] -> closing (i + 1) (depth + 1)
         | t `elem` [")", "]", "}"] -> if depth == 1 then i + 1 else closing (i + 1) (depth - 1)
         | otherwise -> closing (i + 1) depth
-    propertyAhead = case (toks BV.!? code, toks BV.!? (code + 1)) of
+    propertyAhead = case (toks !? code, toks !? (code + 1)) of
       (Just name, Just colon) -> tokenText colon == ":" && maybe False (\(c, _) -> isAlphaNum c || c `elem` ("_$'\"" :: String)) (T.uncons (tokenText name))
       _ -> False
 
@@ -114,8 +114,8 @@ javaScriptPredicates predicate toks _ at
 -- ends after its last part. ref:DEC-go-dialect ref:revive-exported
 goPredicates :: PredicateHook
 goPredicates predicate toks _ at
-  | "isExported" `T.isInfixOf` predicate = negated predicate (maybe False (startsWith isUpper . tokenText) (toks BV.!? at))
-  | "isCommentEnd" `T.isInfixOf` predicate = maybe True ((`notElem` ["DOC_WORD", "DOC_PUNCT", "DOC_REF", "DOC_LICENSE"]) . nameText . tokenType) (toks BV.!? at)
+  | "isExported" `T.isInfixOf` predicate = negated predicate (maybe False (startsWith isUpper . tokenText) (toks !? at))
+  | "isCommentEnd" `T.isInfixOf` predicate = maybe True ((`notElem` ["DOC_WORD", "DOC_PUNCT", "DOC_REF", "DOC_LICENSE"]) . nameText . tokenType) (toks !? at)
   | otherwise = True
 
 -- | The predicates the canonically commented Python grammar adds to Python3ParserBase; upstream's
@@ -137,16 +137,16 @@ pythonPredicates predicate toks _ at
   | "isOverload" `T.isInfixOf` predicate = negated predicate overload
   | otherwise = True
   where
-    overload = case map tokenText (takeWhile ((/= "NEWLINE") . nameText . tokenType) (drop at (BV.toList toks))) of
+    overload = case map tokenText (takeWhile ((/= "NEWLINE") . nameText . tokenType) (streamTokensFrom toks at)) of
       ("@" : dotted) -> not (null dotted) && last dotted == "overload"
       _ -> False
     isString t = nameText (tokenType t) == "STRING"
-    docString = case span isString (drop at (BV.toList toks)) of
+    docString = case span isString (streamTokensFrom toks at) of
       (strings@(_ : _), next) ->
         not (any (T.any (`elem` ("bBfFtT" :: String)) . T.takeWhile (`notElem` ("'\"" :: String)) . tokenText) strings)
           && maybe True ((`elem` ["NEWLINE", "EOF"]) . nameText . tokenType) (listToMaybe next)
       _ -> False
-    nameText' = tokenText <$> toks BV.!? at
+    nameText' = tokenText <$> toks !? at
     public = maybe False (not . T.isPrefixOf "_") nameText'
     topLevel = not (insideDefinition toks (at - 1))
 
@@ -157,12 +157,12 @@ pythonPredicates predicate toks _ at
 -- is a definition's body. Reading backwards stops at the first enclosing definition, so a method is
 -- decided within its class rather than by the whole file before it, which made a long module
 -- quadratic. A one-line definition opens no INDENT, so it encloses nothing. ref:DEC-python-dialect
-insideDefinition :: BV.Vector Token -> Int -> Bool
+insideDefinition :: TokenStream -> Int -> Bool
 insideDefinition toks keyword
-  | maybe True ((== 1) . positionColumn . tokenPosition) (toks BV.!? lineStart keyword) = False
+  | maybe True ((== 1) . positionColumn . tokenPosition) (toks !? lineStart keyword) = False
   | otherwise = go (keyword - 1) (0 :: Int)
   where
-    kind j = maybe "" (nameText . tokenType) (toks BV.!? j)
+    kind j = maybe "" (nameText . tokenType) (toks !? j)
     go j depth
       | j < 0 = False
       | otherwise = case kind j of
@@ -176,7 +176,7 @@ insideDefinition toks keyword
       let k = if kind j == "NEWLINE" then j - 1 else j
           back i = if i < 0 || kind i `elem` ["NEWLINE", "INDENT", "DEDENT"] then i + 1 else back (i - 1)
        in back k
-    opensDefinition i = case map tokenText (BV.toList (BV.slice i (min 2 (BV.length toks - i)) toks)) of
+    opensDefinition i = case map tokenText ([t | k <- [i .. min (i + 2) (streamLength toks) - 1], Just t <- [toks !? k]]) of
       (first : rest) -> first `elem` ["def", "class"] || (first == "async" && take 1 rest == ["def"])
       [] -> False
 

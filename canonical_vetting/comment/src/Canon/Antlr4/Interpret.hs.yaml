@@ -16,6 +16,9 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/fun
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretEventsResilient:
   digest: sha256:e36419d076053302
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretEventsStream:
+  digest: sha256:ff808acebad3e6d9
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/interpretFile:
   digest: sha256:b04885133b2630fb
   verdict: pending
@@ -39,6 +42,9 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/fun
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/loadInterpreter:
   digest: sha256:23cb8e22a1df2772
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/parseStreamWithStrayComments:
+  digest: sha256:02bb6b33bc75f4ab
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/parseWithStrayComments:
   digest: sha256:4a93232b922fafbe
@@ -69,6 +75,12 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/fun
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/treeOfSource:
   digest: sha256:4686f09eb6d988ce
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/treeSourceEvents:
+  digest: sha256:3f7f28a4d6f7c484
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/treeSourceStream:
+  digest: sha256:03592d7edb4c80aa
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/withImportedFixities:
   digest: sha256:3fbb1fcb3442eeb0

@@ -19,6 +19,9 @@ module Canon.Antlr4.Parse
   , Tokens
   , prepareParser
   , preparedTokens
+  , preparedStream
+  , prepareParserOver
+  , tokensStream
   , declarationStart
   , runPrepared
   , runPreparedDiagnosing
@@ -27,6 +30,7 @@ module Canon.Antlr4.Parse
   , EventTree
   , EventNode
   , eventTree
+  , eventTreeOver
   , eventRoot
   , eventView
   , EventView (..)
@@ -35,6 +39,7 @@ module Canon.Antlr4.Parse
   , eventNodeTree
   , treeEvents
   , eventsTree
+  , eventsTreeOver
   , eventsTreeOfTokens
   , tokensVector
   , spliceTokens
@@ -62,6 +67,7 @@ import Canon.Antlr4.RuleGraph (leftCornerGraph, stronglyConnectedRuleGroups)
 import Canon.Antlr4.Syntax
 import Canon.Antlr4.Table (Entry (..), Table, entryEnds, entryFurthest, memoise, newTable, seededTable, toEntry)
 import Canon.Antlr4.Token
+import Canon.Antlr4.TokenStream
 import Data.Foldable (toList)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.IntMap.Lazy as LIntMap
@@ -241,10 +247,30 @@ canStart :: FirstSet -> Token -> Bool
 canStart fs tok = firstAny fs || Set.member (tokenType tok) (firstTypes fs) || Set.member (tokenText tok) (firstTexts fs)
 
 data CompiledAtom
-  = CompiledTerminal Text (Token -> Bool)
+  = CompiledTerminal Text TokenTest
   | CompiledRuleRef Int
-  | CompiledNotSet [Token -> Bool]
+  | CompiledNotSet [TokenTest]
   | CompiledAny
+
+-- | What a terminal asks of a token: its type, its text, or nothing is ever right.
+data TokenTest = TestType !Name | TestText !Text | TestNever
+
+-- | Whether the token at an index passes a test. An error token passes every test but the one that
+-- nothing passes, which is how the parser reads on past a span it could not read.
+-- ref:DEC-resilient-recovery
+passes :: TokenStream -> Int -> TokenTest -> Bool
+passes toks p test = case test of
+  TestType name -> tokenTypeAt toks p == errorTokenName || tokenTypeAt toks p == name
+  TestText text -> tokenTypeAt toks p == errorTokenName || tokenTextAt toks p == text
+  TestNever -> False
+
+-- | Whether the token at an index is the end of the input.
+isEofAt :: TokenStream -> Int -> Bool
+isEofAt toks p = tokenTypeAt toks p == eofTokenName
+
+-- | Whether the token at an index is an error token.
+isErrorTokenAt :: TokenStream -> Int -> Bool
+isErrorTokenAt toks p = tokenTypeAt toks p == errorTokenName
 
 data CompiledElement
   = CompiledAtomElement CompiledAtom (Maybe EbnfSuffix) (Maybe Text) Int
@@ -296,7 +322,7 @@ isExtension sh = case sh of
 -- | A semantic predicate as a parser base class would answer it: given the predicate's text, the
 -- visible tokens, the index where the rule invoking it started, and the index the parse has reached,
 -- whether the parse may go on. A predicate no base class knows holds. ref:DEC-parser-predicates
-type PredicateHook = Text -> BV.Vector Token -> Int -> Int -> Bool
+type PredicateHook = Text -> TokenStream -> Int -> Int -> Bool
 
 -- | Parses all tokens from a start rule, with every semantic predicate holding.
 parseTokens :: Grammar ann -> Name -> [Token] -> Either ParseError ParseTree
@@ -335,25 +361,25 @@ newtype Recognized = Recognized Table
 
 -- | Visible tokens with the class of each, as a prepared parser classes them, and class 0 past the
 -- last. ref:DEC-parser-memory
-data Tokens = Tokens (BV.Vector Token) (V.Vector Int)
+data Tokens = Tokens TokenStream (V.Vector Int)
 
 -- | The tokens in order. ref:DEC-stray-comments
 tokensList :: Tokens -> [Token]
-tokensList (Tokens toks _) = BV.toList toks
+tokensList (Tokens toks _) = streamTokens toks
 
 -- | How many tokens there are. ref:DEC-stray-comments
 tokenCount :: Tokens -> Int
-tokenCount (Tokens toks _) = BV.length toks
+tokenCount (Tokens toks _) = streamLength toks
 
 -- | The token at an index. ref:DEC-stray-comments
 tokenAt :: Tokens -> Int -> Maybe Token
-tokenAt (Tokens toks _) i = toks BV.!? i
+tokenAt (Tokens toks _) i = maybeTokenAt toks i
 
 -- | The tokens without those from the first index up to the second, as a dropped stray comment
 -- leaves them. ref:DEC-stray-comments
 removeTokens :: Int -> Int -> Tokens -> Tokens
 removeTokens from to (Tokens toks classes) =
-  Tokens (BV.take from toks <> BV.drop to toks) (V.take from classes <> V.drop to classes)
+  Tokens (removeFromStream from to toks) (V.take from classes <> V.drop to classes)
 
 -- | The type of the token that stands for a span of tokens the parser could not read, or for the
 -- tokens a construct lacks, which any terminal or rule of a grammar accepts. Its text is the number
@@ -371,17 +397,18 @@ isErrorToken t = tokenType t == errorTokenName
 spliceTokens :: Prepared -> Int -> Int -> Token -> Tokens -> Maybe Tokens
 spliceTokens prepared from to tok (Tokens toks classes) = do
   c <- preparedClass prepared tok
-  pure (Tokens (BV.take from toks <> BV.singleton tok <> BV.drop to toks) (V.take from classes <> V.singleton c <> V.drop to classes))
+  pure (Tokens (spliceIntoStream from to tok toks) (V.take from classes <> V.singleton c <> V.drop to classes))
 
 -- | The given number of tokens from an index, where a stray comment is read. ref:DEC-stray-comments
 sliceTokens :: Int -> Int -> Tokens -> Tokens
-sliceTokens from len (Tokens toks classes) = Tokens (BV.slice from len toks) (V.snoc (V.slice from len classes) 0)
+sliceTokens from len (Tokens toks classes) = Tokens (sliceStream from len toks) (V.snoc (V.slice from len classes) 0)
 
 -- | A parser grammar compiled once for a list of tokens and any list made of the same tokens: its
 -- rules, their first sets, and the classes of the tokens, which a parse that removes a stray comment
 -- and tries again would otherwise make again for each comment. ref:DEC-stray-comments
 data Prepared = Prepared
   { preparedClass :: Token -> Maybe Int
+  , preparedClassAt :: TokenStream -> Int -> Maybe Int
   , preparedRun :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
   , preparedRunDiagnosing :: Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
   , preparedStarts :: [Name] -> Token -> Bool
@@ -414,7 +441,17 @@ data Frame = Frame
 preparedTokens :: Prepared -> [Token] -> Maybe Tokens
 preparedTokens prepared toks = do
   classes <- mapM (preparedClass prepared) toks
-  pure (Tokens (BV.fromList toks) (V.fromList (classes ++ [0])))
+  pure (Tokens (streamOfVector (BV.fromList toks)) (V.fromList (classes ++ [0])))
+
+-- | The same for a stream of tokens, which is how a file's tokens reach the parser held flat.
+preparedStream :: Prepared -> TokenStream -> Maybe Tokens
+preparedStream prepared toks = do
+  classes <- mapM (preparedClassAt prepared toks) [0 .. streamLength toks - 1]
+  pure (Tokens toks (V.fromList (classes ++ [0])))
+
+-- | The tokens of a prepared token list as a stream.
+tokensStream :: Tokens -> TokenStream
+tokensStream (Tokens toks _) = toks
 
 -- | How far past the token a predicate is asked at it may read: the token after it. A predicate
 -- also looks past doc comment tokens, as the JavaScript and TypeScript ones do, which a removed
@@ -439,7 +476,7 @@ runPreparedEvents = preparedRunEvents
 
 -- | The tokens of a prepared token list, in order.
 tokensVector :: Tokens -> BV.Vector Token
-tokensVector (Tokens toks _) = toks
+tokensVector (Tokens toks _) = streamVector toks
 
 -- | The same, with a function that says what a failure at an index expected and which rules it was
 -- in, made from the table of this parse. ref:DEC-resilient-recovery
@@ -449,7 +486,11 @@ runPreparedDiagnosing = preparedRunDiagnosing
 -- | Compiles a parser grammar for a start rule and a list of visible tokens. ref:DEC-parser-memory
 -- ref:DEC-stray-comments
 prepareParser :: PredicateHook -> Grammar ann -> Name -> [Token] -> Prepared
-prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKey tok) classIndex) (\e t -> let (r, m, _) = run False e t in (r, m)) (run False) startsOf (\e t -> let (r, m, _) = run True e t in (fmap treeEvents r, m))
+prepareParser hook grammar start visible = prepareParserOver hook grammar start (streamOfVector (BV.fromList visible))
+
+-- | The same, for the visible tokens as a stream. ref:DEC-parser-memory
+prepareParserOver :: PredicateHook -> Grammar ann -> Name -> TokenStream -> Prepared
+prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (classKeyOf (tokenType tok) (tokenText tok)) classIndex) (\toks i -> Map.lookup (classKeyAt toks i) classIndex) (\e t -> let (r, m, _) = run False e t in (r, m)) (run False) startsOf (\e t -> let (r, m, _) = run True e t in (fmap treeEvents r, m))
   where
     startsOf names =
       let first = foldr unionFirst emptyFirst [fst (firstTable BV.! i) | name <- names, Just i <- [Map.lookup name ruleIndex]]
@@ -470,7 +511,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     imported = importedFixitiesOf grammar
     tables = Map.fromList [(prattRule t, withTable' t) | t <- prattTablesOf grammar]
     withTable' t =
-      let declared = declaredFixities t [(tokenText tok, tokenStart tok) | tok <- visible]
+      let declared = declaredFixities t [(tokenTextAt visible i, tokenStartAt visible i) | i <- visibleIndices]
        in withScopes (declaredScoped declared) (withFixities (Map.union (declaredTop declared) imported) t)
     withTable r = case ruleShapes r of
       Nothing -> r {rulePratt = resolvePratt <$> Map.lookup (ruleName' r) tables}
@@ -492,14 +533,17 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
     -- The texts are read from a first compilation, whose alternatives' first sets are what the
     -- classes must tell apart.
     literalTexts = Set.unions (map firstTexts (concatMap compiledFirstSets (map (compileRule (const V.empty) ruleIndex firstTable) sourceRules)))
-    classKey tok
-      | isErrorToken tok = (errorTokenName, Nothing)
-      | otherwise = (tokenType tok, if Set.member (tokenText tok) literalTexts then Just (tokenText tok) else Nothing)
+    visibleIndices = [0 .. streamLength visible - 1]
+    classKeyOf ty text
+      | ty == errorTokenName = (errorTokenName, Nothing)
+      | otherwise = (ty, if Set.member text literalTexts then Just text else Nothing)
+    classKeyAt toks i = classKeyOf (tokenTypeAt toks i) (tokenTextAt toks i)
     -- The error token has a class of its own, which every rule and alternative admits.
     errorKey = (errorTokenName, Nothing)
     errorClass = classIndex Map.! errorKey
-    classIndex = Map.fromList (zip (Set.toList (Set.fromList (errorKey : map classKey visible))) [1 ..])
-    classRepresentative = Map.fromList [(classIndex Map.! classKey tok, tok) | tok <- visible]
+    classIndex = Map.fromList (zip (Set.toList (Set.fromList (errorKey : map (classKeyAt visible) visibleIndices))) [1 ..])
+    -- Each class is represented by the last token of it, as a map built in order keeps the last.
+    classRepresentative = Map.map (tokenAtIndex visible) (Map.fromList [(classIndex Map.! classKeyAt visible i, i) | i <- visibleIndices])
     candidatesOf c = [r | r <- [0 .. ruleCount - 1], c == errorClass || admits (firstTable BV.! r) (Map.lookup c classRepresentative)]
     admits (fs, nullable) representative = nullable || maybe False (canStart fs) representative
     classCandidates :: BV.Vector (V.Vector Bool)
@@ -528,14 +572,21 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           | not (Map.member start ruleIndex) = Left (ParseUnknownStartRule start)
           | not (null undefined') = Left (ParseUndefinedRules undefined')
           | n `elem` entryEnds startEntry = Right (buildTree startIndex 0 0 n)
-          | otherwise = Left (ParseNoParse (ParseFailure furthest (toks BV.!? furthest) (diagnosisExpected (diagnose furthest))))
-        n = BV.length toks
+          | otherwise = Left (ParseNoParse (ParseFailure furthest (maybeTokenAt toks furthest) (diagnosisExpected (diagnose furthest))))
+        n = streamLength toks
+        inRange p = p >= 0 && p < n
         startEntry = lookupR startIndex 0 0
         furthest = entryFurthest startEntry
-        isErrorAt p = maybe False isErrorToken (toks BV.!? p)
-        errorAt p = case toks BV.!? p of
-          Just tok | isErrorToken tok -> Just tok
-          _ -> Nothing
+        isErrorAt p = inRange p && isErrorTokenAt toks p
+        errorAt p = if isErrorAt p then Just (tokenAtIndex toks p) else Nothing
+        -- A token at an index passes a test, where there is one.
+        tokenWhere p ok = if inRange p && ok p then Just (tokenAtIndex toks p) else Nothing
+        -- Whether a terminal-like atom accepts the token at an index; a rule reference is not one.
+        atomTakes atom q = inRange q && case atom of
+          CompiledTerminal _ test -> passes toks q test
+          CompiledNotSet tests -> not (isEofAt toks q) && not (any (passes toks q) tests)
+          CompiledAny -> not (isEofAt toks q)
+          CompiledRuleRef _ -> False
         admitsAt alt p = alternativeNullable alt || V.unsafeIndex (alternativeAdmits alt) (V.unsafeIndex classOfPos p)
 
         -- The recognizer. --------------------------------------------------------------------------
@@ -575,7 +626,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
         prattOps pr treeOf tokenOf join = PrattOps operandsAt operatorsAt recurse join offsetAt
           where
             self = prattSelf pr
-            offsetAt p = maybe maxBound tokenStart (toks BV.!? p)
+            offsetAt p = if inRange p then tokenStartAt toks p else maxBound
             table = prattTable pr
             operandsAt p =
               let reads' = [operandAt ref p | ref <- prattOperandRefs pr]
@@ -584,21 +635,22 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
               | Just tok <- errorAt p = ([(tokenOf tok, p + 1)], p + 1)
               | otherwise = case ref of
                   RefRule i -> let entry = lookupR i 0 p in ([(treeOf i 0 p e, e) | e <- entryEnds entry], entryFurthest entry)
-                  RefToken name -> case toks BV.!? p of
-                    Just tok | tokenType tok == name -> ([(tokenOf tok, p + 1)], p + 1)
+                  RefToken name -> case tokenWhere p (\q -> tokenTypeAt toks q == name) of
+                    Just tok -> ([(tokenOf tok, p + 1)], p + 1)
                     _ -> ([], p)
             operatorsAt p = case prattOperatorRules pr of
-              Nothing -> case toks BV.!? p of
-                Just tok
-                  | not (isErrorToken tok)
-                  , Map.member (tokenText tok) (prattInfix table) || Map.member (tokenText tok) (prattPrefix table) || Map.member (tokenText tok) (prattPostfix table) ->
-                      ([(tokenOf tok, p + 1, tokenText tok)], p + 1)
-                _ -> ([], p)
+              Nothing
+                | inRange p
+                , not (isErrorAt p)
+                , let text = tokenTextAt toks p
+                , Map.member text (prattInfix table) || Map.member text (prattPrefix table) || Map.member text (prattPostfix table) ->
+                    ([(tokenOf (tokenAtIndex toks p), p + 1, text)], p + 1)
+                | otherwise -> ([], p)
               Just rules
                 | isErrorAt p -> ([], p)
                 | otherwise ->
                     let entries = [(i, lookupR i 0 p) | i <- rules]
-                        spelled = [(treeOf i 0 p e, e, spellingOf [tokenText t | k <- [p .. e - 1], Just t <- [toks BV.!? k]]) | (i, entry) <- entries, e <- entryEnds entry]
+                        spelled = [(treeOf i 0 p e, e, spellingOf [tokenTextAt toks k | k <- [p .. e - 1], inRange k]) | (i, entry) <- entries, e <- entryEnds entry]
                      in (firstPerEnd spelled, maximum (p : map (entryFurthest . snd) entries))
             recurse context q =
               let entry = lookupR self context q
@@ -662,16 +714,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           CompiledPredicateElement predicate -> \p -> if hook predicate toks from p then emptyR p else ([], p)
 
         evalAtomR look atom p = case atom of
-          CompiledTerminal _ predicate -> terminal predicate
           CompiledRuleRef i
             | isErrorAt p -> ([p + 1], p + 1)
             | otherwise -> let entry = look i p in (entryEnds entry, entryFurthest entry)
-          CompiledNotSet predicates -> terminal (\tok -> not (isEofToken tok) && not (any ($ tok) predicates))
-          CompiledAny -> terminal (not . isEofToken)
-          where
-            terminal predicate = case toks BV.!? p of
-              Just tok | predicate tok -> ([p + 1], p + 1)
-              _ -> ([], p)
+          _ -> if atomTakes atom p then ([p + 1], p + 1) else ([], p)
 
         -- Each loop's walks, one per position it is entered at, in a table kept like the rules' memo:
         -- a map per position, holding only what was asked for. ref:DEC-loop-memo
@@ -686,9 +732,7 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           Right alts -> any (`admitsAt` p) alts
           Left atom -> case atom of
             CompiledRuleRef r -> classCandidates BV.! (classOfPos V.! p) V.! r
-            CompiledTerminal _ predicate -> maybe False predicate (toks BV.!? p)
-            CompiledNotSet predicates -> maybe False (\tok -> not (isEofToken tok) && not (any ($ tok) predicates)) (toks BV.!? p)
-            CompiledAny -> maybe False (not . isEofToken) (toks BV.!? p)
+            _ -> atomTakes atom p
 
         loopEntryR i p = memoise memo p (loopKey i) (toEntry (manyR (loopGreedy i) (innerR (loopInner i)) p))
 
@@ -778,9 +822,9 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
                       let new = IntSet.difference next reached
                       loop (IntSet.union reached new) new
             walkAtom atom positions = case atom of
-              CompiledTerminal description predicate -> do
+              CompiledTerminal description _ -> do
                 forM_ (IntSet.toList positions) (\q -> when (q == f) (modify (\w -> w {walkExpected = Set.insert description (walkExpected w)})))
-                pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, Just tok <- [toks BV.!? q], predicate tok])
+                pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, atomTakes atom q])
               CompiledRuleRef i -> do
                 results <- forM (IntSet.toList positions) (\q ->
                   if q > f || isErrorAt q
@@ -790,10 +834,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
                       when (entryFurthest entry == f) (exploreRule i q)
                       pure (entryEnds entry))
                 pure (IntSet.fromList (concat results))
-              CompiledNotSet predicates -> do
+              CompiledNotSet _ -> do
                 forM_ (IntSet.toList positions) (\q -> when (q == f) (modify (\w -> w {walkExpected = Set.insert "another token" (walkExpected w)})))
-                pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, Just tok <- [toks BV.!? q], not (isEofToken tok), not (any ($ tok) predicates)])
-              CompiledAny -> pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, Just tok <- [toks BV.!? q], not (isEofToken tok)])
+                pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, atomTakes atom q])
+              CompiledAny -> pure (IntSet.fromList [q + 1 | q <- IntSet.toList positions, atomTakes atom q])
 
         -- The builder. -----------------------------------------------------------------------------
         -- It mirrors the recognizer step for step, with children in place of furthest indices, and
@@ -857,16 +901,10 @@ prepareParser hook grammar start visible = Prepared (\tok -> Map.lookup (classKe
           Just name -> \p -> [(\rest -> map (\t -> t `seq` Labeled name t) (children []) ++ rest, e) | (children, e) <- step p]
 
         evalAtomB look atom p = case atom of
-          CompiledTerminal _ predicate -> terminal predicate
           CompiledRuleRef i
             | Just tok <- errorAt p -> [((TokenNode tok :), p + 1)]
             | otherwise -> [((tree :), e) | (tree, e) <- look i p]
-          CompiledNotSet predicates -> terminal (\tok -> not (isEofToken tok) && not (any ($ tok) predicates))
-          CompiledAny -> terminal (not . isEofToken)
-          where
-            terminal predicate = case toks BV.!? p of
-              Just tok | predicate tok -> [((TokenNode tok :), p + 1)]
-              _ -> []
+          _ -> if atomTakes atom p then [((TokenNode (tokenAtIndex toks p) :), p + 1)] else []
 
         -- A memoised loop's ends are the recognizer's; the children of each end are those of the
         -- iterations on the path its walk first reached the end by, the path the walk's prefixes
@@ -1115,14 +1153,14 @@ compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName ru
     labelText = fmap (nameText . labelName)
     compileAtom atom = case atom of
       AtomTerminal t -> CompiledTerminal (terminalDescription t) (terminalPredicate t)
-      AtomRuleRef name _ _ -> maybe (CompiledTerminal "an undefined rule" (const False)) CompiledRuleRef (Map.lookup name ruleIndex)
+      AtomRuleRef name _ _ -> maybe (CompiledTerminal "an undefined rule" TestNever) CompiledRuleRef (Map.lookup name ruleIndex)
       AtomNotSet (NotSet elements) -> CompiledNotSet [terminalPredicate t | SetTerminal t <- toList elements]
       AtomWildcard _ -> CompiledAny
     -- An error token stands for any one terminal or rule, so a parse can go on past an error.
     -- ref:DEC-resilient-recovery
     terminalPredicate t = case t of
-      TerminalToken name _ -> \tok -> isErrorToken tok || tokenType tok == name
-      TerminalLiteral lit _ -> let text = literalText lit in \tok -> isErrorToken tok || tokenText tok == text
+      TerminalToken name _ -> TestType name
+      TerminalLiteral lit _ -> TestText (literalText lit)
     terminalDescription t = case t of
       TerminalToken name _ -> nameText name
       TerminalLiteral lit _ -> "'" <> literalText lit <> "'"
@@ -1377,14 +1415,19 @@ eventsTreeOfTokens events = eventsTree events . BV.fromList
 -- | The tree of some events over the tokens they were made from, each node built when it is read.
 -- ref:DEC-event-parser
 eventsTree :: Events -> BV.Vector Token -> ParseTree
-eventsTree (Events ws names labels) toks = nodeAt 0
+eventsTree events = eventsTreeOver events . streamOfVector
+
+-- | The tree of some events over a stream of the tokens they were made from, each node built when
+-- it is read. ref:DEC-event-parser
+eventsTreeOver :: Events -> TokenStream -> ParseTree
+eventsTreeOver (Events ws names labels) toks = nodeAt 0
   where
     w :: Int -> Int
     w i = fromIntegral (V.unsafeIndex ws i)
     nodeAt i =
       let x = w i
        in case x `mod` 4 of
-            1 -> TokenNode (toks BV.! (x `div` 4))
+            1 -> TokenNode (tokenAtIndex toks (x `div` 4))
             2 -> Labeled (labels BV.! (x `div` 4)) (nodeAt (i + 1))
             _ -> RuleNode (names BV.! (x `div` 4)) (w (i + 1)) (kids (i + 3) (i + w (i + 2) - 1))
     kids i stop
@@ -1398,7 +1441,7 @@ eventsTree (Events ws names labels) toks = nodeAt 0
 -- | Some events with the tokens they were made from, to be read in place: a node is named by where
 -- it starts, and what it holds is read from the events when asked, so nothing but the events and the
 -- tokens is held while a reader walks them. ref:DEC-event-parser
-data EventTree = EventTree !Events !(BV.Vector Token)
+data EventTree = EventTree !Events !TokenStream
 
 -- | A node of an event stream, named by the position of its first event.
 newtype EventNode = EventNode Int
@@ -1413,7 +1456,11 @@ data EventView
 
 -- | Events over their tokens, to be read in place.
 eventTree :: Events -> BV.Vector Token -> EventTree
-eventTree = EventTree
+eventTree events = EventTree events . streamOfVector
+
+-- | Events over a stream of their tokens, to be read in place.
+eventTreeOver :: Events -> TokenStream -> EventTree
+eventTreeOver = EventTree
 
 -- | The node every other lies below.
 eventRoot :: EventNode
@@ -1424,7 +1471,7 @@ eventView :: EventTree -> EventNode -> EventView
 eventView (EventTree (Events ws names labels) toks) (EventNode i) =
   let x = fromIntegral (V.unsafeIndex ws i) :: Int
    in case x `mod` 4 of
-        1 -> ViewToken (toks BV.! (x `div` 4))
+        1 -> ViewToken (tokenAtIndex toks (x `div` 4))
         2 -> ViewLabeled (labels BV.! (x `div` 4)) (EventNode (i + 1))
         _ -> ViewRule (names BV.! (x `div` 4)) (word ws (i + 1)) (children ws (i + 3) (i + word ws (i + 2) - 1))
   where
@@ -1456,7 +1503,7 @@ eventTokenNodes (EventTree (Events ws _ _) toks) (EventNode i) = go i
       | otherwise =
           let x = word ws j
            in case x `mod` 4 of
-                1 -> (EventNode j, toks BV.! (x `div` 4)) : go (j + 1)
+                1 -> (EventNode j, tokenAtIndex toks (x `div` 4)) : go (j + 1)
                 0 -> go (j + 3)
                 _ -> go (j + 1)
 

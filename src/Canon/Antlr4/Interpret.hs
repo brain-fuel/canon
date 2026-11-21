@@ -19,7 +19,9 @@ module Canon.Antlr4.Interpret
   , TreeSource (..)
   , treeOfSource
   , treeSourceEvents
+  , treeSourceStream
   , interpretEventsResilient
+  , interpretEventsStream
   , strayCommentRules
   , renderInterpretError
   ) where
@@ -35,6 +37,7 @@ import Canon.Antlr4.Read (ReadError (..), readGrammarFile, readResultGrammar, re
 import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
 import Canon.Antlr4.Syntax
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
+import Canon.Antlr4.TokenStream (TokenStream, streamOfTokens, streamOfVector, streamOnChannel, streamLength, streamTokens, streamVector)
 import Canon.IR.Green (Encoding (..))
 import Canon.Preprocessor (Choice, DirectiveSyntax)
 import Data.Foldable (toList)
@@ -206,14 +209,24 @@ interpretTextResilient choice interpreter declarations start path source = do
 -- builder does. ref:DEC-event-parser
 interpretEventsResilient :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError ([Token], TreeSource, [SyntaxError])
 interpretEventsResilient choice interpreter declarations start path source = do
+  (stream, treeSource, errors) <- interpretEventsStream choice interpreter declarations start path source
+  pure (streamTokens stream, treeSource, errors)
+
+-- | The same, with the tokens the lexer made, on every channel, as a stream held flat over the
+-- source rather than as a list of records, which is what a file's parse and its tree read.
+-- ref:DEC-event-parser ref:DEC-data-oriented-tree
+interpretEventsStream :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError (TokenStream, TreeSource, [SyntaxError])
+interpretEventsStream choice interpreter declarations start path source = do
   let (toks, repairs) = interpreterTokenizeResilient interpreter choice source
       grammar = grammarFor interpreter path
       hook = predicateHookFor grammar
+      stream = streamOfTokens source toks
+      recovered = fmap (\(toks', tree, errors) -> (streamOfTokens source toks', SourceTree tree, errors)) (interpretTextResilient choice interpreter declarations start path source)
   if not (null repairs)
-    then fmap (\(toks', tree, errors) -> (toks', SourceTree tree, errors)) (interpretTextResilient choice interpreter declarations start path source)
-    else case parseWithStrayCommentsEvents hook grammar start toks of
-      Right treeSource -> Right (toks, treeSource, [])
-      Left (ParseNoParse _) -> fmap (\(toks', tree, errors) -> (toks', SourceTree tree, errors)) (interpretTextResilient choice interpreter declarations start path source)
+    then recovered
+    else case parseStreamWithStrayComments hook grammar start (streamOnChannel defaultChannelName stream) of
+      Right treeSource -> Right (stream, treeSource, [])
+      Left (ParseNoParse _) -> recovered
       Left err -> Left (InterpretParseError path err)
 
 -- | The comment rules a parser grammar names in its strayComment options: rules whose matches may
@@ -244,36 +257,45 @@ parseWithStrayComments hook grammar start toks = treeOfSource <$> parseWithStray
 -- | A parse as it was made: a stream of events over the visible tokens when the first parse read the
 -- file, from which a tree is derived each time one is asked for, or the tree a recovery made.
 -- ref:DEC-event-parser
-data TreeSource = SourceEvents Events (BV.Vector Token) | SourceTree ParseTree
+data TreeSource = SourceEvents Events TokenStream | SourceTree ParseTree
 
 -- | The tree of a parse, built from its events when it came as events.
 treeOfSource :: TreeSource -> ParseTree
 treeOfSource source = case source of
-  SourceEvents events toks -> eventsTree events toks
+  SourceEvents events toks -> eventsTreeOver events toks
   SourceTree tree -> tree
 
 -- | The events of a parse and the tokens they index: as made when the first parse read the file, or
 -- made from the tree a recovery built. ref:DEC-event-parser
 treeSourceEvents :: TreeSource -> (Events, BV.Vector Token)
 treeSourceEvents source = case source of
-  SourceEvents events toks -> (events, toks)
+  SourceEvents events toks -> (events, streamVector toks)
   SourceTree tree -> (treeEvents tree, BV.fromList (treeTokens tree))
+
+-- | The same, with the tokens as a stream, which is how they are held. ref:DEC-data-oriented-tree
+treeSourceStream :: TreeSource -> (Events, TokenStream)
+treeSourceStream source = case source of
+  SourceEvents events toks -> (events, toks)
+  SourceTree tree -> (treeEvents tree, streamOfVector (BV.fromList (treeTokens tree)))
 
 -- | The same as parseWithStrayComments, without turning the events of a first parse back into a tree.
 parseWithStrayCommentsEvents :: PredicateHook -> Grammar ann -> Name -> [Token] -> Either ParseError TreeSource
-parseWithStrayCommentsEvents hook grammar start toks = case runPreparedEvents prepared Nothing initial of
-  (Right events, _) -> Right (SourceEvents events (tokensVector initial))
-  (Left (ParseNoParse failure), table) | not (null strays) -> SourceTree <$> recover (length visible) initial [] failure table
+parseWithStrayCommentsEvents hook grammar start toks = parseStreamWithStrayComments hook grammar start (streamOfVector (BV.fromList (filter ((== defaultChannelName) . tokenChannel) toks)))
+
+-- | The same over the visible tokens as a stream.
+parseStreamWithStrayComments :: PredicateHook -> Grammar ann -> Name -> TokenStream -> Either ParseError TreeSource
+parseStreamWithStrayComments hook grammar start visible = case runPreparedEvents prepared Nothing initial of
+  (Right events, _) -> Right (SourceEvents events (tokensStream initial))
+  (Left (ParseNoParse failure), table) | not (null strays) -> SourceTree <$> recover (streamLength visible) initial [] failure table
   (Left other, _) -> Left other
   where
     strays = strayCommentRules grammar
-    visible = filter ((== defaultChannelName) . tokenChannel) toks
     plain = fmap (const ()) grammar
     openers = Set.fromList [t | r <- strays, Just rule <- [lookupRule r plain], t <- Set.toList (tokenReferences rule)]
     -- The grammar is compiled once for the file's tokens, and each round's tokens are the file's
     -- with comments removed.
-    prepared = prepareParser hook grammar start visible
-    initial = case preparedTokens prepared visible of
+    prepared = prepareParserOver hook grammar start visible
+    initial = case preparedStream prepared visible of
       Just tokens -> tokens
       Nothing -> error "canon: a token list has a token its own preparation did not classify"
     -- Each round drops one comment, so a file is parsed at most once more than it holds stray
@@ -324,13 +346,13 @@ parseWithStrayCommentsEvents hook grammar start toks = case runPreparedEvents pr
     -- The longest match of the comment rule at the start of the tokens, read by a rule that takes
     -- the comment and then any tokens, compiled once for each comment rule.
     strayFrom r slice =
-      let result = case preparedTokens (strayParser r) (tokensList slice) of
+      let result = case preparedStream (strayParser r) (tokensStream slice) of
             Just tokens -> fst (runPrepared (strayParser r) Nothing tokens)
             Nothing -> parseVisibleTokensWith hook (withStrayRule r) (Name "canonStrayComment") (tokensList slice)
        in case result of
             Right (RuleNode _ _ (comment : _)) -> Just comment
             _ -> Nothing
-    strayParsers = Map.fromList [(r, prepareParser hook (withStrayRule r) (Name "canonStrayComment") visible) | r <- strays]
+    strayParsers = Map.fromList [(r, prepareParserOver hook (withStrayRule r) (Name "canonStrayComment") visible) | r <- strays]
     strayParser r = strayParsers Map.! r
     withStrayRule r = plain {grammarRules = grammarRules plain ++ [RuleParser (strayRule r)]}
     strayRule r =
