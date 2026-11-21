@@ -29,6 +29,7 @@ tests =
     , testProperty "an operator the table does not name takes the default, and without one is a syntax error" defaultFixity
     , testProperty "operators of a non-associative level chained without parentheses are a located error" nonAssociative
     , testProperty "operators of one level that disagree in associativity are a located error" mixedAssociativity
+    , testProperty "a tree turned into events and back is the same tree, labels and alternatives included" eventsRoundTrip
     , testProperty "a refusal says what it refused" refusalMessages
     , testProperty "a prefix minus has the level of the Report's negation" negation
     , testProperty "a section's operator ends the chain before it" sectionEnd
@@ -330,3 +331,15 @@ backquotedFixity = withTests 1 $ property $ do
 -- | The shapes of the expressions of a program's items.
 programShapes :: ParseTree -> [Text]
 programShapes tree = [shape e | RuleNode _ _ (e@(RuleNode (Name "expr") _ _) : _) <- treeRuleNodes (Name "item") tree]
+
+-- | The events of a tree, which the green tree's builder reads instead of the tree, give back the
+-- tree they were made from. ref:DEC-event-parser
+eventsRoundTrip :: Property
+eventsRoundTrip = withTests 1 $ property $ do
+  tree <- parseWith ordered "program" "infixr 5 +++ ; 1 +++ 2 * ( 3 ) ; - 4 == 5 ;"
+  eventsTreeOfTokens (treeEvents tree) (treeTokens tree) === tree
+  flat <- parseWith calc "flatStart" "1 + 2 * 3 - 4"
+  eventsTreeOfTokens (treeEvents flat) (treeTokens flat) === flat
+  -- A label is an element of its own, and a lone token is an event.
+  let labelled = RuleNode (Name "r") 2 [Labeled "why" (RuleNode (Name "a") 0 []), TokenNode (head (treeTokens tree))]
+  eventsTreeOfTokens (treeEvents labelled) (treeTokens labelled) === labelled
