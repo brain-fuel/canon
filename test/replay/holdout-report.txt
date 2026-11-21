@@ -1,56 +1,46 @@
 canon replay holdout report
 
 SPENT. DEC-replay-holdout says a holdout is for measuring only. This one has been used: the causes of its five
-failures were fixed in the matcher (DEC-matcher-renames, DEC-matcher-text-identity, the grouped arity of
+failures were fixed (DEC-matcher-renames, DEC-matcher-text-identity, DEC-binding-label, the grouped arity of
 DEC-matcher-normal-form), with the owner's agreement that this spends it, and the harness now reads every language
-canon has a grammar for (DEC-replay-languages), which changes what its commits contain. The numbers below are no
-longer an estimate of how the matcher does on new history; a holdout-2, mined with the full set of languages from
-commits in none of truth.yaml, candidates.yaml and this file, will replace it, and nothing may be tuned on that one.
+canon has a grammar for and every tracked file (DEC-replay-languages), which changes what its commits contain. The
+numbers below are no longer an estimate of how the matcher does on new history; a holdout-2, mined with the full set
+of languages from commits in none of truth.yaml, candidates.yaml and this file, will replace it.
 
-Produced with
-  canon-replay report --truth test/replay/holdout.yaml
-at canon plus this change, the six default repositories, every language. The previous report of this file, from canon
-3912f2a with the Haskell, Folio, Make and ANTLR languages only and the matcher untouched, scored node-passes at
-
+Produced with canon-replay report --truth test/replay/holdout.yaml, the six default repositories, every language.
+The previous report of this file (canon 3912f2a, Haskell, Folio, Make and ANTLR only, matcher untouched) scored node-passes
   before the fixes   correct 32  wrong 2  refused 1  missed 2  unlocated 9   rejected 40  linked 0   precision 0.941  recall 0.865
   after the fixes    correct 37  wrong 0  refused 0  missed 0  unlocated 9   rejected 40  linked 0   precision 1.000  recall 1.000
+truth.yaml is unchanged at 24 of 24 locatable correct and 51 of 51 negatives rejected. Report cost on this machine, warm
+caches for the truth and cold for the rest: truth 253 s and 2.9 GB peak, holdout 673 s and 3.8 GB peak.
 
-(37 locatable refactors, 40 negatives, the nine file-level entries unlocated for every matcher as before). Its
-failures and what each was caused by, with the general fix, none of which names an entry:
-
+Causes of the five failures and the general fix of each (none names an entry)
   - suffixed -> suffixedR (canon, b8fb78cb40; wrong): several renames in one commit beside a rewrite and a twin. The
-    node mapping, being one to one, gave the old unit's nodes to other units, so the unit had no candidate for its
-    rename, and the normal form then read it as a helper inlined into a caller that swallowed its nodes. Fixed by
-    matching renames in place before inlines and extractions are looked for, and by telling two near twins apart by
-    which calls what the old unit called once the names renamed beside it are carried over.
-  - codecDocUsingOwner (lawspec, KotlinData.hs, 26c306c0ea; wrong): the unit continued as the module whose export
-    list names a helper of the change, because a helper widened a score across kinds, and its own continuation, at the
-    same kind, file and name, was rewritten past T. Fixed by never widening across kinds and by continuing a unit that
-    stays at its place whatever its score, as the design page's second pass says.
-  - collectionsSource -> collectionSourceParts (lawspec, ae5e2a71dc; refused) and emitRustWithBindings ->
-    emitRustWithBindingsAt (lawspec, 8b072db846; missed): an extraction that leaves the old unit holding only a call.
-    The first tied between the wrapper that keeps the name and a caller of the helper, and is settled by preferring
-    the unit that stands where the old one stood; in the second the grammar makes the signature the whole of the
-    function unit, so the call is not in it, and a helper named for the unit that holds all of what the unit was is
-    drawn from it. The units nested in the old unit that continue as units nested in a new one are counted as
-    evidence too.
-  - sealFrame (lawspec, 0983af8ea8; missed): a bulk move of some thirty definitions from a file too large for the
-    replay's green tree budget, read from the text of its units, to a new file read from its green tree, whose two
-    forms no hash relates. Fixed by pairing leftover units of identical text, one on each side, once whitespace and
-    their own names are masked.
+    one-to-one node mapping gave the old unit's nodes elsewhere, and the normal form read it as a helper inlined into a
+    caller. Fixed by matching renames in place before inlines and extractions are looked for, and by telling twins apart
+    by which calls what the old unit called once the names renamed beside it are carried over.
+  - codecDocUsingOwner (lawspec, KotlinData.hs, 26c306c0ea; wrong) and emitRustWithBindings (8b072db846; missed): a
+    Haskell extraction bug, not a matcher one. An equation that began with an as-pattern (scope@(a, b)) or a record
+    wildcard (Plan{..}) was read as the definition of the operator @ or .., so the function unit stopped at its
+    signature, in its span and in the green tree. Fixed in the binding rule (DEC-binding-label), with a test listing each
+    shape of left-hand side. The matcher rules first added for these two (widening only within a kind, continuing a unit at
+    its place whatever its score, nested-unit evidence, helpers named for the unit) were removed, because the entries pass
+    without them.
+  - collectionsSource -> collectionSourceParts (lawspec, ae5e2a71dc; refused): a three-way near tie between the wrapper that
+    keeps the old name, a caller of the helper and the helper. Settled by preferring the unit that stands where the old one
+    stood, then the one whose words are the old unit's.
+  - sealFrame (lawspec, 0983af8ea8; missed): a bulk move from runtime/LawSpecRuntime.hs, which has no green tree because
+    the commit's trees exceed the replay's node budget of 400,000 (that file is about 296,000 nodes on the old side alone
+    and as many on the new, parses without error), to a new file that has one; the two forms no hash relates. Fixed by
+    pairing leftover units of identical text, one on each side, once whitespace and their own names are masked. With the
+    budget at 2,000,000 the file has a tree and the move is found by identity; that single commit then peaks at 1.05 GB
+    against 0.67 GB.
 
 Reading the new numbers
-  - 37 of 37 and 40 of 40 are what a matcher gets when it was fixed on exactly these entries. They are not evidence of
-    how it does elsewhere. The truth.yaml score is unchanged by the fixes, at 24 of 24 locatable refactors correct
-    and 51 of 51 negatives rejected, which is the check that the fixes did not cost what the matcher was already
-    tuned on.
-  - The negatives are as weak as they were: all 40 are copies or siblings whose original survives at its own path and
-    name, so every matcher continues the original in place, and the holdout has no ambiguous entry and no deleted unit
-    beside an unrelated new one. A holdout-2 should be mined to hold those, and for Rust, Go, Python, Java, Kotlin,
-    TypeScript and C#, which this set barely holds beyond the Haskell of lawspec.
-  - The harness no longer reads only Haskell, Folio, Make and ANTLR. The nine file-level entries and the 77 others
-    are still located by the paths they name; what changed is the other files of those commits, which are now read
-    too.
+  - 37 of 37 and 40 of 40 are what a matcher gets when it was fixed on exactly these entries, not evidence of how it does
+    elsewhere. The negatives are as weak as they were: all 40 are copies or siblings whose original survives at its own
+    path and name. A holdout-2 should hold deleted units beside unrelated new ones, and Rust, Go, Python, Java, Kotlin,
+    TypeScript and C#.
 
 The report as it prints
 
@@ -98,8 +88,8 @@ truth: 86 entries, 40 of them negative
     rename-move  correct 1  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
     signature-change  correct 11  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
 refactor names node-passes gave to confirmed refactors
-  extract  Change Function Declaration  6
-  extract  Extract Function  4
+  extract  Change Function Declaration  7
+  extract  Extract Function  3
   move  Move Data  1
   move  Move Function  8
   rename  Extract Function  1
