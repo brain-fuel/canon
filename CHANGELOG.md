@@ -35,6 +35,17 @@ and this project adheres to
   scores them against a hand-confirmed truth file, `mine` writes reviewable
   refactor candidates, and `promote` confirms them. Nothing runs in
   `stack test` beyond a synthetic repository.
+- The refactor matcher, `Canon.Match`. It maps the nodes of every changed file in three indexed
+  passes (exact hashes, a container pass through a partner-to-ancestor index, local longest
+  common subsequence recovery), derives units from the node mapping, and compares under a normal
+  form so that extracting or inlining a function and changing a signature keep a unit's identity.
+  Derived relations carry a refactor name, conventional where the shape is known and otherwise
+  composed from the steps. Ties within the margin are ambiguous and never guessed. Pure Haskell,
+  no new dependencies. ref:DEC-matcher-node-passes, DEC-matcher-normal-form,
+  DEC-matcher-refactor-names
+- `canon-replay report` now includes the matcher as `node-passes`, lists the truths it did not
+  resolve, sweeps its thresholds, and scores a truth with `relation: distinct` (two units that must
+  stay apart) as wrong when a matcher links them.
 
 ## [0.2.5] - 2026-11-20
 

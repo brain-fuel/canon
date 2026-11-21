@@ -16,6 +16,7 @@ module Canon.Replay.Report
   , renderReport
   , renderTruthReport
   , renderSweep
+  , renderUnresolved
   , renderTimings
   ) where
 
@@ -69,16 +70,21 @@ data Outcome
   | Refused
   | Missed
   | Unlocated
+  | Kept
   deriving (Eq, Ord, Show, Enum, Bounded)
 
 -- | Judges one truth against a matching: the old unit is found among the replayed units by path,
 -- kind, and name, the nearest in span when several share them, and the matcher is right when it
 -- links that unit, by continuation or edge, to the confirmed new unit; a descent such as an
 -- extraction is judged by edges alone, because the function it left keeps continuing. A link to anything else is
--- wrong, a tie is a refusal, and no link at all is a miss. A truth whose units cannot be found,
+-- wrong, a tie is a refusal, and no link at all is a miss. A truth whose relation is distinct names two
+-- near-duplicate units that must stay apart: any link between them is wrong, and none is kept apart,
+-- which is neither a hit nor a miss. A truth whose units cannot be found,
 -- because a file failed to parse, is unlocated and counts in neither precision nor recall.
 judge :: Matching -> [Unit] -> [Unit] -> Truth -> Outcome
 judge m olds news t = case (locate olds (candidateOld c), locate news (candidateNew c)) of
+  (Just o, Just n)
+    | candidateRelation c == "distinct" -> if n `elem` linksFrom m o then Wrong else Kept
   (Just o, Just n) ->
     let links = if candidateRelation c == "derives" then [edgeTo e | e <- matchEdges m, edgeFrom e == o] else linksFrom m o
      in if n `elem` links
@@ -177,21 +183,40 @@ renderTruthReport total judged =
     byMatcher = Map.fromListWith (flip (++)) [(name, [(kind, o)]) | (kind, rs) <- judged, (name, o) <- rs]
     matcher (name, rs) =
       let overall = tally (map snd rs)
-       in ("  matcher " <> name <> "  " <> summary overall)
+          refactors = tally [o | (k, o) <- rs, not ("distinct/" `T.isPrefixOf` k)]
+       in ("  matcher " <> name <> "  " <> summaryWith overall (precision overall) (recall refactors))
             : [ "    " <> kind <> "  " <> summary (tally [o | (k, o) <- rs, k == kind])
               | kind <- Map.keys (Map.fromList [(k, ()) | (k, _) <- rs])
               ]
-    summary t =
+    summary t = summaryWith t (precision t) (recall t)
+    summaryWith t p r =
       "correct " <> num (count Correct t) <> "  wrong " <> num (count Wrong t) <> "  refused " <> num (count Refused t) <> "  missed " <> num (count Missed t) <> "  unlocated " <> num (count Unlocated t)
-        <> "  precision " <> fixed (precision t) <> "  recall " <> fixed (recall t)
+        <> (if count Kept t > 0 then "  kept apart " <> num (count Kept t) else "")
+        <> "  precision " <> fixed p <> "  recall " <> fixed r
 
--- | The threshold sweep: for each similarity T and margin epsilon, the stand-in matcher's outcomes
+-- | The threshold sweep: for each similarity T and margin epsilon, each matcher's outcomes
 -- on the truth, so the starting points can be moved to where precision holds and recall is best.
-renderSweep :: [((Double, Double), Tally)] -> Text
-renderSweep rows =
+renderSweep :: [(Text, [((Double, Double), Tally)])] -> Text
+renderSweep families = T.concat (map family families)
+  where
+    family (name, rows) = sweepRows name rows
+
+sweepRows :: Text -> [((Double, Double), Tally)] -> Text
+sweepRows name rows =
   T.unlines
-    ( "threshold sweep of the similarity stand-in (T, epsilon)"
+    ( ("threshold sweep of " <> name <> " (T, epsilon)")
         : [ "  T " <> fixed t <> "  epsilon " <> fixed e <> "  correct " <> num (count Correct y) <> "  wrong " <> num (count Wrong y) <> "  refused " <> num (count Refused y) <> "  missed " <> num (count Missed y) <> "  precision " <> fixed (precision y) <> "  recall " <> fixed (recall y)
           | ((t, e), y) <- rows
+          ]
+    )
+
+-- | The confirmed refactors a matcher did not get right, one line each: the kind, the repository, the
+-- units before and after, and the outcome, in a stable order.
+renderUnresolved :: Text -> [(Candidate, Outcome)] -> Text
+renderUnresolved name rows =
+  T.unlines
+    ( ("not resolved by " <> name <> " (" <> num (length rows) <> ")")
+        : [ "  " <> T.pack (show o) <> "  " <> candidateKind c <> "  " <> candidateRepo c <> "  " <> refName (candidateOld c) <> " (" <> T.pack (refPath (candidateOld c)) <> ") -> " <> refName (candidateNew c) <> " (" <> T.pack (refPath (candidateNew c)) <> ")"
+          | (c, o) <- sortOn (\(c', _) -> (candidateKind c', candidateId c')) rows
           ]
     )

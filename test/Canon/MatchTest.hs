@@ -1,0 +1,188 @@
+-- | The matcher must keep a unit's identity through the refactors the design page names, by
+-- derivation alone, and must do so deterministically and in time that grows near-linearly:
+-- a rename, a move across files and a reformat continue a unit, extracting a function and changing a
+-- signature leave an edge to the helper, input order changes nothing, and a large file is matched
+-- within a bound. ref:DEC-matcher-node-passes ref:DEC-matcher-normal-form
+module Canon.MatchTest (tests) where
+
+import Canon.IR.Green (Role (..), leaf, node)
+import qualified Canon.IR.Green as G
+import Canon.Match (Result (..), matchTrees)
+import Canon.Match.Gum (defaultThresholds)
+import Canon.Match.Refactor
+import Canon.Match.Replay (matcher, matcherAt)
+import Canon.Match.Tree
+import Canon.Replay.Corpus (Candidate (..), Ref (..), Truth (..))
+import Canon.Replay.Match (Edge (..), Matching (..), Unit (..))
+import Canon.Replay.Report (Outcome (..), judge)
+import qualified Canon.Replay.Match as R
+import Data.List (sort)
+import qualified Data.Map.Strict as Map
+import Data.Text (Text)
+import qualified Data.Text as T
+import GHC.Clock (getMonotonicTime)
+import Hedgehog (Property, assert, evalIO, forAll, property, withTests, (===))
+import qualified Hedgehog.Gen as Gen
+import qualified Hedgehog.Range as Range
+import Test.Tasty (TestTree, testGroup)
+import Test.Tasty.Hedgehog (testProperty)
+
+-- | The test group this module contributes to the suite.
+tests :: TestTree
+tests =
+  testGroup
+    "matcher"
+    [ testProperty "a renamed unit continues" prop_renamedUnitContinues
+    , testProperty "a unit moved to another file continues" prop_movedUnitContinues
+    , testProperty "a reformatted unit continues" prop_reformattedUnitContinues
+    , testProperty "an extracted function is an edge and the caller continues" prop_extractedFunction
+    , testProperty "an inlined function is an edge into the caller" prop_inlinedFunction
+    , testProperty "a signature change continues the unit and names the helper" prop_signatureChange
+    , testProperty "a unit split evenly between two new units is ambiguous and not continued" prop_ambiguous
+    , testProperty "the result does not depend on the order of the units" prop_orderIndependent
+    , testProperty "a large file is matched in bounded time" prop_noBlowup
+    , testProperty "a link between units a truth says are distinct is wrong, and none is kept apart" prop_distinct
+    , testProperty "refactor names follow the table and the signature" prop_names
+    , testProperty "the green tree reader drops comments and tags units" prop_greenReader
+    ]
+
+body :: [Text] -> Text
+body = T.unlines
+
+fn :: FilePath -> Text -> [Text] -> Int -> Unit
+fn path name ls from = Unit path "function" name [] (body ls) (from, from + length ls - 1)
+
+render :: [Text]
+render =
+  [ "render r = header <> body"
+  , "  where"
+  , "    header = T.toUpper (title r) <> \"\\n\""
+  , "    body = T.unlines (map line (rows r))"
+  ]
+
+prop_renamedUnitContinues :: Property
+prop_renamedUnitContinues = withTests 1 $ property $ do
+  let old = [fn "a.hs" "render" render 1, fn "a.hs" "other" ["other x = x + 1"] 10]
+      new = [fn "a.hs" "draw" (map (T.replace "render" "draw") render) 1, fn "a.hs" "other" ["other x = x + 1"] 10]
+      m = matcher old new
+  sort (matchContinued m) === [(0, 0), (1, 1)]
+
+prop_movedUnitContinues :: Property
+prop_movedUnitContinues = withTests 1 $ property $ do
+  let m = matcher [fn "a.hs" "render" render 1] [fn "b/c.hs" "render" render 7]
+  matchContinued m === [(0, 0)]
+
+prop_reformattedUnitContinues :: Property
+prop_reformattedUnitContinues = withTests 1 $ property $ do
+  let spaced = map (T.replace " = " "   =   ") render
+      m = matcher [fn "a.hs" "render" render 1] [fn "a.hs" "render" spaced 1]
+  matchContinued m === [(0, 0)]
+
+extractedNew :: [Unit]
+extractedNew =
+  [ fn "a.hs" "render" ["render r = renderHeader r <> renderBody r"] 1
+  , fn "a.hs" "renderHeader" ["renderHeader r = T.toUpper (title r) <> \"\\n\""] 3
+  , fn "a.hs" "renderBody" ["renderBody r = T.unlines (map line (rows r))"] 5
+  ]
+
+prop_extractedFunction :: Property
+prop_extractedFunction = withTests 1 $ property $ do
+  let m = matcher [fn "a.hs" "render" render 1] extractedNew
+  matchContinued m === [(0, 0)]
+  sort [(edgeFrom e, edgeTo e, edgeLabel e) | e <- matchEdges m] === [(0, 1, "Extract Function"), (0, 2, "Extract Function")]
+  sort (matchNew m) === [1, 2]
+
+prop_inlinedFunction :: Property
+prop_inlinedFunction = withTests 1 $ property $ do
+  let m = matcher extractedNew [fn "a.hs" "render" render 1]
+  matchContinued m === [(0, 0)]
+  sort [(edgeFrom e, edgeTo e, edgeLabel e) | e <- matchEdges m] === [(1, 0, "Inline Function"), (2, 0, "Inline Function")]
+
+prop_signatureChange :: Property
+prop_signatureChange = withTests 1 $ property $ do
+  let old = [fn "a.hs" "runKey" ["runKey a b = hash (concat [show a, show b, salt])", "  where salt = \"s\""] 1]
+      new =
+        [ fn "a.hs" "runKey" ["runKey a b = runKeyWith a b defaultSalt"] 1
+        , fn "a.hs" "runKeyWith" ["runKeyWith a b c = hash (concat [show a, show b, show c])"] 3
+        ]
+      m = matcher old new
+  matchContinued m === [(0, 0)]
+  [edgeLabel e | e <- matchEdges m] === ["Change Function Declaration"]
+
+prop_ambiguous :: Property
+prop_ambiguous = withTests 1 $ property $ do
+  let old = [fn "a.hs" "f" ["f = alpha beta gamma delta epsilon zeta eta theta"] 1]
+      new = [fn "b.hs" "g" ["g = alpha beta gamma delta"] 1, fn "c.hs" "h" ["h = epsilon zeta eta theta"] 1]
+      m = matcherAt 0.3 0.05 old new
+  matchContinued m === []
+  matchContinued (matcher old new) === []
+  map fst (matchAmbiguous m) === [0]
+
+prop_orderIndependent :: Property
+prop_orderIndependent = withTests 20 $ property $ do
+  let old = [fn "a.hs" ("f" <> T.pack (show i)) ["f" <> T.pack (show i) <> " x = x + " <> T.pack (show i) <> " * y"] (i * 3 + 1) | i <- [1 .. 6 :: Int]]
+      new = [fn "b.hs" ("g" <> T.pack (show i)) ["g" <> T.pack (show i) <> " x = x + " <> T.pack (show i) <> " * y"] (i * 3 + 1) | i <- [1 .. 6]]
+  shuffledOld <- forAll (Gen.shuffle old)
+  shuffledNew <- forAll (Gen.shuffle new)
+  let named us vs m = sort [(R.unitName (us !! o'), R.unitName (vs !! n')) | (o', n') <- matchContinued m]
+      base = named old new (matcher old new)
+      other = named shuffledOld shuffledNew (matcher shuffledOld shuffledNew)
+  length base === 6
+  other === base
+
+prop_noBlowup :: Property
+prop_noBlowup = withTests 1 $ property $ do
+  let count = 1500 :: Int
+      mk tag i = fn "big.hs" (tag <> T.pack (show i)) ["f x = let v = x * " <> T.pack (show (i `mod` 17)) <> " in v + " <> T.pack (show i), "  where unused = " <> T.pack (show (i * 7))] (i * 2 + 1)
+      old = [mk "f" i | i <- [1 .. count]]
+      new = [mk "f" i | i <- [1 .. count], i /= 3] ++ [mk "g" 9999]
+  start <- evalIO getMonotonicTime
+  let m = matcher old new
+  evalIO (pure $! length (matchContinued m) + length (matchEnded m))
+  end <- evalIO getMonotonicTime
+  assert (length (matchContinued m) >= count - 5)
+  assert (end - start < 60)
+
+prop_names :: Property
+prop_names = withTests 1 $ property $ do
+  let none = Change False False
+      name = refactorName Map.empty "function"
+  name Added none [Inline] === "Extract Function"
+  name Removed none [Inline] === "Inline Function"
+  name Neutral none [Params] === "Change Function Declaration"
+  name Neutral (Change True False) [] === "Rename Function"
+  name Neutral (Change True True) [] === "Rename and Move Function"
+  name Neutral none [] === ""
+  name Added none [Inline, Rehome] === "extract + move"
+  signatureOf [Inline, Params] === "inline\x00b7params"
+  refactorName (Map.fromList [("inline\x00b7rehome", "Introduce helper in type")]) "function" Added none [Inline, Rehome] === "Introduce helper in type"
+
+prop_greenReader :: Property
+prop_greenReader = withTests 1 $ property $ do
+  let tok ty text = leaf [] ty text [] Code
+      ident ty text = leaf [] ty text [] Identifier
+      comment = leaf ["why"] "COMMENT" "-- note" [] Comment
+      f = node [] "decl" (Just (G.Unit "function" "double")) [comment, ident "ID" "double", tok "EQ" "=", ident "ID" "x"]
+      file = node [] "module" Nothing [f, tok "NL" "\n"]
+      (raw, next) = rawOfGreen 0 file
+      tree = treeOfRaw raw
+  next === 1
+  map treeKind (treeKids tree) === ["decl"]
+  map treeTag (treeKids tree) === [0]
+  length (treeKids (head (treeKids tree))) === 3
+  let renamed = fst (rawOfGreen 0 (node [] "module" Nothing [node [] "decl" (Just (G.Unit "function" "twice")) [ident "ID" "twice", tok "EQ" "=", ident "ID" "x"]]))
+      r1 = treeOfRaw (maskOwnNames raw)
+      r2 = treeOfRaw (maskOwnNames renamed)
+  treeSem r1 === treeSem r2
+  let result = matchTrees defaultThresholds Map.empty [("a", r1)] [("b", r2)]
+  resContinued result === [(0, 0)]
+
+prop_distinct :: Property
+prop_distinct = withTests 1 $ property $ do
+  let old = [fn "a.hs" "f" ["f x = x + 1"] 1]
+      new = [fn "a.hs" "f" ["f x = x + 1"] 1, fn "a.hs" "g" ["g x = x + 1"] 3]
+      ref name from = Ref "a.hs" "function" name (from, from)
+      truth name from = Truth (Candidate "t" "r" "c" "" "near-duplicate" "distinct" (ref "f" 1) (ref name from) []) "test" ""
+      m = matcher old new
+  judge m old new (truth "g" 3) === Kept
+  judge m old new (truth "f" 1) === Wrong

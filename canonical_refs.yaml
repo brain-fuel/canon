@@ -438,3 +438,18 @@ unison-hashing:
   kind: article
   title: "Unison: the big idea (content-addressed code) and unison-hashing-v2 ABT cycle hashing"
   locator: https://www.unison-lang.org/docs/the-big-idea/
+
+gumtree-2014:
+  kind: paper
+  title: "Fine-grained and accurate source code differencing (Falleri, Morandat, Blanc, Martinez, Monperrus; ASE 2014)"
+  locator: https://doi.org/10.1145/2642937.2642982
+
+fowler-refactoring:
+  kind: article
+  title: "Refactoring: Improving the Design of Existing Code, second edition (Martin Fowler, 2018), the catalogue of named refactorings"
+  locator: https://refactoring.com/catalog/
+
+refactoringminer:
+  kind: paper
+  title: "RefactoringMiner 2.0 (Tsantalis, Ketkar, Danilov; IEEE TSE 2022), detecting refactorings by comparing a method with the inlined form of the methods the change adds"
+  locator: https://github.com/tsantalis/RefactoringMiner

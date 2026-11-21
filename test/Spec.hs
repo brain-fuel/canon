@@ -18,6 +18,7 @@ import qualified Canon.ExemptionsTest
 import qualified Canon.IgnoreTest
 import qualified Canon.ProjectTest
 import qualified Canon.ParityTest
+import qualified Canon.MatchTest
 import qualified Canon.ReplayTest
 import qualified Canon.TangleTest
 import qualified Canon.HighlightTest
@@ -80,6 +81,7 @@ main =
             , Canon.ProjectTest.tests
             , Canon.ParityTest.tests
             , Canon.ReplayTest.tests
+            , Canon.MatchTest.tests
             , Canon.TangleTest.tests
             , Canon.HighlightTest.tests
             , Canon.Blake3Test.tests

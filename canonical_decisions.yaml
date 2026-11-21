@@ -1095,3 +1095,36 @@ DEC-replay-tuning:
   opened: 0.3.0
   decided: 0.3.0
   refs: [DEC-extraction-cache]
+
+DEC-matcher-node-passes:
+  status: decided
+  question: How does the 0.3 matcher derive lineage over whole files without comparing every node of one side with every node of the other?
+  answer: |
+    A whole-file GumTree in three indexed passes, then units derived from the node mapping. The exact pass hash-indexes subtrees of height two or more, and every unit, by semantic hash and then by shape hash, maps equal hashes largest first, and pairs duplicates by the partner of the parent, then by file and enclosing unit, then by file, leaving any group that is still not one to one unmapped. It also maps tokens that occur once among the unmapped tokens of each side, which seeds the next pass where subtrees differ a little; this is a deviation from GumTree, which seeds from isomorphic subtrees only, and it is there because the replay's trees of text have few subtrees to seed from. The container pass visits old containers from last to first and takes the new container holding the partners of most of the old container's mapped descendants, found by walking up from the partners, with Dice at least T; a runner-up within epsilon leaves the node unmapped unless exactly one candidate shares the unit's name and file. The recovery pass aligns the unmapped children under each mapped pair by a longest common subsequence, on kind and text and then on kind alone, tabulated only when the two child lists are small, and never aligns a unit to a unit of another name. A unit continues where most of its own nodes, those outside its nested units, map into one new unit: Dice of the votes at least T, mutual best, and ambiguous when its best two candidates are within epsilon on either side, in which case it is neither continued nor ended and the candidates are listed.
+
+    Precedent: GumTree (Falleri et al., 2014) for the passes and the Dice score; RefactoringMiner for treating extraction as a comparison under a rewrite. What is bespoke is the partner-to-ancestor index, the unique-token seeding and the derivation of units, all pure Haskell in Canon.Match.* with no new dependencies. Node hashes are 64-bit mixes, not BLAKE3, because every node of every changed file is hashed and a collision costs one wrong candidate and never an identity; the registry's addresses remain the green tree's hashes. The trust boundary is that the matcher only derives and proposes: nothing it says is stored.
+
+    Cost: the hash indexes are O(n log n); the container pass is proportional to the mapped descendants times the depth; the recovery pass is bounded per parent. The replay harness feeds the matcher trees read from each unit's text, with lines, bracket groups and tokens, because it holds units and not green trees; a green tree reader, rawOfGreen, is tested but the harness numbers are a floor for it. Thresholds stay at T of 0.5 and epsilon of 0.05; the sweep over the truth is recorded in the replay report.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-replay-tuning, DEC-lossless-green-tree, DEC-ir-hash-encoding, gumtree-2014, refactoringminer]
+
+DEC-matcher-normal-form:
+  status: decided
+  question: How does a unit keep its identity when a function is extracted or inlined or its signature changes?
+  answer: |
+    By comparing under a normal form, only over what the change introduced or removed. A helper is introduced when the new side has a unit whose name and whole form the old side lacks, and removed by the mirror rule; only those are inlined, so an existing helper is never mistaken for extracted code and two long-lived units never pair. For each candidate pair of an old and a new unit, the helpers the new unit calls, transitively to depth three, are added to the new side when at least T of their nodes are found among the old unit's, and the helpers the old unit calls are added to the old side when at least T of theirs are found among the new unit's. The two sides are then compared by Dice over the multiset of the semantic hashes of their own nodes. The widened score replaces the plain one only when it is higher, and a pair a helper explains is not offered as a continuation of the helper. A match that used helpers gives a derived edge from the old unit to each extracted helper, or from each inlined helper to the new unit, and the helper itself stays new or ended.
+
+    Implemented steps: inline, and params to the extent that a helper that holds the whole of the old unit with another arity is a signature change, and rehome to the extent that a continuation across file, kind or container is named a move. Not implemented, because they need grammar labels for binding, clause and instance that no grammar declares yet: subst (extract and inline variable) and cases (conditional and dispatch). They are unresolved, not approximated. Parameter counts are read heuristically from the first equals sign or parenthesis of the unit's own tokens.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-matcher-node-passes, fowler-refactoring, refactoringminer]
+
+DEC-matcher-refactor-names:
+  status: decided
+  question: How is a derived match named?
+  answer: |
+    Each derived match records the steps it used, in order, as its normalisation signature, such as inline·params, and Canon.Match.Refactor turns it into a name: the author's name for that signature when the registry has one, then a Fowler name for a known shape (Extract Function, Inline Function, Change Function Declaration, Move, Rename), and otherwise a name composed from the sorted steps, joined by plus, which is deterministic. A continuation with no steps is named only if its name or place changed. Names of continuations are returned in the matcher's result; the replay's matching carries edges only for derived relations, so that a link that is not a continuation is never mistaken for one.
+  opened: 0.3.0
+  decided: 0.3.0
+  refs: [DEC-matcher-normal-form]

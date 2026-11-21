@@ -9,6 +9,7 @@ module Canon.Replay.Cli
   , defaultRepositories
   ) where
 
+import Canon.Match.Replay (matcherAt)
 import Canon.Replay
 import Canon.Replay.Corpus
 import Canon.Replay.Extract
@@ -95,6 +96,7 @@ matchers =
   [ ("path-kind-name", pathKindName)
   , ("exact-text", exactText)
   , ("similarity-probe", similarity defaultThresholds)
+  , ("node-passes", matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin defaultThresholds))
   ]
 
 -- | Runs a command line and returns the exit code, writing the report to standard output.
@@ -157,6 +159,7 @@ report extractor options = do
   reports <- mapM (fmap fst . replayRepository extractor options False) (optionRepositories options)
   truths <- readTruths (optionTruth options)
   judged <- judgeTruths extractor options truths
+  unresolved <- unresolvedTruths extractor options truths
   let sweepRows = if optionSweep options then Just () else Nothing
   sweep <- maybe (pure Nothing) (const (Just <$> sweepTruths extractor options truths)) sweepRows
   let text =
@@ -164,6 +167,7 @@ report extractor options = do
           [ renderReport reports
           , "\n"
           , renderTruthReport (length truths) judged
+          , renderUnresolved "node-passes" unresolved
           , maybe "" (\rows -> "\n" <> renderSweep rows) sweep
           , if optionTimings options then "\n" <> renderTimings reports else ""
           ]
@@ -201,23 +205,45 @@ parentOf path hash = do
     Right (c : _) -> commitParent c
     _ -> Nothing
 
+-- A truth's kind as the report groups it: a negative one, two units that must stay apart, is grouped
+-- apart from the refactors so that it counts against precision and not towards recall.
+kindLabel :: Candidate -> Text
+kindLabel c = if candidateRelation c == "distinct" then "distinct/" <> candidateKind c else candidateKind c
+
 judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [(Text, Outcome)])]
 judgeTruths extractor options truths = do
   deltas <- truthDeltas extractor options truths
   pure
-    [ (candidateKind (truthCandidate t), [(name, judge (matcher (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t) | (name, matcher) <- matchers])
+    [ (kindLabel (truthCandidate t), [(name, judge (matcher (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t) | (name, matcher) <- matchers])
     | (d, ts) <- deltas
     , t <- ts
     ]
 
-sweepTruths :: Extractor -> Options -> [Truth] -> IO [((Double, Double), Tally)]
-sweepTruths extractor options truths = do
+-- The truths a matcher did not get right, with what it did instead, so a report says what is missed
+-- and not only how many.
+unresolvedTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, Outcome)]
+unresolvedTruths extractor options truths = do
   deltas <- truthDeltas extractor options truths
   pure
-    [ ((t, e), tally [judge (similarity (Thresholds t e) (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | (d, xs) <- deltas, x <- xs])
-    | t <- [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
-    , e <- [0, 0.05, 0.1, 0.2]
+    [ (c, o)
+    | (d, ts) <- deltas
+    , t <- ts
+    , let c = truthCandidate t
+    , let o = judge (matcherAt 0.5 0.05 (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) t
+    , o `notElem` [Correct, Kept]
     ]
+
+sweepTruths :: Extractor -> Options -> [Truth] -> IO [(Text, [((Double, Double), Tally)])]
+sweepTruths extractor options truths = do
+  deltas <- truthDeltas extractor options truths
+  let family name make =
+        ( name
+        , [ ((t, e), tally [judge (make t e (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | (d, xs) <- deltas, x <- xs])
+          | t <- [0.3, 0.4, 0.5, 0.6, 0.7, 0.8]
+          , e <- [0, 0.05, 0.1, 0.2]
+          ]
+        )
+  pure [family "similarity-probe" (\t e -> similarity (Thresholds t e)), family "node-passes" matcherAt]
 
 mine :: Extractor -> Options -> IO ExitCode
 mine extractor options = do
