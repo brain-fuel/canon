@@ -109,7 +109,7 @@ matchForestsPinned :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Fores
 matchForestsPinned th authored pins fo fn = case mapForests th fo fn of
   -- The mapping is made before anything of the derivation is, which would otherwise hold the bag of every
   -- unit of both sides while the passes build their indexes.
-  !mapping -> settled (derive th authored pins fo fn mapping)
+  !mapping -> settled (derive th authored pins (F.forDerivation fo) (F.forDerivation fn) mapping)
 
 -- A result with every field evaluated. A field that is still to be computed holds the whole of what
 -- it is computed from, the forests of both sides and the bag of every unit, for as long as the result

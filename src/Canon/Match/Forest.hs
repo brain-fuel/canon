@@ -41,6 +41,7 @@ module Canon.Match.Forest
   , nodesBackwards
   , size
   , bytesPerNode
+  , forDerivation
   , kind
   , kindText
   , token
@@ -149,6 +150,12 @@ none = maxBound
 -- shared texts apart.
 bytesPerNode :: Int
 bytesPerNode = 4 + 4 + 4
+
+-- | The forest without what only the passes that map nodes ask of it, the shape hash and the height of each
+-- branch, twelve bytes for each, which the derivation of units never asks. A caller that holds nothing else of
+-- the forest lets them go. 'shapeHash' and 'height' of the result are not to be asked. ref:DEC-data-oriented-tree
+forDerivation :: Forest -> Forest
+forDerivation f = f {fShapes = UV.empty, fHeights = UV.empty}
 
 -- | Whether two forests were built together by 'fromRaws', which is when their kinds, tokens and
 -- unit names can be compared.
