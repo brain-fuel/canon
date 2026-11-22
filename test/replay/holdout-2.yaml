@@ -1,0 +1,2866 @@
+truths:
+- commit: 00e853d1b2cdb163fe9c63fb41a7a1adc326b843
+  confirmed-by: harness-author
+  evidence:
+  - Compile now ends with return checkModule(module, nil), and the checker body moved under checkModule
+  - read both units at d93c3752 and 00e853d1
+  id: 793c5b415fa5
+  kind: extract
+  new:
+    kind: function
+    name: checkModule
+    path: language/check_gp.go
+    span:
+    - 707
+    - 821
+  note: Compile keeps only parsing and delegates the checking body to the new checkModule, which also
+    takes an optional payload type.
+  old:
+    kind: function
+    name: Compile
+    path: language/check_gp.go
+    span:
+    - 697
+    - 808
+  relation: derives
+  repo: refine
+  subject: 'feat: validate checked instantiated payload types in Go and Java'
+- commit: 06c6d6c294932533e5c1757f0c666e5e313ff0cd
+  confirmed-by: harness-author
+  evidence:
+  - 97% of the helper body lines were in the old method; the old method now calls it
+  - read both units at 2b52c79b and 06c6d6c2
+  id: 98e49e3bd6d5
+  kind: extract
+  new:
+    kind: method
+    name: discoverOpenAPIJSONExactAssertions
+    path: provenance/openapi_enum_gp.go
+    span:
+    - 11
+    - 65
+  note: A block of discoverSchemaAssertions was pulled into a method in a different file.
+  old:
+    kind: method
+    name: discoverSchemaAssertions
+    path: provenance/openapi_positions_gp.go
+    span:
+    - 845
+    - 934
+  relation: derives
+  repo: refine
+  subject: Integrate scoped OpenAPI validation across Go and Java
+- commit: 2bb9c978589e44beaf9400ae3f28612262917dde
+  confirmed-by: harness-author
+  evidence:
+  - GenerateModels now calls prepareModelEmitter for the model emitter set-up
+  - read both units at 037168b9 and 2bb9c978
+  id: eaebdb69ce06
+  kind: extract
+  new:
+    kind: function
+    name: prepareModelEmitter
+    path: java/models_gp.go
+    span:
+    - 731
+    - 831
+  note: The emitter set-up at the top of GenerateModels became prepareModelEmitter.
+  old:
+    kind: function
+    name: GenerateModels
+    path: java/models_gp.go
+    span:
+    - 660
+    - 825
+  relation: derives
+  repo: refine
+  subject: Release Maven 0.4.0 with JVM generation and mutation-verified properties
+- commit: 61b21cd362c91a503d9e1565fb56c327ab410cb3
+  confirmed-by: harness-author
+  evidence:
+  - the first lines of both functions are identical; the old one stays as a wrapper
+  - read both units at 44d8e0a2 and 61b21cd3
+  id: a8adee0a4752
+  kind: extract
+  new:
+    kind: function
+    name: newJSONProjectionDocuments
+    path: native/json_projection_resolver_gp.go
+    span:
+    - 79
+    - 110
+  note: The resource-admission body of newJSONProjectionCatalog became newJSONProjectionDocuments, which
+    the catalog constructor wraps.
+  old:
+    kind: function
+    name: newJSONProjectionCatalog
+    path: native/json_projection_resolver_gp.go
+    span:
+    - 60
+    - 98
+  relation: derives
+  repo: refine
+  subject: Fix closed generic roots and add exact uniqueness correspondence
+- commit: 954567975f664ceac4571c34ddba4521470dba4b
+  confirmed-by: harness-author
+  evidence:
+  - the diff shows the func line renamed with an added origin string and the caller passing constraint.Keyword
+  - read both units at 443e36c7 and 95456797
+  id: 639b7fa0b353
+  kind: rename
+  new:
+    kind: function
+    name: effectiveConstraintAssertion
+    path: native/effective_gp.go
+    span:
+    - 200
+    - 244
+  note: Renamed and given an origin parameter; the one call site changed in the same commit.
+  old:
+    kind: function
+    name: effectiveNumericAssertion
+    path: native/effective_gp.go
+    span:
+    - 168
+    - 205
+  relation: continues
+  repo: refine
+  subject: Integrate native provenance, offline references, and shared regex validation
+- commit: 954567975f664ceac4571c34ddba4521470dba4b
+  confirmed-by: harness-author
+  evidence:
+  - the only call site in ParseBundle switched to the new name and the old name is gone
+  - read both units at 443e36c7 and 95456797
+  id: c216b7881e1d
+  kind: rename
+  new:
+    kind: function
+    name: applyBundledSourceAndNativeConstraintSources
+    path: native/bundle_gp.go
+    span:
+    - 125
+    - 151
+  note: Renamed and widened to also check native constraint sources; the one call site was updated.
+  old:
+    kind: function
+    name: applyBundledSource
+    path: native/bundle_gp.go
+    span:
+    - 119
+    - 137
+  relation: continues
+  repo: refine
+  subject: Integrate native provenance, offline references, and shared regex validation
+- commit: abbbe6d0af816cf555bd1b46983409a8681bc46b
+  confirmed-by: harness-author
+  evidence:
+  - the diff renames the func and its doc comment, with the same body
+  - read both units at fb085510 and abbbe6d0
+  id: 5ed01356d4df
+  kind: rename
+  new:
+    kind: function
+    name: ModeFold
+    path: pattern/regex_gp.go
+    span:
+    - 44
+    - 54
+  note: Mode.Fold renamed to ModeFold; body unchanged except the panic message.
+  old:
+    kind: function
+    name: Fold
+    path: pattern/regex_gp.go
+    span:
+    - 44
+    - 54
+  relation: continues
+  repo: refine
+  subject: 'feat: add deterministic Java regex instruction execution'
+- commit: dc7187141d69a40a1548cdcc4d6ef1ee9014c8c4
+  confirmed-by: harness-author
+  evidence:
+  - the diff adds checkedValueMode with the extra bool and makes checkedValue call it
+  - read both units at d504826c and dc718714
+  id: 2183bd66c83a
+  kind: signature-change
+  new:
+    kind: method
+    name: checkedValueMode
+    path: language/codec_gp.go
+    span:
+    - 17
+    - 34
+  note: checkedValue became a wrapper that passes withoutRefinements=false to the new checkedValueMode,
+    which has the old body plus the flag.
+  old:
+    kind: method
+    name: checkedValue
+    path: language/codec_gp.go
+    span:
+    - 13
+    - 30
+  relation: derives
+  repo: refine
+  subject: Bound native validation and compose schema proof and OpenAPI context gates
+- commit: 954567975f664ceac4571c34ddba4521470dba4b
+  confirmed-by: harness-author
+  evidence:
+  - body shares the shape (Getenv, Skip, jars loop) but names a different engine, environment variable
+    and jar list; both are test helpers for different runtimes
+  - read both units at 443e36c7 and 95456797
+  id: cef167c4b9ac
+  kind: negative
+  new:
+    kind: function
+    name: chicoryClasspath
+    path: java/native_regex_gp_test.go
+    span:
+    - 22
+    - 61
+  note: The GraalJS jar helper was dropped and a Chicory one added; same skeleton, different dependency,
+    env var and pinned jars.
+  old:
+    kind: function
+    name: graalJSClasspath
+    path: java/native_regex_gp_test.go
+    span:
+    - 20
+    - 57
+  relation: distinct
+  repo: refine
+  subject: Integrate native provenance, offline references, and shared regex validation
+- commit: db4931447712a766eeb1e1aad16156b4089d21c6
+  confirmed-by: harness-author
+  evidence:
+  - the old test body was removed and only one of its three table rows survives in the new test of the
+    same file; other candidates are in openapi_direction_gp_test.go
+  - read both units at bebb866b and db493144
+  id: a3eaf208dafc
+  kind: negative
+  new:
+    kind: function
+    name: TestWithDerivedOpenAPIOperationsDoesNotScanDirectionalExampleLookalikes
+    path: native/openapi_operation_derivation_gp_test.go
+    span:
+    - 252
+    - 262
+  note: 'The table test was split: its example-lookalike case stayed in this file as a new test and the
+    rejecting cases went to openapi_direction_gp_test.go; no single new test continues it.'
+  old:
+    kind: function
+    name: TestWithDerivedOpenAPIOperationsRejectsOpenAPI30DirectionalRequiredBodies
+    path: native/openapi_operation_derivation_gp_test.go
+    span:
+    - 252
+    - 278
+  relation: ambiguous
+  repo: refine
+  subject: Validate directional OpenAPI contracts and inspect Java artifact evidence
+- commit: ce77cf826aeaf56e166a747aa4a421aa5c11a34e
+  confirmed-by: harness-author
+  evidence:
+  - rootlessBundleBytes is still in project_rootless_gp_test.go at ce77cf82; the new helper is a copy
+    in another file
+  - read both units at 02bb5bd4 and ce77cf82
+  id: c1f27472bb25
+  kind: negative
+  new:
+    kind: function
+    name: operationReleaseBundle
+    path: cli/release_operations_gp_test.go
+    span:
+    - 17
+    - 33
+  note: A test fixture helper was copied into another test file for operations and edited; the original
+    stays.
+  old:
+    kind: function
+    name: rootlessBundleBytes
+    path: cli/project_rootless_gp_test.go
+    span:
+    - 16
+    - 28
+  relation: distinct
+  repo: refine
+  subject: Compare operation releases and replay checked operation properties
+- commit: ce77cf826aeaf56e166a747aa4a421aa5c11a34e
+  confirmed-by: harness-author
+  evidence:
+  - rootlessProjectFixture is still defined where it was; the new fixture is a copy then diverged
+  - read both units at 02bb5bd4 and ce77cf82
+  id: 3ef021b39726
+  kind: negative
+  new:
+    kind: function
+    name: operationReleaseFixture
+    path: cli/release_operations_gp_test.go
+    span:
+    - 35
+    - 54
+  note: A project fixture helper copied into release_operations_gp_test.go and edited; the original stays.
+  old:
+    kind: function
+    name: rootlessProjectFixture
+    path: cli/project_rootless_gp_test.go
+    span:
+    - 30
+    - 49
+  relation: distinct
+  repo: refine
+  subject: Compare operation releases and replay checked operation properties
+- commit: 1f5abbb019a292732ed065b6ccfd1f2b93d98f63
+  confirmed-by: harness-author
+  evidence:
+  - the old name is gone and the new test sits at the old position with 97% of its tokens
+  - read both units at e558f073 and 1f5abbb0
+  id: 0eaa6faf1b60
+  kind: rename
+  new:
+    kind: method
+    name: A_place_card_has_no_blurb
+    path: client.Tests/Explore/GeographyPresentationTests.cs
+    span:
+    - 145
+    - 161
+  note: Test renamed and its assertions changed to say the card has no blurb; its sibling A_place_card_lists_every_served_field_in_order
+    stays.
+  old:
+    kind: method
+    name: A_place_card_lists_only_the_served_fields
+    path: client.Tests/Explore/GeographyPresentationTests.cs
+    span:
+    - 146
+    - 162
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'client: a place card shows no blurb (A-NOBLURB, owner 2026-10-02)'
+- commit: de1304ccbe289e8cdff91abb326db45b140de1dd
+  confirmed-by: harness-author
+  evidence:
+  - body tokens identical, same lines 11-43
+  - read both units at afca5b1f and de1304cc
+  id: 2ff5a2575355
+  kind: rename
+  new:
+    kind: method
+    name: Every_node_kind_has_a_form_on_the_popover_and_its_own_form_on_at_most_one_home_surface
+    path: client.Tests/Explore/PresentationTests.cs
+    span:
+    - 11
+    - 43
+  note: Test renamed with an identical body, while a similar sibling test stays.
+  old:
+    kind: method
+    name: Every_node_kind_is_a_card_on_the_popover_and_has_its_own_form_on_at_most_one_home_surface
+    path: client.Tests/Explore/PresentationTests.cs
+    span:
+    - 11
+    - 43
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'text: a text unit on the popover presents as its served text, with each anchor a link of its
+    served kind (R16)'
+- commit: 4b40c085ad56c05109447289424418b374554c0c
+  confirmed-by: harness-author
+  evidence:
+  - one-line expression body, same call to the generic node endpoint
+  - read both units at e835a1b3 and 4b40c085
+  id: 60b900ee03e6
+  kind: rename
+  new:
+    kind: method
+    name: NodeRecord
+    path: client/AtlasClient.cs
+    span:
+    - 182
+    - 183
+  note: The client method NodeCard was renamed NodeRecord together with its return type.
+  old:
+    kind: method
+    name: NodeCard
+    path: client/AtlasClient.cs
+    span:
+    - 182
+    - 183
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: the backend names adjacency and records, never the client''s exploration words; a gate
+    fails on any (F-33, rule 27); NodeRecord replaces NodeCard (AQC 0.13.0)'
+- commit: 4b40c085ad56c05109447289424418b374554c0c
+  confirmed-by: harness-author
+  evidence:
+  - same lines 467-476
+  - read both units at e835a1b3 and 4b40c085
+  id: d3a0cb33ac5e
+  kind: rename
+  new:
+    kind: method
+    name: NodeRecord_requests_the_generic_node_endpoint
+    path: client.Tests/AtlasClientTests.cs
+    span:
+    - 467
+    - 476
+  note: The test for the renamed client method was renamed with it.
+  old:
+    kind: method
+    name: NodeCard_requests_the_generic_node_endpoint
+    path: client.Tests/AtlasClientTests.cs
+    span:
+    - 467
+    - 476
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: the backend names adjacency and records, never the client''s exploration words; a gate
+    fails on any (F-33, rule 27); NodeRecord replaces NodeCard (AQC 0.13.0)'
+- commit: acb1995f32f9772fe5d4d104d3d90b99b125fae3
+  confirmed-by: harness-author
+  evidence:
+  - file renamed client/LruCache.cs to client/Exploring/LruCache.cs with identical text
+  - read both units at 8929b8fc and acb1995f
+  id: 73071d5c182c
+  kind: move
+  new:
+    kind: class
+    name: LruCache
+    path: client/Exploring/LruCache.cs
+    span:
+    - 4
+    - 56
+  note: LruCache class moved to the Exploring folder unchanged.
+  old:
+    kind: class
+    name: LruCache
+    path: client/LruCache.cs
+    span:
+    - 4
+    - 56
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'client: a frontier group pages through one serialized bounded window, every element carries
+    its artifact root, and an exploration renews on a new root (F-67..F-70)'
+- commit: acb1995f32f9772fe5d4d104d3d90b99b125fae3
+  confirmed-by: harness-author
+  evidence:
+  - identical text, lines 35-55 both sides
+  - read both units at 8929b8fc and acb1995f
+  id: 02a3888bb2fd
+  kind: move
+  new:
+    kind: method
+    name: Put
+    path: client/Exploring/LruCache.cs
+    span:
+    - 35
+    - 55
+  note: The Put method moved with its class into the Exploring folder.
+  old:
+    kind: method
+    name: Put
+    path: client/LruCache.cs
+    span:
+    - 35
+    - 55
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'client: a frontier group pages through one serialized bounded window, every element carries
+    its artifact root, and an exploration renews on a new root (F-67..F-70)'
+- commit: da7e00d994a9b276e47e64be0f3754b634bd344d
+  confirmed-by: harness-author
+  evidence:
+  - file renamed and the class name prefixed Legacy; lines 5-69 both sides
+  - read both units at 9a699c3d and da7e00d9
+  id: b37c0a3069e5
+  kind: rename
+  new:
+    kind: class
+    name: LegacyNodeIdsTests
+    path: client.Tests/Contract/LegacyNodeIdsTests.cs
+    span:
+    - 5
+    - 69
+  note: Class renamed with its file to Legacy NodeIdsTests; body unchanged.
+  old:
+    kind: class
+    name: NodeIdsTests
+    path: client.Tests/Contract/NodeIdsTests.cs
+    span:
+    - 5
+    - 69
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'contract: every identity, cursor and reference is a named type -- node and edge ids, artifact
+    roots, the two page cursors and every reference shape and accepted mix -- with no wire byte changed;
+    the client reads raw text only through one fenced legacy door; AQC patch (A-WIRE-IDENTITIES, F-WI-6)'
+- commit: da7e00d994a9b276e47e64be0f3754b634bd344d
+  confirmed-by: harness-author
+  evidence:
+  - same method name in the renamed class and file
+  - read both units at 9a699c3d and da7e00d9
+  id: ed49609b083e
+  kind: rename-move
+  new:
+    kind: method
+    name: Of_refuses_a_local_part_that_is_already_an_id_of_its_kind
+    path: client.Tests/Contract/LegacyNodeIdsTests.cs
+    span:
+    - 22
+    - 32
+  note: Test method moved with its file to LegacyNodeIdsTests.cs, same name, text nearly identical.
+  old:
+    kind: method
+    name: Of_refuses_a_local_part_that_is_already_an_id_of_its_kind
+    path: client.Tests/Contract/NodeIdsTests.cs
+    span:
+    - 22
+    - 32
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'contract: every identity, cursor and reference is a named type -- node and edge ids, artifact
+    roots, the two page cursors and every reference shape and accepted mix -- with no wire byte changed;
+    the client reads raw text only through one fenced legacy door; AQC patch (A-WIRE-IDENTITIES, F-WI-6)'
+- commit: 36cb29f22977ffe3bd284e11dab2291caf53b770
+  confirmed-by: harness-author
+  evidence:
+  - same position, 91% shared tokens
+  - read both units at 31959498 and 36cb29f2
+  id: 0f9f1864df94
+  kind: rename
+  new:
+    kind: method
+    name: SameValueWhateverTheKeyOrderOrNumberSpelling
+    path: client.ContractTests/WireFixtureTests.cs
+    span:
+    - 53
+    - 59
+  note: Helper renamed to say it normalises more than numbers.
+  old:
+    kind: method
+    name: SameNumberWhetherWrittenAs35Or35Point0
+    path: client.ContractTests/WireFixtureTests.cs
+    span:
+    - 53
+    - 59
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'contracts: FOCUS-1 pins -- AQC 0.12.0 and AGC 0.16.0; trail specs read served labels; bibex
+    and the wire project one edge page'
+- commit: 230acf4aed170e7d2dd1e7c054876c7902f2bcb7
+  confirmed-by: harness-author
+  evidence:
+  - same lines 92-104, name and expectation reworded
+  - read both units at 3430702f and 230acf4a
+  id: 5cc8f68bf817
+  kind: rename
+  new:
+    kind: method
+    name: A_span_whose_text_cannot_be_read_is_a_failure_its_reader_hears
+    path: client.Tests/ChapterTextTests.cs
+    span:
+    - 92
+    - 104
+  note: Test renamed when the failure became a heard failure; same lines.
+  old:
+    kind: method
+    name: A_span_whose_text_cannot_be_read_resolves_to_no_verses
+    path: client.Tests/ChapterTextTests.cs
+    span:
+    - 92
+    - 104
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'client: one outcome door, one paging door, identity in every record, bounded initial reads,
+    no reveal-all (F-57..F-61)'
+- commit: a103b11c362bb403d7b376a788bbe9643e42878a
+  confirmed-by: harness-author
+  evidence:
+  - the _graph.Elements call, version check and zip body moved from Words to Elements
+  - read both units at 9da8a6c5 and a103b11c
+  id: 60fe06f42d0c
+  kind: rename
+  new:
+    kind: method
+    name: Elements
+    path: client/Exploring/ServedPages.cs
+    span:
+    - 53
+    - 65
+  note: 'Words generalised to Elements: the same Elements read now returns elements and the caller derives
+    words; PassageWords is a new sibling.'
+  old:
+    kind: method
+    name: Words
+    path: client/Exploring/ServedPages.cs
+    span:
+    - 29
+    - 41
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'focus-3: a passage is a span placed on its corpus''s reading, and the catechism is first-class'
+- commit: 46b8320a41acd0bccb713484d43f6cb659aeb200
+  confirmed-by: harness-author
+  evidence:
+  - 93% shared tokens, same interface
+  - read both units at 9e24e9db and 46b8320a
+  id: 0839318b30d8
+  kind: rename
+  new:
+    kind: class
+    name: PassageCrossRefsSection
+    path: client/Legacy/PopoverSectionProviders.cs
+    span:
+    - 242
+    - 325
+  note: Section provider class renamed to the Passage prefix.
+  old:
+    kind: class
+    name: CrossRefsSection
+    path: client/Legacy/PopoverSectionProviders.cs
+    span:
+    - 271
+    - 366
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'text: a verse or a paragraph opens and renders on FocusView from its served position; VerseNode,
+    ConcordUnitNode and their seven sections are gone (F-45, F-63, F-65)'
+- commit: 4b40c085ad56c05109447289424418b374554c0c
+  confirmed-by: harness-author
+  evidence:
+  - text identical in both files
+  - read both units at e835a1b3 and 4b40c085
+  id: aa2643e1b16e
+  kind: move
+  new:
+    kind: struct
+    name: EdgeQuery
+    path: graph-types/src/adjacency.rs
+    span:
+    - 8
+    - 13
+  note: EdgeQuery struct moved from explore.rs to adjacency.rs, same fields.
+  old:
+    kind: struct
+    name: EdgeQuery
+    path: graph-types/src/explore.rs
+    span:
+    - 10
+    - 15
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: the backend names adjacency and records, never the client''s exploration words; a gate
+    fails on any (F-33, rule 27); NodeRecord replaces NodeCard (AQC 0.13.0)'
+- commit: ab75fdf5af825d08b8dc02a154381fc4bb733749
+  confirmed-by: harness-author
+  evidence:
+  - file renamed, struct text identical
+  - read both units at 68fb00fb and ab75fdf5
+  id: 54445a74deb9
+  kind: rename-move
+  new:
+    kind: struct
+    name: Token
+    path: server/atlas-graph/src/tokens.rs
+    span:
+    - 16
+    - 21
+  note: Token struct moved with kjv_tokens.rs renamed tokens.rs.
+  old:
+    kind: struct
+    name: Token
+    path: server/atlas-graph/src/kjv_tokens.rs
+    span:
+    - 15
+    - 20
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: a mention occurrence off whole words beside a located one is counted unlocatable; the
+    word rule is one module for every corpus (R-C2-R5 a)'
+- commit: ab75fdf5af825d08b8dc02a154381fc4bb733749
+  confirmed-by: harness-author
+  evidence:
+  - 93% shared tokens
+  - read both units at 68fb00fb and ab75fdf5
+  id: b1269f586feb
+  kind: rename-move
+  new:
+    kind: function
+    name: tokenize
+    path: server/atlas-graph/src/tokens.rs
+    span:
+    - 36
+    - 51
+  note: tokenize moved with the file and its parameter was renamed verse to text.
+  old:
+    kind: function
+    name: tokenize
+    path: server/atlas-graph/src/kjv_tokens.rs
+    span:
+    - 27
+    - 42
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: a mention occurrence off whole words beside a located one is counted unlocatable; the
+    word rule is one module for every corpus (R-C2-R5 a)'
+- commit: ab75fdf5af825d08b8dc02a154381fc4bb733749
+  confirmed-by: harness-author
+  evidence:
+  - 'signature gained layer: &str, the body otherwise the same'
+  - read both units at 68fb00fb and ab75fdf5
+  id: 88490f8d9b7d
+  kind: signature-change
+  new:
+    kind: function
+    name: span
+    path: server/atlas-graph/src/tokens.rs
+    span:
+    - 24
+    - 26
+  note: span moved and gained a layer parameter.
+  old:
+    kind: function
+    name: span
+    path: server/atlas-graph/src/kjv_tokens.rs
+    span:
+    - 23
+    - 25
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: a mention occurrence off whole words beside a located one is counted unlocatable; the
+    word rule is one module for every corpus (R-C2-R5 a)'
+- commit: ed81a153ef03fae1e7937d68d8a564536ca7cea7
+  confirmed-by: harness-author
+  evidence:
+  - same lines 29-37, the name and the expected JSON changed from externally tagged to a corpus tag
+  - read both units at c299b59c and ed81a153
+  id: 93682dac8bf0
+  kind: rename
+  new:
+    kind: function
+    name: a_concord_ref_serialises_tagged_with_its_corpus
+    path: server/atlas-contract/tests/locus_wire.rs
+    span:
+    - 29
+    - 37
+  note: Test renamed when the wire form changed from externally tagged to a corpus tag; same lines.
+  old:
+    kind: function
+    name: a_concord_ref_serialises_externally_tagged
+    path: server/atlas-contract/tests/locus_wire.rs
+    span:
+    - 29
+    - 37
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'contract: a text ref is tagged with its corpus and published as a base and its subtypes, so
+    NSwag generates it; a year read off the wire goes through Year::of'
+- commit: 05d60cb88b87795b25a0402689b40bd243121978
+  confirmed-by: harness-author
+  evidence:
+  - text identical but for pub
+  - read both units at ccf6a888 and 05d60cb8
+  id: f9b2c07aaeba
+  kind: move
+  new:
+    kind: function
+    name: drift_at
+    path: server/atlas-cli/src/raw.rs
+    span:
+    - 304
+    - 311
+  note: drift_at moved from the raw command to the raw library module and made pub.
+  old:
+    kind: function
+    name: drift_at
+    path: server/atlas-cli/src/commands/raw.rs
+    span:
+    - 143
+    - 150
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'atlas-cli: the drift model lives in atlas_cli::raw, so the raw and verify verbs depend inward,
+    not on each other'
+- commit: 9a699c3d1d395920522f002b662a145b6e84b1a1
+  confirmed-by: harness-author
+  evidence:
+  - same lines 1198 onward
+  - read both units at 4acdc7fa and 9a699c3d
+  id: b22f925b411f
+  kind: rename
+  new:
+    kind: function
+    name: every_provenance_the_wire_serves_names_a_registry_source_and_carries_its_title
+    path: server/atlas-contract/tests/graph_api.rs
+    span:
+    - 1200
+    - 1242
+  note: Test renamed and its assertion widened to the served title.
+  old:
+    kind: function
+    name: every_provenance_id_the_wire_serves_resolves_to_a_registry_source
+    path: server/atlas-contract/tests/graph_api.rs
+    span:
+    - 1198
+    - 1245
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'sources: a provenance is served with its compiled title, read by key, and a title index has
+    one checked constructor that refuses a repeated id; section schema 27, AQC 0.30.0 (A-PROVENANCE, F-86)'
+- commit: f279162b68109effe15b272464daf5a3af5564f6
+  confirmed-by: harness-author
+  evidence:
+  - same test, 95% tokens
+  - read both units at 997ab538 and f279162b
+  id: d44d7e4d870c
+  kind: rename
+  new:
+    kind: function
+    name: dev_dependencies_hold_only_serde_json_proptest_and_tempfile_for_tests
+    path: graph-types/tests/zero_deps.rs
+    span:
+    - 77
+    - 89
+  note: Test renamed to name tempfile among the allowed dev-dependencies.
+  old:
+    kind: function
+    name: dev_dependencies_hold_only_serde_json_and_proptest_for_tests
+    path: graph-types/tests/zero_deps.rs
+    span:
+    - 77
+    - 89
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'emphasis: red letters as one admitted MarkedText served through one door'
+- commit: 3bd4a9383fdacd92e6bf3c4fe57f2be7adf59e7c
+  confirmed-by: harness-author
+  evidence:
+  - both old tests were removed and one new test covers both at 70% overlap with each
+  - read both units at 434744d0 and 3bd4a938
+  id: 37821d81408a
+  kind: negative
+  new:
+    kind: function
+    name: a_curated_file_naming_an_unknown_person_is_refused_naming_the_file
+    path: server/atlas-etl/src/compile.rs
+    span:
+    - 699
+    - 707
+  note: Two sibling tests (unknown parent, unknown child) were replaced by one generic unknown-person
+    test; neither alone continues into it.
+  old:
+    kind: function
+    name: parentage_naming_an_unknown_parent_is_refused
+    path: server/atlas-etl/src/compile.rs
+    span:
+    - 685
+    - 691
+  relation: ambiguous
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: Mary ever virgin -- the Lord''s brethren are brethren-of, not Mary''s or Joseph''s
+    children (R-C2-R9)'
+- commit: 3bd4a9383fdacd92e6bf3c4fe57f2be7adf59e7c
+  confirmed-by: harness-author
+  evidence:
+  - both old tests were removed; one new test, equal 70% overlap
+  - read both units at 434744d0 and 3bd4a938
+  id: 5bd7044d9902
+  kind: negative
+  new:
+    kind: function
+    name: a_curated_file_naming_an_unknown_person_is_refused_naming_the_file
+    path: server/atlas-etl/src/compile.rs
+    span:
+    - 699
+    - 707
+  note: The unknown-child sibling of the previous entry; the same single new test is equally its match.
+  old:
+    kind: function
+    name: parentage_naming_an_unknown_child_is_refused
+    path: server/atlas-etl/src/compile.rs
+    span:
+    - 693
+    - 699
+  relation: ambiguous
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: Mary ever virgin -- the Lord''s brethren are brethren-of, not Mary''s or Joseph''s
+    children (R-C2-R9)'
+- commit: 46b8320a41acd0bccb713484d43f6cb659aeb200
+  confirmed-by: harness-author
+  evidence:
+  - ConcordSmallCatechismSection is gone and not renamed anywhere; PassageCatechismSection resembles CatechismSeamSection
+    at 81% and this one at 54%
+  - read both units at 9e24e9db and 46b8320a
+  id: 2152d37efd85
+  kind: negative
+  new:
+    kind: class
+    name: PassageCatechismSection
+    path: client/Legacy/PopoverSectionProviders.cs
+    span:
+    - 327
+    - 365
+  note: Two old catechism sections (CatechismSeam and ConcordSmall) compete for the one PassageCatechismSection;
+    CatechismSeam is the better match, ConcordSmall just ended.
+  old:
+    kind: class
+    name: ConcordSmallCatechismSection
+    path: client/Legacy/PopoverSectionProviders.cs
+    span:
+    - 1292
+    - 1330
+  relation: ambiguous
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'text: a verse or a paragraph opens and renders on FocusView from its served position; VerseNode,
+    ConcordUnitNode and their seven sections are gone (F-45, F-63, F-65)'
+- commit: d090c3423954aa05aab5edc85b03fb5c5e68b87e
+  confirmed-by: harness-author
+  evidence:
+  - class body tokens identical at lines 141-146
+  - read both units at b1894756 and d090c342
+  id: e0d84f1b8547
+  kind: rename
+  new:
+    kind: class
+    name: Absent
+    path: runtime/lawspec_schema.py
+    span:
+    - 141
+    - 146
+  note: The Maybe constructor Nothing was renamed Absent, body identical; Just was renamed Present beside
+    it.
+  old:
+    kind: class
+    name: Nothing
+    path: runtime/lawspec_schema.py
+    span:
+    - 141
+    - 146
+  relation: continues
+  repo: lawspec
+  subject: Use Present and Absent wherever runtimes show LawSpec's Maybe names
+- commit: d090c3423954aa05aab5edc85b03fb5c5e68b87e
+  confirmed-by: harness-author
+  evidence:
+  - class body tokens identical at lines 146-151; the Left class is a sibling of different meaning
+  - read both units at b1894756 and d090c342
+  id: 6da67558d2dd
+  kind: rename
+  new:
+    kind: class
+    name: Present
+    path: runtime/lawspec_schema.py
+    span:
+    - 146
+    - 151
+  note: The Maybe constructor Just was renamed Present; the sibling Nothing/Absent pair is as similar
+    to it at 67%.
+  old:
+    kind: class
+    name: Just
+    path: runtime/lawspec_schema.py
+    span:
+    - 146
+    - 151
+  relation: continues
+  repo: lawspec
+  subject: Use Present and Absent wherever runtimes show LawSpec's Maybe names
+- commit: 5d91ad423f15045b8fe7933c3a62adcd02dae1f8
+  confirmed-by: harness-author
+  evidence:
+  - text identical, the function is gone from lawspec_runtime.go
+  - read both units at ffb738aa and 5d91ad42
+  id: 5cf582082d39
+  kind: move
+  new:
+    kind: function
+    name: lsNetRandom
+    path: runtime/lawspec_network.go
+    span:
+    - 64
+    - 70
+  note: Network helpers were split out of the Go runtime into lawspec_network.go.
+  old:
+    kind: function
+    name: lsNetRandom
+    path: runtime/lawspec_runtime.go
+    span:
+    - 6667
+    - 6673
+  relation: continues
+  repo: lawspec
+  subject: 'Go: network module apart, explicit clock registration'
+- commit: 5d91ad423f15045b8fe7933c3a62adcd02dae1f8
+  confirmed-by: harness-author
+  evidence:
+  - text identical at new lines 86-97
+  - read both units at ffb738aa and 5d91ad42
+  id: e261ea7e5d24
+  kind: move
+  new:
+    kind: function
+    name: lsNetReadFields
+    path: runtime/lawspec_network.go
+    span:
+    - 86
+    - 97
+  note: Moved with the other network helpers, text identical.
+  old:
+    kind: function
+    name: lsNetReadFields
+    path: runtime/lawspec_runtime.go
+    span:
+    - 6694
+    - 6705
+  relation: continues
+  repo: lawspec
+  subject: 'Go: network module apart, explicit clock registration'
+- commit: 8f3e92b523f2c8c8e9fdffd51ea6b7566dd4613f
+  confirmed-by: harness-author
+  evidence:
+  - text identical
+  - read both units at 1e0fb86c and 8f3e92b5
+  id: a9950578d122
+  kind: move
+  new:
+    kind: function
+    name: value_nodes/1
+    path: runtime/lawspec_beam_generators.erl
+    span:
+    - 23
+    - 26
+  note: Erlang generator helper moved from the PropEr module to a new generators module.
+  old:
+    kind: function
+    name: value_nodes/1
+    path: runtime/lawspec_beam_proper.erl
+    span:
+    - 43
+    - 46
+  relation: continues
+  repo: lawspec
+  subject: Generate Elixir structs, checked APIs and StreamData laws
+- commit: 8f3e92b523f2c8c8e9fdffd51ea6b7566dd4613f
+  confirmed-by: harness-author
+  evidence:
+  - the first clause matches with F added; the old module no longer defines build/5
+  - read both units at 1e0fb86c and 8f3e92b5
+  id: 173804a5ee5e
+  kind: rename-move
+  new:
+    kind: function
+    name: build/6
+    path: runtime/lawspec_beam_generators.erl
+    span:
+    - 28
+    - 50
+  note: build gained a leading format argument while moving to the generators module, so its arity changed
+    from 5 to 6.
+  old:
+    kind: function
+    name: build/5
+    path: runtime/lawspec_beam_proper.erl
+    span:
+    - 48
+    - 70
+  relation: continues
+  repo: lawspec
+  subject: Generate Elixir structs, checked APIs and StreamData laws
+- commit: 8f3e92b523f2c8c8e9fdffd51ea6b7566dd4613f
+  confirmed-by: harness-author
+  evidence:
+  - arity 4 to 5, the body otherwise the same
+  - read both units at 1e0fb86c and 8f3e92b5
+  id: c1946e59d2ea
+  kind: rename-move
+  new:
+    kind: function
+    name: constructor/5
+    path: runtime/lawspec_beam_generators.erl
+    span:
+    - 52
+    - 55
+  note: constructor moved to the generators module and gained a leading argument F.
+  old:
+    kind: function
+    name: constructor/4
+    path: runtime/lawspec_beam_proper.erl
+    span:
+    - 72
+    - 75
+  relation: continues
+  repo: lawspec
+  subject: Generate Elixir structs, checked APIs and StreamData laws
+- commit: 8f3e92b523f2c8c8e9fdffd51ea6b7566dd4613f
+  confirmed-by: harness-author
+  evidence:
+  - text identical
+  - read both units at 1e0fb86c and 8f3e92b5
+  id: a1c27e415f13
+  kind: move
+  new:
+    kind: function
+    name: minimum/3
+    path: runtime/lawspec_beam_generators.erl
+    span:
+    - 65
+    - 77
+  note: minimum/3 moved with the generators; minimum/4 beside it is a near twin that moved too.
+  old:
+    kind: function
+    name: minimum/3
+    path: runtime/lawspec_beam_proper.erl
+    span:
+    - 85
+    - 97
+  relation: continues
+  repo: lawspec
+  subject: Generate Elixir structs, checked APIs and StreamData laws
+- commit: 619ee6fe1794d2bf826fac8c2e3c2249a4130833
+  confirmed-by: harness-author
+  evidence:
+  - same position, body wrapped in {timeout, 60, fun() -> ... end}
+  - read both units at b7530786 and 619ee6fe
+  id: a7eb922c7b67
+  kind: rename
+  new:
+    kind: function
+    name: reader_death_releases_the_receive_slot_test_/0
+    path: test/fixtures/beam/lawspec_beam_endpoint_tests.erl
+    span:
+    - 58
+    - 66
+  note: EUnit test became a test generator by adding a trailing underscore and a timeout wrapper.
+  old:
+    kind: function
+    name: reader_death_releases_the_receive_slot_test/0
+    path: test/fixtures/beam/lawspec_beam_endpoint_tests.erl
+    span:
+    - 58
+    - 66
+  relation: continues
+  repo: lawspec
+  subject: 'BEAM runtime tests: ceilings on what must eventually happen are 15-30 s (plain tests that
+    wait get a 60 s eunit timeout); a healed send uses its own sender, the restart window waits for the
+    first restart, and the nested-crash bound sits far below a long receive timeout. Negative checks and
+    deadlines meant to expire are unchanged'
+- commit: 619ee6fe1794d2bf826fac8c2e3c2249a4130833
+  confirmed-by: harness-author
+  evidence:
+  - body wrapped, name gained an underscore
+  - read both units at b7530786 and 619ee6fe
+  id: a11ffda69784
+  kind: rename
+  new:
+    kind: function
+    name: blocking_receive_wakes_on_send_test_/0
+    path: test/fixtures/beam/lawspec_beam_mailbox_tests.erl
+    span:
+    - 27
+    - 33
+  note: Same conversion of a test into a generator with a timeout.
+  old:
+    kind: function
+    name: blocking_receive_wakes_on_send_test/0
+    path: test/fixtures/beam/lawspec_beam_mailbox_tests.erl
+    span:
+    - 27
+    - 33
+  relation: continues
+  repo: lawspec
+  subject: 'BEAM runtime tests: ceilings on what must eventually happen are 15-30 s (plain tests that
+    wait get a 60 s eunit timeout); a healed send uses its own sender, the restart window waits for the
+    first restart, and the nested-crash bound sits far below a long receive timeout. Negative checks and
+    deadlines meant to expire are unchanged'
+- commit: 298384d2e21b874e1b60da17cfaaafa1ae4866c2
+  confirmed-by: harness-author
+  evidence:
+  - same static byte[] (byte[] data) shape, 88% shared tokens
+  - read both units at 4bd35bc5 and 298384d2
+  id: ebff3c50eed4
+  kind: rename
+  new:
+    kind: method
+    name: lengthPrefixed
+    path: runtime/LawSpecNetwork.java
+    span:
+    - 145
+    - 161
+  note: A one-letter helper was renamed lengthPrefixed.
+  old:
+    kind: method
+    name: w
+    path: runtime/LawSpecNetwork.java
+    span:
+    - 103
+    - 116
+  relation: continues
+  repo: lawspec
+  subject: Lay out the Java runtimes in Allman braces with Google's other rules
+- commit: 34ab32008ce15069b5b12743895646bbd4f27682
+  confirmed-by: harness-author
+  evidence:
+  - 89% of the new method lines were in run before; run now calls runSettled
+  - read both units at ede12ccb and 34ab3200
+  id: edeb9c5cb79a
+  kind: extract
+  new:
+    kind: method
+    name: runSettled
+    path: runtime/LawSpecHarness.java
+    span:
+    - 244
+    - 283
+  note: The retry and timeout loop of run became runSettled; run stays as the public entry.
+  old:
+    kind: method
+    name: run
+    path: runtime/LawSpecHarness.java
+    span:
+    - 219
+    - 259
+  relation: derives
+  repo: lawspec
+  subject: Keep harness statistics per test run, and check workflow overlap directly
+- commit: 34ab32008ce15069b5b12743895646bbd4f27682
+  confirmed-by: harness-author
+  evidence:
+  - 97% shared tokens with run, which now calls runSettled
+  - read both units at ede12ccb and 34ab3200
+  id: cca672b7610e
+  kind: extract
+  new:
+    kind: function
+    name: runSettled
+    path: runtime/lawspec_harness.mjs
+    span:
+    - 98
+    - 127
+  note: 'Same split in the JavaScript harness: run delegates to runSettled.'
+  old:
+    kind: function
+    name: run
+    path: runtime/lawspec_harness.mjs
+    span:
+    - 88
+    - 117
+  relation: derives
+  repo: lawspec
+  subject: Keep harness statistics per test run, and check workflow overlap directly
+- commit: 34ab32008ce15069b5b12743895646bbd4f27682
+  confirmed-by: harness-author
+  evidence:
+  - run now calls _run_settled
+  - read both units at ede12ccb and 34ab3200
+  id: 636f3baf65b9
+  kind: extract
+  new:
+    kind: function
+    name: _run_settled
+    path: runtime/lawspec_harness.py
+    span:
+    - 165
+    - 198
+  note: Same split in the Python harness.
+  old:
+    kind: function
+    name: run
+    path: runtime/lawspec_harness.py
+    span:
+    - 143
+    - 177
+  relation: derives
+  repo: lawspec
+  subject: Keep harness statistics per test run, and check workflow overlap directly
+- commit: 98c5cf79e231f0fdbbd15f0400a80cc0e3908149
+  confirmed-by: harness-author
+  evidence:
+  - text identical but for spacing
+  - read both units at d59637f0 and 98c5cf79
+  id: 5fc54055d781
+  kind: move
+  new:
+    kind: function
+    name: visit
+    path: npm/files.mjs
+    span:
+    - 21
+    - 25
+  note: The directory walker visit moved out of the CLI file into npm/files.mjs.
+  old:
+    kind: function
+    name: visit
+    path: npm/bin/lawspec.mjs
+    span:
+    - 94
+    - 100
+  relation: continues
+  repo: lawspec
+  subject: Apply validated project migrations and publish canonical Chapter 6
+- commit: 98c5cf79e231f0fdbbd15f0400a80cc0e3908149
+  confirmed-by: harness-author
+  evidence:
+  - 76% shared tokens; lawspecFiles is still defined in bin/lawspec.mjs
+  - read both units at d59637f0 and 98c5cf79
+  id: e0b72586fc1f
+  kind: extract
+  new:
+    kind: function
+    name: collectSources
+    path: npm/files.mjs
+    span:
+    - 19
+    - 31
+  note: The file collector was lifted into a shared module as collectSources with a relativeTo parameter;
+    lawspecFiles stays in the CLI as a caller.
+  old:
+    kind: function
+    name: lawspecFiles
+    path: npm/bin/lawspec.mjs
+    span:
+    - 92
+    - 109
+  relation: derives
+  repo: lawspec
+  subject: Apply validated project migrations and publish canonical Chapter 6
+- commit: a755ab3f1d8ef76674a7a4a118d026ee16f84aeb
+  confirmed-by: harness-author
+  evidence:
+  - same lines 54-142, signature name only
+  - read both units at e65d1d8f and a755ab3f
+  id: da8983c352e8
+  kind: rename
+  new:
+    kind: method
+    name: workload
+    path: bench/kafka/groovy/src/main/groovy/bench/KafkaBench.groovy
+    span:
+    - 54
+    - 142
+  note: The Groovy benchmark entry run(long) was renamed workload.
+  old:
+    kind: method
+    name: run
+    path: bench/kafka/groovy/src/main/groovy/bench/KafkaBench.groovy
+    span:
+    - 54
+    - 142
+  relation: continues
+  repo: lawspec
+  subject: Kafka bench drivers for Groovy and Clojure
+- commit: 3db34c0ee6c06d532b0461a19cd39599702f3389
+  confirmed-by: harness-author
+  evidence:
+  - same lines 14-22, 93% shared tokens
+  - read both units at b7e3695f and 3db34c0e
+  id: 3756b4bce6d2
+  kind: rename
+  new:
+    kind: class
+    name: JournalHandler
+    path: acceptance/abilities/java/files/src/main/java/example/Shop.java
+    span:
+    - 14
+    - 22
+  note: The Log ability example was renamed Journal, so its Java handler class was too.
+  old:
+    kind: class
+    name: LogHandler
+    path: acceptance/abilities/java/files/src/main/java/example/Shop.java
+    span:
+    - 14
+    - 22
+  relation: continues
+  repo: lawspec
+  subject: CI runs the builtins and crypto suites; Go rejects two abilities with one name
+- commit: 3db34c0ee6c06d532b0461a19cd39599702f3389
+  confirmed-by: harness-author
+  evidence:
+  - same lines 29-35
+  - read both units at b7e3695f and 3db34c0e
+  id: 5e283f120148
+  kind: rename
+  new:
+    kind: function
+    name: journalHandler
+    path: acceptance/abilities/haskell/files/src/Example/Shop.hs
+    span:
+    - 29
+    - 35
+  note: Haskell handler renamed with the Log to Journal ability.
+  old:
+    kind: function
+    name: logHandler
+    path: acceptance/abilities/haskell/files/src/Example/Shop.hs
+    span:
+    - 29
+    - 35
+  relation: continues
+  repo: lawspec
+  subject: CI runs the builtins and crypto suites; Go rejects two abilities with one name
+- commit: 3db34c0ee6c06d532b0461a19cd39599702f3389
+  confirmed-by: harness-author
+  evidence:
+  - same lines 17-20, return type changed Log to Journal
+  - read both units at b7e3695f and 3db34c0e
+  id: f51b3d49a027
+  kind: rename
+  new:
+    kind: function
+    name: NewJournalHandler
+    path: acceptance/abilities/go/files/example/shop/adapter.go
+    span:
+    - 17
+    - 20
+  note: Go constructor renamed with the ability.
+  old:
+    kind: function
+    name: NewLogHandler
+    path: acceptance/abilities/go/files/example/shop/adapter.go
+    span:
+    - 17
+    - 20
+  relation: continues
+  repo: lawspec
+  subject: CI runs the builtins and crypto suites; Go rejects two abilities with one name
+- commit: 2c046511c8ced582a261515f6f6b5542234c3a10
+  confirmed-by: harness-author
+  evidence:
+  - same signature String -> String -> String; 73% shared tokens
+  - read both units at 481facf7 and 2c046511
+  id: be9b7010fd5c
+  kind: move
+  new:
+    kind: function
+    name: importedDefinitionName
+    path: src/LawSpec/Common.hs
+    span:
+    - 65
+    - 78
+  note: Helper moved from Imports to Common and its body extended.
+  old:
+    kind: function
+    name: importedDefinitionName
+    path: src/LawSpec/Imports.hs
+    span:
+    - 39
+    - 47
+  relation: continues
+  repo: lawspec
+  subject: Size-indexed collections generate from their size; canon passes over 0.21
+- commit: ddb3f13757791ae0650aae86993f7b0e6af75302
+  confirmed-by: harness-author
+  evidence:
+  - the diff replaces body j b with bodyW w j b and the old name is gone
+  - read both units at 37889bc8 and ddb3f137
+  id: 3c0e69ca65fb
+  kind: signature-change
+  new:
+    kind: function
+    name: bodyW
+    path: src/LawSpec/DotNet/Layout.hs
+    span:
+    - 290
+    - 294
+  note: body was renamed bodyW and given a leading width argument, as were broken and field beside it.
+  old:
+    kind: function
+    name: body
+    path: src/LawSpec/DotNet/Layout.hs
+    span:
+    - 245
+    - 249
+  relation: continues
+  repo: lawspec
+  subject: Check generated .NET code with Fantomas and dotnet format in acceptance
+- commit: fee62b1690123f032ebdfed094f14469eb9427d7
+  confirmed-by: harness-author
+  evidence:
+  - 90% shared tokens, old keeps its signature
+  - read both units at b8066b7a and fee62b16
+  id: 328700a92883
+  kind: extract
+  new:
+    kind: function
+    name: auditDeferringWithResults
+    path: src/LawSpec/Core/Totality.hs
+    span:
+    - 115
+    - 239
+  note: auditDeferring became a wrapper over the new auditDeferringWithResults.
+  old:
+    kind: function
+    name: auditDeferring
+    path: src/LawSpec/Core/Totality.hs
+    span:
+    - 100
+    - 223
+  relation: derives
+  repo: lawspec
+  subject: Fields, record update, operation failures, computed handler starts and branch state
+- commit: 54092cb5c240b097a6113f07c1ba107c29fe5b7e
+  confirmed-by: harness-author
+  evidence:
+  - 76% shared tokens
+  - read both units at 629c4fa7 and 54092cb5
+  id: 287318bacc6b
+  kind: extract
+  new:
+    kind: function
+    name: propositionTextWith
+    path: src/LawSpec/Backend.hs
+    span:
+    - 262
+    - 273
+  note: propositionText delegates to the new propositionTextWith, which takes a flag and a namer.
+  old:
+    kind: function
+    name: propositionText
+    path: src/LawSpec/Backend.hs
+    span:
+    - 220
+    - 229
+  relation: derives
+  repo: lawspec
+  subject: 'Generate readable Python: source names, native literals, ruff layout'
+- commit: 380a3163e6853b2be5dfd7119cf84f2eb764ea36
+  confirmed-by: harness-author
+  evidence:
+  - 95% shared tokens, same arguments
+  - read both units at 0dbca090 and 380a3163
+  id: ada7587ab515
+  kind: extract
+  new:
+    kind: method
+    name: remoteShiftedNow
+    path: acceptance/distribution/java/files/src/main/java/example/Distribution.java
+    span:
+    - 28
+    - 45
+  note: The public remoteShifted keeps its signature and the body moved into the private remoteShiftedNow.
+  old:
+    kind: method
+    name: remoteShifted
+    path: acceptance/distribution/java/files/src/main/java/example/Distribution.java
+    span:
+    - 23
+    - 40
+  relation: derives
+  repo: lawspec
+  subject: Distribution adapters remoteShifted, remoteAdds and remoteDoubling are async on Go, Java, Kotlin
+    and Rust
+- commit: e393e0a220e9ed575e80f237ab102b7d7c97cb10
+  confirmed-by: harness-author
+  evidence:
+  - '88% shared tokens; the signature gained timeout: Duration'
+  - read both units at 5e028eeb and e393e0a2
+  id: e9ea66952aed
+  kind: signature-change
+  new:
+    kind: function
+    name: remote_mailbox_within
+    path: runtime/lawspec_runtime.rs
+    span:
+    - 8046
+    - 8048
+  note: remote_mailbox_within adds a timeout; remote_mailbox stays as the default-timeout entry.
+  old:
+    kind: function
+    name: remote_mailbox
+    path: runtime/lawspec_runtime.rs
+    span:
+    - 7804
+    - 7806
+  relation: derives
+  repo: lawspec
+  subject: 'Round 4 Rust: reliable mailbox sends, scenario mailboxes, typed mailboxes, relayed channel
+    ends across nodes'
+- commit: 1f0ec6e4ab1a56ca97099ab8d7fd11cbc2e91910
+  confirmed-by: harness-author
+  evidence:
+  - valueLiteral is unchanged at lines 957-981 and returns Doc.Doc; valueExpr returns RL.Expr
+  - read both units at 35c914fd and 1f0ec6e4
+  id: e35c44ccfc9a
+  kind: negative
+  new:
+    kind: function
+    name: valueExpr
+    path: src/LawSpec/RustEmit.hs
+    span:
+    - 962
+    - 985
+  note: valueExpr renders to a structured RL.Expr and was written beside valueLiteral, which still renders
+    Docs.
+  old:
+    kind: function
+    name: valueLiteral
+    path: src/LawSpec/RustEmit.hs
+    span:
+    - 957
+    - 981
+  relation: distinct
+  repo: lawspec
+  subject: Lay out Rust test expressions with the rustfmt layout module
+- commit: 1f0ec6e4ab1a56ca97099ab8d7fd11cbc2e91910
+  confirmed-by: harness-author
+  evidence:
+  - both exist at the new commit with different result types
+  - read both units at 35c914fd and 1f0ec6e4
+  id: d5b54a731617
+  kind: negative
+  new:
+    kind: function
+    name: scalarExpr
+    path: src/LawSpec/RustExpr.hs
+    span:
+    - 111
+    - 148
+  note: scalarExpr is a second implementation producing expression trees, copied from scalarLiteral which
+    stays.
+  old:
+    kind: function
+    name: scalarLiteral
+    path: src/LawSpec/RustExpr.hs
+    span:
+    - 113
+    - 164
+  relation: distinct
+  repo: lawspec
+  subject: Lay out Rust test expressions with the rustfmt layout module
+- commit: 5e81999e80e7cb040db4f39eeb10de050fbb1176
+  confirmed-by: harness-author
+  evidence:
+  - capital is still defined in BuiltinDefaults.hs at 5e81999e, the new one is a module-local copy
+  - read both units at 5f6a929d and 5e81999e
+  id: 5e537300bad2
+  kind: negative
+  new:
+    kind: function
+    name: capital
+    path: src/LawSpec/Groovy/Emit.hs
+    span:
+    - 148
+    - 150
+  note: Identical helper text copied into the Groovy emitter; the original in BuiltinDefaults stays.
+  old:
+    kind: function
+    name: capital
+    path: src/LawSpec/BuiltinDefaults.hs
+    span:
+    - 76
+    - 78
+  relation: distinct
+  repo: lawspec
+  subject: Emit Groovy's Spock specifications from the plan; more Allman Java
+- commit: 7eb0bf8465e678013d69181fb9d96f4aa59cdeae
+  confirmed-by: harness-author
+  evidence:
+  - rawKeyword is still in RustDefinitions.hs at 7eb0bf84
+  - read both units at 1f0ec6e4 and 7eb0bf84
+  id: 3d33a194efed
+  kind: negative
+  new:
+    kind: function
+    name: rustIdentifier
+    path: src/LawSpec/Typed/Rust.hs
+    span:
+    - 825
+    - 829
+  note: rustIdentifier in another module reads like rawKeyword at 86% but both stay.
+  old:
+    kind: function
+    name: rawKeyword
+    path: src/LawSpec/RustDefinitions.hs
+    span:
+    - 348
+    - 351
+  relation: distinct
+  repo: lawspec
+  subject: Follow rustfmt's nested-call budget and mixed layout in Rust output
+- commit: 99f916c8f2db450fa106c1dc1218cc6868c61b78
+  confirmed-by: harness-author
+  evidence:
+  - both signatures exist at 99f916c8, differing in @escaping and in how the body runs
+  - read both units at 8f39943a and 99f916c8
+  id: f93d44831a9c
+  kind: negative
+  new:
+    kind: func
+    name: inlineFailing
+    path: runtime/swift/LawSpecRuntime/Runtime.swift
+    span:
+    - 290
+    - 305
+  note: inlineFailing is a new non-escaping variant beside the async runFailing family; runFailing stays.
+  old:
+    kind: func
+    name: runFailing
+    path: runtime/swift/LawSpecRuntime/Runtime.swift
+    span:
+    - 280
+    - 297
+  relation: distinct
+  repo: lawspec
+  subject: 'Swift: spec handlers as native classes (typed ones keep native state), typed embedding runs
+    inline'
+- commit: d090c3423954aa05aab5edc85b03fb5c5e68b87e
+  confirmed-by: harness-author
+  evidence:
+  - Left is unchanged at lines 165-170 and Present extends Maybe, not Either
+  - read both units at b1894756 and d090c342
+  id: '59468e707968'
+  kind: negative
+  new:
+    kind: class
+    name: Present
+    path: runtime/lawspec_schema.py
+    span:
+    - 146
+    - 151
+  note: Present (renamed Just) looks like the Either constructor Left at 86% but is Maybe, and Left stays.
+  old:
+    kind: class
+    name: Left
+    path: runtime/lawspec_schema.py
+    span:
+    - 165
+    - 170
+  relation: distinct
+  repo: lawspec
+  subject: Use Present and Absent wherever runtimes show LawSpec's Maybe names
+- commit: ff912ccf1ce11396d16782eb0f70c1d2f86ee8f3
+  confirmed-by: harness-author
+  evidence:
+  - lsHarnessNumber is untouched in lawspec_harness.go
+  - read both units at 54fb7c80 and ff912ccf
+  id: b4b0a7f7b12c
+  kind: negative
+  new:
+    kind: function
+    name: lsSearchNumber
+    path: runtime/lawspec_runtime.go
+    span:
+    - 6745
+    - 6759
+  note: A second numeric reader added in the runtime file looks like the harness one at 71%; the harness
+    one stays.
+  old:
+    kind: function
+    name: lsHarnessNumber
+    path: runtime/lawspec_harness.go
+    span:
+    - 165
+    - 178
+  relation: distinct
+  repo: lawspec
+  subject: 'Harness parity: LawSpec''s own search, order random and parallel on every target'
+- commit: 641da3060b1c5770310b042342aa1fcf4d4dcd9b
+  confirmed-by: harness-author
+  evidence:
+  - both exist at 641da306, one returns String and the other Vec<u8>
+  - read both units at 4bddc030 and 641da306
+  id: dff11d4c7d76
+  kind: negative
+  new:
+    kind: function
+    name: get_bytes
+    path: runtime/lawspec_runtime.rs
+    span:
+    - 8565
+    - 8570
+  note: get_bytes is a sibling reader added far below get_text, which stays.
+  old:
+    kind: function
+    name: get_text
+    path: runtime/lawspec_runtime.rs
+    span:
+    - 7438
+    - 7443
+  relation: distinct
+  repo: lawspec
+  subject: Channel ends move between nodes in Rust
+- commit: 064cc71cf631ca8869d831de1bf7e53201746d77
+  confirmed-by: harness-author
+  evidence:
+  - both functions exist at 064cc71c with the same parameters
+  - read both units at 5b5efc18 and 064cc71c
+  id: 7acde083ab26
+  kind: negative
+  new:
+    kind: function
+    name: wire_encoded
+    path: runtime/lawspec_runtime.py
+    span:
+    - 3122
+    - 3129
+  note: wire_encoded copies the signature and body shape of generated for another purpose; generated stays.
+  old:
+    kind: function
+    name: generated
+    path: runtime/lawspec_runtime.py
+    span:
+    - 1450
+    - 1457
+  relation: distinct
+  repo: lawspec
+  subject: 'Python: a crash arriving by two links is handled once; wire encoding and transports'
+- commit: ab2f0e541271e7969a1e7f9a19f376b4c8de1dab
+  confirmed-by: harness-author
+  evidence:
+  - close/1 is unchanged in lawspec_beam_tasks.erl
+  - read both units at 84d47c03 and ab2f0e54
+  id: c9cd6bafddc8
+  kind: negative
+  new:
+    kind: function
+    name: stop/1
+    path: runtime/lawspec_beam_endpoint.erl
+    span:
+    - 14
+    - 16
+  note: The new endpoint module stop/1 reads like tasks close/1 at 67% in a different module; close stays.
+  old:
+    kind: function
+    name: close/1
+    path: runtime/lawspec_beam_tasks.erl
+    span:
+    - 28
+    - 30
+  relation: distinct
+  repo: lawspec
+  subject: Run BEAM network scenarios with owned node and endpoint services
+- commit: 942e34bd4f2f2f388f878bf27ba75f840ff3b15b
+  confirmed-by: harness-author
+  evidence:
+  - counter_handler remains at 942e34bd in its own stub project
+  - read both units at f2a75fac and 942e34bd
+  id: c6a886836ce4
+  kind: negative
+  new:
+    kind: function
+    name: coordination_handler
+    path: acceptance/beam-async-workflows/elixir/stubs/lib/example_async_workflows.ex
+    span:
+    - 17
+    - 21
+  note: Two generated Elixir stub handlers of different example projects have the same shape; the first
+    stays.
+  old:
+    kind: function
+    name: counter_handler
+    path: acceptance/beam-handler-context/elixir/stubs/lib/example_handler_context.ex
+    span:
+    - 14
+    - 18
+  relation: distinct
+  repo: lawspec
+  subject: Run BEAM async adapters and workflow groups in monitored processes
+- commit: 90b3722f40fd0a919266fec0630ad62dc7567904
+  confirmed-by: harness-author
+  evidence:
+  - same Toggle dispatch and assertions, 79% shared tokens; Toggle_AlreadySelected_RemovesIt is the sibling
+    at 64%
+  - read both units at 302ecc28 and 90b3722f
+  id: 0bc4847f9952
+  kind: rename
+  new:
+    kind: method
+    name: Toggling_a_node_not_yet_selected_adds_it
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 65
+    - 76
+  note: Test renamed to the prose convention and rewritten with Arrange/Act/Assert comments; the toggle-off
+    sibling test scores almost as well.
+  old:
+    kind: method
+    name: Toggle_NotYetSelected_AddsIt
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 71
+    - 77
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'focus: the popover explores an Exploration; saves and selection are by node identity with
+    a one-time v1 translation; ExplorationDescriptor and what it kept alive are gone'
+- commit: 90b3722f40fd0a919266fec0630ad62dc7567904
+  confirmed-by: harness-author
+  evidence:
+  - 'read the bodies: both clear an atom twice and assert the Changed event count is zero'
+  - read both units at 302ecc28 and 90b3722f
+  id: 8240da8a8749
+  kind: rename
+  new:
+    kind: method
+    name: Clearing_an_already_empty_selection_is_a_no_op
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 206
+    - 220
+  note: Test renamed and reformatted; its body (dispatch ClearSelection on an empty atom, assert no change)
+    survives, while A_dispatch_that_reproduces_the_current_list is nearly as similar.
+  old:
+    kind: method
+    name: Law2_Idempotence_ClearIsIdempotent
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 184
+    - 196
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'focus: the popover explores an Exploration; saves and selection are by node identity with
+    a one-time v1 translation; ExplorationDescriptor and what it kept alive are gone'
+- commit: 90b3722f40fd0a919266fec0630ad62dc7567904
+  confirmed-by: harness-author
+  evidence:
+  - 'read the bodies: both remove an absent descriptor and assert no change event'
+  - read both units at 302ecc28 and 90b3722f
+  id: a7a41c485307
+  kind: rename
+  new:
+    kind: method
+    name: Removing_a_node_that_is_not_selected_changes_nothing
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 161
+    - 174
+  note: Test renamed and given Arrange/Act/Assert comments; Clearing_an_already_empty_selection is the
+    closest sibling.
+  old:
+    kind: method
+    name: Remove_AnAbsentDescriptor_IsAStructuralNoOp
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 155
+    - 166
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'focus: the popover explores an Exploration; saves and selection are by node identity with
+    a one-time v1 translation; ExplorationDescriptor and what it kept alive are gone'
+- commit: 90b3722f40fd0a919266fec0630ad62dc7567904
+  confirmed-by: harness-author
+  evidence:
+  - same two toggles and the same final assertion, 75% shared tokens
+  - read both units at 302ecc28 and 90b3722f
+  id: 5ebdd745957d
+  kind: rename
+  new:
+    kind: method
+    name: Two_toggles_of_the_same_node_return_to_the_original_selection
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 91
+    - 104
+  note: Law test renamed in the prose convention; other toggle tests are close at 52 to 65%.
+  old:
+    kind: method
+    name: IdempotentTogglePairs_TwoTogglesOfTheSameDescriptorReturnToTheOriginalList
+    path: client.Tests/State/SelectionTests.cs
+    span:
+    - 87
+    - 97
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'focus: the popover explores an Exploration; saves and selection are by node identity with
+    a one-time v1 translation; ExplorationDescriptor and what it kept alive are gone'
+- commit: a103b11c362bb403d7b376a788bbe9643e42878a
+  confirmed-by: harness-author
+  evidence:
+  - the diff renames the struct and the enum arm catechism-link to proof-text
+  - read both units at 9da8a6c5 and a103b11c
+  id: 1eb9d60c74b4
+  kind: rename
+  new:
+    kind: struct
+    name: ProofText
+    path: graph-types/src/edge.rs
+    span:
+    - 307
+    - 314
+  note: The edge kind CatechismLink was renamed ProofText, with its serialised name proof-text.
+  old:
+    kind: struct
+    name: CatechismLink
+    path: graph-types/src/edge.rs
+    span:
+    - 299
+    - 305
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'focus-3: a passage is a span placed on its corpus''s reading, and the catechism is first-class'
+- commit: 498201a94848c7881ac1d05e8bb73c2c98348260
+  confirmed-by: harness-author
+  evidence:
+  - same lines 83-97, assertions reworded from link to entry
+  - read both units at 9637b343 and 498201a9
+  id: 861d03965ea5
+  kind: rename
+  new:
+    kind: method
+    name: An_edge_position_on_a_frontier_page_is_an_entry_leading_to_that_edge
+    path: client.Tests/Explore/ExplorableTests.cs
+    span:
+    - 83
+    - 97
+  note: Test renamed for the Link to Entry vocabulary change; three newer tests of the same file score
+    within 0.02 of it.
+  old:
+    kind: method
+    name: An_edge_position_on_a_frontier_page_is_not_a_link
+    path: client.Tests/Explore/ExplorableTests.cs
+    span:
+    - 83
+    - 97
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'edges: an explorable is a node or an edge; a link targets a position; an edge''s ends are
+    derived on the client; Follow is total (R18)'
+- commit: 498201a94848c7881ac1d05e8bb73c2c98348260
+  confirmed-by: harness-author
+  evidence:
+  - same lines 67-81, 85% shared tokens, competing tests at 78 to 79%
+  - read both units at 9637b343 and 498201a9
+  id: cff3b49f979d
+  kind: rename
+  new:
+    kind: method
+    name: A_frontier_group_pages_to_entries_in_server_order
+    path: client.Tests/Explore/ExplorableTests.cs
+    span:
+    - 67
+    - 81
+  note: Renamed for the Link to Entry vocabulary change at the same lines.
+  old:
+    kind: method
+    name: A_frontier_group_pages_to_links_in_server_order
+    path: client.Tests/Explore/ExplorableTests.cs
+    span:
+    - 67
+    - 81
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'edges: an explorable is a node or an edge; a link targets a position; an edge''s ends are
+    derived on the client; Follow is total (R18)'
+- commit: 425c2db133616af13976e15001999a632a0ef689
+  confirmed-by: harness-author
+  evidence:
+  - Canon for Attests is unchanged at 813-823 and the new impl is another row type
+  - read both units at f279162b and 425c2db1
+  id: 4fca72717678
+  kind: negative
+  new:
+    kind: impl
+    name: Canon-for-Eternity
+    path: graph-types/src/canon/rows.rs
+    span:
+    - 1485
+    - 1490
+  note: The new Canon impl for Eternity was written beside the many near-identical impls of other row
+    types; the Attests impl stays.
+  old:
+    kind: impl
+    name: Canon-for-Attests
+    path: graph-types/src/canon/rows.rs
+    span:
+    - 813
+    - 823
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'year: eternity at compile and parentage wording (FOCUS-4 Tasks 1-2)'
+- commit: 425c2db133616af13976e15001999a632a0ef689
+  confirmed-by: harness-author
+  evidence:
+  - the impl for CanonSuccession is unchanged at 871-881
+  - read both units at f279162b and 425c2db1
+  id: 32a7114d8b26
+  kind: negative
+  new:
+    kind: impl
+    name: Canon-for-Eternity
+    path: graph-types/src/canon/rows.rs
+    span:
+    - 1485
+    - 1490
+  note: Second equally close impl; both originals stay.
+  old:
+    kind: impl
+    name: Canon-for-CanonSuccession
+    path: graph-types/src/canon/rows.rs
+    span:
+    - 871
+    - 881
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'year: eternity at compile and parentage wording (FOCUS-4 Tasks 1-2)'
+- commit: b3d7cfaffd5a49f01d5475d74a64627f2328c9c1
+  confirmed-by: harness-author
+  evidence:
+  - GraphVersion(pub ContentHash) is still in store.rs; Cursor(pub usize) is a different type
+  - read both units at fd73cc39 and b3d7cfaf
+  id: 4f140aa06259
+  kind: negative
+  new:
+    kind: struct
+    name: Cursor
+    path: graph-types/src/adjacency.rs
+    span:
+    - 9
+    - 10
+  note: Cursor is a new newtype struct beside the unrelated GraphVersion newtype in store.rs.
+  old:
+    kind: struct
+    name: GraphVersion
+    path: graph-types/src/store.rs
+    span:
+    - 14
+    - 15
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'paging: a cursor is typed and only the first page has no previous; the first-page cursor is
+    generated from the published contract default (F-74, F-18)'
+- commit: 1f5abbb019a292732ed065b6ccfd1f2b93d98f63
+  confirmed-by: harness-author
+  evidence:
+  - the sibling test is still at lines 164-189 with the same name
+  - read both units at e558f073 and 1f5abbb0
+  id: 07ec458743f7
+  kind: negative
+  new:
+    kind: method
+    name: A_place_card_has_no_blurb
+    path: client.Tests/Explore/GeographyPresentationTests.cs
+    span:
+    - 145
+    - 161
+  note: A_place_card_has_no_blurb continues A_place_card_lists_only_the_served_fields, not this sibling,
+    which stays.
+  old:
+    kind: method
+    name: A_place_card_lists_every_served_field_in_order
+    path: client.Tests/Explore/GeographyPresentationTests.cs
+    span:
+    - 164
+    - 189
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'client: a place card shows no blurb (A-NOBLURB, owner 2026-10-02)'
+- commit: d00574e1d22ed5bea3068773ac6677ad75c50462
+  confirmed-by: harness-author
+  evidence:
+  - the Replaying test remains at 312-326 and the new one at 355-369 tests a different entry point
+  - read both units at ffb99533 and d00574e1
+  id: 68636824029f
+  kind: negative
+  new:
+    kind: method
+    name: Resuming_resolves_the_start_and_every_trail_target_in_one_element_read
+    path: client.Tests/Explore/ExploreTests.cs
+    span:
+    - 355
+    - 369
+  note: The Resuming test is a new sibling; the Replaying test stays untouched.
+  old:
+    kind: method
+    name: Replaying_links_resolves_every_target_in_one_element_read_then_walks_them
+    path: client.Tests/Explore/ExploreTests.cs
+    span:
+    - 312
+    - 326
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'client: resuming a saved exploration is one batched element read; the map scenes are re-recorded
+    for compiled labels and node refs (O-GOLDEN-R4)'
+- commit: 6db5803806bed74fa5d99eeb47c7d17c6606fa09
+  confirmed-by: harness-author
+  evidence:
+  - the range test is unchanged at 238-247
+  - read both units at ef4cd99c and 6db58038
+  id: 05652207584e
+  kind: negative
+  new:
+    kind: function
+    name: and_following_cites_the_stated_verse_from_the_whole_word_that_says_it
+    path: server/atlas-graph/src/citations.rs
+    span:
+    - 268
+    - 274
+  note: A new test with a similar arrange step, testing the and-following citation form; the range test
+    stays.
+  old:
+    kind: function
+    name: a_range_citation_cites_its_whole_range
+    path: server/atlas-graph/src/citations.rs
+    span:
+    - 238
+    - 247
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: an "and following" Concord citation cites its stated verse from the whole word that
+    says it, never a guessed range (R-C2-R6 b)'
+- commit: ab75fdf5af825d08b8dc02a154381fc4bb733749
+  confirmed-by: harness-author
+  evidence:
+  - a_name_that_ends_a_joined_word_is_unlocatable is unchanged at 225-234
+  - read both units at 68fb00fb and ab75fdf5
+  id: ce43cea13d80
+  kind: negative
+  new:
+    kind: function
+    name: an_occurrence_off_whole_words_beside_a_located_one_is_counted_unlocatable
+    path: server/atlas-graph/src/mention_spans.rs
+    span:
+    - 245
+    - 254
+  note: A new unlocatable-case test copies the joined-word test and diverges; the joined-word test stays.
+  old:
+    kind: function
+    name: a_name_that_ends_a_joined_word_is_unlocatable
+    path: server/atlas-graph/src/mention_spans.rs
+    span:
+    - 225
+    - 234
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: a mention occurrence off whole words beside a located one is counted unlocatable; the
+    word rule is one module for every corpus (R-C2-R5 a)'
+- commit: 137908126161da9c78eed07c3de1b51a4c1a76c0
+  confirmed-by: harness-author
+  evidence:
+  - NO_XREFS has the same text in four places; version.rs and state.rs lost theirs, service.rs and window.rs
+    gained one
+  - read both units at ab75c8bf and 13790812
+  id: b940298d888f
+  kind: negative
+  new:
+    kind: const
+    name: NO_XREFS
+    path: server/atlas-graph/src/window.rs
+    span:
+    - 88
+    - 88
+  note: An identical test constant was removed from state.rs and version.rs and added to both service.rs
+    and window.rs; either new copy fits equally.
+  old:
+    kind: const
+    name: NO_XREFS
+    path: server/atlas-graph/src/version.rs
+    span:
+    - 73
+    - 73
+  relation: ambiguous
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'fix(graph): M-A fix round 1 -- bind to the owner-approved GraphQuery port, reject scope=chapter&dir=backward,
+    de-circularize fidelity'
+- commit: 0dfbab1045ae84f41a73a9f55e9b6858f46da389
+  confirmed-by: harness-author
+  evidence:
+  - all seven server.mjs files are D in the commit; the only A is greeting-service-typescript/src/server.ts
+  - read both units at d7d5cfe6 and 0dfbab10
+  id: 1260d4bce477
+  kind: negative
+  new:
+    kind: function
+    name: createGreetingServer
+    path: examples/greeting-service-typescript/src/server.ts
+    span:
+    - 11
+    - 26
+  note: Seven identical per-language server.mjs files were deleted; the new native TypeScript server has
+    the same exported name but does not shell out, and only the TypeScript one continues its own folder.
+  old:
+    kind: function
+    name: createGreetingServer
+    path: examples/greeting-service-go/tools/server.mjs
+    span:
+    - 5
+    - 21
+  relation: distinct
+  repo: ricestax
+  subject: Release 0.3.2 with native HTTP servers and same-language tests
+- commit: 0dfbab1045ae84f41a73a9f55e9b6858f46da389
+  confirmed-by: harness-author
+  evidence:
+  - examples/greeting-service-java/tools/server.mjs is deleted
+  - read both units at d7d5cfe6 and 0dfbab10
+  id: b6a790683716
+  kind: negative
+  new:
+    kind: function
+    name: createGreetingServer
+    path: examples/greeting-service-typescript/src/server.ts
+    span:
+    - 11
+    - 26
+  note: 'Same as the Go entry: one of seven identical deleted copies; the Java example has no TypeScript
+    server.'
+  old:
+    kind: function
+    name: createGreetingServer
+    path: examples/greeting-service-java/tools/server.mjs
+    span:
+    - 5
+    - 21
+  relation: distinct
+  repo: ricestax
+  subject: Release 0.3.2 with native HTTP servers and same-language tests
+- commit: b928096794e9746cae9664a1b3731af561413ae7
+  confirmed-by: harness-author
+  evidence:
+  - both tests exist after the commit with similar arrange steps
+  - read both units at 0dfbab10 and b9280967
+  id: c527ba353d19
+  kind: negative
+  new:
+    kind: function
+    name: TestGeneratedHTTPContract
+    path: examples/greeting-service-go/src/main_test.go
+    span:
+    - 56
+    - 104
+  note: A generated-contract test was added beside the hand-written one; TestHTTPContract stays.
+  old:
+    kind: function
+    name: TestHTTPContract
+    path: examples/greeting-service-go/src/main_test.go
+    span:
+    - 14
+    - 39
+  relation: distinct
+  repo: ricestax
+  subject: Property-based HTTP examples in seven languages, their tutorials, and the npm release procedure
+- commit: bebb866b4ae67af88b4d5b0f5a607a0cff17c6ae
+  confirmed-by: harness-author
+  evidence:
+  - hasIssue is unchanged in release/planning_gp_test.go
+  - read both units at ab7cf86e and bebb866b
+  id: c486b54efdcd
+  kind: negative
+  new:
+    kind: function
+    name: releasePlanHasIssue
+    path: cli/release_change_gp_test.go
+    span:
+    - 18
+    - 25
+  note: A helper in another package test file reads like hasIssue at 75% but works on a different result
+    type; hasIssue stays.
+  old:
+    kind: function
+    name: hasIssue
+    path: release/planning_gp_test.go
+    span:
+    - 29
+    - 36
+  relation: distinct
+  repo: refine
+  subject: Add intrinsic JSON carriers and checked OpenAPI operation derivation
+- commit: 950ee9e1d4e9bc6e9f4a71f03f3759692d8b9e64
+  confirmed-by: harness-author
+  evidence:
+  - declaration is unchanged at 398-404 and scriptDeclaration is a new rule at 95-101
+  - read both units at 8c5cd85c and 950ee9e1
+  id: 38b6351a9ed9
+  kind: negative
+  new:
+    kind: parserRule
+    name: scriptDeclaration
+    path: grammars/kotlin/canonically_commented/KotlinParser.g4
+    span:
+    - 95
+    - 101
+  note: scriptDeclaration was added as a copy-and-extend of declaration for script files; declaration
+    stays.
+  old:
+    kind: parserRule
+    name: declaration
+    path: grammars/kotlin/canonically_commented/KotlinParser.g4
+    span:
+    - 398
+    - 404
+  relation: distinct
+  repo: canon
+  subject: Bind Haskell constructor Haddock and read Kotlin scripts from kotlinFile
+- commit: c59fa7201221f089199d34f1c2cba75aa8ec00d0
+  confirmed-by: harness-author
+  evidence:
+  - the JavaScript test is untouched in JavaScriptTest.hs
+  - read both units at 4237b432 and c59fa720
+  id: dc83b7fce7c1
+  kind: negative
+  new:
+    kind: function
+    name: prop_theTypeScriptProfileBindsTsDocToTheDeclarationBelowAndTreatsTestDirectoryUnitsAsTests
+    path: test/Canon/Extract/TypeScriptTest.hs
+    span:
+    - 108
+    - 123
+  note: The TypeScript test module copies the JavaScript one with names changed; the JavaScript test stays.
+  old:
+    kind: function
+    name: prop_theJavaScriptProfileBindsJsDocToTheDeclarationBelowAndTreatsTestDirectoryUnitsAsTests
+    path: test/Canon/Extract/JavaScriptTest.hs
+    span:
+    - 106
+    - 121
+  relation: distinct
+  repo: canon
+  subject: Read JSX, TSX, and Flow; parse React, Next.js, MUI, and shadcn/ui
+- commit: 8ffb998f69bbe8482b9d87f7a78c3cc96a0c9471
+  confirmed-by: harness-author
+  evidence:
+  - both functions exist at 8ffb998f
+  - read both units at befdbfa6 and 8ffb998f
+  id: fa9a4fc00c2f
+  kind: negative
+  new:
+    kind: function
+    name: candidates
+    path: contracts/github/test/python/tests/lawspec_data_strategies.py
+    span:
+    - 296
+    - 343
+  note: A new candidates generator copies build at 96% while build stays.
+  old:
+    kind: function
+    name: build
+    path: contracts/github/test/python/tests/lawspec_data_strategies.py
+    span:
+    - 135
+    - 183
+  relation: distinct
+  repo: lawtwin
+  subject: Regenerate the contract consumers with LawSpec 0.34.1
+- commit: 36e4cf5197fbd0286ccedc6d487d52948a3d76a8
+  confirmed-by: harness-author
+  evidence:
+  - copyExample is still in packages.test.mjs
+  - read both units at e4b2be8d and 36e4cf51
+  id: d2073971d478
+  kind: negative
+  new:
+    kind: function
+    name: directory
+    path: npm/test/component.test.mjs
+    span:
+    - 10
+    - 14
+  note: A scratch-directory helper in component.test.mjs reads like copyExample at 83% but is another
+    module test; copyExample stays.
+  old:
+    kind: function
+    name: copyExample
+    path: npm/test/packages.test.mjs
+    span:
+    - 16
+    - 21
+  relation: distinct
+  repo: lawspec
+  subject: Add unified EDN component manifests and published contract resolution
+- commit: d4c0be63b3d7eb2938636848bba816501914c4c4
+  confirmed-by: harness-author
+  evidence:
+  - function is unchanged at 623-636 and signatureDoc is added at 655-666
+  - read both units at f743b42d and d4c0be63
+  id: 692c1b78367d
+  kind: negative
+  new:
+    kind: function
+    name: signatureDoc
+    path: src/LawSpec/RustLayout.hs
+    span:
+    - 655
+    - 666
+  note: signatureDoc is a second layout helper with the same parameters; function stays.
+  old:
+    kind: function
+    name: function
+    path: src/LawSpec/RustLayout.hs
+    span:
+    - 623
+    - 636
+  relation: distinct
+  repo: lawspec
+  subject: Lay out Rust abilities and handlers as rustfmt does
+- commit: 20cb42f535b17fabc47d46cb727ba5a0791f3a6e
+  confirmed-by: harness-author
+  evidence:
+  - both definitions exist after the commit with the same parameters and different result types
+  - read both units at a3cc95dd and 20cb42f5
+  id: fd22b12bfd47
+  kind: negative
+  new:
+    kind: function
+    name: tryResult
+    path: runtime/dotnet/LawSpec.Runtime/Typed.fs
+    span:
+    - 295
+    - 303
+  note: tryResult is a new variant that returns Result where attempt returns Either; attempt stays.
+  old:
+    kind: function
+    name: attempt
+    path: runtime/dotnet/LawSpec.Runtime/Typed.fs
+    span:
+    - 286
+    - 293
+  relation: distinct
+  repo: lawspec
+  subject: 'Generate readable F# and C#: source names, native literals, Fantomas layout'
+- commit: 942e34bd4f2f2f388f878bf27ba75f840ff3b15b
+  confirmed-by: harness-author
+  evidence:
+  - roundtrip is unchanged in handler_context.gleam
+  - read both units at f2a75fac and 942e34bd
+  id: 86fdbe5f60dc
+  kind: negative
+  new:
+    kind: function
+    name: price
+    path: acceptance/async/gleam/stubs/src/example/orders.gleam
+    span:
+    - 3
+    - 3
+  note: Two generated Gleam stubs from different example projects look alike; roundtrip stays in its own
+    project.
+  old:
+    kind: function
+    name: roundtrip
+    path: acceptance/beam-handler-context/gleam/stubs/src/example/handler_context.gleam
+    span:
+    - 5
+    - 7
+  relation: distinct
+  repo: lawspec
+  subject: Run BEAM async adapters and workflow groups in monitored processes
+- commit: d7e73db2ab3155ee859c909158ab7ec43019bc41
+  confirmed-by: harness-author
+  evidence:
+  - same signature Expr -> Bool, 87% shared tokens; the old Compile.hs no longer defines it
+  - read both units at 100250f2 and d7e73db2
+  id: 49a7e35ec295
+  kind: move
+  new:
+    kind: function
+    name: isLiteral
+    path: src/LawSpec/Inference.hs
+    span:
+    - 238
+    - 247
+  note: isLiteral moved from Compile to Inference with a small edit; contextualNumber moved in the same
+    commit and reads like it.
+  old:
+    kind: function
+    name: isLiteral
+    path: src/LawSpec/Compile.hs
+    span:
+    - 130
+    - 137
+  relation: continues
+  repo: lawspec
+  subject: 'feat: 0.9.0'
+- commit: d7e73db2ab3155ee859c909158ab7ec43019bc41
+  confirmed-by: harness-author
+  evidence:
+  - text identical
+  - read both units at 100250f2 and d7e73db2
+  id: 1ad2923e84cf
+  kind: move
+  new:
+    kind: function
+    name: contextualNumber
+    path: src/LawSpec/Inference.hs
+    span:
+    - 432
+    - 436
+  note: contextualNumber moved from Compile to Inference unchanged.
+  old:
+    kind: function
+    name: contextualNumber
+    path: src/LawSpec/Compile.hs
+    span:
+    - 465
+    - 469
+  relation: continues
+  repo: lawspec
+  subject: 'feat: 0.9.0'
+- commit: d7e73db2ab3155ee859c909158ab7ec43019bc41
+  confirmed-by: harness-author
+  evidence:
+  - each name moved to its own namesake in Inference.hs
+  - read both units at 100250f2 and d7e73db2
+  id: 363cb00bdb20
+  kind: negative
+  new:
+    kind: function
+    name: contextualNumber
+    path: src/LawSpec/Inference.hs
+    span:
+    - 432
+    - 436
+  note: 'Cross pairing of the two moved predicates: isLiteral did not become contextualNumber, though
+    they share most tokens.'
+  old:
+    kind: function
+    name: isLiteral
+    path: src/LawSpec/Compile.hs
+    span:
+    - 130
+    - 137
+  relation: distinct
+  repo: lawspec
+  subject: 'feat: 0.9.0'
+- commit: d7e73db2ab3155ee859c909158ab7ec43019bc41
+  confirmed-by: harness-author
+  evidence:
+  - each name moved to its own namesake in Inference.hs
+  - read both units at 100250f2 and d7e73db2
+  id: 0899f862cc51
+  kind: negative
+  new:
+    kind: function
+    name: isLiteral
+    path: src/LawSpec/Inference.hs
+    span:
+    - 238
+    - 247
+  note: The other cross pairing of the same two moved predicates.
+  old:
+    kind: function
+    name: contextualNumber
+    path: src/LawSpec/Compile.hs
+    span:
+    - 465
+    - 469
+  relation: distinct
+  repo: lawspec
+  subject: 'feat: 0.9.0'
+- commit: c32324774dbd6bfa6112022e9d12aa3a987d5dba
+  confirmed-by: harness-author
+  evidence:
+  - text identical, lines 3979-3984 became 43-48 of the new file
+  - read both units at 406c668b and c3232477
+  id: a7f265226ef2
+  kind: move
+  new:
+    kind: function
+    name: _sha3
+    path: runtime/lawspec_network.py
+    span:
+    - 43
+    - 48
+  note: The Python SHA3 helper moved with the network code to a new module; its sibling _shake moved too
+    and resembles it at 67%.
+  old:
+    kind: function
+    name: _sha3
+    path: runtime/lawspec_runtime.py
+    span:
+    - 3979
+    - 3984
+  relation: continues
+  repo: lawspec
+  subject: 'lawspec.network: the secure handler and crypto libraries only where used'
+- commit: c32324774dbd6bfa6112022e9d12aa3a987d5dba
+  confirmed-by: harness-author
+  evidence:
+  - _shake moved from its own old definition
+  - read both units at 406c668b and c3232477
+  id: 3d677168c015
+  kind: negative
+  new:
+    kind: function
+    name: _shake
+    path: runtime/lawspec_network.py
+    span:
+    - 48
+    - 53
+  note: _sha3 did not become _shake; both moved to the network module as separate helpers.
+  old:
+    kind: function
+    name: _sha3
+    path: runtime/lawspec_runtime.py
+    span:
+    - 3979
+    - 3984
+  relation: distinct
+  repo: lawspec
+  subject: 'lawspec.network: the secure handler and crypto libraries only where used'
+- commit: ffb738aa61eaab00d444590262e1f33dc696f785
+  confirmed-by: harness-author
+  evidence:
+  - same one-argument signature, 82% shared tokens
+  - read both units at c3232477 and ffb738aa
+  id: c72bbbc0db2e
+  kind: move
+  new:
+    kind: function
+    name: sha3
+    path: runtime/lawspec_network.mjs
+    span:
+    - 68
+    - 70
+  note: The JavaScript SHA3 helper moved with the network code, a little edited; shake beside it resembles
+    it at 57%.
+  old:
+    kind: function
+    name: sha3
+    path: runtime/lawspec_runtime.mjs
+    span:
+    - 4599
+    - 4601
+  relation: continues
+  repo: lawspec
+  subject: 'JavaScript and TypeScript: network module apart, explicit clock registration'
+- commit: ffb738aa61eaab00d444590262e1f33dc696f785
+  confirmed-by: harness-author
+  evidence:
+  - shake moved separately to lawspec_network.mjs at 72-74
+  - read both units at c3232477 and ffb738aa
+  id: 6ea6213d9e1e
+  kind: negative
+  new:
+    kind: function
+    name: shake
+    path: runtime/lawspec_network.mjs
+    span:
+    - 72
+    - 74
+  note: sha3 and shake are sibling helpers; shake is the continuation of the old shake.
+  old:
+    kind: function
+    name: sha3
+    path: runtime/lawspec_runtime.mjs
+    span:
+    - 4599
+    - 4601
+  relation: distinct
+  repo: lawspec
+  subject: 'JavaScript and TypeScript: network module apart, explicit clock registration'
+- commit: 1f806661442b434515692c694dd463505aae68dd
+  confirmed-by: harness-author
+  evidence:
+  - the diff replaces the declaration line and its caller with linearizable
+  - read both units at 1e738f6d and 1f806661
+  id: 4416a0b05d5f
+  kind: rename
+  new:
+    kind: method
+    name: linearizable
+    path: runtime/LawSpecRuntime.java
+    span:
+    - 2636
+    - 2695
+  note: Renamed and extended; the call site at the history check changed with it.
+  old:
+    kind: method
+    name: linearizes
+    path: runtime/LawSpecRuntime.java
+    span:
+    - 2629
+    - 2657
+  relation: continues
+  repo: lawspec
+  subject: '0.19 M4b: N-thread parallel runs and a scalable linearizability check'
+- commit: 3b81c4c6618c93ad0b0a73c5bee9b2841c2522e5
+  confirmed-by: harness-author
+  evidence:
+  - same variants, 83% shared tokens
+  - read both units at 98a8dce2 and 3b81c4c6
+  id: c1eba1372e6f
+  kind: rename
+  new:
+    kind: enum
+    name: MentionedEntity
+    path: graph-types/src/edge.rs
+    span:
+    - 289
+    - 294
+  note: Enum renamed from PlaceOrPerson to MentionedEntity; the new Namesake enum is a lower match.
+  old:
+    kind: enum
+    name: PlaceOrPerson
+    path: graph-types/src/edge.rs
+    span:
+    - 258
+    - 262
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'feat(graph-types): PG-1 -- PeopleGroup kind, three-way mention sense, named-after eponymy'
+- commit: ee37bf1fcf04a3dcf7dc9e4b5e0a389b76598fd5
+  confirmed-by: harness-author
+  evidence:
+  - identical text, 7 lines
+  - read both units at 25203b8f and ee37bf1f
+  id: 1e63c364a93e
+  kind: rename-move
+  new:
+    kind: struct
+    name: IndexCount
+    path: graph-types/src/section_index.rs
+    span:
+    - 52
+    - 58
+  note: The row struct was renamed and moved from the sqlite partition module to the graph-types section
+    index; IndexEntry beside it is a weaker match.
+  old:
+    kind: struct
+    name: EdgeCountOut
+    path: server/atlas-graph/src/sqlite/partition.rs
+    span:
+    - 92
+    - 98
+  relation: continues
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'graph: every table a section holds, every derived row and every row''s persisted address,
+    is under its logical hash, so any change to served data moves the root without a schema bump; root
+    bdc28d54, graph-types 0.17.0, AQC 0.29.0 (A-F39, F-39, F-85)'
+- commit: 29a5f2abcce74e3e036a0d4877927f9be3f96d9f
+  confirmed-by: harness-author
+  evidence:
+  - the old test is gone and two new tests of this file score 66% and 79% against it
+  - read both units at 0dc8442e and 29a5f2ab
+  id: 5ebb40f375b2
+  kind: negative
+  new:
+    kind: method
+    name: ExactlyCasedTextStillMatches
+    path: client.Tests/PlaceMentionsTests.cs
+    span:
+    - 91
+    - 97
+  note: The single case-insensitivity test was replaced by two tests, DifferentlyCasedTextNeverMatches
+    and ExactlyCasedTextStillMatches; neither alone continues it.
+  old:
+    kind: method
+    name: MatchIsCaseInsensitive
+    path: client.Tests/PlaceMentionsTests.cs
+    span:
+    - 61
+    - 67
+  relation: ambiguous
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'fix(client): M-D3 fix round 3 -- R-D1..R-D4 (review) + O1-O6 (owner live-preview)'
+- commit: 45160faa7e22413e9230a876c323c1b02a255d61
+  confirmed-by: harness-author
+  evidence:
+  - the old test name is gone and the new one is named for EnterSplit, not the cold start
+  - read both units at 48b078c2 and 45160faa
+  id: c93f6d837914
+  kind: negative
+  new:
+    kind: method
+    name: EnterSplit_ProducesTheR2WorkedExample
+    path: client.Tests/State/ViewArrangementTests.cs
+    span:
+    - 249
+    - 262
+  note: A cold-start migration test was deleted and an EnterSplit worked-example test added; the arrange
+    steps look alike at 82% but the tests check different behaviour.
+  old:
+    kind: method
+    name: ColdStart_PreVC1SplitReaderWorld_MapsToSplitHReaderWorld
+    path: client.Tests/State/ViewArrangementTests.cs
+    span:
+    - 244
+    - 258
+  relation: distinct
+  repo: your-word-is-truth-interactive-atlas
+  subject: 'fix(client): fix round 1 -- CompositionSplit consolidation, compiled composition contract,
+    arrangement no-copy scan (S-1/S-2/S-3, Adjudication F)'

@@ -1239,6 +1239,19 @@ DEC-replay-holdout:
   decided: 0.3.0
   refs: [DEC-replay-negatives, DEC-replay-tuning, DEC-matcher-node-passes]
 
+DEC-replay-holdout-2:
+  status: decided
+  question: What measures the matcher now that holdout.yaml is spent, and what keeps the new set honest?
+  answer: |
+    test/replay/holdout-2.yaml is the second held-out truth, in exactly the format of truth.yaml and holdout.yaml, mined for the replacement that DEC-replay-holdout promised: 111 entries from 72 commits of six local repositories (lawspec, the interactive atlas, refine, ricestax, canon, lawtwin), in none of truth.yaml, candidates.yaml, holdout.yaml and determinism.yaml, over 14 languages with none above 21% of the entries. It must NEVER be used for tuning: the matcher, its thresholds T and epsilon, the sweep grids and the report's scoring are not to be changed against it, no entry is to be added to truth.yaml or to candidates.yaml because the matcher gets it wrong, and none removed from holdout-2.yaml because it gets it right. A miss is recorded in test/replay/holdout-2-report.txt as a finding and left standing; the cause is to be found in a tuning case or a synthetic test. If it is ever used to choose between matchers or settings it is spent, like its predecessor, and holdout-3 takes commits in none of the four files and of this one.
+
+    How it differs from holdout.yaml, whose negatives were all easy and which leaned on Haskell. The pairs were found by a throwaway script over each repository's history that lists units one side lost and the other gained with similar bodies, look-alikes added beside an original that stays, and renames within a file, not by running the matcher, and each pair was read as a diff before it was written. There are 68 confirmed refactors (33 renames, 14 moves, 6 renames with a move, 11 extractions, 4 signature changes) and 43 negatives: a deleted unit and an unrelated look-alike, ambiguous ties (one old unit and two equally good new ones, or two old units for one new), the same name in another file, a copy that diverges beside its original, and swapped pairs from a commit that moved two siblings at once. Every entry is confirmed-by harness-author with a one-line reason and is for the owner to review.
+
+    The honest score of the matcher at f587ffe is committed in test/replay/holdout-2-report.txt and is not an optimum: node-passes links 60 of 68 positives correctly (2 refused, 6 missed, none wrong) and rejects 37 of 40 locatable negatives (3 linked, 3 unlocated because the ricestax examples are nested projects). Its three false positives are a test split in two whose one half the node mapping took at 0.94, a deleted cold-start test taken for a new test of the same shape at 0.98, and a table test rewritten in place. The report's cost is also a finding: it needs a 6 GB heap and takes 559 s, where the default 1,700 MB limit stops it, which is recorded and not fixed here. Trust boundary: the entries are the author's reading of diffs and the owner's review is the check; the script that proposed pairs is scratch and not part of canon, and nothing here changes what the matcher does.
+  opened: 0.2.5
+  decided: 0.2.5
+  refs: [DEC-replay-holdout, DEC-replay-negatives, DEC-replay-languages, DEC-matcher-determinism]
+
 DEC-pratt-tables:
   status: decided
   question: How does a grammar declare operator precedence for a rule whose operators are a flat chain, as Haskell's infixexp is, and how does the interpreter read the chain, including the fixities a program declares for itself?

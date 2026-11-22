@@ -316,6 +316,9 @@ ledger/DEC-python-grammar:
 ledger/DEC-replay-holdout:
   digest: sha256:6f54a7d8d771a9b1
   verdict: pending
+ledger/DEC-replay-holdout-2:
+  digest: sha256:5cb2e8c516b0b2d6
+  verdict: pending
 ledger/DEC-replay-languages:
   digest: sha256:9dff5e1b468483b1
   verdict: pending
