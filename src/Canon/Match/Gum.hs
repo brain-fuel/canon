@@ -3,7 +3,9 @@
 -- with equal semantic or shape hashes, largest first, and tokens that are unique on both sides.
 -- The second maps a container to the container holding the partners of most of its mapped
 -- descendants, found from the partners upwards. The third aligns what is left under each mapped
--- pair by a longest common subsequence. ref:DEC-matcher-node-passes
+-- pair by a longest common subsequence. The passes ask a 'Forest' about 'NodeId's and make their
+-- pairs in a 'Builder'; neither says how nodes or pairs are held. ref:DEC-matcher-node-passes
+-- ref:DEC-matcher-forest
 module Canon.Match.Gum
   ( Mapping
   , Revision (..)
@@ -18,11 +20,14 @@ module Canon.Match.Gum
   , recoveryPass
   ) where
 
-import Canon.Match.Tree
-import qualified Data.IntMap.Strict as IntMap
-import qualified Data.IntSet as IntSet
+import Canon.Match.Forest
+import Canon.Match.Mapping
+import qualified Canon.Match.NodeMap as NodeMap
+import Control.Monad (filterM, foldM, forM_, when)
+import Control.Monad.ST (ST, runST)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (isJust, isNothing)
 import Data.Ord (Down (..))
 import qualified Data.Text as T
 import qualified Data.Vector as V
@@ -39,52 +44,32 @@ data Thresholds = Thresholds
 defaultThresholds :: Thresholds
 defaultThresholds = Thresholds 0.5 0.05
 
--- | A one-to-one mapping between the nodes of an old forest and a new one, in both directions.
-data Mapping = Mapping
-  { mapOld :: !(IntMap.IntMap Int)
-  , mapNew :: !(IntMap.IntMap Int)
-  }
-  deriving (Eq, Show)
-
--- | Which revision of a change a node is in.
-data Revision = Old | New
-  deriving (Eq, Show)
-
--- | The node on the other side that a node is mapped to, if it is: the question a pass asks, with no
--- word of how the pairs are held. ref:DEC-matcher-forest
-partnerOf :: Revision -> Mapping -> Int -> Maybe Int
-partnerOf Old m = (`IntMap.lookup` mapOld m)
-partnerOf New m = (`IntMap.lookup` mapNew m)
-
--- | Every mapped pair, old node first, in the order of the old nodes.
-mappedPairs :: Mapping -> [(Int, Int)]
-mappedPairs = IntMap.toAscList . mapOld
-
--- | The mapping of nothing.
-emptyMapping :: Mapping
-emptyMapping = Mapping IntMap.empty IntMap.empty
-
-link :: Int -> Int -> Mapping -> Mapping
-link o n (Mapping a b) = Mapping (IntMap.insert o n a) (IntMap.insert n o b)
-
--- | Runs the three passes over an old and a new forest. The roots are mapped to each other, so the
--- files of a change are one tree and a match can cross files.
+-- | Runs the three passes over an old and a new forest built together. The roots are mapped to each
+-- other, so the files of a change are one tree and a match can cross files.
 mapForests :: Thresholds -> Forest -> Forest -> Mapping
-mapForests t old new = recoveryPass old new (containerPass t old new (exactPass old new))
-
-nodesOf :: Forest -> [Node]
-nodesOf = forestNodes
+mapForests t old new
+  | not (sameTable old new) = error "Canon.Match.Gum.mapForests: the forests were not built together"
+  | otherwise = recoveryPass old new (containerPass t old new (exactPass old new))
 
 -- A subtree is mapped together with everything under it, as far as the two have the same shape:
 -- nodes of equal kind with as many children each.
-mapSubtree :: Forest -> Forest -> Int -> Int -> Mapping -> Mapping
-mapSubtree old new o n m
-  | IntMap.member o (mapOld m) || IntMap.member n (mapNew m) = m
-  | nodeKind a /= nodeKind b || length (kidsOf old a) /= length (kidsOf new b) = m
-  | otherwise = foldl' (\acc (x, y) -> mapSubtree old new x y acc) (link o n m) (zip (kidsOf old a) (kidsOf new b))
-  where
-    a = nodeAt old o
-    b = nodeAt new n
+mapSubtree :: Forest -> Forest -> Builder s -> NodeId -> NodeId -> ST s ()
+mapSubtree old new m o n = do
+  taken <- (||) <$> isMappedIn m Old o <*> isMappedIn m New n
+  let kidsOld = children old o
+      kidsNew = children new n
+  when (not taken && kind old o == kind new n && length kidsOld == length kidsNew) $ do
+    link m o n
+    forM_ (zip kidsOld kidsNew) (uncurry (mapSubtree old new m))
+
+-- What a pair of nodes with one hash is paired by, stage by stage, each looser than the one before.
+data StageKey
+  = ByParent !NodeId
+  | ByName !FilePath !Kind !UnitName
+  | ByPlace !FilePath !(Maybe (Kind, UnitName))
+  | ByFile !FilePath
+  | ByAnything
+  deriving (Eq, Ord)
 
 -- | The exact pass. Subtrees of height at least two, and every unit, with equal semantic hashes are
 -- mapped, largest first, and then those left with equal shape hashes. Where several nodes share a
@@ -93,33 +78,41 @@ mapSubtree old new o n m
 -- unmapped tokens of each side, and are words or longer than one character, are then mapped, which
 -- seeds the container pass for nodes whose subtrees differ only a little.
 exactPass :: Forest -> Forest -> Mapping
-exactPass old new = tokens (byHash nodeShape (byHash nodeSem (link 0 0 emptyMapping)))
+exactPass old new = runST $ do
+  m <- thaw (emptyMapping old new)
+  link m root root
+  byHash m semanticHash
+  byHash m shapeHash
+  tokens m
+  freeze m
   where
-    candidate n = nodeId n > 0 && (nodeHeight n >= 2 || nodeUnit n /= Nothing)
-    index forest hashOf m side =
-      Map.fromListWith (flip (++)) [(hashOf n, [nodeId n]) | n <- nodesOf forest, candidate n, IntMap.notMember (nodeId n) (side m)]
-    byHash hashOf m0 =
-      let oldIdx = index old hashOf m0 mapOld
-          newIdx = index new hashOf m0 mapNew
+    candidate f n = n /= root && (height f n >= 2 || isUnit f n)
+    byHash m hashOf = do
+      before <- snapshot m
+      let index forest rev = Map.fromListWith (flip (++)) [(hashOf forest n, [n]) | n <- nodes forest, candidate forest n, isNothing (partnerOf rev before n)]
+          oldIdx = index old Old
+          newIdx = index new New
           shared = [(h, os, ns) | (h, os@(_ : _)) <- Map.toList oldIdx, Just ns <- [Map.lookup h newIdx]]
-          bySize = sortOn (\(h, os, _) -> (Down (sum (map (nodeSize . nodeAt old) (take 1 os))), h)) shared
+          bySize = sortOn (\(h, os, _) -> (Down (sum (map (subtreeSize old) (take 1 os))), h)) shared
           unique = [(os, ns) | (_, os@[_], ns@[_]) <- bySize]
           several = [(os, ns) | (_, os, ns) <- bySize, length os > 1 || length ns > 1]
-       in foldl' pairGroup (foldl' pairGroup m0 unique) several
-    pairGroup m (os, ns) =
-      let os' = filter (`IntMap.notMember` mapOld m) os
-          ns' = filter (`IntMap.notMember` mapNew m) ns
-       in foldl' (\acc (o, n) -> mapSubtree old new o n acc) m (pairsOf m os' ns')
+      forM_ unique (pairGroup m)
+      forM_ several (pairGroup m)
+    pairGroup m (os, ns) = do
+      os' <- filterM (fmap not . isMappedIn m Old) os
+      ns' <- filterM (fmap not . isMappedIn m New) ns
+      parentPartners <- Map.fromList <$> mapM (\o -> (,) o <$> maybe (pure Nothing) (partnerIn m Old) (parent old o)) os'
+      forM_ (pairsOf parentPartners os' ns') (uncurry (mapSubtree old new m))
     -- Pairs two lists of nodes that share a hash: stage by stage, a group of equal size on both
     -- sides under one key is paired in order; whatever is left goes to the next, looser key.
-    pairsOf m os ns = go stages os ns
+    pairsOf parentPartners os ns = go stages os ns
       where
         stages =
-          [ (\o -> fmap (\p -> (p, T.empty, T.empty)) (IntMap.lookup (nodeParent (nodeAt old o)) (mapOld m)), \n -> Just (nodeParent (nodeAt new n), T.empty, T.empty))
-          , (\o -> namedKey old o, \n -> namedKey new n)
-          , (\o -> Just (placeOf old o), \n -> Just (placeOf new n))
-          , (\o -> Just (fileOf old o), \n -> Just (fileOf new n))
-          , (const (Just (0, T.empty, T.empty)), const (Just (0, T.empty, T.empty)))
+          [ (\o -> fmap ByParent (Map.findWithDefault Nothing o parentPartners), \n -> fmap ByParent (parent new n))
+          , (namedKey old, namedKey new)
+          , (Just . placeOf old, Just . placeOf new)
+          , (Just . fileKey old, Just . fileKey new)
+          , (const (Just ByAnything), const (Just ByAnything))
           ]
         go [] _ _ = []
         go ((kx, ky) : more) xs ys =
@@ -129,86 +122,89 @@ exactPass old new = tokens (byHash nodeShape (byHash nodeSem (link 0 0 emptyMapp
           let gx = Map.fromListWith (flip (++)) [(k, [x]) | x <- xs, Just k <- [kx x]]
               gy = Map.fromListWith (flip (++)) [(k, [y]) | y <- ys, Just k <- [ky y]]
               ps = concat [zip as bs | (k, as) <- Map.toList gx, Just bs <- [Map.lookup k gy], length as == length bs]
-              usedX = IntSet.fromList (map fst ps)
-              usedY = IntSet.fromList (map snd ps)
-           in (ps, [x | x <- xs, not (IntSet.member x usedX)], [y | y <- ys, not (IntSet.member y usedY)])
+              usedX = NodeMap.setFromList (map fst ps)
+              usedY = NodeMap.setFromList (map snd ps)
+           in (ps, [x | x <- xs, NodeMap.setNotMember x usedX], [y | y <- ys, NodeMap.setNotMember y usedY])
     -- A unit pairs first with the unit of the same file, kind and name, so a copy beside its original
     -- never takes the original's place.
-    namedKey forest x =
-      let n = nodeAt forest x
-       in fmap (\(k, name) -> (0 :: Int, T.pack (filePath forest n), k <> "/" <> name)) (nodeUnit n)
-    fileOf forest x = (0 :: Int, T.pack (filePath forest (nodeAt forest x)), T.empty)
-    placeOf forest x =
-      let n = nodeAt forest x
-          above = if nodeEncl n < 0 then Nothing else nodeUnit (nodeAt forest (nodeEncl n))
-       in (0 :: Int, T.pack (filePath forest n), maybe T.empty (\(k, name) -> k <> "/" <> name) above)
-    tokens m0 =
-      let leavesOf forest side = Map.fromListWith (flip (++)) [(key n, [nodeId n]) | n <- nodesOf forest, isLeaf n, wantedToken n, IntMap.notMember (nodeId n) (side m0)]
-          oldLeaves = leavesOf old mapOld
-          newLeaves = leavesOf new mapNew
-       in foldl' (\m (o, n) -> link o n m) m0 [(o, n) | (k, [o]) <- Map.toList oldLeaves, Just [n] <- [Map.lookup k newLeaves]]
-    key n = (nodeKind n, nodeText n)
-    wantedToken n = nodeWord n || T.length (nodeText n) > 1
+    namedKey forest x = fmap (\(k, name) -> ByName (fileOf forest x) k name) (unit forest x)
+    fileKey forest x = ByFile (fileOf forest x)
+    placeOf forest x = ByPlace (fileOf forest x) (enclosingUnit forest x >>= unit forest)
+    tokens m = do
+      before <- snapshot m
+      let leavesOf forest rev = Map.fromListWith (flip (++)) [((kind forest n, token forest n), [n]) | n <- nodes forest, isLeaf forest n, wantedToken forest n, isNothing (partnerOf rev before n)]
+          oldLeaves = leavesOf old Old
+          newLeaves = leavesOf new New
+      forM_ [(o, n) | (k, [o]) <- Map.toList oldLeaves, Just [n] <- [Map.lookup k newLeaves]] (uncurry (link m))
+    wantedToken forest n = isName forest n || T.length (tokenText forest (token forest n)) > 1
 
 -- | The container pass. Going from the last old node to the first, each unmapped container with
 -- mapped descendants is mapped to the unmapped container of the same kind that holds the partners
 -- of the most of them, provided the Dice coefficient of the two reaches T. A runner-up within the
 -- margin leaves the node unmapped unless one candidate shares the unit's name and file.
 containerPass :: Thresholds -> Forest -> Forest -> Mapping -> Mapping
-containerPass (Thresholds t margin) old new start = foldl' step start [nodeSize (nodeAt old 0) - 1, nodeSize (nodeAt old 0) - 2 .. 1]
+containerPass (Thresholds t margin) old new start = runST $ do
+  m <- thaw start
+  forM_ (reverse (drop 1 (nodes old))) (step m)
+  freeze m
   where
-    step m o
-      | IntMap.member o (mapOld m) || isLeaf a = m
-      | otherwise = case scored of
-          [] -> m
+    step m o = do
+      taken <- isMappedIn m Old o
+      when (not taken && not (isLeaf old o)) $ do
+        -- How many mapped nodes under the node have each container above their partner as an
+        -- ancestor, counted as the nodes are met, so that no list of the ancestors of every mapped node is
+        -- held: a file's container has hundreds of thousands of them, each with a chain above it.
+        counts <- foldM (\acc d -> partnerIn m Old d >>= maybe (pure acc) (\p -> foldM (countFitting m o) acc (ancestors new p))) NodeMap.empty (descendants old o)
+        let scored =
+              sortOn (\(s, c) -> (Down s, c))
+                [ (2 * fromIntegral k / fromIntegral (subtreeSize old o - 1 + subtreeSize new c - 1 :: Int), c)
+                | (c, k) <- NodeMap.toList counts
+                ]
+        case scored of
+          [] -> pure ()
           ((best, c) : rest)
-            | best < t -> m
-            | ((s2, _) : _) <- rest, best - s2 < margin -> maybe m (\c' -> link o c' m) (tieBreak c rest best)
-            | otherwise -> link o c m
-      where
-        a = nodeAt old o
-        mappedBelow = IntMap.elems (fst (IntMap.split (nodeEnd a + 1) (snd (IntMap.split o (mapOld m)))))
-        counts = IntMap.fromListWith (+) [(x, 1 :: Int) | p <- mappedBelow, x <- ancestors new p, fits m x]
-        fits mm x =
-          let b = nodeAt new x
-           in x > 0 && IntMap.notMember x (mapNew mm) && not (isLeaf b) && (if nodeUnit a /= Nothing then nodeUnit b /= Nothing else nodeUnit b == Nothing && nodeKind b == nodeKind a)
-        scored =
-          sortOn (\(s, c) -> (Down s, c))
-            [ (2 * fromIntegral k / fromIntegral (nodeSize a - 1 + nodeSize (nodeAt new c) - 1 :: Int), c)
-            | (c, k) <- IntMap.toList counts
-            ]
-        tieBreak c rest best =
-          case [x | (s, x) <- (best, c) : rest, best - s < margin, sameName x] of
-            [x] -> Just x
-            _ -> Nothing
-        sameName x = fmap snd (nodeUnit (nodeAt new x)) == fmap snd (nodeUnit a) && filePath new (nodeAt new x) == filePath old a && nodeUnit a /= Nothing
+            | best < t -> pure ()
+            | ((s2, _) : _) <- rest, best - s2 < margin -> maybe (pure ()) (\c' -> link m o c') (tieBreak o c rest best)
+            | otherwise -> link m o c
+    countFitting m o acc x = do
+      ok <- fits m o x
+      pure (if ok then NodeMap.insertWith (+) x (1 :: Int) acc else acc)
+    fits m o x = do
+      taken <- isMappedIn m New x
+      pure (x /= root && not taken && not (isLeaf new x) && (if isUnit old o then isUnit new x else not (isUnit new x) && kind new x == kind old o))
+    tieBreak o c rest best =
+      case [x | (s, x) <- (best, c) : rest, best - s < margin, sameName o x] of
+        [x] -> Just x
+        _ -> Nothing
+    sameName o x = fmap snd (unit new x) == fmap snd (unit old o) && fileOf new x == fileOf old o && isJust (unit old o)
 
 -- | The recovery pass. Under each mapped pair of containers, the children still unmapped are
 -- aligned by a longest common subsequence, first on kind and token text, then on kind alone. A unit
 -- is aligned only to a unit of the same name, so two units never merge because they stand at the
 -- same place.
 recoveryPass :: Forest -> Forest -> Mapping -> Mapping
-recoveryPass old new start = foldl' visit start (IntMap.toAscList (mapOld start))
+recoveryPass old new start = runST $ do
+  m <- thaw start
+  forM_ (mappedPairs start) (uncurry (recover m))
+  freeze m
   where
-    visit m (o, n) = recover m o n
     recover m o n
-      | isLeaf a || isLeaf b || null ko || null kn = m
-      | otherwise = foldl' (\acc (x, y) -> recover acc x y) m' fresh
-      where
-        a = nodeAt old o
-        b = nodeAt new n
-        ko = [k | k <- kidsOf old a, IntMap.notMember k (mapOld m)]
-        kn = [k | k <- kidsOf new b, IntMap.notMember k (mapNew m)]
-        round1 = alignOn exactKey ko kn
-        taken1 = IntSet.fromList (map fst round1)
-        taken2 = IntSet.fromList (map snd round1)
-        ko2 = [k | k <- ko, not (IntSet.member k taken1)]
-        kn2 = [k | k <- kn, not (IntSet.member k taken2)]
-        round2 = alignOn looseKey ko2 kn2
-        fresh = round1 ++ round2
-        m' = foldl' (\acc (x, y) -> link x y acc) m fresh
-    exactKey forest k = let x = nodeAt forest k in (nodeKind x, nodeText x, fmap snd (nodeUnit x))
-    looseKey forest k = let x = nodeAt forest k in (nodeKind x, if nodeUnit x == Nothing then T.empty else nodeText x, fmap snd (nodeUnit x))
+      | isLeaf old o || isLeaf new n = pure ()
+      | otherwise = do
+          ko <- filterM (fmap not . isMappedIn m Old) (children old o)
+          kn <- filterM (fmap not . isMappedIn m New) (children new n)
+          when (not (null ko) && not (null kn)) $ do
+            let round1 = alignOn exactKey ko kn
+                taken1 = NodeMap.setFromList (map fst round1)
+                taken2 = NodeMap.setFromList (map snd round1)
+                ko2 = [k | k <- ko, NodeMap.setNotMember k taken1]
+                kn2 = [k | k <- kn, NodeMap.setNotMember k taken2]
+                round2 = alignOn looseKey ko2 kn2
+                fresh = round1 ++ round2
+            forM_ fresh (uncurry (link m))
+            forM_ fresh (uncurry (recover m))
+    exactKey forest k = (kind forest k, token forest k, fmap snd (unit forest k))
+    looseKey forest k = (kind forest k, if isUnit forest k then token forest k else emptyToken, fmap snd (unit forest k))
     alignOn keyOf xs ys
       | length xs * length ys > 40000 =
           let mx = Map.fromListWith (flip (++)) [(keyOf old x, [x]) | x <- xs]
@@ -218,7 +214,7 @@ recoveryPass old new start = foldl' visit start (IntMap.toAscList (mapOld start)
 
 -- The longest common subsequence of two keyed sequences, as the pairs of nodes it aligns, for
 -- sequences small enough to tabulate.
-lcs :: Eq k => [k] -> [k] -> [Int] -> [Int] -> [(Int, Int)]
+lcs :: Eq k => [k] -> [k] -> [NodeId] -> [NodeId] -> [(NodeId, NodeId)]
 lcs kxs kys xs ys = walk 0 0
   where
     n = length xs

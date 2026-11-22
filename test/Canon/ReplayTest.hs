@@ -5,7 +5,10 @@ module Canon.ReplayTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter)
 import Canon.Config (Config (..))
-import Canon.Git.Shell (runGit)
+import Canon.Git.Shell (processRunner, runGit, setGitRunner)
+import Canon.Match.Replay (greenMatcherAt)
+import Control.Concurrent (forkIO, killThread, threadDelay)
+import Control.Exception (evaluate, finally)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Green (hashHex, semanticHash, units)
 import qualified Canon.IR.Green as G
@@ -41,6 +44,7 @@ tests =
     , testProperty "a candidates file and a truth file survive a round trip" fileRoundTrip
     , testProperty "a unit has one address through the replay's extraction and through canon spit on the same commit" oneAddress
     , testProperty "a synthetic history yields its rename, its extraction, and the outcome of each" syntheticHistory
+    , testProperty "no result depends on time: a slowed, loaded run of a history gives the same units, trees and matching" timeIndependent
     , testProperty "every language canon has a grammar for is read by default, and the flag restricts it" languagesRead
     , testProperty "a Haskell function unit holds its signature and every equation, whatever the patterns" haskellEquations
     , testProperty "only the files of a nested project are skipped, not what canon.yaml ignores" ignoresApply
@@ -155,7 +159,7 @@ syntheticHistory = withTests 1 $ property $ do
     _ <- git ["commit", "--quiet", "-m", "extract scaled out of process"]
     _ <- git ["mv", "Foo.hs", "Bar.hs"]
     _ <- git ["commit", "--quiet", "-m", "rename Foo to Bar"]
-    loaded <- loadExtractor "." Nothing 60
+    loaded <- loadExtractor "." Nothing
     commits <- commitsIn root "HEAD" 10
     case (loaded, commits) of
       (Right extractor, Right cs) -> do
@@ -174,10 +178,47 @@ syntheticHistory = withTests 1 $ property $ do
         [] -> assert False
       assert (all ((== "synthetic") . candidateRepo) (concat mined))
 
+-- | The units, trees and matching of every commit of a small history, written out as text, read with
+-- the machine as it is and again with every git call delayed and four threads spinning. Extraction
+-- has no time limit and the matcher none, so the two readings are the same text.
+-- ref:DEC-matcher-determinism
+timeIndependent :: Property
+timeIndependent = withTests 1 $ property $ do
+  (plain, slowed) <- evalIO $ withScratch "time" $ \root -> do
+    let git = runGit root . (["-c", "user.name=t", "-c", "user.email=t@example.com"] ++)
+    _ <- runGit root ["init", "--quiet"]
+    writeFile (root </> "Foo.hs") before
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "start"]
+    writeFile (root </> "Foo.hs") extracted
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "extract"]
+    _ <- git ["mv", "Foo.hs", "Bar.hs"]
+    _ <- git ["commit", "--quiet", "-m", "rename"]
+    Right commits <- commitsIn root "HEAD" 10
+    let reading = do
+          Right extractor <- loadExtractor "." Nothing
+          rows <- mapM (replayCommitWith True extractor root) commits
+          texts <- mapM (\row -> case row of
+            Right d -> let m = greenMatcherAt 0.5 0.05 (deltaOldTrees d) (deltaNewTrees d) (deltaOld d) (deltaNew d)
+                        in evaluate (T.pack (show (deltaChanges d, deltaOld d, deltaNew d, deltaFailed d, deltaOldTrees d, deltaNewTrees d, m)))
+            Left err -> pure err) rows
+          pure (T.concat texts)
+        spin = let go :: Int -> IO ()
+                   go n = evaluate (length (show n)) >> go (n + 1)
+                in go 0
+    first <- reading
+    setGitRunner (\directory arguments -> threadDelay 150000 >> processRunner directory arguments)
+    burners <- mapM (const (forkIO spin)) [1 .. 4 :: Int]
+    second <- reading `finally` (mapM_ killThread burners >> setGitRunner processRunner)
+    pure (first, second)
+  assert (not (T.null plain))
+  plain === slowed
+
 -- The extractor over a language selection, or the property fails.
 extractorOver :: Languages -> PropertyT IO Extractor
 extractorOver selection = do
-  loaded <- evalIO (loadExtractorWith selection "." Nothing 60)
+  loaded <- evalIO (loadExtractorWith selection "." Nothing)
   either (const failure) pure loaded
 
 languagesRead :: Property
@@ -272,7 +313,7 @@ oneAddress = withTests 1 $ property $ do
     writeFile (root </> "B.hs") moduleB
     _ <- git ["add", "."]
     _ <- git ["commit", "--quiet", "-m", "two modules"]
-    loaded <- loadExtractor root Nothing 60
+    loaded <- loadExtractor root Nothing
     project <- loadProject root
     case (loaded, project) of
       (Right extractor, Right p) -> do

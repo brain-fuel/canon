@@ -1,0 +1,48 @@
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree:
+  digest: sha256:5f6377ff7e8c83b8
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/data/Address:
+  digest: sha256:9b021478e0691cd8
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/data/Raw:
+  digest: sha256:324d1b6ada748e4c
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/data/Tree:
+  digest: sha256:b992dff411e90cb7
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/branchRaw:
+  digest: sha256:adef1d11e8ebe4a6
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/leafRaw:
+  digest: sha256:a1bfcb29c6faafc8
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/maskOwnNames:
+  digest: sha256:97bdb68746d6e610
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/parseRaw:
+  digest: sha256:9e6a62dfa164b11d
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/plainName:
+  digest: sha256:8c849f5f72a77023
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/rawAddress:
+  digest: sha256:bf1af3631e431118
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/rawOfGreen:
+  digest: sha256:2c701a7096497898
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/rawSize:
+  digest: sha256:fa6cbab18c4502e4
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/rawUnits:
+  digest: sha256:9e9bc25a7078b5f5
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/renderRaw:
+  digest: sha256:f981aaaa5b415045
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/shapeOf:
+  digest: sha256:5c413e94fe722346
+  verdict: pending
+decision/haskell/src/Canon/Match/Tree.hs/module/Canon.Match.Tree/function/treeOfRaw:
+  digest: sha256:daea31f7ce3a0f19
+  verdict: pending

@@ -11,7 +11,7 @@ Produced with canon-replay report --truth test/replay/holdout.yaml, the six defa
 The previous report of this file (canon 3912f2a, Haskell, Folio, Make and ANTLR only, matcher untouched) scored node-passes
   before the fixes   correct 32  wrong 2  refused 1  missed 2  unlocated 9   rejected 40  linked 0   precision 0.941  recall 0.865
   after the fixes    correct 37  wrong 0  refused 0  missed 0  unlocated 9   rejected 40  linked 0   precision 1.000  recall 1.000
-truth.yaml is unchanged at 24 of 24 locatable correct and 51 of 51 negatives rejected. Report cost on this machine (see DEC-matcher-forest): truth 389 s and 1.37 GB peak, holdout 932 s and 1.84 GB peak.
+truth.yaml is unchanged at 24 of 24 locatable correct and 51 of 51 negatives rejected. Report cost on this machine (see DEC-matcher-determinism): truth 191 s and 1.86 GB peak, holdout 436 s and 1.84 GB peak, with the node budget of 3,500,000 and a warm cache.
 
 Causes of the five failures and the general fix of each (none names an entry)
   - suffixed -> suffixedR (canon, b8fb78cb40; wrong): several renames in one commit beside a rewrite and a twin. The
@@ -32,8 +32,8 @@ Causes of the five failures and the general fix of each (none names an entry)
     the commit's trees exceed the replay's node budget of 400,000 (that file is about 296,000 nodes on the old side alone
     and as many on the new, parses without error), to a new file that has one; the two forms no hash relates. Fixed by
     pairing leftover units of identical text, one on each side, once whitespace and their own names are masked. With the
-    budget at 2,000,000 the file has a tree and the move is found by identity; that single commit then peaks at 1.05 GB
-    against 0.67 GB.
+    budget at 3,500,000 (DEC-matcher-determinism) the file has a tree and the move is found by identity, so the
+    text-identity pass is no longer what finds it; that single commit peaks at 0.93 GB.
 
 Reading the new numbers
   - 37 of 37 and 40 of 40 are what a matcher gets when it was fixed on exactly these entries, not evidence of how it does

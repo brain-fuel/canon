@@ -16,7 +16,7 @@ stack run canon-replay -- report
 The six repositories the truth names (canon, lawspec, ricestax, ironframe, lawtwin and the interactive atlas) are known by their paths under `~/para/projects`, so the plain command scores everything. A `--repo NAME=PATH` flag points a name at another checkout, or adds one. A truth entry that names a repository nobody passed is not skipped quietly: the report opens with a `WARNING` that counts the entries it did not score, per repository, and so does standard error, as it does for a commit git cannot read.
 
 By default it reads only the truth's commits, through the per-blob caches in `.canon-cache`, so a
-warm run of the truth takes about six minutes on a laptop and peaks near 1.4 GB of memory (the held-out set, whose commits are bigger, about fifteen minutes and 1.8 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
+warm run of the truth takes about three minutes on a laptop and peaks near 1.9 GB of memory (the held-out set, whose commits are bigger, about seven minutes and 1.8 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
 
 - the score of each matcher on the truth, by kind of refactor;
 - the name `node-passes` gave each confirmed refactor;
@@ -51,12 +51,18 @@ language's units are found before replaying its history. `explain` prints, for e
 where the matcher continued the old unit, what it was ambiguous between, the edges from it and the best
 scores of the candidates it weighed.
 
+## What makes the answer the same every time
+
+No result depends on time or on how canon was compiled. Extraction has no time limit, so a file is read as a tree or as the text of its units by its size alone (a file of more than a million characters has no tree), and nothing the replay or `canon lineage` decides reads a clock. `tools/determinism-check.sh` builds `canon-replay` at -O0, -O1 and -O2, each in a work directory of its own, replays the commits of `test/replay/determinism.yaml` and fails on a byte of difference; `--lint` builds each level under `-dcore-lint` and `--fresh` parses every file again at each level. ref:DEC-matcher-determinism
+
 ## What it costs in memory
 
-The default report peaks at about 1.8 GB resident, with a warm or a cold cache: a commit's trees are
-dropped as soon as its matchers have run, and the files whose trees are built (cache misses) are
+The default report peaks at about 1.9 GB resident, with a warm or a cold cache: a commit's trees are
+dropped as soon as the matcher on trees has run, and the files whose trees are built (cache misses) are
 parsed no more than four million characters at a time, however many cores there are. A commit that
-rewrites tens of thousands of units holds the most, as its trees hold millions of nodes.
+rewrites tens of thousands of units holds the most, as its trees hold millions of nodes, and it
+uses green trees for 3,500,000 nodes of them (`nodeBudget`, a size and not a time) and reads the units of
+the files after those from their text. A node of the matcher's forest costs 50 bytes.
 `stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of
 one file's green tree or matcher forest. ref:DEC-compact-trees
 

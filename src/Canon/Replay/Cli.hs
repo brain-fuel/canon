@@ -48,7 +48,6 @@ data Options = Options
   , optionLimit :: Int
   , optionProject :: FilePath
   , optionCache :: Maybe FilePath
-  , optionSeconds :: Int
   , optionCandidates :: FilePath
   , optionTruth :: FilePath
   , optionPerKind :: Int
@@ -76,13 +75,13 @@ defaultRepositories =
 
 defaultOptions :: String -> Options
 defaultOptions command =
-  Options command [] "HEAD" 300 "." (Just (".canon-cache")) 120 "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25
+  Options command [] "HEAD" 300 "." (Just (".canon-cache")) "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25
 
 -- | Reads the command and its flags, or says what is wrong with them.
 parseOptions :: [String] -> Either String Options
 parseOptions args = case args of
   (command : rest) | command `elem` ["report", "mine", "promote", "units", "explain"] -> go (defaultOptions command) rest
-  _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--seconds N] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
+  _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
   where
     go o [] = Right o {optionRepositories = [(name, fromMaybe path (lookup name given)) | (name, path) <- defaultRepositories, let given = optionRepositories o] ++ [r | r@(name, _) <- optionRepositories o, name `notElem` map fst defaultRepositories]}
     go o (flag : rest) = case (flag, rest) of
@@ -93,7 +92,6 @@ parseOptions args = case args of
       ("--limit", v : more) -> number v >>= \n -> go o {optionLimit = n} more
       ("--project", v : more) -> go o {optionProject = v} more
       ("--cache", v : more) -> go o {optionCache = Just v} more
-      ("--seconds", v : more) -> number v >>= \n -> go o {optionSeconds = n} more
       ("--candidates", v : more) -> go o {optionCandidates = v} more
       ("--truth", v : more) -> go o {optionTruth = v} more
       ("--per-kind", v : more) -> number v >>= \n -> go o {optionPerKind = n} more
@@ -175,7 +173,7 @@ runReplay :: [String] -> IO ExitCode
 runReplay args = case parseOptions args of
   Left message -> hPutStrLn stderr message >> pure (ExitFailure 2)
   Right options -> do
-    loaded <- loadExtractorWith (optionLanguages options) (optionProject options) (optionCache options) (optionSeconds options)
+    loaded <- loadExtractorWith (optionLanguages options) (optionProject options) (optionCache options)
     case loaded of
       Left err -> TIO.hPutStrLn stderr err >> pure (ExitFailure 1)
       Right extractor -> case optionCommand options of
@@ -314,12 +312,21 @@ parentOf path hash = do
 
 judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text, [Text])]
 judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
-  -- The units and the hash are taken out of the delta first, and only the matchers hold the delta
-  -- after that, so that its trees are garbage as soon as the last matcher has run. ref:DEC-parser-memory
-  let olds = deltaOld d
-      news = deltaNew d
-      hash = commitHash (deltaCommit d)
-      matchings = [(name, matcher d) | (name, matcher) <- matchers]
+  -- The units and the hash are taken out of the delta first, the matcher on the trees runs before the
+  -- others, which read only units, and nothing else holds the delta's trees, so that they are garbage
+  -- as soon as that matcher has run and the commit never holds them beside the forests built from
+  -- them. ref:DEC-parser-memory
+  olds <- evaluate (deltaOld d)
+  news <- evaluate (deltaNew d)
+  hash <- evaluate (commitHash (deltaCommit d))
+  slim <- evaluate d {deltaOldTrees = [], deltaNewTrees = []}
+  green <- case lookup "node-passes" matchers of
+    Just matcher -> do
+      let m = matcher d
+      _ <- evaluate (length (matchContinued m) + length (matchEnded m) + length (matchNew m) + length (matchAmbiguous m) + length (matchEdges m) + length (matchNames m))
+      pure m
+    Nothing -> pure (emptyMatching (length olds) (length news))
+  let matchings = [(name, if name == "node-passes" then green else matcher slim) | (name, matcher) <- matchers]
       rows = [(truthCandidate t, [(name, judge m olds news t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m olds news t, maybe [] (\m -> continuedAs m olds news t) (lookup "node-passes" matchings)) | t <- ts]
   start <- getMonotonicTime
   _ <- evaluate (length (show [(map snd rs, l, as) | (_, rs, l, as) <- rows]))

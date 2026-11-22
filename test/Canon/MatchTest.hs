@@ -17,7 +17,7 @@ import System.FilePath (makeRelative)
 
 import Canon.IR.Green (Role (..), leaf, node, units)
 import qualified Canon.IR.Green as G
-import Canon.Match (Named (..), Result (..), matchTrees)
+import Canon.Match (Named (..), Result (..), matchForests, matchTrees)
 import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPairs, partnerOf)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
@@ -32,6 +32,7 @@ import Data.Foldable (toList)
 import Data.List (sort, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import Data.Word (Word64)
 import qualified Data.Text as T
 import GHC.Clock (getMonotonicTime)
 import Hedgehog (Property, assert, evalIO, failure, forAll, property, withTests, (===))
@@ -64,6 +65,7 @@ tests =
     , testProperty "parameters are counted from the green tree of each language that groups them" prop_parameterCounts
     , testProperty "the forest's questions agree with the tree of hashes they replace, and a mapping answers the same both ways, on real files" prop_forestQuestions
     , testProperty "the forest built from raw trees in one pass is the forest of their hashed trees, node for node" prop_forestOfRaw
+    , testProperty "sixty units moved between two files and renamed in place all continue, and the mapping pairs are those listed" prop_fixedMapping
     , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
     ]
 
@@ -192,14 +194,15 @@ prop_greenReader = withTests 1 $ property $ do
   map treeTag (treeKids tree) === [0]
   length (treeKids (head (treeKids tree))) === 3
   let renamed = fst (rawOfGreen 0 (node [] "module" Nothing [node [] "decl" (Just (G.Unit "function" "twice")) [ident "ID" "twice", tok "EQ" "=", ident "ID" "x"]]))
-      r1 = treeOfRaw (maskOwnNames raw)
-      r2 = treeOfRaw (maskOwnNames renamed)
-  treeSem r1 === treeSem r2
+      r1 = maskOwnNames raw
+      r2 = maskOwnNames renamed
+  treeSem (treeOfRaw r1) === treeSem (treeOfRaw r2)
   let result = matchTrees defaultThresholds Map.empty [("a", r1)] [("b", r2)]
   resContinued result === [(0, 0)]
 
--- | The forest made of raw trees directly has the nodes, hashes, numbers and files of the forest made
--- of their hashed trees, and each node's children are the nodes the numbers give. ref:DEC-parser-memory
+-- | The forest made of raw trees directly has the nodes, hashes, numbers and files of the model, the
+-- tree of hashes numbered the plain way, and each node's children are the nodes the numbers give.
+-- ref:DEC-parser-memory
 prop_forestOfRaw :: Property
 prop_forestOfRaw = withTests 1 $ property $ do
   let tok ty text = leaf [] ty text [] Code
@@ -209,18 +212,30 @@ prop_forestOfRaw = withTests 1 $ property $ do
       green = maskOwnNames (fst (rawOfGreen 0 file))
       texts = rawOfUnits [fn "b.hs" "render" render 1, fn "b.hs" "other" ["other x = x + 1"] 10, fn "a.hs" "f" ["f x = x"] 1]
       files = ("z.hs", green) : texts
-      fast = forestOfRaw files
-      slow = forestOf [(path, treeOfRaw raw) | (path, raw) <- files]
-      view n = (nodeId n, nodeKind n, nodeText n, nodeWord n, nodeUnit n, nodeTag n, nodeSem n, nodeShape n, nodeSize n, nodeHeight n, nodeParent n, nodeEnd n, nodeFile n, nodeEncl n)
-      everyNode f = [nodeAt f i | i <- [0 .. forestSize f - 1]]
+      (fast, _) = F.fromRaws files []
+      slow = modelOf [(path, treeOfRaw raw) | (path, raw) <- files]
+      ids = F.nodes fast
+      position = Map.fromList (zip ids [0 :: Int ..])
+      at' n = position Map.! n
+      orNone = maybe (-1) at'
+      view n =
+        ( at' n, F.kindText fast (F.kind fast n), F.tokenText fast (F.token fast n), F.isName fast n
+        , fmap (\(k, name) -> (F.kindText fast k, F.unitNameText fast name)) (F.unit fast n)
+        , F.tag fast n, F.semanticHash fast n, F.shapeHash fast n, F.subtreeSize fast n, F.height fast n
+        , orNone (F.parent fast n), at' (F.lastInside fast n), F.fileOf fast n, orNone (F.enclosingUnit fast n) )
       childCounts r = length (rawKids r) : concatMap childCounts (rawKids r)
-  assert (forestSize fast > 30)
-  toList (forestFiles fast) === toList (forestFiles slow)
-  map view (everyNode fast) === map view (everyNode slow)
-  length (kidsOf fast (nodeAt fast 0)) === length files
-  map (length . kidsOf fast) (drop 1 (everyNode fast)) === concatMap (childCounts . snd) (sortOn fst files)
-  assert (and [nodeParent (nodeAt fast k) == nodeId n | n <- everyNode fast, k <- kidsOf fast n])
-  assert (and [sum [nodeSize (nodeAt fast k) | k <- kidsOf fast n] == nodeSize n - 1 | n <- everyNode fast])
+  assert (F.size fast > 30)
+  map view ids === map modelView slow
+  length (F.children fast F.root) === length files
+  map (length . F.children fast) (drop 1 ids) === concatMap (childCounts . snd) (sortOn fst files)
+  assert (and [F.parent fast k == Just n | n <- ids, k <- F.children fast n])
+  assert (and [sum [F.subtreeSize fast k | k <- F.children fast n] == F.subtreeSize fast n - 1 | n <- ids])
+  -- Two sides built together share the numbers of their kinds, tokens and unit names.
+  let (oldSide, newSide) = F.fromRaws files (reverse files)
+  assert (F.sameTable oldSide newSide)
+  F.size oldSide === F.size newSide
+  assert (and [F.kind oldSide n == F.kind newSide n && F.token oldSide n == F.token newSide n | n <- F.nodes oldSide])
+  assert (F.bytesPerNode <= 49)
 
 -- | What a stored raw tree reads back as is what was written, with tokens that hold the characters the
 -- text format escapes and a unit with its address. ref:DEC-parser-memory
@@ -268,7 +283,7 @@ prop_realFiles = withTests 1 $ property $ do
   where
     check (path, source, g, lang, profile, interpreter) = do
       let (raw, count) = rawOfGreen 0 g
-          tree = treeOfRaw (maskOwnNames raw)
+          tree = maskOwnNames raw
           result = matchTrees defaultThresholds Map.empty [(path, tree)] [(path, tree)]
       assert (count > 0)
       sort (resContinued result) === [(i, i) | i <- [0 .. count - 1]]
@@ -282,7 +297,7 @@ prop_realFiles = withTests 1 $ property $ do
           case greenOfText interpreter lang profile path path renamed of
             Right built -> do
               let (raw', count') = rawOfGreen 0 (builtGreen built)
-                  after = matchTrees defaultThresholds Map.empty [(path, tree)] [(path, treeOfRaw (maskOwnNames raw'))]
+                  after = matchTrees defaultThresholds Map.empty [(path, tree)] [(path, maskOwnNames raw')]
               count' === count
               assert (0 `elem` map fst (resContinued after))
             Left _ -> pure ()
@@ -357,7 +372,7 @@ prop_textIdentity = withTests 1 $ property $ do
 -- ref:DEC-matcher-normal-form
 prop_parameterCounts :: Property
 prop_parameterCounts = withTests 1 $ property $ do
-  loaded <- evalIO (loadExtractorWith AllLanguages "." Nothing 60)
+  loaded <- evalIO (loadExtractorWith AllLanguages "." Nothing)
   extractor <- either (const failure) pure loaded
   let cases =
         [ ("a.rs", "fn add(a: i32) -> i32 { a }\n", "fn add(a: i32, b: i32) -> i32 { a + b }\n")
@@ -384,7 +399,7 @@ prop_parameterCounts = withTests 1 $ property $ do
         b <- raw path before
         a <- raw path after
         case (b, a) of
-          (Just rb, Just ra) -> pure (Just [name | (_, _, name, _) <- [(x, y, namedName n, ()) | n <- resNamed (matchTrees defaultThresholds Map.empty [(path, treeOfRaw (maskOwnNames rb))] [(path, treeOfRaw (maskOwnNames ra))]), let x = namedFrom n, let y = namedTo n]])
+          (Just rb, Just ra) -> pure (Just [name | (_, _, name, _) <- [(x, y, namedName n, ()) | n <- resNamed (matchTrees defaultThresholds Map.empty [(path, maskOwnNames rb)] [(path, maskOwnNames ra)]), let x = namedFrom n, let y = namedTo n]])
           _ -> pure Nothing
   mapM_ (\(path, before, after) -> named path before after >>= \r -> r === Just ["Change Function Declaration"]) cases
   mapM_ (\(path, before, after) -> named path before after >>= \r -> r === Just []) unchanged
@@ -409,32 +424,131 @@ prop_forestQuestions = withTests 1 $ property $ do
             Just (path, maskOwnNames (fst (rawOfGreen 0 (builtGreen built))))
       _ -> Nothing
   length raws === length paths
-  let fast = F.fromRaw raws
-      model = forestOf [(path, treeOfRaw raw) | (path, raw) <- raws]
+  let (fast, _) = F.fromRaws raws []
+      model = modelOf [(path, treeOfRaw raw) | (path, raw) <- raws]
       ids = F.nodes fast
       position = Map.fromList (zip ids [0 :: Int ..])
       at' n = position Map.! n
-      nodeOf n = nodeAt model (at' n)
+      nodeOf n = model !! at' n
       view n =
-        ( F.kindText (F.kind fast n), F.tokenText (F.token fast n), F.isName fast n
-        , fmap (\(k, name) -> (F.unitKindOf k, F.unitNameText name)) (F.unit fast n)
+        ( F.kindText fast (F.kind fast n), F.tokenText fast (F.token fast n), F.isName fast n
+        , fmap (\(k, name) -> (F.kindText fast k, F.unitNameText fast name)) (F.unit fast n)
         , F.tag fast n, F.semanticHash fast n, F.shapeHash fast n, F.subtreeSize fast n, F.height fast n
         , F.fileOf fast n, F.isLeaf fast n )
       expected n =
         let m = nodeOf n
-         in ( nodeKind m, nodeText m, nodeWord m, nodeUnit m, nodeTag m, nodeSem m, nodeShape m, nodeSize m, nodeHeight m, filePath model m, isLeaf m )
-  F.size fast === forestSize model
+         in (mKind m, mText m, mWord m, mUnit m, mTag m, mSem m, mShape m, mSize m, mHeight m, mFile m, mSize m == 1)
+  F.size fast === length model
   map view (take 20000 ids) === map expected (take 20000 ids)
   let sample = take 3000 ids
       idx = map at' sample
-  map (fmap (at') . F.parent fast) sample === [if nodeParent (nodeAt model i) < 0 then Nothing else Just (nodeParent (nodeAt model i)) | i <- idx]
-  map (map at' . F.children fast) sample === [kidsOf model (nodeAt model i) | i <- idx]
-  map (length . F.descendants fast) sample === [length (descendantsOf (nodeAt model i)) | i <- idx]
-  map (fmap at' . F.enclosingUnit fast) sample === [if nodeEncl (nodeAt model i) < 0 then Nothing else Just (nodeEncl (nodeAt model i)) | i <- idx]
+  map (fmap at' . F.parent fast) sample === [if mParent (model !! i) < 0 then Nothing else Just (mParent (model !! i)) | i <- idx]
+  map (map at' . F.children fast) sample === [modelKids model (model !! i) | i <- idx]
+  map (length . F.descendants fast) sample === [mSize (model !! i) - 1 | i <- idx]
+  map (fmap at' . F.enclosingUnit fast) sample === [if mEncl (model !! i) < 0 then Nothing else Just (mEncl (model !! i)) | i <- idx]
   F.parent fast F.root === Nothing
   -- a mapping of each file against itself
-  let mapping = mapForests defaultThresholds (forestOfRaw raws) (forestOfRaw raws)
+  let (forestA, forestB) = F.fromRaws raws raws
+      mapping = mapForests defaultThresholds forestA forestB
       pairs = mappedPairs mapping
   assert (not (null pairs))
   assert (and [partnerOf Old mapping o == Just n && partnerOf New mapping n == Just o | (o, n) <- pairs])
   assert (and [o == n | (o, n) <- pairs])
+
+-- | Sixty units over two files, the odd ones moved to the other file and the even ones renamed in
+-- place, all with a number of their own, so every one of them has exactly one continuation. The
+-- answer is fixed by the input: which units continue, that none ends, is new or is ambiguous, and how
+-- many pairs the node mapping holds. A pure function of its input gives it however it is compiled; it
+-- failed when the module of the mapping was compiled with full laziness and common-subexpression
+-- elimination off, where GHC 9.10.3's float-in pass made a lookup answer with the wrong variable.
+-- ref:DEC-matcher-determinism
+prop_fixedMapping :: Property
+prop_fixedMapping = withTests 1 $ property $ do
+  let unitOf i name =
+        (branchRaw "unit" [leafRaw "id" name True, leafRaw "sym" "=" False, branchRaw "group" [leafRaw "open" "(" False, leafRaw "num" (T.pack (show i)) False, leafRaw "id" (T.pack ("v" ++ show i)) True, leafRaw "close" ")" False], leafRaw "num" (T.pack (show (i * 7 + 3))) False])
+          { rawUnit = Just ("function", name)
+          , rawTag = i
+          }
+      file path us = (path, maskOwnNames (branchRaw "file" us))
+      nameOf i = T.pack ("f" ++ show i)
+      oldFiles = [file "a.hs" [unitOf i (nameOf i) | i <- [0 .. 29]], file "b.hs" [unitOf i (nameOf i) | i <- [30 .. 59]]]
+      newName i = if even i then nameOf i <> "x" else nameOf i
+      home i = if odd i == (i < 30) then "b.hs" else "a.hs"
+      newFiles = [file path [unitOf i (newName i) | i <- [0 .. 59], home i == path] | path <- ["a.hs", "b.hs"]]
+      (oldForest, newForest) = F.fromRaws oldFiles newFiles
+      result = matchForests defaultThresholds Map.empty oldForest newForest
+      pairs = mappedPairs (mapForests defaultThresholds oldForest newForest)
+  sort (resContinued result) === [(i, i) | i <- [0 .. 59]]
+  resEnded result === []
+  resNew result === []
+  resAmbiguous result === []
+  length pairs === length (sort pairs)
+  length pairs === expectedMappedPairs
+  where
+    expectedMappedPairs = 543
+
+-- The model the forest is checked against: the tree of hashes, numbered in pre-order the plain way,
+-- one record a node.
+data ModelNode = ModelNode
+  { mId :: Int
+  , mKind :: Text
+  , mText :: Text
+  , mWord :: Bool
+  , mUnit :: Maybe (Text, Text)
+  , mTag :: Int
+  , mSem :: Word64
+  , mShape :: Word64
+  , mSize :: Int
+  , mHeight :: Int
+  , mParent :: Int
+  , mFile :: FilePath
+  , mEncl :: Int
+  }
+
+modelView :: ModelNode -> (Int, Text, Text, Bool, Maybe (Text, Text), Int, Word64, Word64, Int, Int, Int, Int, FilePath, Int)
+modelView n = (mId n, mKind n, mText n, mWord n, mUnit n, mTag n, mSem n, mShape n, mSize n, mHeight n, mParent n, mId n + mSize n - 1, mFile n, mEncl n)
+
+-- The children of a node of the model: the nodes that follow it, each next one after the last number
+-- inside the one before.
+modelKids :: [ModelNode] -> ModelNode -> [Int]
+modelKids model n = go (mId n + 1)
+  where
+    go i
+      | i > mId n + mSize n - 1 = []
+      | otherwise = i : go (i + mSize (model !! i))
+
+-- The nodes of the files given, in path order under one root, numbered in pre-order.
+modelOf :: [(FilePath, Tree)] -> [ModelNode]
+modelOf files = nodes []
+  where
+    sorted = sortOn fst files
+    rootTree = Tree "forest" T.empty False Nothing (-1) 0 0 (1 + sum (map (treeSize . snd) sorted)) (1 + maximum (0 : map (treeHeight . snd) sorted)) (map snd sorted)
+    (nodes, _, _) = number (-1) 0 (-1) 0 rootTree
+    number parent file encl n t = ((node :) . kidNodes, next, n)
+      where
+        here = maybe encl (const n) (treeUnit t)
+        fileOfKid i
+          | n == 0 = i + 1
+          | otherwise = file
+        (kidNodes, next) = goKids (n + 1) (zip [0 ..] (treeKids t))
+        goKids m [] = (id, m)
+        goKids m ((i, k) : ks) =
+          let (ns, m', _) = number n (fileOfKid i) here m k
+              (ns', m'') = goKids m' ks
+           in (ns . ns', m'')
+        node =
+          ModelNode
+            { mId = n
+            , mKind = treeKind t
+            , mText = treeText t
+            , mWord = treeWord t
+            , mUnit = treeUnit t
+            , mTag = treeTag t
+            , mSem = treeSem t
+            , mShape = treeShape t
+            , mSize = treeSize t
+            , mHeight = treeHeight t
+            , mParent = parent
+            , mFile = if file == 0 then "" else fst (sorted !! (file - 1))
+            , mEncl = here
+            }

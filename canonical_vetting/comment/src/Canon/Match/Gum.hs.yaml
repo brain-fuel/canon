@@ -1,0 +1,21 @@
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum:
+  digest: sha256:141f1e6df9165010
+  verdict: pending
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum/data/Thresholds:
+  digest: sha256:6e5caac18c349b92
+  verdict: pending
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum/function/containerPass:
+  digest: sha256:ef98afef676c0591
+  verdict: pending
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum/function/defaultThresholds:
+  digest: sha256:b91cbc059b6245cd
+  verdict: pending
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum/function/exactPass:
+  digest: sha256:d20d81a6eebca056
+  verdict: pending
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum/function/mapForests:
+  digest: sha256:1f222569ff70edd7
+  verdict: pending
+decision/haskell/src/Canon/Match/Gum.hs/module/Canon.Match.Gum/function/recoveryPass:
+  digest: sha256:0f768f29ffdd1dc5
+  verdict: pending

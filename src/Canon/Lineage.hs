@@ -38,6 +38,7 @@ module Canon.Lineage
 import Canon.Blake3 (blake3Hex)
 import Canon.Lineage.Registry
 import Canon.Match
+import Canon.Match.Forest (fromRaws)
 import Canon.Match.Refactor (signatureOf)
 import Canon.Match.Replay (greenSides)
 import Canon.Match.Tree
@@ -132,8 +133,7 @@ analyse :: Params -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] 
 analyse params oldTrees newTrees olds news = Analysis decisions applied infosOld infosNew result
   where
     (rawsOld, rawsNew) = greenSides oldTrees newTrees olds news
-    forestOld = forestOfRaw rawsOld
-    forestNew = forestOfRaw rawsNew
+    (forestOld, forestNew) = fromRaws rawsOld rawsNew
     infosOf raws = [UnitInfo tag (T.pack path) kind name addr | (path, raw) <- raws, (tag, kind, name, addr) <- rawUnits raw]
     infosOld = sortOn unitTag (infosOf rawsOld)
     infosNew = sortOn unitTag (infosOf rawsNew)

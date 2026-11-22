@@ -20,19 +20,22 @@ module Canon.Match
   , matchForestsPinned
   ) where
 
+import qualified Canon.Match.Bag as Bag
+import Canon.Match.Bag (Bag)
+import Canon.Match.Forest (Forest, NodeId)
+import qualified Canon.Match.Forest as F
 import Canon.Match.Gum
 import Canon.Match.Refactor
-import Canon.Match.Tree
+import qualified Canon.Match.NodeMap as NodeMap
+import Canon.Match.Tree (Raw)
 import qualified Data.IntMap.Strict as IntMap
-import qualified Data.IntSet as IntSet
-import Data.List (foldl', nub, sortOn)
+import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, mapMaybe)
 import Data.Ord (Down (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
-import Data.Word (Word64)
 
 -- | A match with the name the classifier gave it and the steps of the normal form it needed.
 data Named = Named
@@ -86,93 +89,101 @@ data Result = Result
   }
   deriving (Eq, Show)
 
--- | Matches the files of an old revision with those of a new one, given each file's path and tree.
+-- | Matches the files of an old revision with those of a new one, given each file's path and raw tree.
 -- The author's names for refactor signatures, as the registry holds them, may be empty.
-matchTrees :: Thresholds -> Map.Map Text Text -> [(FilePath, Tree)] -> [(FilePath, Tree)] -> Result
-matchTrees th authored olds news = matchForests th authored fo fn
-  where
-    fo = forestOf olds
-    fn = forestOf news
+matchTrees :: Thresholds -> Map.Map Text Text -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> Result
+matchTrees th authored olds news = uncurry (matchForests th authored) (F.fromRaws olds news)
 
--- | The same from forests already built.
+-- | The same from the forests of the two sides, built together by 'Canon.Match.Forest.fromRaws'.
 matchForests :: Thresholds -> Map.Map Text Text -> Forest -> Forest -> Result
 matchForests th authored = matchForestsPinned th authored noPins
 
 -- | The same with the author's assertions honoured first: asserted pairs are fixed, pairs asserted
 -- apart are never joined, and the rest is derived around them.
 matchForestsPinned :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Result
-matchForestsPinned th authored pins fo fn = derive th authored pins fo fn (mapForests th fo fn)
+matchForestsPinned th authored pins fo fn = settled (derive th authored pins fo fn (mapForests th fo fn))
 
-type Bag = Map.Map Word64 Int
+-- A result with every field evaluated. A field that is still to be computed holds the whole of what
+-- it is computed from, the forests of both sides and the bag of every unit, for as long as the result
+-- is held, and a commit's result is held until it is judged; evaluated, it holds only its answer.
+-- ref:DEC-matcher-forest
+settled :: Result -> Result
+settled r = foldr seq r [pairs (resContinued r), ints (resEnded r), ints (resNew r), foldl' (\() (a, bs) -> a `seq` ints bs) () (resAmbiguous r), named (resEdges r), named (resNamed r), named (resPinnedEdges r), Map.foldl' (\() d -> d `seq` ()) () (resScores r), Map.foldl' (\() d -> decided d) () (resDeciders r)]
+  where
+    ints = foldl' (\() i -> i `seq` ()) ()
+    pairs = foldl' (\() (a, b) -> a `seq` b `seq` ()) ()
+    named = foldl' (\() n -> namedFrom n `seq` namedTo n `seq` namedName n `seq` foldl' (flip seq) () (namedSteps n)) ()
+    decided d = case d of
+      ByNormalForm steps -> foldl' (flip seq) () steps
+      _ -> d `seq` ()
 
 bagSize :: Bag -> Int
-bagSize = sum . Map.elems
+bagSize = Bag.size
 
 shared :: Bag -> Bag -> Int
-shared a b = sum (Map.elems (Map.intersectionWith min a b))
+shared = Bag.shared
 
 -- What the unit derivation knows about one side: its units, how many nodes each owns outside its
 -- nested units, the multiset of the semantic hashes of those nodes, and the words they hold.
 data Side = Side
   { sideForest :: Forest
-  , sideUnits :: ![Node]
-  , sideOwn :: !(IntMap.IntMap Int)
-  , sideBag :: !(IntMap.IntMap Bag)
-  , sideWords :: !(IntMap.IntMap (Set.Set Text))
+  , sideUnits :: ![NodeId]
+  , sideOwn :: !(NodeMap.NodeMap Int)
+  , sideBag :: !(NodeMap.NodeMap Bag)
+  , sideWords :: !(NodeMap.NodeMap (Set.Set Text))
   }
 
 sideOf :: Forest -> Side
-sideOf f = Side f units own bags wordsOf
+sideOf f = Side f us own bags wordsOf
   where
-    units = unitNodes f
-    -- The nodes that stand in a unit, taken afresh by each of the three maps below, so that no list of
-    -- them is held between the passes over the forest. ref:DEC-parser-memory
-    -- (the argument is only there so that the three lists are never merged into one that is held)
-    owned :: Int -> [Node]
-    owned k = [n | n <- forestNodes f, nodeEncl n >= 0 || k < 0]
-    {-# NOINLINE owned #-}
-    own = foldl' (\acc n -> IntMap.insertWith (+) (nodeEncl n) 1 acc) IntMap.empty (owned 1)
-    bags = foldl' (\acc n -> if nodeId n /= nodeEncl n then IntMap.insertWith (Map.unionWith (+)) (nodeEncl n) (Map.singleton (nodeSem n) 1) acc else acc) IntMap.empty (owned 2)
-    wordsOf = foldl' (\acc n -> if isLeaf n && nodeWord n then IntMap.insertWith Set.union (nodeEncl n) (Set.singleton (nodeText n)) acc else acc) IntMap.empty (owned 3)
+    us = F.units f
+    -- The nodes that stand in a unit, the unit itself first, found for one unit at a time, so that no
+    -- list of them is held beyond the unit's own bag. Units nest a few deep, so each node is looked at
+    -- once for every unit above it. ref:DEC-parser-memory
+    ownedBy u = u : [n | n <- F.descendants f u, F.enclosingUnit f n == Just u]
+    own = NodeMap.fromList [(u, length (ownedBy u)) | u <- us]
+    bags = NodeMap.fromList [(u, Bag.fromHashes [F.semanticHash f n | n <- drop 1 (ownedBy u)]) | u <- us]
+    wordsOf = NodeMap.fromList [(u, Set.fromList [F.tokenText f (F.token f n) | n <- ownedBy u, F.isLeaf f n, F.isName f n]) | u <- us]
 
-ownOf :: Side -> Int -> Int
-ownOf s u = IntMap.findWithDefault 0 u (sideOwn s)
+ownOf :: Side -> NodeId -> Int
+ownOf s u = NodeMap.findWithDefault 0 u (sideOwn s)
 
-bagOf :: Side -> Int -> Bag
-bagOf s u = IntMap.findWithDefault Map.empty u (sideBag s)
+bagOf :: Side -> NodeId -> Bag
+bagOf s u = NodeMap.findWithDefault Bag.empty u (sideBag s)
 
-unitName' :: Node -> Text
-unitName' n = maybe T.empty (plainName . snd) (nodeUnit n)
+-- The name of a unit as one identifier, empty for a node that is not a unit.
+plainOf :: Side -> NodeId -> Text
+plainOf s = F.plainUnitName (sideForest s)
 
 -- The units a side introduced or removed relative to the other: those whose name the other side
 -- lacks and whose whole form is not that of a unit the other side lost, which are the only ones the
 -- normal form may inline.
-foreign' :: Side -> Side -> [Node]
-foreign' mine theirs = [n | n <- sideUnits mine, maybe False ((/= "file") . fst) (nodeUnit n), not (T.null (unitName' n)), Set.notMember (unitName' n) names, Set.notMember (nodeSem n) forms]
+foreign' :: Side -> Side -> [NodeId]
+foreign' mine theirs = [n | n <- sideUnits mine, F.unitKindText (sideForest mine) n /= "file", not (T.null (plainOf mine n)), Set.notMember (plainOf mine n) names, Set.notMember (F.semanticHash (sideForest mine) n) forms]
   where
-    names = Set.fromList (map unitName' (sideUnits theirs))
-    mineNames = Set.fromList (map unitName' (sideUnits mine))
+    names = Set.fromList (map (plainOf theirs) (sideUnits theirs))
+    mineNames = Set.fromList (map (plainOf mine) (sideUnits mine))
     -- A unit with the form of one the other side has is a rename or a move of it, unless that one
     -- is still there under its own name, in which case this is a copy or an extraction of it.
-    forms = Set.fromList [nodeSem n | n <- sideUnits theirs, Set.notMember (unitName' n) mineNames]
+    forms = Set.fromList [F.semanticHash (sideForest theirs) n | n <- sideUnits theirs, Set.notMember (plainOf theirs n) mineNames]
 
 -- The helpers a unit calls: the foreign units whose name occurs among the words the unit owns,
 -- followed transitively and only through those the test accepts, to a small depth.
-closure :: Side -> Map.Map Text [Int] -> (Int -> Bool) -> Int -> [Int]
-closure side helpers accept start = go (3 :: Int) [start] IntSet.empty
+closure :: Side -> Map.Map Text [NodeId] -> (NodeId -> Bool) -> NodeId -> [NodeId]
+closure side helpers accept start = go (3 :: Int) [start] NodeMap.emptySet
   where
-    callsOf u = [h | w <- Set.toList (IntMap.findWithDefault Set.empty u (sideWords side)), h <- Map.findWithDefault [] w helpers, h /= start]
-    go 0 _ seen = IntSet.toList seen
+    callsOf u = [h | w <- Set.toList (NodeMap.findWithDefault Set.empty u (sideWords side)), h <- Map.findWithDefault [] w helpers, h /= start]
+    go 0 _ seen = NodeMap.setToList seen
     go d frontier seen =
-      let found = IntSet.fromList [h | u <- frontier, h <- callsOf u, accept h, not (IntSet.member h seen)]
-       in if IntSet.null found then IntSet.toList seen else go (d - 1) (IntSet.toList found) (IntSet.union seen found)
+      let found = NodeMap.setFromList [h | u <- frontier, h <- callsOf u, accept h, NodeMap.setNotMember h seen]
+       in if NodeMap.setNull found then NodeMap.setToList seen else go (d - 1) (NodeMap.setToList found) (NodeMap.setUnion seen found)
 
 data Candidate = Candidate
-  { candOld :: Int
-  , candNew :: Int
+  { candOld :: NodeId
+  , candNew :: NodeId
   , candScore :: Double
-  , candExtracted :: [Int]
-  , candInlined :: [Int]
+  , candExtracted :: [NodeId]
+  , candInlined :: [NodeId]
   }
 
 derive :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Mapping -> Result
@@ -189,27 +200,27 @@ derive (Thresholds t margin) authored pins fo fn m =
     , resDeciders = deciders
     }
   where
-    tagO i = nodeTag (nodeAt fo i)
-    tagN i = nodeTag (nodeAt fn i)
+    tagO = F.tag fo
+    tagN = F.tag fn
     -- The author's assertions, from tags to the unit nodes that carry them.
-    oldByTag = IntMap.fromList [(nodeTag u, nodeId u) | u <- sideUnits so, nodeTag u >= 0]
-    newByTag = IntMap.fromList [(nodeTag u, nodeId u) | u <- sideUnits sn, nodeTag u >= 0]
+    oldByTag = IntMap.fromList [(tagO u, u) | u <- sideUnits so, tagO u >= 0]
+    newByTag = IntMap.fromList [(tagN u, u) | u <- sideUnits sn, tagN u >= 0]
     pinnedJoins = Map.toList (Map.fromList [(o, n) | (a, b) <- pinJoin pins, Just o <- [IntMap.lookup a oldByTag], Just n <- [IntMap.lookup b newByTag]])
-    pinnedJoinOld = IntSet.fromList (map fst pinnedJoins)
-    pinnedJoinNew = IntSet.fromList (map snd pinnedJoins)
-    pinnedEndedOld = IntSet.fromList [o | a <- pinEnded pins, Just o <- [IntMap.lookup a oldByTag]]
-    pinnedFreshNew = IntSet.fromList [n | b <- pinNew pins, Just n <- [IntMap.lookup b newByTag]]
+    pinnedJoinOld = NodeMap.setFromList (map fst pinnedJoins)
+    pinnedJoinNew = NodeMap.setFromList (map snd pinnedJoins)
+    pinnedEndedOld = NodeMap.setFromList [o | a <- pinEnded pins, Just o <- [IntMap.lookup a oldByTag]]
+    pinnedFreshNew = NodeMap.setFromList [n | b <- pinNew pins, Just n <- [IntMap.lookup b newByTag]]
     pinnedApart = Set.fromList [(o, n) | (a, b) <- pinApart pins, Just o <- [IntMap.lookup a oldByTag], Just n <- [IntMap.lookup b newByTag]]
     pinnedEdges = [Named a b name [] | (a, b, name) <- pinEdges pins, IntMap.member a oldByTag, IntMap.member b newByTag]
     pinnedCandidates = [Candidate o n 1 [] [] | (o, n) <- pinnedJoins]
-    blockedOld = IntSet.unions [pinnedJoinOld, pinnedEndedOld]
-    blockedNew = IntSet.unions [pinnedJoinNew, pinnedFreshNew]
+    blockedOld = NodeMap.setUnions [pinnedJoinOld, pinnedEndedOld]
+    blockedNew = NodeMap.setUnions [pinnedJoinNew, pinnedFreshNew]
     so = sideOf fo
     sn = sideOf fn
-    votes = Map.fromListWith (+) [((eo, en), 1 :: Int) | (o, n) <- mappedPairs m, let eo = nodeEncl (nodeAt fo o), let en = nodeEncl (nodeAt fn n), eo >= 0, en >= 0]
-    placeKey f n = (filePath f n, nodeUnit n)
-    named' = Map.fromListWith (++) [(placeKey fo n, [nodeId n]) | n <- sideUnits so]
-    namedN = Map.fromListWith (++) [(placeKey fn n, [nodeId n]) | n <- sideUnits sn]
+    votes = Map.fromListWith (+) [((eo, en), 1 :: Int) | (o, n) <- mappedPairs m, Just eo <- [F.enclosingUnit fo o], Just en <- [F.enclosingUnit fn n]]
+    placeKey f n = (F.fileOf f n, F.unit f n)
+    named' = Map.fromListWith (++) [(placeKey fo n, [n]) | n <- sideUnits so]
+    namedN = Map.fromListWith (++) [(placeKey fn n, [n]) | n <- sideUnits sn]
     samePlace = [((o, n), ()) | (k, [o]) <- Map.toList named', Just [n] <- [Map.lookup k namedN]]
     -- Units a rename accounts for are not helpers: a removed unit with a new unit like it under another
     -- name was renamed, and what a helper's name is called in is a matter for the renamed unit.
@@ -223,44 +234,44 @@ derive (Thresholds t margin) authored pins fo fn m =
     renameOptions =
       [ c
       | c <- renameAll
-      , candScore c >= IntMap.findWithDefault 0 (candOld c) bestOld - margin
-      , candScore c >= IntMap.findWithDefault 0 (candNew c) bestNew - margin
+      , candScore c >= NodeMap.findWithDefault 0 (candOld c) bestOld - margin
+      , candScore c >= NodeMap.findWithDefault 0 (candNew c) bestNew - margin
       ]
     renameAll =
-      [ Candidate (nodeId g) (nodeId w) d [] []
+      [ Candidate g w d [] []
       | not (null helpersN0)
       , g <- helpersO0
-      , w <- unitsOf sn (nearBy indexNew (bagOf so (nodeId g)))
-      , IntSet.member (nodeId w) helperSetN0
-      , kindOf w == kindOf g
-      , filePath fo g == filePath fn w
-      , reachable (sizeIn sizeOld (nodeId g)) (sizeIn sizeNew (nodeId w))
-      , let d = dice (bagOf so (nodeId g)) (bagOf sn (nodeId w))
+      , w <- unitsOf sn (nearBy indexNew (bagOf so g))
+      , NodeMap.setMember w helperSetN0
+      , kindOf fn w == kindOf fo g
+      , F.fileOf fo g == F.fileOf fn w
+      , reachable (sizeIn sizeOld g) (sizeIn sizeNew w)
+      , let d = dice (bagOf so g) (bagOf sn w)
       , d >= t
       ]
-    bestOld = IntMap.fromListWith max [(candOld c, candScore c) | c <- renameAll]
-    bestNew = IntMap.fromListWith max [(candNew c, candScore c) | c <- renameAll]
-    helperSetN0 = IntSet.fromList (map nodeId helpersN0)
+    bestOld = NodeMap.fromListWith max [(candOld c, candScore c) | c <- renameAll]
+    bestNew = NodeMap.fromListWith max [(candNew c, candScore c) | c <- renameAll]
+    helperSetN0 = NodeMap.setFromList helpersN0
     -- The names the renames give that the exact pass or the unambiguous options settle, read as one word before the rest are settled: two new
     -- units that are both like an old one are told apart by which of them calls what the old one
     -- called, once the names of the units that were renamed beside it are carried over.
     (renamesSure, _, _) = select margin renameOptions
-    exactRenames = [(unitName' x, unitName' y) | (o, n) <- mappedPairs m, let x = nodeAt fo o, let y = nodeAt fn n, nodeUnit x /= Nothing, kindOf x == kindOf y, nodeSem x == nodeSem y, unitName' x /= unitName' y, not (T.null (unitName' x)), not (T.null (unitName' y))]
-    nameSubstitution = Map.fromList (exactRenames ++ [(unitName' (nodeAt fo (candOld c)), unitName' (nodeAt fn (candNew c))) | c <- renamesSure] ++ [(unitName' (nodeAt fo o), unitName' (nodeAt fn n)) | (o, n) <- pinnedJoins])
+    exactRenames = [(plainOf so o, plainOf sn n) | (o, n) <- mappedPairs m, F.isUnit fo o, F.isUnit fn n, kindOf fo o == kindOf fn n, F.semanticHash fo o == F.semanticHash fn n, plainOf so o /= plainOf sn n, not (T.null (plainOf so o)), not (T.null (plainOf sn n))]
+    nameSubstitution = Map.fromList (exactRenames ++ [(plainOf so (candOld c), plainOf sn (candNew c)) | c <- renamesSure] ++ [(plainOf so o, plainOf sn n) | (o, n) <- pinnedJoins])
     carried = Set.map (\w -> Map.findWithDefault w w nameSubstitution)
     affinity u v =
-      let a = carried (IntMap.findWithDefault Set.empty u (sideWords so))
-          b = IntMap.findWithDefault Set.empty v (sideWords sn)
+      let a = carried (NodeMap.findWithDefault Set.empty u (sideWords so))
+          b = NodeMap.findWithDefault Set.empty v (sideWords sn)
           k = Set.size (Set.union a b)
        in if k == 0 then 0 else fromIntegral (Set.size (Set.intersection a b)) / fromIntegral k :: Double
     (renamesChosen, _, _) = select margin (settle margin placeSet affinity renameOptions)
-    renamedOld = IntSet.fromList (map candOld renamesChosen)
-    renamedNew = IntSet.fromList (map candNew renamesChosen)
-    helpersN = [h | h <- helpersN0, not (IntSet.member (nodeId h) renamedNew)]
-    helpersO = [h | h <- helpersO0, not (IntSet.member (nodeId h) renamedOld)]
-    indexByName hs = Map.fromListWith (++) [(unitName' h, [nodeId h]) | h <- hs]
-    helperNameN = indexByName helpersN
-    helperNameO = indexByName helpersO
+    renamedOld = NodeMap.setFromList (map candOld renamesChosen)
+    renamedNew = NodeMap.setFromList (map candNew renamesChosen)
+    helpersN = [h | h <- helpersN0, NodeMap.setNotMember h renamedNew]
+    helpersO = [h | h <- helpersO0, NodeMap.setNotMember h renamedOld]
+    indexByName side hs = Map.fromListWith (++) [(plainOf side h, [h]) | h <- hs]
+    helperNameN = indexByName sn helpersN
+    helperNameO = indexByName so helpersO
     -- Whether at least a share of the first bag is in the second: half of T for a helper to count as
     -- drawn from a unit, T for a helper to count as holding the whole of one.
     containedAt share inner outer = let k = bagSize inner in k > 0 && fromIntegral (shared inner outer) / fromIntegral k >= share
@@ -273,43 +284,45 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- chose has no vote for any other. Such a unit is offered every free unit of its kind that
     -- reaches T by Dice of the semantic hashes of its own nodes, so that it is derived around the
     -- assertion rather than left unmatched.
-    apartOld = IntSet.fromList [o | (o, _) <- Set.toList pinnedApart]
-    apartNew = IntSet.fromList [n | (_, n) <- Set.toList pinnedApart]
-    free blocked w = not (IntSet.member (nodeId w) blocked)
+    apartOld = NodeMap.setFromList [o | (o, _) <- Set.toList pinnedApart]
+    apartNew = NodeMap.setFromList [n | (_, n) <- Set.toList pinnedApart]
+    free blocked w = NodeMap.setNotMember w blocked
     substitutes =
-      [ Candidate (nodeId u) (nodeId w) d [] []
+      [ Candidate u w d [] []
       | u <- sideUnits so
-      , IntSet.member (nodeId u) apartOld
+      , NodeMap.setMember u apartOld
       , free blockedOld u
       , w <- sideUnits sn
-      , kindOf w == kindOf u
+      , kindOf fn w == kindOf fo u
       , free blockedNew w
-      , Set.notMember (nodeId u, nodeId w) pinnedApart
-      , let d = bagDice (bagOf so (nodeId u)) (bagOf sn (nodeId w))
+      , Set.notMember (u, w) pinnedApart
+      , let d = bagDice (bagOf so u) (bagOf sn w)
       , d >= t
       ]
-        ++ [ Candidate (nodeId u) (nodeId w) d [] []
+        ++ [ Candidate u w d [] []
            | w <- sideUnits sn
-           , IntSet.member (nodeId w) apartNew
+           , NodeMap.setMember w apartNew
            , free blockedNew w
            , u <- sideUnits so
-           , kindOf w == kindOf u
+           , kindOf fn w == kindOf fo u
            , free blockedOld u
-           , Set.notMember (nodeId u, nodeId w) pinnedApart
-           , let d = bagDice (bagOf so (nodeId u)) (bagOf sn (nodeId w))
+           , Set.notMember (u, w) pinnedApart
+           , let d = bagDice (bagOf so u) (bagOf sn w)
            , d >= t
            ]
     score (u, v) =
       let own = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
-          base = own
+          -- A unit that stays at its place, in its file with its kind and name, is as like itself as its
+          -- unit bags say, whatever the node mapping gave its nodes: a sibling of the same shape may have taken them.
+          base = if Set.member (u, v) placeSet then max own (bagDice (bagOf so u) (bagOf sn v)) else own
           -- A helper counts as drawn from the old unit when its nodes are among those the old unit
           -- has and the new unit lacks, so that a copy of a unit that stays is never an extraction.
-          lost = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf so u) (bagOf sn v)
-          gained = Map.differenceWith (\a b -> if a > b then Just (a - b) else Nothing) (bagOf sn v) (bagOf so u)
+          lost = Bag.lessBy (bagOf so u) (bagOf sn v)
+          gained = Bag.lessBy (bagOf sn v) (bagOf so u)
           extracted = (closure sn helperNameN (\h -> contained (bagOf sn h) lost) v)
           inlined = closure so helperNameO (\g -> contained (bagOf so g) gained) u
-          left = Map.unionsWith (+) (bagOf so u : map (bagOf so) inlined)
-          right = Map.unionsWith (+) (bagOf sn v : map (bagOf sn) extracted)
+          left = Bag.unions (bagOf so u : map (bagOf so) inlined)
+          right = Bag.unions (bagOf sn v : map (bagOf sn) extracted)
           widened = 2 * fromIntegral (shared left right) / fromIntegral (max 1 (bagSize left + bagSize right))
           result
             | null extracted && null inlined = (base, [], [])
@@ -323,8 +336,8 @@ derive (Thresholds t margin) authored pins fo fn m =
       [ c
       | c <- candidates
       , Set.notMember (candOld c, candNew c) explained
-      , not (IntSet.member (candOld c) blockedOld)
-      , not (IntSet.member (candNew c) blockedNew)
+      , NodeMap.setNotMember (candOld c) blockedOld
+      , NodeMap.setNotMember (candNew c) blockedNew
       , Set.notMember (candOld c, candNew c) pinnedApart
       ]
     (selected, ambiguousOld0, ambiguousNew0) = select margin (settle margin placeSet affinity pairs)
@@ -333,30 +346,29 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- as the matched one, as when a rule is copied, or a second old unit as like the new one. Such a
     -- match is ambiguous, whichever copy the mapping happened to choose. ref:DEC-matcher-rivals
     placeSet = Set.fromList (map fst samePlace)
-    takenNew = IntSet.fromList (map candNew selected ++ IntSet.toList blockedNew)
-    takenOld = IntSet.fromList (map candOld selected ++ IntSet.toList blockedOld)
-    helperSet = IntSet.fromList (concatMap candExtracted selected ++ concatMap candInlined selected)
+    takenNew = NodeMap.setFromList (map candNew selected ++ NodeMap.setToList blockedNew)
+    takenOld = NodeMap.setFromList (map candOld selected ++ NodeMap.setToList blockedOld)
+    helperSet = NodeMap.setFromList (concatMap candExtracted selected ++ concatMap candInlined selected)
     dice = bagDice
     bagDice a b = let k = bagSize a + bagSize b in if k == 0 then 0 else 2 * fromIntegral (shared a b) / fromIntegral k :: Double
-    kindOf n = fmap fst (nodeUnit n)
+    kindOf f n = fmap fst (F.unit f n)
     -- Units that share a rare hash with a bag, which every unit that reaches T against it does unless
     -- all its hashes are common: an index from hash to units, left out for hashes in more than
     -- sixty-four units, so that no unit is compared with every other.
-    indexOf side = Map.filter ((<= 64) . length) (Map.fromListWith (++) [(h, [i]) | (i, bag) <- IntMap.toList (sideBag side), h <- Map.keys bag])
-    twinsOf side = Map.fromListWith (++) [(nodeSem n, [n]) | n <- sideUnits side]
+    indexOf side = Map.filter ((<= 64) . length) (Map.fromListWith (++) [(h, [i]) | (i, bag) <- NodeMap.toList (sideBag side), h <- Bag.keys bag])
+    twinsOf side = Map.fromListWith (++) [(F.semanticHash (sideForest side) n, [n]) | n <- sideUnits side]
     twinOld = twinsOf so
     twinNew = twinsOf sn
     indexOld = indexOf so
     indexNew = indexOf sn
-    nearBy index bag = IntSet.toList (IntSet.fromList (concat [Map.findWithDefault [] h index | h <- Map.keys bag]))
-    unitsOf side ids = [n | i <- ids, let n = nodeAt (sideForest side) i, isUnitNode n]
-    isUnitNode n = nodeUnit n /= Nothing
-    sizeOld = IntMap.map bagSize (sideBag so)
-    sizeNew = IntMap.map bagSize (sideBag sn)
+    nearBy index bag = NodeMap.setToList (NodeMap.setFromList (concat [Map.findWithDefault [] h index | h <- Bag.keys bag]))
+    unitsOf side ids = [i | i <- ids, F.isUnit (sideForest side) i]
+    sizeOld = NodeMap.map bagSize (sideBag so)
+    sizeNew = NodeMap.map bagSize (sideBag sn)
     -- Whether two sizes could reach T at all, since the best a pair can score is twice the smaller
     -- over the sum.
     reachable a b = let k = a + b in k > 0 && 2 * fromIntegral (min a b) / fromIntegral k >= (t :: Double)
-    sizeIn sizes i = IntMap.findWithDefault 0 i sizes
+    sizeIn sizes i = NodeMap.findWithDefault 0 i sizes
     rivalsOf c =
       let u = candOld c
           v = candNew c
@@ -365,14 +377,14 @@ derive (Thresholds t margin) authored pins fo fn m =
           -- A rival the carried names tell apart from the matched unit is not a rival: it calls what
           -- the old unit called under its old names, as the matched unit does not.
           apart a b = affinity u a - affinity u b >= affinityMargin
-          apartOld a b = affinity a v - affinity b v >= affinityMargin
-          newRivals = [nodeId w | w <- unitsOf sn (nearBy indexNew (bagOf so u)), nodeId w /= v, not (apart v (nodeId w)), kindOf w == kindOf (nodeAt fn v), not (IntSet.member (nodeId w) takenNew), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedNew), Set.notMember (u, nodeId w) pinnedApart, reachable (sizeIn sizeOld u) (sizeIn sizeNew (nodeId w)), close (dice (bagOf so u) (bagOf sn (nodeId w)))]
-          oldRivals = [nodeId w | w <- unitsOf so (nearBy indexOld (bagOf sn v)), nodeId w /= u, not (apartOld u (nodeId w)), kindOf w == kindOf (nodeAt fo u), not (IntSet.member (nodeId w) takenOld), not (IntSet.member (nodeId w) helperSet), not (IntSet.member (nodeId w) blockedOld), Set.notMember (nodeId w, v) pinnedApart, reachable (sizeIn sizeOld (nodeId w)) (sizeIn sizeNew v), close (dice (bagOf so (nodeId w)) (bagOf sn v))]
+          apartOld' a b = affinity a v - affinity b v >= affinityMargin
+          newRivals = [w | w <- unitsOf sn (nearBy indexNew (bagOf so u)), w /= v, not (apart v w), kindOf fn w == kindOf fn v, NodeMap.setNotMember w takenNew, NodeMap.setNotMember w helperSet, NodeMap.setNotMember w blockedNew, Set.notMember (u, w) pinnedApart, reachable (sizeIn sizeOld u) (sizeIn sizeNew w), close (dice (bagOf so u) (bagOf sn w))]
+          oldRivals = [w | w <- unitsOf so (nearBy indexOld (bagOf sn v)), w /= u, not (apartOld' u w), kindOf fo w == kindOf fo u, NodeMap.setNotMember w takenOld, NodeMap.setNotMember w helperSet, NodeMap.setNotMember w blockedOld, Set.notMember (w, v) pinnedApart, reachable (sizeIn sizeOld w) (sizeIn sizeNew v), close (dice (bagOf so w) (bagOf sn v))]
           -- A unit of exactly the matched one's form is a rival even when another unit has taken it,
           -- since which of two copies a unit continues is then a guess: a rule copied into two files
           -- and renamed in both is ambiguous for each old copy.
-          twinsNew = [nodeId w | w <- Map.findWithDefault [] (nodeSem (nodeAt fn v)) twinNew, nodeId w /= v, kindOf w == kindOf (nodeAt fn v), not (IntSet.member (nodeId w) blockedNew), Set.notMember (u, nodeId w) pinnedApart]
-          twinsOld = [nodeId w | w <- Map.findWithDefault [] (nodeSem (nodeAt fo u)) twinOld, nodeId w /= u, kindOf w == kindOf (nodeAt fo u), not (IntSet.member (nodeId w) blockedOld), Set.notMember (nodeId w, v) pinnedApart]
+          twinsNew = [w | w <- Map.findWithDefault [] (F.semanticHash fn v) twinNew, w /= v, kindOf fn w == kindOf fn v, NodeMap.setNotMember w blockedNew, Set.notMember (u, w) pinnedApart]
+          twinsOld = [w | w <- Map.findWithDefault [] (F.semanticHash fo u) twinOld, w /= u, kindOf fo w == kindOf fo u, NodeMap.setNotMember w blockedOld, Set.notMember (w, v) pinnedApart]
        in (c, nub (newRivals ++ twinsNew), nub (oldRivals ++ twinsOld))
     checked = [rivalsOf c | c <- selected, Set.notMember (candOld c, candNew c) placeSet]
     doubted = [(c, ns, os) | (c, ns, os) <- checked, not (null ns && null os)]
@@ -389,29 +401,29 @@ derive (Thresholds t margin) authored pins fo fn m =
         , a >= 0
         , b >= 0
         , let how
-                | IntSet.member (candOld c) pinnedJoinOld = ByAssertion
+                | NodeMap.setMember (candOld c) pinnedJoinOld = ByAssertion
                 | not (null (candExtracted c) && null (candInlined c)) = ByNormalForm [Inline]
-                | nodeSem (nodeAt fo (candOld c)) == nodeSem (nodeAt fn (candNew c)) = ByIdentity
+                | F.semanticHash fo (candOld c) == F.semanticHash fn (candNew c) = ByIdentity
                 | otherwise = ByNodes
         ]
-    matchedOld = IntSet.fromList [candOld c | c <- accepted]
-    matchedNew = IntSet.fromList [candNew c | c <- accepted]
-    tagged f ids = [nodeTag (nodeAt f i) | i <- ids, nodeTag (nodeAt f i) >= 0]
-    continued = [(a, b) | c <- sortOn (\x -> (candOld x, candNew x)) accepted, let a = nodeTag (nodeAt fo (candOld c)), let b = nodeTag (nodeAt fn (candNew c)), a >= 0, b >= 0]
-    ambiguousOldSet = IntSet.fromList (map fst ambiguousOld ++ concatMap snd ambiguousNew)
-    ambiguousNewSet = IntSet.fromList (concatMap snd ambiguousOld ++ map fst ambiguousNew)
-    ended = tagged fo [nodeId u | u <- sideUnits so, not (IntSet.member (nodeId u) matchedOld), not (IntSet.member (nodeId u) ambiguousOldSet)]
-    fresh = tagged fn [nodeId u | u <- sideUnits sn, not (IntSet.member (nodeId u) matchedNew), not (IntSet.member (nodeId u) ambiguousNewSet)]
-    ambiguous = [(a, tagged fn bs) | (o, bs) <- ambiguousOld, let a = nodeTag (nodeAt fo o), a >= 0]
+    matchedOld = NodeMap.setFromList [candOld c | c <- accepted]
+    matchedNew = NodeMap.setFromList [candNew c | c <- accepted]
+    tagged tagOf ids = [tagOf i | i <- ids, tagOf i >= 0]
+    continued = [(a, b) | c <- sortOn (\x -> (candOld x, candNew x)) accepted, let a = tagO (candOld c), let b = tagN (candNew c), a >= 0, b >= 0]
+    ambiguousOldSet = NodeMap.setFromList (map fst ambiguousOld ++ concatMap snd ambiguousNew)
+    ambiguousNewSet = NodeMap.setFromList (concatMap snd ambiguousOld ++ map fst ambiguousNew)
+    ended = tagged tagO [u | u <- sideUnits so, NodeMap.setNotMember u matchedOld, NodeMap.setNotMember u ambiguousOldSet]
+    fresh = tagged tagN [u | u <- sideUnits sn, NodeMap.setNotMember u matchedNew, NodeMap.setNotMember u ambiguousNewSet]
+    ambiguous = [(a, tagged tagN bs) | (o, bs) <- ambiguousOld, let a = tagO o, a >= 0]
     -- The refactor of each accepted pair, and the edges to the helpers its normal form used.
     refactors = [(c, classify c) | c <- sortOn (\x -> (candOld x, candNew x)) accepted]
     classify c =
-      let uo = nodeAt fo (candOld c)
-          un = nodeAt fn (candNew c)
-          kind = maybe T.empty fst (nodeUnit un)
-          change = Change (unitName' uo /= unitName' un) (filePath fo uo /= filePath fn un || container fo uo /= container fn un)
-          rehome = fmap fst (nodeUnit uo) /= fmap fst (nodeUnit un) || container fo uo /= container fn un
-          arityShift = case (arityOf so (candOld c), arityOf sn (candNew c)) of
+      let uo = candOld c
+          un = candNew c
+          kind = F.unitKindText fn un
+          change = Change (plainOf so uo /= plainOf sn un) (F.fileOf fo uo /= F.fileOf fn un || container so uo /= container sn un)
+          rehome = fmap fst (F.unit fo uo) /= fmap fst (F.unit fn un) || container so uo /= container sn un
+          arityShift = case (arityOf so uo, arityOf sn un) of
             (Just a, Just b) -> a /= b
             _ -> False
           steps = [Inline | not (null (candExtracted c) && null (candInlined c))] ++ [Params | arityShift && null (candExtracted c) && null (candInlined c)] ++ [Rehome | rehome]
@@ -420,15 +432,15 @@ derive (Thresholds t margin) authored pins fo fn m =
             | not (null (candInlined c)) = Removed
             | otherwise = Neutral
        in (refactorName authored kind direction change steps, steps)
-    container f n = case [u | a <- ancestors f (nodeId n), let u = nodeAt f a, nodeUnit u /= Nothing, fmap fst (nodeUnit u) /= Just "file"] of
-      (u : _) -> unitName' u
+    container side n = case [a | a <- F.ancestors (sideForest side) n, F.isUnit (sideForest side) a, F.unitKindText (sideForest side) a /= "file"] of
+      (u : _) -> plainOf side u
       [] -> T.empty
     named =
       [ Named a b name steps
       | (c, (name, steps)) <- refactors
       , not (T.null name)
-      , let a = nodeTag (nodeAt fo (candOld c))
-      , let b = nodeTag (nodeAt fn (candNew c))
+      , let a = tagO (candOld c)
+      , let b = tagN (candNew c)
       , a >= 0
       , b >= 0
       ]
@@ -436,20 +448,20 @@ derive (Thresholds t margin) authored pins fo fn m =
       concat
         [ [ Named a b name steps
           | h <- candExtracted c
-          , let b = nodeTag (nodeAt fn h)
+          , let b = tagN h
           , b >= 0
           , let (steps, name) = derivedFrom Added (candOld c) h
           ]
             ++ [ Named a' b' name steps
                | g <- candInlined c
-               , let a' = nodeTag (nodeAt fo g)
-               , let b' = nodeTag (nodeAt fn (candNew c))
+               , let a' = tagO g
+               , let b' = tagN (candNew c)
                , a' >= 0
                , b' >= 0
                , let (steps, name) = derivedFrom Removed g (candNew c)
                ]
         | c <- sortOn (\x -> (candOld x, candNew x)) accepted
-        , let a = nodeTag (nodeAt fo (candOld c))
+        , let a = tagO (candOld c)
         , a >= 0
         ]
     -- The steps and name of a helper: inlining it, and changing parameters when the helper holds
@@ -462,7 +474,7 @@ derive (Thresholds t margin) authored pins fo fn m =
             (Just a, Just b) -> a /= b
             _ -> False
           steps = [Inline] ++ [Params | whole && arityShift]
-          kind = maybe T.empty fst (nodeUnit (nodeAt fo oldUnit))
+          kind = F.unitKindText fo oldUnit
           name = refactorName authored kind direction (Change False False) steps
        in (steps, name)
 
@@ -479,7 +491,7 @@ derive (Thresholds t margin) authored pins fo fn m =
 -- puts its parameters in parentheses has them in the first group, as commas. Nothing when the unit
 -- has none of these, or when its left-hand side is not a plain application.
 -- ref:DEC-matcher-normal-form
-arityOf :: Side -> Int -> Maybe Int
+arityOf :: Side -> NodeId -> Maybe Int
 arityOf side u = case groupedArity side u of
   Just n -> Just n
   Nothing -> equationArity side u
@@ -492,62 +504,64 @@ arityOf side u = case groupedArity side u of
 -- that declares several names counts each, and Python's, which have no node of their own named
 -- param, are the tfpdef and vfpdef nodes. A function-like unit with no list and a pair of
 -- parentheses after its own name takes none, and anything else has no grouped arity.
-groupedArity :: Side -> Int -> Maybe Int
-groupedArity side u = case listNodes (nodeAt f u) (0 :: Int) of
-  (l : _) -> Just (if isItem (kindOf' l) then countItem l else length' (items l))
+groupedArity :: Side -> NodeId -> Maybe Int
+groupedArity side u = case listNodes u (0 :: Int) of
+  (l : _) -> Just (if isItem (lowerKind l) then countItem l else length' (items l))
   [] -> if functionLike && emptyParentheses then Just 0 else Nothing
   where
     f = sideForest side
-    lowerKind = T.toLower . nodeKind
-    kindOf' = lowerKind
-    functionLike = maybe False ((`elem` ["function", "method", "func", "fun", "def", "constructor", "init", "fn"]) . fst) (nodeUnit (nodeAt f u))
+    lowerKind = T.toLower . F.kindText f . F.kind f
+    functionLike = maybe False ((`elem` ["function", "method", "func", "fun", "def", "constructor", "init", "fn"]) . F.kindText f . fst) (F.unit f u)
     aboutParameter k = "param" `T.isInfixOf` k && not (any (`T.isInfixOf` k) ["type", "generic", "lifetime", "template", "return", "result"])
     barred k = any (`T.isInfixOf` k) ["block", "body", "statement", "expression", "return", "result", "type", "generic", "lifetime"]
     listNodes n d
       | d >= 4 = []
-      | otherwise = concat [visit x d | k <- kidsOf f n, let x = nodeAt f k, nodeUnit x == Nothing, not (isLeaf x)]
+      | otherwise = concat [visit x d | x <- F.children f n, not (F.isUnit f x), not (F.isLeaf f x)]
     visit x d
       | aboutParameter (lowerKind x) = [x]
       | barred (lowerKind x) = []
       | otherwise = listNodes x (d + 1)
     isList k = "list" `T.isInfixOf` k || "clause" `T.isInfixOf` k || "s" `T.isSuffixOf` k
     isItem k = k `elem` ["tfpdef", "vfpdef"] || ("param" `T.isInfixOf` k && not (isList k) && not ("modifier" `T.isInfixOf` k))
-    items n = concat [if isItem (lowerKind x) then [x] else if isLeaf x then [] else items x | k <- kidsOf f n, let x = nodeAt f k]
+    items n = concat [if isItem (lowerKind x) then [x] else if F.isLeaf f x then [] else items x | x <- F.children f n]
     length' = sum . map countItem
     -- A parameter of Go that lists names, as in (a, b int), is one parameter for each name.
     countItem x
-      | lowerKind x == "parameterdecl" = case [length [() | j <- descendantsOf n, let w = nodeAt f j, isLeaf w, nodeWord w] | k <- kidsOf f x, let n = nodeAt f k, lowerKind n == "identifierlist"] of
+      | lowerKind x == "parameterdecl" = case [length [() | w <- F.descendants f n, F.isLeaf f w, F.isName f w] | n <- F.children f x, lowerKind n == "identifierlist"] of
           (c : _) -> max 1 c
           [] -> 1
       | otherwise = 1
-    ownedLeaves = [n | i <- [u + 1 .. nodeEnd (nodeAt f u)], let n = nodeAt f i, nodeEncl n == u, isLeaf n]
-    emptyParentheses = case dropWhile ((/= "self") . nodeKind) ownedLeaves of
-      (_ : open : close : _) -> nodeText open == "(" && nodeText close == ")"
+    ownedLeaves = [n | n <- F.descendants f u, F.enclosingUnit f n == Just u, F.isLeaf f n]
+    emptyParentheses = case dropWhile ((/= "self") . F.kindText f . F.kind f) ownedLeaves of
+      (_ : open : close : _) -> tokenOf open == "(" && tokenOf close == ")"
       _ -> False
+    tokenOf = F.tokenText f . F.token f
 
-equationArity :: Side -> Int -> Maybe Int
-equationArity side u = case [n | n <- ownedNodes, isLeaf n, nodeText n == "="] of
-  (eq : _) -> case [k | k <- takeWhile (/= nodeId eq) (kidsOf f (nodeAt f (nodeParent eq)))] of
-    [] -> leftHandSide (nodeAt f (nodeParent eq))
-    before -> Just (length [k | k <- before, let x = nodeAt f k, if isLeaf x then nodeWord x else True])
-  [] -> case [n | n <- ownedNodes, not (isLeaf n), nodeKind n == "group"] of
-    (g : _) -> Just (length [k | k <- kidsOf f g, let x = nodeAt f k, isLeaf x, nodeText x == ","] + (if length (kidsOf f g) > 2 then 1 else 0))
+equationArity :: Side -> NodeId -> Maybe Int
+equationArity side u = case [n | n <- ownedNodes, F.isLeaf f n, tokenOf n == "="] of
+  (eq : _) -> case [k | k <- takeWhile (/= eq) (siblingsOf eq)] of
+    [] -> maybe Nothing leftHandSide (F.parent f eq)
+    before -> Just (length [k | k <- before, if F.isLeaf f k then F.isName f k else True])
+  [] -> case [n | n <- ownedNodes, not (F.isLeaf f n), kindOf n == "group"] of
+    (g : _) -> Just (length [k | k <- F.children f g, F.isLeaf f k, tokenOf k == ","] + (if length (F.children f g) > 2 then 1 else 0))
     [] -> Nothing
   where
     f = sideForest side
-    ownedNodes = [n | i <- [u + 1 .. nodeEnd (nodeAt f u)], let n = nodeAt f i, nodeEncl n == u]
+    ownedNodes = [n | n <- F.descendants f u, F.enclosingUnit f n == Just u]
+    tokenOf = F.tokenText f . F.token f
+    kindOf = F.kindText f . F.kind f
+    siblingsOf n = maybe [] (F.children f) (F.parent f n)
     -- The node before the right-hand side among its siblings, followed down while it has one child.
     leftHandSide rhs = do
-      let siblings = kidsOf f (nodeAt f (nodeParent rhs))
-      before <- case takeWhile (/= nodeId rhs) siblings of
+      before <- case takeWhile (/= rhs) (siblingsOf rhs) of
         [] -> Nothing
         ks -> Just (last ks)
-      application (nodeAt f before)
-    application n = case kidsOf f n of
-      [only] -> application (nodeAt f only)
+      application before
+    application n = case F.children f n of
+      [only] -> application only
       kids@(_ : _ : _)
-        | allSame [nodeKind (nodeAt f k) | k <- kids] -> Just (length kids - 1)
-      _ -> if isLeaf n then Just 0 else Nothing
+        | allSame [F.kind f k | k <- kids] -> Just (length kids - 1)
+      _ -> if F.isLeaf f n then Just 0 else Nothing
     allSame ks = case ks of
       (k : rest) -> all (== k) rest
       [] -> True
@@ -562,7 +576,7 @@ affinityMargin = 0.15
 -- name, is the continuation, and failing that one whose words are the old unit's, with the renames
 -- carried over, by clearly more than any other. The winner is raised just clear of the margin, so the
 -- selection that follows sees no tie. ref:DEC-matcher-renames
-settle :: Double -> Set.Set (Int, Int) -> (Int -> Int -> Double) -> [Candidate] -> [Candidate]
+settle :: Double -> Set.Set (NodeId, NodeId) -> (NodeId -> NodeId -> Double) -> [Candidate] -> [Candidate]
 settle margin place affinityOf pool = map raise pool
   where
     byOld = Map.fromListWith (++) [(candOld c, [c]) | c <- pool]
@@ -591,7 +605,7 @@ settle margin place affinityOf pool = map raise pool
 -- the margin is ambiguous, on either side, and is taken out; among the rest, a pair that is the
 -- best of both is accepted. This repeats until nothing changes, so a unit whose rival was taken or
 -- was ambiguous is decided in a later round.
-select :: Double -> [Candidate] -> ([Candidate], [(Int, [Int])], [(Int, [Int])])
+select :: Double -> [Candidate] -> ([Candidate], [(NodeId, [NodeId])], [(NodeId, [NodeId])])
 select margin = go [] [] []
   where
     go acc ambO ambN pool
@@ -603,11 +617,11 @@ select margin = go [] [] []
         byNew = group candNew pool
         tiedOld = [(u, map candNew (tied cs)) | (u, cs) <- Map.toList byOld, length cs > 1, isTied cs]
         tiedNew = [(v, map candOld (tied cs)) | (v, cs) <- Map.toList byNew, length cs > 1, isTied cs]
-        dropOld = IntSet.fromList (map fst tiedOld ++ concatMap snd tiedNew)
-        dropNew = IntSet.fromList (map fst tiedNew ++ concatMap snd tiedOld)
+        dropOld = NodeMap.setFromList (map fst tiedOld ++ concatMap snd tiedNew)
+        dropNew = NodeMap.setFromList (map fst tiedNew ++ concatMap snd tiedOld)
         newO = tiedOld ++ [(u, [v]) | (v, us) <- tiedNew, u <- us]
         newN = tiedNew
-        live = [c | c <- pool, not (IntSet.member (candOld c) dropOld), not (IntSet.member (candNew c) dropNew)]
+        live = [c | c <- pool, NodeMap.setNotMember (candOld c) dropOld, NodeMap.setNotMember (candNew c) dropNew]
         liveOld = group candOld live
         liveNew = group candNew live
         accepted =
@@ -618,9 +632,9 @@ select margin = go [] [] []
           , candNew b == candNew c
           , candOld b' == candOld c
           ]
-        usedOld = IntSet.fromList (map candOld accepted)
-        usedNew = IntSet.fromList (map candNew accepted)
-        rest = [c | c <- live, not (IntSet.member (candOld c) usedOld), not (IntSet.member (candNew c) usedNew)]
+        usedOld = NodeMap.setFromList (map candOld accepted)
+        usedNew = NodeMap.setFromList (map candNew accepted)
+        rest = [c | c <- live, NodeMap.setNotMember (candOld c) usedOld, NodeMap.setNotMember (candNew c) usedNew]
     group key cs = Map.map (sortOn (\c -> (Down (candScore c), candOld c, candNew c))) (Map.fromListWith (++) [(key c, [c]) | c <- cs])
     isTied (a : b : _) = candScore a - candScore b < margin
     isTied _ = False
