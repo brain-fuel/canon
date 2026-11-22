@@ -81,7 +81,7 @@ data Outcome
   | Rejected
   | Linked
   | Unlocated
-  deriving (Eq, Ord, Show, Enum, Bounded)
+  deriving (Eq, Ord, Show, Read, Enum, Bounded)
 
 -- | Judges one truth against a matching: the old unit is found among the replayed units by path,
 -- kind, and name, the nearest in span when several share them, and the matcher is right when it
