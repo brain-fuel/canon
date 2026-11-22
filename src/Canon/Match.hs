@@ -142,15 +142,17 @@ data Side = Side
   }
 
 sideOf :: Forest -> Side
-sideOf f = Side f us own bags wordsOf
+sideOf f = case foldl' addOwned (Owns NodeMap.empty NodeMap.empty NodeMap.empty) (ownedByUnit f) of
+  Owns own bags wordsOf -> Side f (F.units f) own bags wordsOf
   where
-    us = F.units f
-    -- What each unit owns is found for all of them at once, in unboxed columns, so that no list of the
-    -- nodes a unit owns is held beyond the unit's own bag. ref:DEC-parser-memory
-    owned = ownedByUnit f
-    own = NodeMap.fromList [(ownedUnit o, ownedCount o) | o <- owned]
-    bags = NodeMap.fromList [(ownedUnit o, Bag.fromColumn (ownedHashes o)) | o <- owned]
-    wordsOf = NodeMap.fromList [(ownedUnit o, Words.fromColumn (ownedNames o)) | o <- owned]
+    -- What each unit owns is taken one unit at a time, and a unit's hashes and names are held only until its
+    -- bag and its words are made, so that the hashes of every node of the forest are never held together.
+    -- ref:DEC-parser-memory
+    addOwned (Owns own bags wordsOf) o =
+      Owns (NodeMap.insertWith const (ownedUnit o) (ownedCount o) own) (NodeMap.insertWith const (ownedUnit o) (Bag.fromColumn (ownedHashes o)) bags) (NodeMap.insertWith const (ownedUnit o) (Words.fromColumn (ownedNames o)) wordsOf)
+
+-- What the units of a side own, as they are tallied.
+data Owns = Owns !(NodeMap.NodeMap Int) !(NodeMap.NodeMap Bag) !(NodeMap.NodeMap Words.Words)
 
 ownOf :: Side -> NodeId -> Int
 ownOf s u = NodeMap.findWithDefault 0 u (sideOwn s)
@@ -195,6 +197,9 @@ data Candidate = Candidate
 
 derive :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Mapping -> Result
 derive (Thresholds t margin) authored pins fo fn m =
+  -- What is asked of the mapping is asked first, and all of it, so that the mapping is garbage before the bag of
+  -- every unit of both sides is built, which is when the derivation holds the most. ref:DEC-matcher-forest
+  votes `seq` exactRenames `seq`
   Result
     { resContinued = continued
     , resEnded = ended
@@ -262,7 +267,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- called, once the names of the units that were renamed beside it are carried over.
     (renamesSure, _, _) = select margin renameOptions
     -- The names are put in the map one pair at a time and not listed, a later pair for a name replacing an earlier one.
-    exactRenames = foldMappedPairs (\acc o n -> if F.isUnit fo o && F.isUnit fn n && kindOf fo o == kindOf fn n && F.semanticHash fo o == F.semanticHash fn n && plainOf so o /= plainOf sn n && not (T.null (plainOf so o)) && not (T.null (plainOf sn n)) then Map.insert (plainOf so o) (plainOf sn n) acc else acc) Map.empty m
+    exactRenames = foldMappedPairs (\acc o n -> if F.isUnit fo o && F.isUnit fn n && kindOf fo o == kindOf fn n && F.semanticHash fo o == F.semanticHash fn n && F.plainUnitName fo o /= F.plainUnitName fn n && not (T.null (F.plainUnitName fo o)) && not (T.null (F.plainUnitName fn n)) then Map.insert (F.plainUnitName fo o) (F.plainUnitName fn n) acc else acc) Map.empty m
     nameSubstitution = foldl' (\acc (a, b) -> Map.insert a b acc) (foldl' (\acc c -> Map.insert (plainOf so (candOld c)) (plainOf sn (candNew c)) acc) exactRenames renamesSure) [(plainOf so o, plainOf sn n) | (o, n) <- pinnedJoins]
     -- The same renames as the numbers of tokens, which is what the words of a unit are.
     substitution = tokenSubstitution fo nameSubstitution

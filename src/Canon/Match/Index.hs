@@ -193,63 +193,38 @@ data Owned = Owned
   , ownedNames :: !(UV.Vector Word32)
   }
 
--- | What every unit of a forest owns, in the order of 'F.units'. Each node is looked at twice, once to
--- count and once to place, and what is placed is held as two unboxed columns grouped by unit, so no
--- list of the nodes a unit owns is made, which for a unit that owns most of a huge file is millions of
--- boxed nodes. A unit nests a few deep, so a node is in one unit's share and no other's.
+-- | What every unit of a forest owns, in the order of 'F.units', each worked out when it is asked for and
+-- held by nothing here, so that a caller that takes the units one at a time holds the hashes of one unit and
+-- not of every node of the forest, which for a commit of tens of millions of nodes is hundreds of megabytes
+-- on a side. ref:DEC-data-oriented-tree
 ownedByUnit :: Forest -> [Owned]
-ownedByUnit f = runST $ do
-  let unitNodes = F.units f
-      count = length unitNodes
-      total = size f
-  -- The units are painted over the nodes in pre-order, so that a node ends with the nearest unit it
-  -- stands in, and no search for the unit above a node is made.
-  ordinal <- UMV.replicate total (maxBound :: Word32)
-  forM_ (zip [0 ..] unitNodes) $ \(i, u) -> forRange_ (slot u) (slot (F.lastInside f u) + 1) $ \at -> UMV.write ordinal at (i :: Word32)
-  owned <- UMV.replicate count (0 :: Int)
-  named <- UMV.replicate count (0 :: Int)
-  let ownerOf i = do
-        k <- UMV.read ordinal i
-        pure (if k == maxBound then Nothing else Just (fromIntegral k))
-      nameLeaf i = F.isLeaf f (NodeId i) && F.isName f (NodeId i)
-  forRange_ 0 total $ \i -> do
-    o <- ownerOf i
-    case o of
-      Nothing -> pure ()
-      Just k -> do
-        c <- UMV.read owned k
-        UMV.write owned k (c + 1)
-        when (nameLeaf i) (UMV.read named k >>= UMV.write named k . (+ 1))
-  ownedFrozen <- UV.freeze owned
-  namedFrozen <- UV.freeze named
-  let hashStarts = UV.prescanl' (+) 0 (UV.map (subtract 1) ownedFrozen)
-      nameStarts = UV.prescanl' (+) 0 namedFrozen
-      hashTotal = UV.sum (UV.map (subtract 1) ownedFrozen)
-      nameTotal = UV.sum namedFrozen
-  hashes <- UMV.new hashTotal
-  names <- UMV.new nameTotal
-  hashAt <- UV.thaw hashStarts
-  nameAt <- UV.thaw nameStarts
-  forRange_ 0 total $ \i -> do
-    o <- ownerOf i
-    case o of
-      Nothing -> pure ()
-      Just k -> do
-        let isUnit = F.isUnit f (NodeId i)
-        when (not isUnit) $ do
-          at <- UMV.read hashAt k
-          UMV.write hashes at (F.semanticHash f (NodeId i))
-          UMV.write hashAt k (at + 1)
-        when (nameLeaf i) $ do
-          at <- UMV.read nameAt k
-          UMV.write names at (F.tokenKey (F.token f (NodeId i)))
-          UMV.write nameAt k (at + 1)
-  hashColumn <- UV.unsafeFreeze hashes
-  nameColumn <- UV.unsafeFreeze names
-  pure
-    [ Owned u (ownedFrozen UV.! k) (UV.slice (hashStarts UV.! k) (ownedFrozen UV.! k - 1) hashColumn) (UV.slice (nameStarts UV.! k) (namedFrozen UV.! k) nameColumn)
-    | (k, u) <- zip [0 ..] unitNodes
-    ]
+ownedByUnit f = map (ownedOf f) (F.units f)
+
+-- What one unit owns. Its nodes are walked in pre-order, a unit nested in it counting for itself and its
+-- nodes skipped, so that a node is looked at by the nearest unit it stands in and by no other, and no
+-- search for the unit above a node is made.
+ownedOf :: Forest -> NodeId -> Owned
+ownedOf f u = runST $ do
+  let first = slot u
+      end = slot (F.lastInside f u)
+      room = end - first + 1
+  hashes <- UMV.new room
+  names <- UMV.new room
+  let walk !i !count !hashed !named
+        | i > end = pure (count, hashed, named)
+        | F.isUnit f (NodeId i) =
+            -- A nested unit is one node of what encloses it, and what is inside it is its own.
+            walk (slot (F.lastInside f (NodeId i)) + 1) (count + 1) hashed named
+        | otherwise = do
+            UMV.unsafeWrite hashes hashed (F.semanticHash f (NodeId i))
+            let isName = F.isLeaf f (NodeId i) && F.isName f (NodeId i)
+            when isName (UMV.unsafeWrite names named (F.tokenKey (F.token f (NodeId i))))
+            walk (i + 1) (count + 1) (hashed + 1) (if isName then named + 1 else named)
+  -- The unit's own node is first, and is counted, not hashed.
+  (count, hashed, named) <- walk (first + 1) 1 0 0
+  hashColumn <- UV.freeze (UMV.take hashed hashes)
+  nameColumn <- UV.freeze (UMV.take named names)
+  pure (Owned u count hashColumn nameColumn)
 
 -- | The units that have a hash, as two sorted columns, the hashes and the unit that has each: what a map
 -- from hash to the list of units costs a hundred and thirty bytes for, a pair of them costs twelve.
