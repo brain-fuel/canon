@@ -21,9 +21,19 @@ import Canon.Git.Shell (runGit)
 import Canon.Config (Config (..))
 import Canon.Profile (profileForPath)
 import Canon.Replay.Report
-import Control.Exception (evaluate)
-import Control.Monad (forM, forM_, when)
+import Control.Exception (SomeException, evaluate, try)
+import Control.Monad (forM, forM_, unless, when)
 import qualified Data.ByteString as BS
+import qualified Data.Text.Encoding as TE
+import qualified Data.Text.Lazy as TL
+import qualified Data.Text.Lazy.Encoding as TLE
+import Data.Char (isSpace)
+import System.Environment (getExecutablePath)
+import System.Process.Typed (nullStream, proc, readProcess, readProcessStdout, setStdin)
+import System.Process (getCurrentPid)
+import GHC.Stats (RTSStats (..), getRTSStats, getRTSStatsEnabled)
+import qualified Data.ByteString.Lazy as BL
+import qualified Data.ByteString.Lazy.Char8 as BL8
 import Data.IORef (modifyIORef', newIORef, readIORef)
 import Data.List (nub, sortOn)
 import Data.Maybe (fromMaybe, listToMaybe)
@@ -58,6 +68,8 @@ data Options = Options
   , optionPromote :: [(Text, Text)]
   , optionLanguages :: Languages
   , optionSample :: Int
+  , optionCommit :: Maybe (Text, Text)
+  , optionInProcess :: Bool
   }
 
 -- | The repositories the harness knows by name, read-only: the six that the truth and the holdout
@@ -75,12 +87,12 @@ defaultRepositories =
 
 defaultOptions :: String -> Options
 defaultOptions command =
-  Options command [] "HEAD" 300 "." (Just (".canon-cache")) "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25
+  Options command [] "HEAD" 300 "." (Just (".canon-cache")) "test/replay/candidates.yaml" "test/replay/truth.yaml" 40 False False False Nothing [] AllLanguages 25 Nothing False
 
 -- | Reads the command and its flags, or says what is wrong with them.
 parseOptions :: [String] -> Either String Options
 parseOptions args = case args of
-  (command : rest) | command `elem` ["report", "mine", "promote", "units", "explain"] -> go (defaultOptions command) rest
+  (command : rest) | command `elem` ["report", "mine", "promote", "units", "explain", "worker"] -> go (defaultOptions command) rest
   _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
   where
     go o [] = Right o {optionRepositories = [(name, fromMaybe path (lookup name given)) | (name, path) <- defaultRepositories, let given = optionRepositories o] ++ [r | r@(name, _) <- optionRepositories o, name `notElem` map fst defaultRepositories]}
@@ -101,6 +113,10 @@ parseOptions args = case args of
       ("--sample", v : more) -> number v >>= \n -> go o {optionSample = n} more
       ("--languages", v : more) -> go o {optionLanguages = parseLanguages v} more
       ("--out", v : more) -> go o {optionOut = Just v} more
+      ("--in-process", _) -> go o {optionInProcess = True} rest
+      ("--commit", v : more) -> case break (== '=') v of
+        (name, '=' : hash) | not (null name), not (null hash) -> go o {optionCommit = Just (T.pack name, T.pack hash)} more
+        _ -> Left "--commit takes REPO=HASH"
       (assignment, _)
         | optionCommand o == "promote", (cid, '=' : note) <- break (== '=') assignment -> go o {optionPromote = optionPromote o ++ [(T.pack cid, T.pack note)]} rest
       _ -> Left ("unrecognised argument " ++ flag)
@@ -185,6 +201,7 @@ runReplay args = case parseOptions args of
         "mine" -> mine extractor options
         "units" -> unitsCommand extractor options
         "explain" -> explainCommand extractor options
+        "worker" -> workerCommand extractor options
         _ -> promoteCommand options
 
 -- One pass over a repository: each commit's delta is classified by every matcher, and mined for
@@ -291,7 +308,16 @@ readTruths path = do
 -- forced and kept while the delta is dropped, because the deltas hold the commits' green trees and
 -- all of them together do not fit in memory.
 withTruthDeltas :: Extractor -> Options -> [Truth] -> (Delta -> [Truth] -> IO a) -> IO [a]
-withTruthDeltas extractor options truths act = fmap concat . forM (Map.toList grouped) $ \((repo, hash), ts) ->
+withTruthDeltas extractor options truths act = fmap concat . forM (truthGroups truths) $ \(key, ts) -> withTruthDelta extractor options key ts act
+
+-- The truths of each commit they name, the commits in the order of their repository and hash, the truths
+-- of a commit in the order of the file.
+truthGroups :: [Truth] -> [((Text, Text), [Truth])]
+truthGroups truths = Map.toList (Map.fromListWith (flip (++)) [((candidateRepo (truthCandidate t), candidateCommit (truthCandidate t)), [t]) | t <- truths])
+
+-- One commit a truth names, read and handed to a function with the truths of it, or nothing when it cannot be read.
+withTruthDelta :: Extractor -> Options -> (Text, Text) -> [Truth] -> (Delta -> [Truth] -> IO a) -> IO [a]
+withTruthDelta extractor options (repo, hash) ts act =
   case lookup repo (optionRepositories options) of
     Nothing -> pure []
     Just path -> do
@@ -304,8 +330,6 @@ withTruthDeltas extractor options truths act = fmap concat . forM (Map.toList gr
         Left err -> do
           hPutStrLn stderr ("WARNING: " ++ T.unpack repo ++ " " ++ T.unpack hash ++ " cannot be read, so its " ++ show (length ts) ++ " truth entries are not scored: " ++ T.unpack err)
           pure []
-  where
-    grouped = Map.fromListWith (flip (++)) [((candidateRepo (truthCandidate t), candidateCommit (truthCandidate t)), [t]) | t <- truths]
 
 parentOf :: FilePath -> Text -> IO (Maybe Text)
 parentOf path hash = do
@@ -314,8 +338,89 @@ parentOf path hash = do
     Right (c : _) -> commitParent c
     _ -> Nothing
 
+-- What the matchers made of one truth: the outcome of each matcher, the refactor label and the names the
+-- old unit continued as. It is what a worker sends back for each truth of a commit.
+type Judged = ([(Text, Outcome)], Maybe Text, [Text])
+
+-- | Judges every truth. Each commit is judged in a process of its own, a hidden @worker@ command of this
+-- executable that is given the commit and the options and writes back what it judged, so that nothing a
+-- commit held, whatever the heap kept of it, is carried to the next; the answers are put together in the
+-- order of the commits, so the report is the same as when they are all judged in this process, which
+-- 'optionInProcess' does. A worker that fails is an error. ref:DEC-memory-target
 judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text, [Text])]
-judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
+judgeTruths extractor options truths
+  | optionInProcess options = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
+      rows <- judgeDelta options d ts
+      pure [(truthCandidate t, rs, l, as) | (t, (rs, l, as)) <- zip ts rows]
+  | otherwise = fmap concat . forM (truthGroups truths) $ \(key@(repo, hash), ts) ->
+      case lookup repo (optionRepositories options) of
+        Nothing -> pure []
+        Just _ -> do
+          rows <- runWorker options key
+          unless (null rows || length rows == length ts) $
+            ioError (userError ("the worker for " ++ T.unpack repo ++ " " ++ T.unpack hash ++ " answered for " ++ show (length rows) ++ " of " ++ show (length ts) ++ " truths"))
+          pure [(truthCandidate t, rs, l, as) | (t, (rs, l, as)) <- zip ts rows]
+
+-- Runs the worker for one commit and reads its answer, one entry for each truth of the commit, or none when
+-- the commit cannot be read.
+runWorker :: Options -> (Text, Text) -> IO [Judged]
+runWorker options (repo, hash) = do
+  executable <- getExecutablePath
+  (code, out) <- readProcessStdout (setStdin nullStream (proc executable (workerArguments options (repo, hash))))
+  case code of
+    ExitSuccess -> case reads (TL.unpack (TLE.decodeUtf8 out)) of
+      [(rows, rest)] | all isSpace rest -> pure rows
+      _ -> ioError (userError ("the worker for " ++ T.unpack repo ++ " " ++ T.unpack hash ++ " wrote an answer that cannot be read"))
+    ExitFailure n -> ioError (userError ("the worker for " ++ T.unpack repo ++ " " ++ T.unpack hash ++ " failed with exit code " ++ show n))
+
+-- The command line of the worker of a commit: the options that decide what is read, the repositories as they
+-- were resolved, and the commit.
+workerArguments :: Options -> (Text, Text) -> [String]
+workerArguments options (repo, hash) =
+  ["worker", "--commit", T.unpack repo ++ "=" ++ T.unpack hash, "--truth", optionTruth options, "--project", optionProject options]
+    ++ concat [["--repo", T.unpack name ++ "=" ++ path] | (name, path) <- optionRepositories options]
+    ++ concat [["--cache", c] | Just c <- [optionCache options]]
+    ++ ["--languages", languagesArgument (optionLanguages options)]
+    ++ ["--timings" | optionTimings options]
+
+languagesArgument :: Languages -> String
+languagesArgument languages = case languages of
+  AllLanguages -> "all"
+  ConfiguredLanguages -> "configured"
+  OnlyLanguages names -> T.unpack (T.intercalate "," names)
+
+-- | The hidden command a worker runs: judges the truths of one commit and writes the answer, one entry for
+-- each truth in the order of the file, as the text 'runWorker' reads. ref:DEC-memory-target
+workerCommand :: Extractor -> Options -> IO ExitCode
+workerCommand extractor options = case optionCommit options of
+  Nothing -> hPutStrLn stderr "worker: --commit REPO=HASH is required" >> pure (ExitFailure 2)
+  Just key -> do
+    truths <- readTruths (optionTruth options)
+    let ts = concat [group | (k, group) <- truthGroups truths, k == key]
+    answers <- withTruthDelta extractor options key ts (judgeDelta options)
+    BS.putStr (TE.encodeUtf8 (T.pack (show (concat answers) ++ "\n")))
+    when (optionTimings options) (reportMemory (snd key))
+    pure ExitSuccess
+
+-- Says on standard error what the commit cost in memory: the heap the run reached and the most it held live, as
+-- the runtime counts them, and the process's resident size as the system reports it just before it exits. It is
+-- for whoever reads the log and is never part of the report. ref:DEC-memory-target
+reportMemory :: Text -> IO ()
+reportMemory hash = do
+  enabled <- getRTSStatsEnabled
+  stats <- if enabled then Just <$> getRTSStats else pure Nothing
+  pid <- getCurrentPid
+  resident <- try (readProcess (proc "ps" ["-o", "rss=", "-p", show pid])) :: IO (Either SomeException (ExitCode, BL.ByteString, BL.ByteString))
+  let megabytes b = show (b `div` 1048576) ++ " MB"
+      kilobytes = case resident of
+        Right (ExitSuccess, out, _) -> case reads (BL8.unpack out) of
+          [(k, _)] -> megabytes (k * 1024 :: Integer)
+          _ -> "unknown"
+        _ -> "unknown"
+  hPutStrLn stderr $ T.unpack hash ++ " peak heap " ++ maybe "unknown" (megabytes . toInteger . max_mem_in_use_bytes) stats ++ ", most live " ++ maybe "unknown" (megabytes . toInteger . max_live_bytes) stats ++ ", resident at exit " ++ kilobytes
+
+judgeDelta :: Options -> Delta -> [Truth] -> IO [Judged]
+judgeDelta options d ts = do
   -- The units and the hash are taken out of the delta first, the matcher on the trees runs before the
   -- others, which read only units, and nothing else holds the delta's trees, so that they are garbage
   -- as soon as that matcher has run and the commit never holds them beside the forests built from
@@ -331,9 +436,9 @@ judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor o
       pure m
     Nothing -> pure (emptyMatching (length olds) (length news))
   let matchings = [(name, if name == "node-passes" then green else matcher slim) | (name, matcher) <- matchers]
-      rows = [(truthCandidate t, [(name, judge m olds news t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m olds news t, maybe [] (\m -> continuedAs m olds news t) (lookup "node-passes" matchings)) | t <- ts]
+      rows = [([(name, judge m olds news t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m olds news t, maybe [] (\m -> continuedAs m olds news t) (lookup "node-passes" matchings)) | t <- ts]
   start <- getMonotonicTime
-  _ <- evaluate (length (show [(map snd rs, l, as) | (_, rs, l, as) <- rows]))
+  _ <- evaluate (length (show [(map snd rs, l, as) | (rs, l, as) <- rows]))
   end <- getMonotonicTime
   when (optionTimings options) $
     hPutStrLn stderr (T.unpack hash ++ " old units " ++ show (length olds) ++ " new units " ++ show (length news) ++ " matched in " ++ show (end - start) ++ " s")

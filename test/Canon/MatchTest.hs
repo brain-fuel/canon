@@ -22,6 +22,10 @@ import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPair
 import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
 import qualified Canon.Match.Bag as Bag
+import Canon.Match.NodeId (NodeId (..))
+import qualified Canon.Match.Pairs as Pairs
+import qualified Canon.Match.Words as Words
+import qualified Data.Set as Set
 import Canon.Match.Radix (sortOrder)
 import Canon.Match.Replay (matcher, matcherAt, rawOfUnits, tagPiece, withTextIdentity)
 import qualified Data.Vector.Unboxed as UV
@@ -72,6 +76,8 @@ tests =
     , testProperty "a unit that stays at its file, kind and name continues on its bag when a sibling in another file took its nodes" prop_stayerKeepsItsBag
     , testProperty "the radix order is the stable order of the keys" prop_radixOrder
     , testProperty "a bag of a column of many hashes is the bag of the same hashes as a list" prop_bigBag
+    , testProperty "a set of words counts what two sets share and hold together as sets of numbers do, big and small" prop_words
+    , testProperty "a tally of pair votes is the map of them, runs apart added, and the pairs merged with a set are its union" prop_pairs
     , testProperty "the forest built from pieces is the forest built from the raw trees, whatever order the pieces were made in" prop_piecesAssemble
     , testProperty "a green piece's units are tagged in source order by kind and name, and the units no node took are left over" prop_tagPiece
     , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
@@ -548,6 +554,41 @@ prop_bigBag = withTests 1 $ property $ do
   Bag.shared big big === 10000
   Bag.shared big small === 1000
   Bag.shared small big === 1000
+
+-- | A set of words, whether it is sorted as a list or as a column, holds each key once and counts what it
+-- shares with another and what the two hold together as sets of numbers do.
+prop_words :: Property
+prop_words = withTests 1 $ property $ do
+  let column n m = UV.fromList [fromIntegral ((i * 7919) `mod` m) | i <- [0 .. n - 1 :: Int]]
+      check a b = do
+        let wa = Words.fromColumn a
+            wb = Words.fromColumn b
+            sa = Set.fromList (UV.toList a)
+            sb = Set.fromList (UV.toList b)
+        Words.size wa === Set.size sa
+        Words.toKeys wa === Set.toAscList sa
+        Words.overlap wa wb === Set.size (Set.intersection sa sb)
+        Words.union wa wb === Set.size (Set.union sa sb)
+  check (column 300 50) (column 200 70)
+  check (column 20000 1500) (column 9000 2500)
+  Words.toKeys (Words.mapKeys (`div` 2) (Words.fromColumn (column 100 40))) === Set.toAscList (Set.map (`div` 2) (Set.fromList (UV.toList (column 100 40))))
+
+-- | The votes of pairs tallied one at a time are the votes a map counts, whether the pairs of a key come
+-- one after another or apart, and the pairs of a tally merged with a set of pairs are the union of the two.
+prop_pairs :: Property
+prop_pairs = withTests 1 $ property $ do
+  let votes = [(NodeId ((i * 7) `mod` 13), NodeId ((i * 3) `mod` 5)) | i <- [0 .. 400 :: Int]] ++ replicate 30 (NodeId 2, NodeId 2)
+      model = foldr (\k -> Map.insertWith (+) k (1 :: Int)) Map.empty votes
+      counts = Pairs.finish (foldl (\t (o, n) -> Pairs.bump o n t) Pairs.emptyTally votes)
+      places = [(NodeId 1, NodeId 1), (NodeId 40, NodeId 3), (NodeId 2, NodeId 2)]
+      set = Pairs.setFromColumn (UV.fromList [Pairs.pairKey o n | (o, n) <- places ++ places])
+  Pairs.countedPairs counts === Map.keys model
+  [Pairs.countOf o n counts | (o, n) <- Map.keys model] === Map.elems model
+  Pairs.countOf (NodeId 99) (NodeId 99) counts === 0
+  Pairs.mergePairs counts set === Set.toAscList (Set.union (Map.keysSet model) (Set.fromList places))
+  [Pairs.setMember o n set | (o, n) <- places] === [True, True, True]
+  Pairs.setMember (NodeId 3) (NodeId 3) set === False
+  Pairs.setSize set === 3
 
 -- | Forests of pieces made file by file are the forests of the raw trees, the same hashes and numbers
 -- for every node and the same table, so that what is compared across the two sides is.

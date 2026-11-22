@@ -4,6 +4,9 @@ decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index:
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/data/Group:
   digest: sha256:3b4e8320b8def6dc
   verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/data/GroupOrder:
+  digest: sha256:065e7e250b516ee8
+  verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/data/Groups:
   digest: sha256:e7a4d3ac08943fa3
   verdict: pending
@@ -13,11 +16,26 @@ decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/data/Index:
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/data/Owned:
   digest: sha256:ce39175061e672ff
   verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/data/Postings:
+  digest: sha256:d58b3bc1a72ef9d6
+  verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/forGroups_:
+  digest: sha256:97cce4d83b381c26
+  verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupCountOf:
+  digest: sha256:e09141d0135052c3
+  verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupFirsts:
   digest: sha256:d5673cac6e5be562
   verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupMembers:
   digest: sha256:b3a79b4692d39ded
+  verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupOrderBy:
+  digest: sha256:7859b65dd9adddb0
+  verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupOrderInKeys:
+  digest: sha256:e88c05d94a7fd351
   verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupSingle:
   digest: sha256:50f4911118e4bbd3
@@ -25,8 +43,17 @@ decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/grou
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/indexNodes:
   digest: sha256:7d2976530eed6ebc
   verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/nearOf:
+  digest: sha256:dc6a1b5673d589f3
+  verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/ownedByUnit:
   digest: sha256:6f47741de7fccf7a
+  verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/postingsOf:
+  digest: sha256:d1841b9efea94e2a
+  verdict: pending
+decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/samePlaces:
+  digest: sha256:be80c4647ad1c679
   verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/sharedGroups:
   digest: sha256:b65342f53782b2eb

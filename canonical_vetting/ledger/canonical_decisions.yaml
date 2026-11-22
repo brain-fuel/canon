@@ -259,6 +259,9 @@ ledger/DEC-matcher-rivals:
 ledger/DEC-matcher-text-identity:
   digest: sha256:22c9fcced38278cf
   verdict: pending
+ledger/DEC-memory-target:
+  digest: sha256:3acf8679e9582026
+  verdict: pending
 ledger/DEC-more-languages:
   digest: sha256:7328fc399b651ef5
   verdict: pending

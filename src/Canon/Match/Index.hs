@@ -20,6 +20,7 @@ module Canon.Match.Index
   , groupMembers
   , Owned (..)
   , ownedByUnit
+  , samePlaces
   , Postings
   , postingsOf
   , nearOf
@@ -31,9 +32,12 @@ import qualified Canon.Match.Bag as Bag
 import Canon.Match.Forest (Forest, size)
 import qualified Canon.Match.Forest as F
 import Canon.Match.NodeId (NodeId (..), slot)
+import qualified Canon.Match.Pairs as Pairs
 import Canon.Match.Radix (sortKeys, sortPairs)
 import Control.Monad (foldM, forM_, when)
 import Control.Monad.ST (runST)
+import qualified Data.Map.Strict as Map
+import qualified Data.Set as Set
 import qualified Data.Vector.Unboxed as UV
 import qualified Data.Vector.Unboxed.Mutable as UMV
 import Data.Bits (shiftL, (.&.), (.|.))
@@ -180,72 +184,47 @@ groupMembers :: Group -> ([NodeId], [NodeId])
 groupMembers (Group o n) = (map (NodeId . fromIntegral) (UV.toList o), map (NodeId . fromIntegral) (UV.toList n))
 
 -- | What a unit owns: the nodes that stand in it and in no unit nested in it, the unit itself first. How
--- many there are, their semantic hashes (the unit's own left out), and the nodes of them that are
--- names.
+-- many there are, their semantic hashes (the unit's own left out), and the keys of the tokens of those of
+-- them that are names, in node order.
 data Owned = Owned
   { ownedUnit :: !NodeId
   , ownedCount :: !Int
   , ownedHashes :: !(UV.Vector Word64)
-  , ownedNames :: ![NodeId]
+  , ownedNames :: !(UV.Vector Word32)
   }
 
--- | What every unit of a forest owns, in the order of 'F.units'. Each node is looked at twice, once to
--- count and once to place, and what is placed is held as two unboxed columns grouped by unit, so no
--- list of the nodes a unit owns is made, which for a unit that owns most of a huge file is millions of
--- boxed nodes. A unit nests a few deep, so a node is in one unit's share and no other's.
+-- | What every unit of a forest owns, in the order of 'F.units', each worked out when it is asked for and
+-- held by nothing here, so that a caller that takes the units one at a time holds the hashes of one unit and
+-- not of every node of the forest, which for a commit of tens of millions of nodes is hundreds of megabytes
+-- on a side. ref:DEC-data-oriented-tree
 ownedByUnit :: Forest -> [Owned]
-ownedByUnit f = runST $ do
-  let unitNodes = F.units f
-      count = length unitNodes
-      total = size f
-  -- The units are painted over the nodes in pre-order, so that a node ends with the nearest unit it
-  -- stands in, and no search for the unit above a node is made.
-  ordinal <- UMV.replicate total (maxBound :: Word32)
-  forM_ (zip [0 ..] unitNodes) $ \(i, u) -> forRange_ (slot u) (slot (F.lastInside f u) + 1) $ \at -> UMV.write ordinal at (i :: Word32)
-  owned <- UMV.replicate count (0 :: Int)
-  named <- UMV.replicate count (0 :: Int)
-  let ownerOf i = do
-        k <- UMV.read ordinal i
-        pure (if k == maxBound then Nothing else Just (fromIntegral k))
-      nameLeaf i = F.isLeaf f (NodeId i) && F.isName f (NodeId i)
-  forRange_ 0 total $ \i -> do
-    o <- ownerOf i
-    case o of
-      Nothing -> pure ()
-      Just k -> do
-        c <- UMV.read owned k
-        UMV.write owned k (c + 1)
-        when (nameLeaf i) (UMV.read named k >>= UMV.write named k . (+ 1))
-  ownedFrozen <- UV.freeze owned
-  namedFrozen <- UV.freeze named
-  let hashStarts = UV.prescanl' (+) 0 (UV.map (subtract 1) ownedFrozen)
-      nameStarts = UV.prescanl' (+) 0 namedFrozen
-      hashTotal = UV.sum (UV.map (subtract 1) ownedFrozen)
-      nameTotal = UV.sum namedFrozen
-  hashes <- UMV.new hashTotal
-  names <- UMV.new nameTotal
-  hashAt <- UV.thaw hashStarts
-  nameAt <- UV.thaw nameStarts
-  forRange_ 0 total $ \i -> do
-    o <- ownerOf i
-    case o of
-      Nothing -> pure ()
-      Just k -> do
-        let isUnit = F.isUnit f (NodeId i)
-        when (not isUnit) $ do
-          at <- UMV.read hashAt k
-          UMV.write hashes at (F.semanticHash f (NodeId i))
-          UMV.write hashAt k (at + 1)
-        when (nameLeaf i) $ do
-          at <- UMV.read nameAt k
-          UMV.write names at (fromIntegral i :: Word32)
-          UMV.write nameAt k (at + 1)
-  hashColumn <- UV.unsafeFreeze hashes
-  nameColumn <- UV.unsafeFreeze names
-  pure
-    [ Owned u (ownedFrozen UV.! k) (UV.slice (hashStarts UV.! k) (ownedFrozen UV.! k - 1) hashColumn) [NodeId (fromIntegral w) | w <- UV.toList (UV.slice (nameStarts UV.! k) (namedFrozen UV.! k) nameColumn)]
-    | (k, u) <- zip [0 ..] unitNodes
-    ]
+ownedByUnit f = map (ownedOf f) (F.units f)
+
+-- What one unit owns. Its nodes are walked in pre-order, a unit nested in it counting for itself and its
+-- nodes skipped, so that a node is looked at by the nearest unit it stands in and by no other, and no
+-- search for the unit above a node is made.
+ownedOf :: Forest -> NodeId -> Owned
+ownedOf f u = runST $ do
+  let first = slot u
+      end = slot (F.lastInside f u)
+      room = end - first + 1
+  hashes <- UMV.new room
+  names <- UMV.new room
+  let walk !i !count !hashed !named
+        | i > end = pure (count, hashed, named)
+        | F.isUnit f (NodeId i) =
+            -- A nested unit is one node of what encloses it, and what is inside it is its own.
+            walk (slot (F.lastInside f (NodeId i)) + 1) (count + 1) hashed named
+        | otherwise = do
+            UMV.unsafeWrite hashes hashed (F.semanticHash f (NodeId i))
+            let isName = F.isLeaf f (NodeId i) && F.isName f (NodeId i)
+            when isName (UMV.unsafeWrite names named (F.tokenKey (F.token f (NodeId i))))
+            walk (i + 1) (count + 1) (hashed + 1) (if isName then named + 1 else named)
+  -- The unit's own node is first, and is counted, not hashed.
+  (count, hashed, named) <- walk (first + 1) 1 0 0
+  hashColumn <- UV.freeze (UMV.take hashed hashes)
+  nameColumn <- UV.freeze (UMV.take named names)
+  pure (Owned u count hashColumn nameColumn)
 
 -- | The units that have a hash, as two sorted columns, the hashes and the unit that has each: what a map
 -- from hash to the list of units costs a hundred and thirty bytes for, a pair of them costs twelve.
@@ -287,3 +266,41 @@ nearOf (Postings keys units) bag =
       | otherwise = search below lo mid
       where
         mid = (lo + hi) `div` 2
+
+-- | The units, one of each forest, that stand in one place: in the same file, of the same kind and with the
+-- same name, the only one of its place on its side. Each side's units are put in the order of their places
+-- by three stable passes of the radix sort, the name, the kind and the file in turn, and the two sides
+-- are walked together, so that no map from a place to a list of units is made. ref:DEC-data-oriented-tree
+samePlaces :: Forest -> Forest -> Pairs.PairSet
+samePlaces fo fn = Pairs.setFromColumn (UV.unfoldr step (0, 0))
+  where
+    ranks = Map.fromList (zip (Set.toAscList (Set.fromList ("" : F.filePaths fo ++ F.filePaths fn))) [0 :: Word32 ..])
+    old = uniquePlaces ranks fo
+    new = uniquePlaces ranks fn
+    na = UV.length (fst4 old)
+    nb = UV.length (fst4 new)
+    step (!i, !j)
+      | i >= na || j >= nb = Nothing
+      | otherwise = case compare (placeAt old i) (placeAt new j) of
+          LT -> step (i + 1, j)
+          GT -> step (i, j + 1)
+          EQ -> Just (Pairs.pairKey (NodeId (fromIntegral (UV.unsafeIndex (fst4 old) i))) (NodeId (fromIntegral (UV.unsafeIndex (fst4 new) j))), (i + 1, j + 1))
+    fst4 (a, _, _, _) = a
+    placeAt (_, p, k, nm) i = (UV.unsafeIndex p i, UV.unsafeIndex k i, UV.unsafeIndex nm i)
+
+-- The units of a forest that are alone at their place, in the order of their places: the nodes, and the
+-- file, kind and name of each as numbers.
+uniquePlaces :: Map.Map FilePath Word32 -> Forest -> (UV.Vector Word32, UV.Vector Word32, UV.Vector Word32, UV.Vector Word32)
+uniquePlaces ranks f = (pick nodesOf, pick pathOf, pick kindOf, pick nameOf)
+  where
+    nodesOf = UV.fromList [fromIntegral (slot u) | u <- F.units f] :: UV.Vector Word32
+    fileRanks = UV.fromList [Map.findWithDefault 0 p ranks | p <- F.filePaths f] :: UV.Vector Word32
+    rootRank = Map.findWithDefault 0 "" ranks
+    pathOf = UV.map (\w -> let k = F.fileNumber f (NodeId (fromIntegral w)) in if k < 0 then rootRank else UV.unsafeIndex fileRanks k) nodesOf
+    kindOf = UV.map (\w -> maybe 0 (F.kindKey . fst) (F.unit f (NodeId (fromIntegral w)))) nodesOf
+    nameOf = UV.map (\w -> maybe 0 (F.unitNameKey . snd) (F.unit f (NodeId (fromIntegral w)))) nodesOf
+    order = foldl (\perm column -> snd (sortPairs (UV.map (\i -> fromIntegral (UV.unsafeIndex column (fromIntegral i))) perm) (UV.force perm))) (UV.enumFromN 0 (UV.length nodesOf)) [nameOf, kindOf, pathOf] :: UV.Vector Word32
+    placeAt i = let w = fromIntegral (UV.unsafeIndex order i) in (UV.unsafeIndex pathOf w, UV.unsafeIndex kindOf w, UV.unsafeIndex nameOf w)
+    count = UV.length order
+    alone = UV.filter (\i -> (i == 0 || placeAt (i - 1) /= placeAt i) && (i + 1 >= count || placeAt (i + 1) /= placeAt i)) (UV.enumFromN 0 count) :: UV.Vector Int
+    pick column = UV.map (\i -> UV.unsafeIndex column (fromIntegral (UV.unsafeIndex order i))) alone

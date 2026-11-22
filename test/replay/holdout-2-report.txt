@@ -20,9 +20,11 @@ All are confirmed-by harness-author, for the owner to review.
 
 Produced with canon-replay report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine,
 the five other default repositories, every language, a warm cache, under the executable's default heap limit of 1,700 MB.
-Cost on this machine: 583 s wall, 3.13 GB peak resident (macOS counts the heap's freed pages until the system takes them back; the
-heap itself stays within its limit). Before the memory work this set exhausted the default heap after the 33rd of 72 commits, on the
-one commit of 31.5 million nodes (lawtwin 8ffb998f), and was run under a 6 GB limit (559 s, 6.06 GB).
+Cost on this machine (DEC-memory-target): 486 s wall, 2.73 GB peak resident, each commit judged in a worker process of its own under the
+default 1,700 MB heap. The peak is the one commit of 31.5 million nodes (lawtwin 8ffb998f), which alone holds 1.18 GB live and is 2.6 GB
+resident at exit (macOS counts the heap's freed pages until the system takes them back); the next biggest commit is 1.0 GB. Before the
+memory work this set exhausted the default heap after the 33rd of 72 commits, on that commit, and was run under a 6 GB limit (559 s, 6.06 GB);
+the first fix took it to 583 s and 3.13 GB in one process.
 
 canon replay report
 

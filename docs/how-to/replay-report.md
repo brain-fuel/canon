@@ -16,7 +16,7 @@ stack run canon-replay -- report
 The six repositories the truth names (canon, lawspec, ricestax, ironframe, lawtwin and the interactive atlas) are known by their paths under `~/para/projects`, so the plain command scores everything. A `--repo NAME=PATH` flag points a name at another checkout, or adds one. A truth entry that names a repository nobody passed is not skipped quietly: the report opens with a `WARNING` that counts the entries it did not score, per repository, and so does standard error, as it does for a commit git cannot read.
 
 By default it reads only the truth's commits, through the per-blob caches in `.canon-cache`, so a
-warm run of the truth takes about three minutes on a laptop and peaks near 1.9 GB of memory (the held-out set, whose commits are bigger, about seven minutes and 1.8 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
+warm run of the truth takes about three minutes on a laptop and peaks near 0.8 GB of memory (the held-out set, whose commits are bigger, about eight minutes and 1.1 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
 
 - the score of each matcher on the truth, by kind of refactor;
 - the name `node-passes` gave each confirmed refactor;
@@ -39,7 +39,7 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 stack run canon-replay -- report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
 ```
 
-It runs under the default 1,700 MB heap in about ten minutes warm (its one commit of 31.5 million nodes is what sets the peak), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
+It runs under the default 1,700 MB heap in about eight minutes warm and peaks at 2.7 GB resident (its one commit of 31.5 million nodes is what sets the peak; the next biggest is 1.0 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
 
 ## What is read
 
@@ -67,16 +67,33 @@ No result depends on time or on how canon was compiled. Extraction has no time l
 
 ## What it costs in memory
 
-The default report peaks at about 1.0 GB resident for the truth and 1.3 GB for the held-out set, with a warm
-or a cold cache: the executable runs under a heap limit of 1,700 MB and compacts its old generation (`-c1`).
+The target is stated for a commit, not for the report (DEC-memory-target). Every report completes under the
+executable's default heap, a limit of 1,700 MB with the old generation compacted (`-c1`). A commit holds about
+38 bytes live for each node of one side at its peak (the largest, with 31.5 million nodes a side, holds 1.18 GB,
+37.6 bytes a node), so a commit completes under the default heap up to about 34 million nodes a side. The peak
+resident size is more than the heap: the largest commit alone takes 2.6 GB resident under a heap of 1.76 GB,
+and the whole second held-out report peaks there, because every other commit is a separate process of at most
+1.0 GB. The truth peaks at 0.82 GB and the held-out set at 1.14 GB.
+
+`report` judges each commit in a worker process of its own, a hidden `worker` command of the same executable
+that is given the commit and the options (`--repo`, `--truth`, `--languages`, `--cache`, `--project`) and writes
+back what it judged; the parent merges the answers in the order of the commits, so the report is the same as
+when they are all judged in one process, which `--in-process` does. A worker that fails stops the report with an
+error. `sweep`, `explain` and the history replay read their commits in one process.
+
+`--timings` writes, on standard error, a line for each commit: the heap the worker reached, the most it held live
+and its resident size at exit, in mebibytes. It is how the peak resident size of each commit is read.
+
 Each file's tree is made into the rows of its forest as it is read and the raw tree is dropped, so no commit
 has a limit on its nodes (the largest held-out commit has 7.2 million and every parseable file of it has a
 green tree); a file is read as a tree up to a million characters, a size and not a time. The files whose
 trees are built (cache misses) are parsed no more than four million characters at a time, however many cores
-there are. A node of the matcher's forest costs 49 bytes in its columns, and a file's piece waiting to be
-copied into it 29.
+there are. A node of the matcher's forest costs at most 49 bytes in its columns (a branch has no token of its
+own), and a file's piece waiting to be copied into it 29. The derivation of units holds its votes, the place
+of each unit and the names a unit owns in sorted unboxed columns and works out what each unit owns one unit at
+a time.
 `stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of
-one file's green tree or matcher forest. ref:DEC-compact-trees
+one file's green tree or matcher forest. ref:DEC-compact-trees ref:DEC-memory-target
 
 ## What invalidates the caches
 

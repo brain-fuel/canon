@@ -9,9 +9,10 @@
 --
 -- Layout. The two sides of a change are built together, so that a kind, a token and a unit name are one
 -- number on both sides and two of them are equal when their numbers are. A node is a row of unboxed
--- columns, 12 bytes and four bits: its kind, its token and its parent (4 each), and one bit each for
--- whether the token is a name, whether the node is a unit and whether it is a branch. A leaf has no more
--- than that, since its size is one, its height one, and its hashes are those of its kind's and its token's
+-- columns, 8 bytes and four bits: its kind and its parent (4 each), and one bit each for whether the token
+-- is a name, whether the node is a unit and whether it is a branch. A leaf has, besides, its token (4), in a
+-- column of the leaves' tokens, since a branch's token is empty; it has no more than that, since its size is
+-- one, its height one, and its hashes are those of its kind's and its token's
 -- text, which the table of texts holds; a branch has a row of 24 bytes in columns of its own, the two
 -- hashes (8 each), the number of nodes under it and its height (4 each). What a node has only sometimes,
 -- or can be found from the rest, is not a column of its own: the file a node is in is found among the file's first nodes, the row of a
@@ -40,10 +41,17 @@ module Canon.Match.Forest
   , nodesBackwards
   , size
   , bytesPerNode
+  , forDerivation
   , kind
   , kindText
   , token
   , tokenText
+  , tokenKey
+  , kindKey
+  , unitNameKey
+  , filePaths
+  , fileNumber
+  , tokensWhere
   , emptyToken
   , leafKey
   , isName
@@ -142,6 +150,12 @@ none = maxBound
 -- shared texts apart.
 bytesPerNode :: Int
 bytesPerNode = 4 + 4 + 4
+
+-- | The forest without what only the passes that map nodes ask of it, the shape hash and the height of each
+-- branch, twelve bytes for each, which the derivation of units never asks. A caller that holds nothing else of
+-- the forest lets them go. 'shapeHash' and 'height' of the result are not to be asked. ref:DEC-data-oriented-tree
+forDerivation :: Forest -> Forest
+forDerivation f = f {fShapes = UV.empty, fHeights = UV.empty}
 
 -- | Whether two forests were built together by 'fromRaws', which is when their kinds, tokens and
 -- unit names can be compared.
@@ -341,12 +355,12 @@ assemble table files = do
       !paths = let ps = map fst sorted in foldr seq () ps `seq` V.fromList ps
   acc <- consume (Acc 1 0 0 [] [] [] [] [] [] [] [] [] [] [] []) sorted
   rootKind <- intern table (T.pack "forest")
-  rootToken <- intern table T.empty
+  _ <- intern table T.empty
   let !total = accBase acc
       !tallest = accTallest acc
       words64 = (total + 63) `div` 64
       !kinds = UV.concat (UV.singleton rootKind : reverse (accKinds acc))
-  tokens <- pure $! UV.concat (UV.singleton rootToken : reverse (accTokens acc))
+  tokens <- pure $! UV.concat (reverse (accTokens acc))
   parents <- pure $! UV.concat (UV.singleton none : reverse (accParents acc))
   let !sems = UV.concat (UV.singleton 0 : reverse (accSems acc))
       !shapes = UV.concat (UV.singleton 0 : reverse (accShapes acc))
@@ -408,7 +422,7 @@ assemble table files = do
       unitAt <- UMV.replicate n none
       near <- UMV.new n
       kinds <- UMV.new n
-      tokens <- UMV.new n
+      tokens <- UMV.new (n - branches)
       parents <- UMV.new n
       sems <- UMV.new branches
       shapes <- UMV.new branches
@@ -434,8 +448,8 @@ assemble table files = do
         h <- UMV.read high i
         q <- UMV.read high (toInt p)
         when (h + 1 > q) (UMV.write high (toInt p) (h + 1))
-      (_, _) <-
-        foldRange 0 n (0 :: Int, 0 :: Int) $ \(!bi, !ni) i -> do
+      (_, _, _) <-
+        foldRange 0 n (0 :: Int, 0 :: Int, 0 :: Int) $ \(!bi, !ni, !li) i -> do
           let at' column = UV.unsafeIndex column i
           parentOf <- UMV.read local i
           row <- UMV.read unitAt i
@@ -443,7 +457,6 @@ assemble table files = do
           UMV.write near i (if row /= none then row + fromIntegral unitBase else above)
           when (row /= none) (UMV.write ups (toInt row) above)
           UMV.write kinds i (UV.unsafeIndex remap (toInt (at' (pKinds piece))))
-          UMV.write tokens i (UV.unsafeIndex remap (toInt (at' (pTokens piece))))
           UMV.write parents i (if parentOf == none then 0 else parentOf + fromIntegral base)
           ni' <-
             if at' (pFlags piece) == 1
@@ -457,8 +470,11 @@ assemble table files = do
               UMV.write sizes bi (at' (pSizes piece))
               UMV.write heights bi height'
               UMV.write branchNodes bi (fromIntegral (base + i))
-              pure (bi + 1, ni')
-            else pure (bi, ni')
+              pure (bi + 1, ni', li)
+            else do
+              -- Only a leaf has a token of its own, and the leaves' tokens are in the order of the leaves.
+              UMV.write tokens li (UV.unsafeIndex remap (toInt (at' (pTokens piece))))
+              pure (bi, ni', li + 1)
       top <- if n > 0 then UMV.read high 0 else pure 0
       kinds' <- UV.unsafeFreeze kinds
       tokens' <- UV.unsafeFreeze tokens
@@ -550,10 +566,22 @@ branchRow f n
     i = slot n
     w = i `shiftR` 6
 
+-- The key of the token of a node. Only a leaf has one of its own, so the column of tokens holds the leaves' in
+-- order, and a leaf's place in it is the node's place less the branches before it; a branch's token is the
+-- empty text, which is the first of the table. ref:DEC-data-oriented-tree
+tokenAt :: Forest -> NodeId -> Word32
+tokenAt f n
+  | testBit word (i .&. 63) = 0
+  | otherwise = UV.unsafeIndex (fTokens f) (i - toInt (fBranchRanks f UV.! w) - popCount (word .&. (bit (i .&. 63) - 1)))
+  where
+    i = slot n
+    w = i `shiftR` 6
+    word = fBranchBits f UV.! w
+
 -- The hash of a leaf's kind and token, which is its shape and, with what a unit adds, its semantic
 -- hash: the same mix of the two texts' hashes as the raw tree made.
 leafHash :: Forest -> NodeId -> Word64
-leafHash f n = mix (mix tagLeaf (UV.unsafeIndex hashes (toInt (at (fKinds f) n)))) (UV.unsafeIndex hashes (toInt (at (fTokens f) n)))
+leafHash f n = mix (mix tagLeaf (UV.unsafeIndex hashes (toInt (at (fKinds f) n)))) (UV.unsafeIndex hashes (toInt (tokenAt f n)))
   where
     hashes = tableHashes (fTable f)
 
@@ -595,11 +623,40 @@ kindText f (Kind i) = text f i
 
 -- | The token a node is, empty for a branch.
 token :: Forest -> NodeId -> Token
-token f = Token . at (fTokens f)
+token f = Token . tokenAt f
 
 -- | The text of a token.
 tokenText :: Forest -> Token -> Text
 tokenText f (Token i) = text f i
+
+-- | A number that is the same for two tokens of forests built together exactly when their text is, for a
+-- column of tokens that needs no more. ref:DEC-data-oriented-tree
+tokenKey :: Token -> Word32
+tokenKey (Token i) = i
+
+-- | The same for kinds.
+kindKey :: Kind -> Word32
+kindKey (Kind i) = i
+
+-- | The same for unit names.
+unitNameKey :: UnitName -> Word32
+unitNameKey (UnitName i) = i
+
+-- | The paths of the files of the forest, in order.
+filePaths :: Forest -> [FilePath]
+filePaths = V.toList . fPaths
+
+-- | The place of the file a node is in among 'filePaths', minus one for the root, which is in none.
+fileNumber :: Forest -> NodeId -> Int
+fileNumber f n
+  | slot n == 0 = -1
+  | otherwise = lastAtMost (fFileStarts f) (fromIntegral (slot n))
+
+-- | The tokens, among every text the table of the forest holds, whose text a test accepts, each with its
+-- text, in the order of their keys. A text is one number in a table whatever it names, so this finds the
+-- token of a name that is given as text without a map of every text. ref:DEC-matcher-forest
+tokensWhere :: Forest -> (Text -> Bool) -> [(Token, Text)]
+tokensWhere f accept = [(Token (fromIntegral i), t) | (i, t) <- zip [0 :: Int ..] (V.toList (tableTexts (fTable f))), accept t]
 
 -- | The token of no text, which every branch has.
 emptyToken :: Token
@@ -608,7 +665,7 @@ emptyToken = Token 0
 -- | A number that is the same for two nodes of forests built together exactly when their kinds and
 -- their tokens are the same, for an index that needs a key and no more.
 leafKey :: Forest -> NodeId -> Word64
-leafKey f n = (fromIntegral (at (fKinds f) n) `shiftL` 32) .|. fromIntegral (at (fTokens f) n)
+leafKey f n = (fromIntegral (at (fKinds f) n) `shiftL` 32) .|. fromIntegral (tokenAt f n)
 
 -- | Whether a node is a token that is a name a program may rename.
 isName :: Forest -> NodeId -> Bool

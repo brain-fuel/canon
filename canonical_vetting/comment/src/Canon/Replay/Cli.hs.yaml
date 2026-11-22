@@ -10,6 +10,9 @@ decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/defaul
 decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/explainCommand:
   digest: sha256:a0cae157d02ebf86
   verdict: pending
+decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/judgeTruths:
+  digest: sha256:bde1701f484cce10
+  verdict: pending
 decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/missingRepositories:
   digest: sha256:070214148033591a
   verdict: pending
@@ -27,4 +30,7 @@ decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/unitsC
   verdict: pending
 decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/withIdenticalRenames:
   digest: sha256:6efee62488a02e06
+  verdict: pending
+decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/workerCommand:
+  digest: sha256:e83eb3d9b2479490
   verdict: pending
