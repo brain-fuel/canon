@@ -23,6 +23,7 @@ import qualified Canon.DecisionsTest
 import qualified Canon.ExemptionsTest
 import qualified Canon.FixityTest
 import qualified Canon.IgnoreTest
+import qualified Canon.DiffTest
 import qualified Canon.ProjectTest
 import qualified Canon.ParityTest
 import qualified Canon.MatchTest
@@ -93,6 +94,7 @@ main =
             , Canon.DecisionsTest.tests
             , Canon.IgnoreTest.tests
             , Canon.ProjectTest.tests
+            , Canon.DiffTest.tests
             , Canon.ParityTest.tests
             , Canon.ReplayTest.tests
             , Canon.MatchTest.tests
