@@ -36,10 +36,10 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 `test/replay/truth.yaml` was tuned on, and `test/replay/holdout.yaml` was used once and is spent. `test/replay/holdout-2.yaml` is the set to measure against: 111 entries from 72 commits of six repositories (add refine with `--repo refine=PATH`; the others are default), over 14 languages, with hard negatives. It is never used for tuning, and its committed score is `test/replay/holdout-2-report.txt`:
 
 ```
-stack run canon-replay -- report +RTS -M6g -RTS --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
+stack run canon-replay -- report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
 ```
 
-It needs more than the default 1,700 MB heap, about 6 GB and nine minutes warm, and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
+It runs under the default 1,700 MB heap in about ten minutes warm (its one commit of 31.5 million nodes is what sets the peak), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
 
 ## What is read
 
@@ -67,7 +67,7 @@ No result depends on time or on how canon was compiled. Extraction has no time l
 
 ## What it costs in memory
 
-The default report peaks at about 1.5 GB resident for the truth and 1.85 GB for the held-out set, with a warm
+The default report peaks at about 1.0 GB resident for the truth and 1.3 GB for the held-out set, with a warm
 or a cold cache: the executable runs under a heap limit of 1,700 MB and compacts its old generation (`-c1`).
 Each file's tree is made into the rows of its forest as it is read and the raw tree is dropped, so no commit
 has a limit on its nodes (the largest held-out commit has 7.2 million and every parseable file of it has a

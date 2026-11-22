@@ -12,13 +12,16 @@ module Canon.Match.Bag
   , size
   , shared
   , keys
+  , hashes
   , unions
   , lessBy
   ) where
 
 import Canon.Match.Radix (sortOrder)
-import Data.List (group, sort)
+import Control.Monad.ST (runST)
+import Data.List (foldl', group, sort)
 import qualified Data.Vector.Unboxed as UV
+import qualified Data.Vector.Unboxed.Mutable as UMV
 import Data.Word (Word32, Word64)
 
 -- | The hashes in ascending order, how many of each, and how many there are in all.
@@ -81,28 +84,61 @@ keys (Bag hs _ _) = UV.toList hs
 entries :: Bag -> [(Word64, Int)]
 entries (Bag hs cs _) = zip (UV.toList hs) (map fromIntegral (UV.toList cs))
 
+-- | The distinct hashes as a column, in ascending order.
+hashes :: Bag -> UV.Vector Word64
+hashes (Bag hs _ _) = hs
+
 -- | The bag that holds every hash of the bags as often as they hold it together.
 unions :: [Bag] -> Bag
-unions bags = fromAscending (foldr (\b acc -> mergeWith (+) (entries b) acc) [] bags)
+unions = foldl' mergeSum empty
 
--- | The hashes of the first bag that it has more often than the second, as many times as more.
+-- | The hashes of the first bag that it has more often than the second, as many times as more. The two
+-- bags are walked together and the answer is written into unboxed columns, so that no list of a bag of
+-- millions of hashes is made. ref:DEC-data-oriented-tree
 lessBy :: Bag -> Bag -> Bag
-lessBy a b = fromAscending (go (entries a) (entries b))
-  where
-    go xs [] = xs
-    go [] _ = []
-    go xs@((hx, cx) : xs') ys@((hy, cy) : ys') = case compare hx hy of
-      LT -> (hx, cx) : go xs' ys
-      GT -> go xs ys'
-      EQ -> [(hx, cx - cy) | cx > cy] ++ go xs' ys'
+lessBy (Bag ha ca _) (Bag hb cb _) = runST $ do
+  let na = UV.length ha
+      nb = UV.length hb
+  hs <- UMV.new na
+  cs <- UMV.new na
+  let go !i !j !k !total
+        | i >= na = pure (k, total)
+        | j >= nb = keep i j k total
+        | otherwise = case compare (UV.unsafeIndex ha i) (UV.unsafeIndex hb j) of
+            LT -> keep i j k total
+            GT -> go i (j + 1) k total
+            EQ ->
+              let cx = UV.unsafeIndex ca i
+                  cy = UV.unsafeIndex cb j
+               in if cx > cy
+                    then UMV.unsafeWrite hs k (UV.unsafeIndex ha i) >> UMV.unsafeWrite cs k (cx - cy) >> go (i + 1) (j + 1) (k + 1) (total + fromIntegral (cx - cy))
+                    else go (i + 1) (j + 1) k total
+      keep i j k total = do
+        UMV.unsafeWrite hs k (UV.unsafeIndex ha i)
+        UMV.unsafeWrite cs k (UV.unsafeIndex ca i)
+        go (i + 1) j (k + 1) (total + fromIntegral (UV.unsafeIndex ca i))
+  (n, total) <- go 0 0 0 0
+  hs' <- UV.freeze (UMV.take n hs)
+  cs' <- UV.freeze (UMV.take n cs)
+  pure (Bag hs' cs' total)
 
--- Merges two lists of distinct hashes in ascending order, combining the counts of a hash in both.
-mergeWith :: (Int -> Int -> Int) -> [(Word64, Int)] -> [(Word64, Int)] -> [(Word64, Int)]
-mergeWith f = go
-  where
-    go [] ys = ys
-    go xs [] = xs
-    go xs@((hx, cx) : xs') ys@((hy, cy) : ys') = case compare hx hy of
-      LT -> (hx, cx) : go xs' ys
-      GT -> (hy, cy) : go xs ys'
-      EQ -> (hx, f cx cy) : go xs' ys'
+-- The bag that holds the hashes of two bags with the counts of a hash in both added.
+mergeSum :: Bag -> Bag -> Bag
+mergeSum (Bag ha ca ta) (Bag hb cb tb) = runST $ do
+  let na = UV.length ha
+      nb = UV.length hb
+  hs <- UMV.new (na + nb)
+  cs <- UMV.new (na + nb)
+  let put k h c = UMV.unsafeWrite hs k h >> UMV.unsafeWrite cs k c
+      go !i !j !k
+        | i >= na && j >= nb = pure k
+        | j >= nb = put k (UV.unsafeIndex ha i) (UV.unsafeIndex ca i) >> go (i + 1) j (k + 1)
+        | i >= na = put k (UV.unsafeIndex hb j) (UV.unsafeIndex cb j) >> go i (j + 1) (k + 1)
+        | otherwise = case compare (UV.unsafeIndex ha i) (UV.unsafeIndex hb j) of
+            LT -> put k (UV.unsafeIndex ha i) (UV.unsafeIndex ca i) >> go (i + 1) j (k + 1)
+            GT -> put k (UV.unsafeIndex hb j) (UV.unsafeIndex cb j) >> go i (j + 1) (k + 1)
+            EQ -> put k (UV.unsafeIndex ha i) (UV.unsafeIndex ca i + UV.unsafeIndex cb j) >> go (i + 1) (j + 1) (k + 1)
+  n <- go 0 0 0
+  hs' <- UV.freeze (UMV.take n hs)
+  cs' <- UV.freeze (UMV.take n cs)
+  pure (Bag hs' cs' (ta + tb))

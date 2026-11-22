@@ -15,6 +15,7 @@ module Canon.Replay.Extract
   , extractTree
   , extractUnitsLazy
   , extractTreeLazy
+  , extractTreeWith
   , ledgerUnits
   , sectionUnits
   , replayExtractVersion
@@ -47,14 +48,17 @@ import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as Base16
 import qualified Data.ByteString.Lazy as LBS
 import Data.Char (isAlphaNum)
-import Data.List (isPrefixOf, isSuffixOf, sort)
+import Data.List (isPrefixOf, isSuffixOf, mapAccumL, sort, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Yaml as Yaml
 import Data.Maybe (isJust)
-import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.Array as TextArray
+import Data.Text.Internal (Text (..))
+import Data.Ord (Down (..))
+import qualified Data.Vector.Unboxed as UV
 import qualified Data.Text.Encoding as TE
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, listDirectory)
+import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getFileSize, listDirectory)
 import System.FilePath ((</>), takeDirectory, takeFileName)
 
 -- | What a replay extracts with: the project whose grammars and profiles are used, the interpreters
@@ -113,9 +117,21 @@ parseCharacters = 4000000
 -- | Runs a parse that needs a file's source, after the memory it will use is free: the characters of
 -- the source, up to the whole allowance, are taken from the allowance while it runs.
 withParseMemory :: Extractor -> Text -> IO a -> IO a
-withParseMemory extractor source = bracket_ (waitQSemN (extractorMemory extractor) weight) (signalQSemN (extractorMemory extractor) weight)
+withParseMemory extractor source = withMemory extractor (T.length source)
+
+-- | Runs something that holds memory in proportion to a number, taking that many of the allowance, at
+-- least one and at most the whole of it, while it runs. Nothing depends on how long it waits: what
+-- the something computes is the same however many run at once.
+withMemory :: Extractor -> Int -> IO a -> IO a
+withMemory extractor size = bracket_ (waitQSemN (extractorMemory extractor) weight) (signalQSemN (extractorMemory extractor) weight)
   where
-    weight = max 1 (min parseCharacters (T.length source))
+    weight = max 1 (min parseCharacters size)
+
+-- The bytes of a cache file, which is what reading it holds memory for, none if it cannot be asked.
+cacheWeight :: FilePath -> IO Int
+cacheWeight path = do
+  sized <- try (getFileSize path)
+  pure (either (\(_ :: IOException) -> 1) fromIntegral sized)
 
 -- | Bumped whenever this module changes what it derives from a file, so an older cache is not
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
@@ -222,20 +238,71 @@ extractUnits extractor path blob source = extractUnitsLazy extractor path blob (
 extractUnitsLazy :: Extractor -> FilePath -> Text -> Either Text Text -> IO (Either Text [Unit])
 extractUnitsLazy extractor path blob sourceOrError = do
   let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" [extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))
-  cached <- maybe (pure Nothing) (`lookupUnits` key) (extractorCache extractor)
+  cached <- maybe (pure Nothing) (\dir -> lookupUnits extractor path dir key) (extractorCache extractor)
   case cached of
     Just hit -> pure hit
     Nothing -> do
       case sourceOrError of
         Left err -> pure (Left err)
         Right source -> do
-          result <- withParseMemory extractor source (extractFresh extractor path source >>= force)
+          result <- withParseMemory extractor source (fmap (fmap (shareUnitText path)) (extractFresh extractor path source) >>= force)
           maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
           pure result
   where
-    force result = do
-      _ <- evaluate (either T.length (sum . map (\u -> T.length (unitText u) + T.length (unitName u))) result)
-      pure result
+    force = forceUnits
+
+-- Evaluates what a file's units hold, so that nothing a result was read from is kept alive by a part of
+-- it that is not yet read.
+forceUnits :: Either Text [Unit] -> IO (Either Text [Unit])
+forceUnits result = do
+  _ <- evaluate (either T.length (sum . map (\u -> T.length (unitText u) + T.length (unitName u) + length (unitPath u) + sum (map T.length (unitChain u)) + T.length (unitKind u))) result)
+  pure result
+
+-- | The units of one file with each unit's text a slice of the text of the unit it lies inside, so that
+-- a file's units hold its text once, in the largest of them, and not once for every unit that is nested
+-- in others. A cache holds each unit's text on its own, and a unit's text is a copy of its lines, so a
+-- file with a class that holds a hundred methods holds the lines of each method twice and of the class
+-- as many times as it is nested deep. A unit's text is shared only when the slice of its parent's text
+-- by the unit's lines is equal to it, so nothing a unit says is changed, only where it is kept.
+-- ref:DEC-data-oriented-tree
+shareUnitText :: FilePath -> [Unit] -> [Unit]
+shareUnitText path units0 = map snd (sortOn fst (go [] (sortOn order (zip [0 :: Int ..] units))))
+  where
+    -- The path of a file's units is one string, and a chain of enclosing names or a kind that several
+    -- units have is one list or one text, where a unit read from a cache has a copy of each, and a path
+    -- as a string is forty bytes a character.
+    units = snd (mapAccumL internUnit (Map.empty, Map.empty) units0)
+    internUnit (chains, kinds) u =
+      let (chains', chain) = case Map.lookup (unitChain u) chains of
+            Just known -> (chains, known)
+            Nothing -> (Map.insert (unitChain u) (unitChain u) chains, unitChain u)
+          (kinds', kind') = case Map.lookup (unitKind u) kinds of
+            Just known -> (kinds, known)
+            Nothing -> (Map.insert (unitKind u) (unitKind u) kinds, unitKind u)
+       in ((chains', kinds'), u {unitPath = if unitPath u == path then path else unitPath u, unitChain = chain, unitKind = kind'})
+    order (i, u) = (fst (unitSpan u), Down (snd (unitSpan u)), i)
+    go _ [] = []
+    go enclosing ((i, u) : rest) =
+      let open = dropWhile (\(_, p) -> snd (unitSpan p) < fst (unitSpan u)) enclosing
+          u' = case open of
+            ((starts, p) : _)
+              | Just t <- sliceByLines starts p u, t == unitText u -> u {unitText = t}
+            _ -> u
+       in (i, u') : go ((lineStarts (unitText u'), u') : open) rest
+
+-- The byte places at which the lines of a text start, and the place its last line ends.
+lineStarts :: Text -> UV.Vector Int
+lineStarts (Text array offset len) = UV.fromList (0 : [i + 1 | i <- [0 .. len - 1], TextArray.unsafeIndex array (offset + i) == 10, i + 1 < len] ++ [len | len > 0])
+
+-- The lines of a unit cut out of the text of a unit whose lines include them, sharing its array.
+sliceByLines :: UV.Vector Int -> Unit -> Unit -> Maybe Text
+sliceByLines starts parent child
+  | from >= 0 && to < UV.length starts - 1 && snd (unitSpan child) <= snd (unitSpan parent) = Just (Text array (offset + UV.unsafeIndex starts from) (UV.unsafeIndex starts (to + 1) - UV.unsafeIndex starts from))
+  | otherwise = Nothing
+  where
+    Text array offset _ = unitText parent
+    from = fst (unitSpan child) - fst (unitSpan parent)
+    to = snd (unitSpan child) - fst (unitSpan parent)
 
 extractFresh :: Extractor -> FilePath -> Text -> IO (Either Text [Unit])
 extractFresh extractor path source
@@ -312,22 +379,28 @@ ledgerUnits path source = zipWith entry keyed (map Just (drop 1 (map fst keyed))
       let end = maybe (length numbered) (subtract 1) next
        in Unit path "ledger" key [] (slice source n end) (n, end)
 
-lookupUnits :: FilePath -> Text -> IO (Maybe (Either Text [Unit]))
-lookupUnits directory key = do
+-- | What the cache holds for a file's units, read while the memory it takes to read it is held: a
+-- file's units are stored as JSON, which is read into a value of a few dozen bytes for each byte, so
+-- the files read at once are held to an allowance of bytes, and the units come out evaluated and
+-- sharing their text, not holding the value they were read from. ref:DEC-data-oriented-tree
+lookupUnits :: Extractor -> FilePath -> FilePath -> Text -> IO (Maybe (Either Text [Unit]))
+lookupUnits extractor sourcePath directory key = do
   let path = cachePath directory key
   present <- doesFileExist path
   if not present
     then pure Nothing
     else do
-      bytes <- try (BS.readFile path)
-      pure $ case bytes of
-        Left (_ :: IOException) -> Nothing
-        Right content -> case Aeson.eitherDecodeStrict content of
-          Right (Aeson.Object o) | Just (Aeson.String message) <- lookupKey "failed" o -> Just (Left message)
-          Right v -> case Aeson.fromJSON v of
-            Aeson.Success units -> Just (Right units)
-            Aeson.Error _ -> Nothing
-          Left _ -> Nothing
+      weight <- cacheWeight path
+      withMemory extractor weight $ do
+        bytes <- try (BS.readFile path)
+        case bytes of
+          Left (_ :: IOException) -> pure Nothing
+          Right content -> case Aeson.eitherDecodeStrict content of
+            Right (Aeson.Object o) | Just (Aeson.String message) <- lookupKey "failed" o -> Just <$> forceUnits (Left message)
+            Right v -> case Aeson.fromJSON v of
+              Aeson.Success units -> Just <$> forceUnits (Right (shareUnitText sourcePath units))
+              Aeson.Error _ -> pure Nothing
+            Left _ -> pure Nothing
   where
     lookupKey k = Aeson.KeyMap.lookup (Aeson.Key.fromText k)
 
@@ -350,27 +423,40 @@ extractTree extractor path blob source = extractTreeLazy extractor path blob (Ri
 
 -- | The same with the source read only when the cache has no answer.
 extractTreeLazy :: Extractor -> FilePath -> Text -> Either Text Text -> IO (Maybe Raw)
-extractTreeLazy extractor path blob sourceOrError
-  | isLedger path = pure Nothing
+extractTreeLazy extractor path blob sourceOrError = extractTreeWith extractor path blob sourceOrError pure
+
+-- | The same handing the tree to a function that is run while the memory the tree takes is held, so that
+-- the trees of the files a commit changes are never all in memory as trees: each is made into what the
+-- caller keeps as soon as it is read, and the next is read when it is done. ref:DEC-data-oriented-tree
+extractTreeWith :: Extractor -> FilePath -> Text -> Either Text Text -> (Maybe Raw -> IO b) -> IO b
+extractTreeWith extractor path blob sourceOrError consume
+  | isLedger path = consume Nothing
   | otherwise = case profileForPath (configLanguages (extractorConfig extractor)) path of
       Just (lang, profile)
         | lang /= "folio", Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> do
             let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" ["tree", extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))
                 file = fmap (\dir -> dir </> "replay-tree" </> (T.unpack key ++ ".tree")) (extractorCache extractor)
-            cached <- maybe (pure Nothing) readTree file
+            weight <- maybe (pure 1) cacheWeight file
+            cached <- case file of
+              Nothing -> pure Nothing
+              Just f -> withMemory extractor weight $ do
+                found <- readTree f
+                case found of
+                  -- A tree read back is evaluated whole now, since a tree not yet read holds the text it
+                  -- is read from and a thunk for each node, and a commit holds the trees of every file.
+                  Just hit -> evaluate (maybe 0 rawSize hit) >> Just <$> consume hit
+                  Nothing -> pure Nothing
             case cached of
-              -- A tree read back is evaluated whole now, since a tree not yet read holds the text it
-              -- is read from and a thunk for each node, and a commit holds the trees of every file.
-              Just hit -> evaluate (maybe 0 rawSize hit) >> pure hit
+              Just done -> pure done
               Nothing -> case sourceOrError of
-                Left _ -> pure Nothing
+                Left _ -> consume Nothing
                 Right source
-                  | T.length source > treeSizeLimit -> pure Nothing
-                  | otherwise -> do
-                      result <- withParseMemory extractor source (evaluate' (greenRaw interpreter lang profile source))
+                  | T.length source > treeSizeLimit -> consume Nothing
+                  | otherwise -> withParseMemory extractor source $ do
+                      result <- evaluate' (greenRaw interpreter lang profile source)
                       maybe (pure ()) (\f -> storeTree f result) file
-                      pure result
-      _ -> pure Nothing
+                      consume result
+      _ -> consume Nothing
   where
     greenRaw interpreter lang profile source = case greenOfText interpreter lang profile path path source of
       Right built -> Just (fst (rawOfGreen 0 (builtGreen built)))

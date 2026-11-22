@@ -22,12 +22,6 @@ decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/grou
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupSingle:
   digest: sha256:50f4911118e4bbd3
   verdict: pending
-decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupsBy:
-  digest: sha256:4b15ac56ab2a8256
-  verdict: pending
-decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/groupsInOrder:
-  digest: sha256:61dd69d4abf5a85d
-  verdict: pending
 decision/haskell/src/Canon/Match/Index.hs/module/Canon.Match.Index/function/indexNodes:
   digest: sha256:7d2976530eed6ebc
   verdict: pending

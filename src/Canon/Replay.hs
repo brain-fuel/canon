@@ -120,18 +120,18 @@ replayChanges withTrees extractor0 repository worktree commit changes = do
           (Right content, Left _) -> Right ("disk:" <> TE.decodeUtf8 (Base16.encode (hash content)), Right (TE.decodeUtf8With lenientDecode content))
       (Nothing, Nothing) -> pure (Left (T.pack (changeNewPath c) <> ": no blob and no working tree"))
     identical c = changeStatus c == 'R' && changeOldBlob c /= Nothing && changeOldBlob c == changeNewBlob c
-    run :: QSem -> (Bool -> Extractor) -> (FilePath, Bool, IO (Either Text (Text, Either Text Text)), Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe (IO (Maybe Raw)))
+    run :: QSem -> (Bool -> Extractor) -> (FilePath, Bool, IO (Either Text (Text, Either Text Text)), Bool) -> IO (FilePath, Bool, Either Text [Unit], Maybe ((Maybe Raw -> IO (Maybe Piece)) -> IO (Maybe Piece)))
     run slots extractorOf (path, side, load, wantTree) = bracket_ (waitQSem slots) (signalQSem slots) $ do
       loaded <- load
       units <- either (pure . Left) (\(blob, source') -> extractUnitsLazy (extractorOf side) path blob source') loaded
       let tree = case loaded of
-            Right (blob, source') | withTrees, wantTree, Right _ <- units -> Just (extractTreeLazy (extractorOf side) path blob source')
+            Right (blob, source') | withTrees, wantTree, Right _ <- units -> Just (extractTreeWith (extractorOf side) path blob source')
             _ -> Nothing
       pure (path, side, units, tree)
     readTrees slots actions = concat <$> mapM batch (chunks 16 (Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])))
       where
         batch files = do
-          loaded <- mapConcurrently (\(p, sides) -> (,) p <$> mapConcurrently (\(s, a) -> (,) s <$> bracket_ (waitQSem slots) (signalQSem slots) (a >>= piece)) sides) files
+          loaded <- mapConcurrently (\(p, sides) -> (,) p <$> mapConcurrently (\(s, a) -> (,) s <$> bracket_ (waitQSem slots) (signalQSem slots) (a piece)) sides) files
           pure [(p, s, t) | (p, sides) <- loaded, (s, Just t) <- sides]
         -- A green tree's units are tagged by the matcher, not by the tree, and the names units give
         -- themselves are masked, as the semantic hash of a unit leaves them out.
