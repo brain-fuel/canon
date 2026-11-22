@@ -118,11 +118,13 @@ onUnits m d = m (deltaOld d) (deltaNew d)
 -- file has the same units before and after, in the same order, so they are paired by position and
 -- only the rest is matched; a rename of a directory of thousands of files would otherwise hold
 -- every one of them in memory and match each against its own copy. A file whose two sides do not
--- have as many units is left to the matcher. ref:DEC-replay-report-default
+-- have as many units is left to the matcher. Nothing that is still to be computed holds the delta, whose
+-- trees are the rows of the commit and would otherwise be held for as long as the matcher runs, beside
+-- the forests built from them. ref:DEC-replay-report-default ref:DEC-data-oriented-tree
 withIdenticalRenames :: DeltaMatcher -> DeltaMatcher
 withIdenticalRenames matcher d
   | null paired = matcher d
-  | otherwise =
+  | otherwise = oldKept `seq` newKept `seq` oldTrees `seq` newTrees `seq` reduced `seq`
       Matching
         { matchContinued = [(back oldBack o, back newBack n) | (o, n) <- matchContinued m] ++ pairs
         , matchEnded = [back oldBack o | o <- matchEnded m]
@@ -152,9 +154,11 @@ withIdenticalRenames matcher d
       d
         { deltaOld = map snd oldKept
         , deltaNew = map snd newKept
-        , deltaOldTrees = [t | t@(p, _) <- deltaOldTrees d, Set.notMember p droppedOldPaths]
-        , deltaNewTrees = [t | t@(p, _) <- deltaNewTrees d, Set.notMember p droppedNewPaths]
+        , deltaOldTrees = [t | t@(p, _) <- oldTrees, Set.notMember p droppedOldPaths]
+        , deltaNewTrees = [t | t@(p, _) <- newTrees, Set.notMember p droppedNewPaths]
         }
+    oldTrees = deltaOldTrees d
+    newTrees = deltaNewTrees d
     m = matcher reduced
 
 matchers :: [(Text, DeltaMatcher)]

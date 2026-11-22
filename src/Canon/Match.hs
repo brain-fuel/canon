@@ -1,3 +1,4 @@
+{-# LANGUAGE BangPatterns #-}
 -- | The refactor matcher of canon 0.3. It maps the nodes of every changed file of an old revision to
 -- those of a new one in three indexed passes (Canon.Match.Gum), derives units from the node
 -- mapping, and then compares under a normal form: a helper the change introduced is inlined into
@@ -22,7 +23,7 @@ module Canon.Match
 
 import qualified Canon.Match.Bag as Bag
 import Canon.Match.Bag (Bag)
-import Canon.Match.Index (Owned (..), ownedByUnit)
+import Canon.Match.Index (Owned (..), nearOf, ownedByUnit, postingsOf)
 import Canon.Match.Forest (Forest, NodeId)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Gum
@@ -102,7 +103,10 @@ matchForests th authored = matchForestsPinned th authored noPins
 -- | The same with the author's assertions honoured first: asserted pairs are fixed, pairs asserted
 -- apart are never joined, and the rest is derived around them.
 matchForestsPinned :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Result
-matchForestsPinned th authored pins fo fn = settled (derive th authored pins fo fn (mapForests th fo fn))
+matchForestsPinned th authored pins fo fn = case mapForests th fo fn of
+  -- The mapping is made before anything of the derivation is, which would otherwise hold the bag of every
+  -- unit of both sides while the passes build their indexes.
+  !mapping -> settled (derive th authored pins fo fn mapping)
 
 -- A result with every field evaluated. A field that is still to be computed holds the whole of what
 -- it is computed from, the forests of both sides and the bag of every unit, for as long as the result
@@ -217,7 +221,9 @@ derive (Thresholds t margin) authored pins fo fn m =
     blockedNew = NodeMap.setUnions [pinnedJoinNew, pinnedFreshNew]
     so = sideOf fo
     sn = sideOf fn
-    votes = Map.fromListWith (+) [((eo, en), 1 :: Int) | (o, n) <- mappedPairs m, Just eo <- [F.enclosingUnit fo o], Just en <- [F.enclosingUnit fn n]]
+    -- The pairs are folded over one at a time and not listed, because a list of every mapped pair is held whole
+    -- by whatever reads the pairs a second time. ref:DEC-data-oriented-tree
+    votes = foldMappedPairs (\acc o n -> case (F.enclosingUnit fo o, F.enclosingUnit fn n) of (Just eo, Just en) -> Map.insertWith (+) (eo, en) (1 :: Int) acc; _ -> acc) Map.empty m
     placeKey f n = (F.fileOf f n, F.unit f n)
     named' = Map.fromListWith (++) [(placeKey fo n, [n]) | n <- sideUnits so]
     namedN = Map.fromListWith (++) [(placeKey fn n, [n]) | n <- sideUnits sn]
@@ -256,7 +262,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- units that are both like an old one are told apart by which of them calls what the old one
     -- called, once the names of the units that were renamed beside it are carried over.
     (renamesSure, _, _) = select margin renameOptions
-    exactRenames = [(plainOf so o, plainOf sn n) | (o, n) <- mappedPairs m, F.isUnit fo o, F.isUnit fn n, kindOf fo o == kindOf fn n, F.semanticHash fo o == F.semanticHash fn n, plainOf so o /= plainOf sn n, not (T.null (plainOf so o)), not (T.null (plainOf sn n))]
+    exactRenames = reverse (foldMappedPairs (\acc o n -> if F.isUnit fo o && F.isUnit fn n && kindOf fo o == kindOf fn n && F.semanticHash fo o == F.semanticHash fn n && plainOf so o /= plainOf sn n && not (T.null (plainOf so o)) && not (T.null (plainOf sn n)) then (plainOf so o, plainOf sn n) : acc else acc) [] m)
     nameSubstitution = Map.fromList (exactRenames ++ [(plainOf so (candOld c), plainOf sn (candNew c)) | c <- renamesSure] ++ [(plainOf so o, plainOf sn n) | (o, n) <- pinnedJoins])
     carried = Set.map (\w -> Map.findWithDefault w w nameSubstitution)
     affinity u v =
@@ -355,13 +361,13 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- Units that share a rare hash with a bag, which every unit that reaches T against it does unless
     -- all its hashes are common: an index from hash to units, left out for hashes in more than
     -- sixty-four units, so that no unit is compared with every other.
-    indexOf side = Map.filter ((<= 64) . length) (Map.fromListWith (++) [(h, [i]) | (i, bag) <- NodeMap.toList (sideBag side), h <- Bag.keys bag])
+    indexOf side = postingsOf (NodeMap.toList (sideBag side))
     twinsOf side = Map.fromListWith (++) [(F.semanticHash (sideForest side) n, [n]) | n <- sideUnits side]
     twinOld = twinsOf so
     twinNew = twinsOf sn
     indexOld = indexOf so
     indexNew = indexOf sn
-    nearBy index bag = NodeMap.setToList (NodeMap.setFromList (concat [Map.findWithDefault [] h index | h <- Bag.keys bag]))
+    nearBy index bag = NodeMap.setToList (NodeMap.setFromList (nearOf index bag))
     unitsOf side ids = [i | i <- ids, F.isUnit (sideForest side) i]
     sizeOld = NodeMap.map bagSize (sideBag so)
     sizeNew = NodeMap.map bagSize (sideBag sn)

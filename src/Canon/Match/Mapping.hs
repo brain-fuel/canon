@@ -8,19 +8,23 @@ module Canon.Match.Mapping
   , Revision (..)
   , partnerOf
   , mappedPairs
+  , foldMappedPairs
   , mappedCount
   , emptyMapping
   , bytesPerSlot
   , Builder
   , thaw
+  , emptyBuilder
   , freeze
   , snapshot
+  , view
   , link
   , partnerIn
   , isMappedIn
   ) where
 
 import Canon.Match.Forest (Forest, size)
+import Canon.Match.Loop (foldlRange)
 import Canon.Match.NodeId (NodeId (..), slot)
 import Control.Monad.ST (ST)
 import qualified Data.Vector.Unboxed as UV
@@ -59,6 +63,16 @@ partnerOf rev m n = fromWord (side rev m UV.! slot n)
 mappedPairs :: Mapping -> [(NodeId, NodeId)]
 mappedPairs m = [(NodeId i, NodeId (fromIntegral p)) | (i, p) <- zip [0 ..] (UV.toList (mapOld m)), p /= none]
 
+-- | Folds a function over every mapped pair, old node first, in the order of the old nodes, one at a time:
+-- no list of the pairs is made, which for two forests of millions of nodes is a boxed pair for each, and
+-- which two uses of one list would hold whole between them. ref:DEC-data-oriented-tree
+foldMappedPairs :: (a -> NodeId -> NodeId -> a) -> a -> Mapping -> a
+foldMappedPairs f start m = foldlRange 0 (UV.length (mapOld m)) start step
+  where
+    step acc i =
+      let p = UV.unsafeIndex (mapOld m) i
+       in if p == none then acc else f acc (NodeId i) (NodeId (fromIntegral p))
+
 -- | How many pairs are mapped.
 mappedCount :: Mapping -> Int
 mappedCount = UV.length . UV.filter (/= none) . mapOld
@@ -77,9 +91,21 @@ data Builder s = Builder !(UMV.MVector s Word32) !(UMV.MVector s Word32)
 thaw :: Mapping -> ST s (Builder s)
 thaw m = Builder <$> UV.thaw (mapOld m) <*> UV.thaw (mapNew m)
 
+-- | A builder of a mapping of nothing between an old forest and a new one, made in place and not by
+-- copying a mapping of nothing.
+emptyBuilder :: Forest -> Forest -> ST s (Builder s)
+emptyBuilder old new = Builder <$> UMV.replicate (size old) none <*> UMV.replicate (size new) none
+
 -- | The mapping a builder holds now. The builder may go on changing after it.
 snapshot :: Builder s -> ST s Mapping
 snapshot (Builder o n) = Mapping <$> UV.freeze o <*> UV.freeze n
+
+-- | The mapping a builder holds now, read in place and not copied: it is the builder's own arrays, so it
+-- is good only until the builder next changes, and a caller that asks it questions must have its answers
+-- before then. It is for a pass that builds an index of the nodes not yet mapped before it maps any, where
+-- a copy would be two more arrays of a slot for every node. ref:DEC-data-oriented-tree
+view :: Builder s -> ST s Mapping
+view (Builder o n) = Mapping <$> UV.unsafeFreeze o <*> UV.unsafeFreeze n
 
 -- | The mapping a builder has made, which the builder must not change after.
 freeze :: Builder s -> ST s Mapping

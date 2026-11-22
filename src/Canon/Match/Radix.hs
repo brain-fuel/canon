@@ -6,8 +6,11 @@
 -- against 'Data.List.sortOn'. ref:DEC-matcher-forest
 module Canon.Match.Radix
   ( sortOrder
+  , sortPairs
+  , sortKeys
   ) where
 
+import Canon.Match.Loop (forRange_)
 import Control.Monad (forM_, when)
 import Control.Monad.ST (ST, runST)
 import Data.Bits (shiftR, (.&.))
@@ -17,16 +20,23 @@ import Data.Word (Word32, Word64)
 
 -- | The positions of the keys in the order of their keys, those with equal keys in their own order.
 sortOrder :: UV.Vector Word64 -> UV.Vector Word32
-sortOrder keys = runST $ do
+sortOrder keys = snd (sortPairs (UV.force keys) (UV.generate (UV.length keys) fromIntegral))
+
+-- | The keys in ascending order with the number each had beside it, those with equal keys in their own
+-- order. The two columns are taken over and sorted in place, so they must be held by nothing else; the
+-- sorted columns are the buffers the sort ended in, and no third column of the same size is made, which
+-- is what an index of millions of nodes can afford. ref:DEC-data-oriented-tree
+sortPairs :: UV.Vector Word64 -> UV.Vector Word32 -> (UV.Vector Word64, UV.Vector Word32)
+sortPairs keys values = runST $ do
   let n = UV.length keys
-  keysA <- UV.thaw keys
+  keysA <- UV.unsafeThaw keys
   keysB <- UMV.new n
-  idxA <- UV.thaw (UV.generate n fromIntegral)
+  idxA <- UV.unsafeThaw values
   idxB <- UMV.new n
   counts <- UMV.new 65536 :: ST s (UMV.MVector s Int)
   let pass (!ks, !is, !ks', !is') shift = do
         UMV.set counts 0
-        forM_ [0 .. n - 1] $ \i -> do
+        forRange_ 0 n $ \i -> do
           k <- UMV.unsafeRead ks i
           bump (digit shift k)
         sole <- soleDigit n
@@ -34,7 +44,7 @@ sortOrder keys = runST $ do
           then pure (ks, is, ks', is')
           else do
             offsets
-            forM_ [0 .. n - 1] $ \i -> do
+            forRange_ 0 n $ \i -> do
               k <- UMV.unsafeRead ks i
               v <- UMV.unsafeRead is i
               at <- UMV.unsafeRead counts (digit shift k)
@@ -58,9 +68,54 @@ sortOrder keys = runST $ do
             UMV.unsafeWrite counts d acc
             go (d + 1) (acc + c)
       digit shift k = fromIntegral ((k `shiftR` shift) .&. 0xFFFF) :: Int
-  (_, final, _, _) <- foldlM' pass (keysA, idxA, keysB, idxB) [0, 16, 32, 48]
-  UV.unsafeFreeze final
+  (finalKeys, final, _, _) <- foldlM' pass (keysA, idxA, keysB, idxB) [0, 16, 32, 48]
+  (,) <$> UV.unsafeFreeze finalKeys <*> UV.unsafeFreeze final
   where
     foldlM' f z xs = case xs of
       [] -> pure z
       (x : rest) -> f z x >>= \z' -> foldlM' f z' rest
+
+-- | The keys in ascending order. The column is taken over and sorted in place, so it must be held by
+-- nothing else, and no more than a second column of the same size is made. ref:DEC-data-oriented-tree
+sortKeys :: UV.Vector Word64 -> UV.Vector Word64
+sortKeys keys = runST $ do
+  let n = UV.length keys
+  keysA <- UV.unsafeThaw keys
+  keysB <- UMV.new n
+  counts <- UMV.new 65536 :: ST s (UMV.MVector s Int)
+  let pass (!ks, !ks') shift = do
+        UMV.set counts 0
+        forRange_ 0 n $ \i -> do
+          k <- UMV.unsafeRead ks i
+          bump (digit shift k)
+        sole <- soleDigit
+        if sole
+          then pure (ks, ks')
+          else do
+            offsets
+            forRange_ 0 n $ \i -> do
+              k <- UMV.unsafeRead ks i
+              at <- UMV.unsafeRead counts (digit shift k)
+              UMV.unsafeWrite counts (digit shift k) (at + 1)
+              UMV.unsafeWrite ks' at k
+            pure (ks', ks)
+      bump d = UMV.unsafeRead counts d >>= UMV.unsafeWrite counts d . (+ 1)
+      soleDigit = do
+        found <- anyM (\d -> (== n) <$> UMV.unsafeRead counts d) 0
+        pure (found && n > 0)
+      anyM f d
+        | d >= 65536 = pure False
+        | otherwise = f d >>= \ok -> if ok then pure True else anyM f (d + 1)
+      offsets = go 0 0
+        where
+          go !d !acc = when (d < 65536) $ do
+            c <- UMV.unsafeRead counts d
+            UMV.unsafeWrite counts d acc
+            go (d + 1) (acc + c)
+      digit shift k = fromIntegral ((k `shiftR` shift) .&. 0xFFFF) :: Int
+  (final, _) <- foldM' pass (keysA, keysB) [0, 16, 32, 48]
+  UV.unsafeFreeze final
+  where
+    foldM' f z xs = case xs of
+      [] -> pure z
+      (x : rest) -> f z x >>= \z' -> foldM' f z' rest

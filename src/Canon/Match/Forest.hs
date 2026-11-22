@@ -9,11 +9,17 @@
 --
 -- Layout. The two sides of a change are built together, so that a kind, a token and a unit name are one
 -- number on both sides and two of them are equal when their numbers are. A node is a row of unboxed
--- columns, 49 bytes: its kind, its token and its unit (4 each), whether the token is a name (1), the
--- two hashes (8 each), the number of nodes under it, its height, its parent, its file and the unit
--- above it (4 each). What only a unit has, its kind, its name and the tag a caller gave it, is a row
--- of a table of units beside them (12 bytes a unit). A node's number is its place in pre-order, so its
--- children are the nodes that follow it, each next one after the last number inside the one before.
+-- columns, 12 bytes and four bits: its kind, its token and its parent (4 each), and one bit each for
+-- whether the token is a name, whether the node is a unit and whether it is a branch. A leaf has no more
+-- than that, since its size is one, its height one, and its hashes are those of its kind's and its token's
+-- text, which the table of texts holds; a branch has a row of 24 bytes in columns of its own, the two
+-- hashes (8 each), the number of nodes under it and its height (4 each). What a node has only sometimes,
+-- or can be found from the rest, is not a column of its own: the file a node is in is found among the file's first nodes, the row of a
+-- unit in the table of units is the count of unit bits before it, and the unit that encloses a node is
+-- found among the units by their places and the units above each. What only a unit has, its kind, its
+-- name, the tag a caller gave it and the unit above it, is a row of a table of units beside them (16
+-- bytes a unit). A node's number is its place in pre-order, so its children are the nodes that follow
+-- it, each next one after the last number inside the one before. ref:DEC-data-oriented-tree
 module Canon.Match.Forest
   ( Forest
   , NodeId
@@ -64,12 +70,13 @@ module Canon.Match.Forest
   , foldPostOrder
   ) where
 
+import Canon.Match.Loop (forRange_, foldRange)
 import Canon.Match.NodeId (NodeId (..), slot)
 import Canon.Match.Tree (Address (..), Raw (..), hashText, mix, plainName, rawAddress, rawSize, shapeOf, tagBranch, tagLeaf, tagUnit, wordsOf)
 import Control.Monad (foldM, forM_, when)
 import Control.Monad.ST.Unsafe (unsafeIOToST)
 import System.Mem (performMajorGC)
-import Data.Bits (shiftL, (.|.))
+import Data.Bits (bit, popCount, setBit, shiftL, shiftR, testBit, (.&.), (.|.))
 import Control.Monad.ST (ST, runST)
 import Data.Int (Int32)
 import Data.List (sortOn)
@@ -99,6 +106,7 @@ newtype UnitName = UnitName Word32
 -- them all that tells whether two forests were built together.
 data Table = Table
   { tableTexts :: !(V.Vector Text)
+  , tableHashes :: !(UV.Vector Word64)
   , tableStamp :: !Word64
   }
 
@@ -107,19 +115,22 @@ data Forest = Forest
   { fTable :: !Table
   , fKinds :: !(UV.Vector Word32)
   , fTokens :: !(UV.Vector Word32)
-  , fUnitRows :: !(UV.Vector Word32)
-  , fFlags :: !(UV.Vector Word8)
+  , fNamed :: !(UV.Vector Word64)
+  , fUnitBits :: !(UV.Vector Word64)
+  , fUnitRanks :: !(UV.Vector Word32)
+  , fBranchBits :: !(UV.Vector Word64)
+  , fBranchRanks :: !(UV.Vector Word32)
   , fSems :: !(UV.Vector Word64)
   , fShapes :: !(UV.Vector Word64)
   , fSizes :: !(UV.Vector Word32)
   , fHeights :: !(UV.Vector Word32)
   , fParents :: !(UV.Vector Word32)
-  , fFiles :: !(UV.Vector Word32)
-  , fEncls :: !(UV.Vector Word32)
+  , fFileStarts :: !(UV.Vector Word32)
   , fUnitKinds :: !(UV.Vector Word32)
   , fUnitNames :: !(UV.Vector Word32)
   , fUnitTags :: !(UV.Vector Int32)
   , fUnitNodes :: !(UV.Vector Word32)
+  , fUnitUps :: !(UV.Vector Word32)
   , fPaths :: !(V.Vector FilePath)
   }
 
@@ -127,9 +138,10 @@ data Forest = Forest
 none :: Word32
 none = maxBound
 
--- | The bytes a node costs in its columns, the table of units and the shared texts apart.
+-- | The bytes a node costs in its columns, a branch's twenty-four more, the bits, the table of units and the
+-- shared texts apart.
 bytesPerNode :: Int
-bytesPerNode = 4 + 4 + 4 + 1 + 8 + 8 + 4 + 4 + 4 + 4 + 4
+bytesPerNode = 4 + 4 + 4
 
 -- | Whether two forests were built together by 'fromRaws', which is when their kinds, tokens and
 -- unit names can be compared.
@@ -139,7 +151,8 @@ sameTable a b = tableStamp (fTable a) == tableStamp (fTable b) && V.length (tabl
 -- | One file's rows, built as its tree is read, so that the raw tree is dropped at once and a commit
 -- never holds the trees of its files beside their forests. The columns are those of a 'Forest' with
 -- the file's nodes numbered from zero in pre-order, a table of the texts of its own, and a row for
--- each unit with the tag a caller gave it and its address; 'fromPieces' puts the pieces of a side
+-- each unit with the tag a caller gave it and its address, and the two hashes of the branches only, in
+-- pre-order, a leaf's being those of its kind and its token; 'fromPieces' puts the pieces of a side
 -- under one root in path order and shares one table of texts between the two sides, which is the
 -- only place a node gets its number in a forest. ref:DEC-matcher-forest
 data Piece = Piece
@@ -213,21 +226,23 @@ pieceOfRaw withAddresses raw = runST $ do
   kinds <- UMV.new total
   tokens <- UMV.new total
   flags <- UMV.new total
-  sems <- UMV.new total
-  shapes <- UMV.new total
+  sems <- UMV.new branchTotal
+  shapes <- UMV.new branchTotal
   sizes <- UMV.new total
+  branchCount <- newSTRef (0 :: Int)
   unitList <- newSTRef []
   unitCount <- newSTRef (0 :: Int)
   let counts = Map.fromListWith (+) [(w, 1 :: Int) | w <- wordsOf raw]
-      put n k t named sem shape sz = do
+      put n k t named sz = do
         UMV.write kinds n k
         UMV.write tokens n t
         UMV.write flags n (if named then 1 else 0)
-        UMV.write sems n sem
-        UMV.write shapes n shape
         UMV.write sizes n (fromIntegral (sz :: Int))
       fill n r = do
         let leaf = null (rawKids r)
+        -- A branch's place among the branches is taken as the node is met, in pre-order.
+        branchAt <- readSTRef branchCount
+        when (not leaf) (writeSTRef branchCount (branchAt + 1))
         k <- intern table (rawKind r)
         t <- intern table (rawText r)
         case rawUnit r of
@@ -256,7 +271,8 @@ pieceOfRaw withAddresses raw = runST $ do
             semFinal = mix sem (maybe 0 (const tagUnit) (rawUnit r))
             shape = if leaf then sem else shapeOf counts r
             sz = next - n
-        put n k t (rawWord r) semFinal shape sz
+        put n k t (rawWord r) sz
+        when (not leaf) (UMV.write sems branchAt semFinal >> UMV.write shapes branchAt shape)
         pure (R semFinal shape sz)
   _ <- fill 0 raw
   collected <- reverse <$> readSTRef unitList
@@ -291,6 +307,8 @@ pieceOfRaw withAddresses raw = runST $ do
       }
   where
     total = rawSize raw
+    branchTotal = countBranches raw
+    countBranches r = if null (rawKids r) then 0 else 1 + sum (map countBranches (rawKids r)) :: Int
 
 -- | The forests of an old side's pieces and a new side's, each in path order (pieces of one path in
 -- the order given) under one root, sharing one table of texts. The numbers of the texts are those of
@@ -304,134 +322,240 @@ fromPieces olds news = runST $ do
   final <- readSTRef table
   let ordered = V.fromListN (Map.size final) (map fst (sortOn snd (Map.toList final)))
       !stamp = V.foldl' (\h t -> mix h (hashText t)) 0 ordered
-      shared = Table ordered stamp
+      shared = Table ordered (UV.fromListN (V.length ordered) (map hashText (V.toList ordered))) stamp
       !oldForest = oldSide shared
       !newForest = newSide shared
   pure (oldForest, newForest)
 
 -- One side's columns, copied from its pieces and frozen, waiting for the table that the two sides
--- share. Each piece is read once, in order, and nothing of it is kept but its few unit rows, so a
--- caller that holds no other reference to the pieces lets each be collected as it is copied, and the
--- side never holds its pieces beside its columns.
+-- share. Each piece is read once, in order, and what it gives is a chunk of each column, so that nothing
+-- the side has made is larger than a file, and a piece that has been copied is garbage while the next is
+-- copied; the chunks of a column are joined when every piece is done, one column at a time, each column's
+-- chunks gone as it is joined. The side never holds its pieces beside whole columns, nor all its columns
+-- twice. ref:DEC-data-oriented-tree
 assemble :: STRef s (Map.Map Text Word32) -> [(FilePath, Piece)] -> ST s (Table -> Forest)
 assemble table files = do
-  let (total, paths) = foldl' (\(!n, ps) (path, p) -> (n + pieceSize p, path : ps)) (1, []) sorted
-  kinds <- UMV.new total
-  tokens <- UMV.new total
-  unitRows <- UMV.new total
-  flags <- UMV.new total
-  sems <- UMV.new total
-  shapes <- UMV.new total
-  sizes <- UMV.new total
-  heights <- UMV.new total
-  parents <- UMV.new total
-  fileNos <- UMV.new total
-  encls <- UMV.new total
-  let copy (base, unitBase, fileNo, units, tallest) (_, piece) = do
-        remap <- UV.fromListN (V.length (pTexts piece)) <$> mapM (intern table) (V.toList (pTexts piece))
-        let n = pieceSize piece
-        -- The pieces already copied are garbage, and their arrays are large objects that only a major
-        -- collection frees, so one is asked for as often as a million nodes have been copied.
-        when ((base + n) `div` 1000000 /= base `div` 1000000) (unsafeIOToST performMajorGC)
-        -- What the piece does not hold, it is derived from the sizes: a node's parent is the nearest
-        -- node before it whose subtree reaches it, its height one more than its tallest child's, and the
-        -- unit it stands in the nearest unit it is or has above it.
-        local <- UMV.new n
-        high <- UMV.replicate n (1 :: Word32)
-        unitAt <- UMV.replicate n none
-        forM_ (zip [0 ..] (UV.toList (pUnitNodes piece))) $ \(row, node) -> UMV.write unitAt (toInt node) (row :: Word32)
-        let climb stack i = case stack of
-              ((_, end) : more) | end <= i -> climb more i
-              _ -> stack
-            walk _ i | i >= n = pure ()
-            walk stack i = do
-              let stack' = climb stack i
-                  size' = UV.unsafeIndex (pSizes piece) i
-              UMV.write local i (case stack' of ((top, _) : _) -> top; [] -> none)
-              walk ((fromIntegral i, i + toInt size') : stack') (i + 1)
-        walk [] 0
-        forM_ [n - 1, n - 2 .. 1] $ \i -> do
-          p <- UMV.read local i
-          h <- UMV.read high i
-          q <- UMV.read high (toInt p)
-          when (h + 1 > q) (UMV.write high (toInt p) (h + 1))
-        forM_ [0 .. n - 1] $ \i -> do
-          let at' column = UV.unsafeIndex column i
-          parentOf <- UMV.read local i
-          row <- UMV.read unitAt i
-          height' <- UMV.read high i
-          nearest <- if row /= none then pure (fromIntegral (base + i)) else if parentOf == none then pure none else UMV.read encls (base + toInt parentOf)
-          UMV.write kinds (base + i) (UV.unsafeIndex remap (toInt (at' (pKinds piece))))
-          UMV.write tokens (base + i) (UV.unsafeIndex remap (toInt (at' (pTokens piece))))
-          UMV.write unitRows (base + i) (if row == none then none else row + fromIntegral unitBase)
-          UMV.write flags (base + i) (at' (pFlags piece))
-          UMV.write sems (base + i) (at' (pSems piece))
-          UMV.write shapes (base + i) (at' (pShapes piece))
-          UMV.write sizes (base + i) (at' (pSizes piece))
-          UMV.write heights (base + i) height'
-          UMV.write parents (base + i) (if parentOf == none then 0 else parentOf + fromIntegral base)
-          UMV.write fileNos (base + i) fileNo
-          UMV.write encls (base + i) nearest
-        top <- if n > 0 then UMV.read high 0 else pure 0
-        let !rows =
-              ( UV.map (UV.unsafeIndex remap . toInt) (pUnitKinds piece)
-              , UV.map (UV.unsafeIndex remap . toInt) (pUnitNames piece)
-              , pUnitTags piece
-              , UV.map (+ fromIntegral base) (pUnitNodes piece)
-              )
-        pure (base + n, unitBase + UV.length (pUnitKinds piece), fileNo + 1, rows : units, max tallest top)
-  (_, _, _, revUnits, tallest) <- foldM copy (1, 0, 1, [], 0) sorted
+  let sorted = sortOn fst files
+      -- The paths are made whole before any piece is copied, so that nothing still to be computed holds the
+      -- list of pieces the side is made from.
+      !paths = let ps = map fst sorted in foldr seq () ps `seq` V.fromList ps
+  acc <- consume (Acc 1 0 0 [] [] [] [] [] [] [] [] [] [] [] []) sorted
   rootKind <- intern table (T.pack "forest")
   rootToken <- intern table T.empty
-  UMV.write kinds 0 rootKind
-  UMV.write tokens 0 rootToken
-  UMV.write unitRows 0 none
-  UMV.write flags 0 0
-  UMV.write sems 0 0
-  UMV.write shapes 0 0
-  UMV.write sizes 0 (fromIntegral total)
-  UMV.write heights 0 (fromIntegral (1 + tallest))
-  UMV.write parents 0 none
-  UMV.write fileNos 0 0
-  UMV.write encls 0 none
-  let rows = reverse revUnits
-      !unitKinds = UV.concat [k | (k, _, _, _) <- rows]
-      !unitNames = UV.concat [x | (_, x, _, _) <- rows]
-      !unitTags = UV.concat [x | (_, _, x, _) <- rows]
-      !unitNodes = UV.concat [x | (_, _, _, x) <- rows]
-  fKinds' <- UV.unsafeFreeze kinds
-  fTokens' <- UV.unsafeFreeze tokens
-  fUnitRows' <- UV.unsafeFreeze unitRows
-  fFlags' <- UV.unsafeFreeze flags
-  fSems' <- UV.unsafeFreeze sems
-  fShapes' <- UV.unsafeFreeze shapes
-  fSizes' <- UV.unsafeFreeze sizes
-  fHeights' <- UV.unsafeFreeze heights
-  fParents' <- UV.unsafeFreeze parents
-  fFiles' <- UV.unsafeFreeze fileNos
-  fEncls' <- UV.unsafeFreeze encls
+  let !total = accBase acc
+      !tallest = accTallest acc
+      words64 = (total + 63) `div` 64
+      !kinds = UV.concat (UV.singleton rootKind : reverse (accKinds acc))
+  tokens <- pure $! UV.concat (UV.singleton rootToken : reverse (accTokens acc))
+  parents <- pure $! UV.concat (UV.singleton none : reverse (accParents acc))
+  let !sems = UV.concat (UV.singleton 0 : reverse (accSems acc))
+      !shapes = UV.concat (UV.singleton 0 : reverse (accShapes acc))
+      !sizes = UV.concat (UV.singleton (fromIntegral total) : reverse (accSizes acc))
+      !heights = UV.concat (UV.singleton (1 + tallest) : reverse (accHeights acc))
+      !unitUps = UV.concat (reverse (accUps acc))
+      rows = reverse (accRows acc)
+      !unitKinds = UV.concat [k | Rows k _ _ _ <- rows]
+      !unitNames = UV.concat [x | Rows _ x _ _ <- rows]
+      !unitTags = UV.concat [x | Rows _ _ x _ <- rows]
+      !unitNodes = UV.concat [x | Rows _ _ _ x <- rows]
+      !named = bitsOf words64 (reverse (accNamed acc))
+      !branchBits = bitsOf words64 (UV.singleton 0 : reverse (accBranchNodes acc))
+      !unitBits = bitsOf words64 [unitNodes]
+      !branchRanks = UV.map fromIntegral (UV.prescanl' (+) (0 :: Int) (UV.map popCount branchBits))
+      !unitRanks = UV.map fromIntegral (UV.prescanl' (+) (0 :: Int) (UV.map popCount unitBits))
+      !fileStarts = UV.fromListN (V.length paths) (reverse (accStarts acc))
   pure $ \shared ->
     Forest
       { fTable = shared
-      , fKinds = fKinds'
-      , fTokens = fTokens'
-      , fUnitRows = fUnitRows'
-      , fFlags = fFlags'
-      , fSems = fSems'
-      , fShapes = fShapes'
-      , fSizes = fSizes'
-      , fHeights = fHeights'
-      , fParents = fParents'
-      , fFiles = fFiles'
-      , fEncls = fEncls'
+      , fKinds = kinds
+      , fTokens = tokens
+      , fNamed = named
+      , fUnitBits = unitBits
+      , fUnitRanks = unitRanks
+      , fBranchBits = branchBits
+      , fBranchRanks = branchRanks
+      , fSems = sems
+      , fShapes = shapes
+      , fSizes = sizes
+      , fHeights = heights
+      , fParents = parents
+      , fFileStarts = fileStarts
       , fUnitKinds = unitKinds
       , fUnitNames = unitNames
       , fUnitTags = unitTags
       , fUnitNodes = unitNodes
-      , fPaths = V.fromList (reverse paths)
+      , fUnitUps = unitUps
+      , fPaths = paths
       }
   where
-    sorted = sortOn fst files
+    consume !acc remaining = case remaining of
+      [] -> pure acc
+      (item : rest) -> copy acc item >>= \acc' -> consume acc' rest
+    copy (Acc !base !unitBase !tallestSoFar kindsL tokensL parentsL semsL shapesL sizesL heightsL upsL rowsL namedL branchL startsL) (_, piece) = do
+      remap <- UV.fromListN (V.length (pTexts piece)) <$> mapM (intern table) (V.toList (pTexts piece))
+      let n = pieceSize piece
+          branches = UV.foldl' (\c z -> if z > 1 then c + 1 else c) 0 (pSizes piece)
+          namedCount = UV.foldl' (\c z -> if z == 1 then c + 1 else c) 0 (pFlags piece)
+          unitCount = UV.length (pUnitKinds piece)
+      -- The pieces already copied are garbage, and their arrays are large objects that only a major
+      -- collection frees, so one is asked for as often as a million nodes have been copied.
+      when ((base + n) `div` 1000000 /= base `div` 1000000) (unsafeIOToST performMajorGC)
+      -- What the piece does not hold, it is derived from the sizes: a node's parent is the nearest
+      -- node before it whose subtree reaches it, its height one more than its tallest child's, and the
+      -- unit it stands in the nearest unit it is or has above it.
+      local <- UMV.new n
+      high <- UMV.replicate n (1 :: Word32)
+      unitAt <- UMV.replicate n none
+      near <- UMV.new n
+      kinds <- UMV.new n
+      tokens <- UMV.new n
+      parents <- UMV.new n
+      sems <- UMV.new branches
+      shapes <- UMV.new branches
+      sizes <- UMV.new branches
+      heights <- UMV.new branches
+      ups <- UMV.new unitCount
+      namedNodes <- UMV.new namedCount
+      branchNodes <- UMV.new branches
+      forM_ (zip [0 ..] (UV.toList (pUnitNodes piece))) $ \(row, node) -> UMV.write unitAt (toInt node) (row :: Word32)
+      let climb stack i = case stack of
+            ((_, end) : more) | end <= i -> climb more i
+            _ -> stack
+          walk _ i | i >= n = pure ()
+          walk stack i = do
+            let stack' = climb stack i
+                size' = UV.unsafeIndex (pSizes piece) i
+            UMV.write local i (case stack' of ((top, _) : _) -> top; [] -> none)
+            walk ((fromIntegral i, i + toInt size') : stack') (i + 1)
+      walk [] 0
+      forRange_ 1 n $ \k -> do
+        let i = n - k
+        p <- UMV.read local i
+        h <- UMV.read high i
+        q <- UMV.read high (toInt p)
+        when (h + 1 > q) (UMV.write high (toInt p) (h + 1))
+      (_, _) <-
+        foldRange 0 n (0 :: Int, 0 :: Int) $ \(!bi, !ni) i -> do
+          let at' column = UV.unsafeIndex column i
+          parentOf <- UMV.read local i
+          row <- UMV.read unitAt i
+          above <- if parentOf == none then pure none else UMV.read near (toInt parentOf)
+          UMV.write near i (if row /= none then row + fromIntegral unitBase else above)
+          when (row /= none) (UMV.write ups (toInt row) above)
+          UMV.write kinds i (UV.unsafeIndex remap (toInt (at' (pKinds piece))))
+          UMV.write tokens i (UV.unsafeIndex remap (toInt (at' (pTokens piece))))
+          UMV.write parents i (if parentOf == none then 0 else parentOf + fromIntegral base)
+          ni' <-
+            if at' (pFlags piece) == 1
+              then UMV.write namedNodes ni (fromIntegral (base + i)) >> pure (ni + 1)
+              else pure ni
+          if at' (pSizes piece) > 1
+            then do
+              height' <- UMV.read high i
+              UMV.write sems bi (UV.unsafeIndex (pSems piece) bi)
+              UMV.write shapes bi (UV.unsafeIndex (pShapes piece) bi)
+              UMV.write sizes bi (at' (pSizes piece))
+              UMV.write heights bi height'
+              UMV.write branchNodes bi (fromIntegral (base + i))
+              pure (bi + 1, ni')
+            else pure (bi, ni')
+      top <- if n > 0 then UMV.read high 0 else pure 0
+      kinds' <- UV.unsafeFreeze kinds
+      tokens' <- UV.unsafeFreeze tokens
+      parents' <- UV.unsafeFreeze parents
+      sems' <- UV.unsafeFreeze sems
+      shapes' <- UV.unsafeFreeze shapes
+      sizes' <- UV.unsafeFreeze sizes
+      heights' <- UV.unsafeFreeze heights
+      ups' <- UV.unsafeFreeze ups
+      named' <- UV.unsafeFreeze namedNodes
+      branchNodes' <- UV.unsafeFreeze branchNodes
+      -- The rows are evaluated here, not left as thunks that would hold the piece until the side is done.
+      let !rowKinds = UV.map (UV.unsafeIndex remap . toInt) (pUnitKinds piece)
+          !rowNames = UV.map (UV.unsafeIndex remap . toInt) (pUnitNames piece)
+          !rowTags = UV.force (pUnitTags piece)
+          !rowNodes = UV.map (+ fromIntegral base) (pUnitNodes piece)
+          !rows = Rows rowKinds rowNames rowTags rowNodes
+      pure
+        Acc
+          { accBase = base + n
+          , accUnitBase = unitBase + unitCount
+          , accTallest = max tallestSoFar top
+          , accKinds = kinds' : kindsL
+          , accTokens = tokens' : tokensL
+          , accParents = parents' : parentsL
+          , accSems = sems' : semsL
+          , accShapes = shapes' : shapesL
+          , accSizes = sizes' : sizesL
+          , accHeights = heights' : heightsL
+          , accUps = ups' : upsL
+          , accRows = rows : rowsL
+          , accNamed = named' : namedL
+          , accBranchNodes = branchNodes' : branchL
+          , accStarts = fromIntegral base : startsL
+          }
+-- What an assembling side has so far: where the next piece's nodes and units start, the tallest piece, and
+-- the chunks every piece has given, last piece first.
+data Acc = Acc
+  { accBase :: !Int
+  , accUnitBase :: !Int
+  , accTallest :: !Word32
+  , accKinds :: ![UV.Vector Word32]
+  , accTokens :: ![UV.Vector Word32]
+  , accParents :: ![UV.Vector Word32]
+  , accSems :: ![UV.Vector Word64]
+  , accShapes :: ![UV.Vector Word64]
+  , accSizes :: ![UV.Vector Word32]
+  , accHeights :: ![UV.Vector Word32]
+  , accUps :: ![UV.Vector Word32]
+  , accRows :: ![Rows]
+  , accNamed :: ![UV.Vector Word32]
+  , accBranchNodes :: ![UV.Vector Word32]
+  , accStarts :: ![Word32]
+  }
+
+-- A bit for each of the nodes the columns name, in as many words as there are nodes to number.
+bitsOf :: Int -> [UV.Vector Word32] -> UV.Vector Word64
+bitsOf words64 nodeColumns = runST $ do
+  bits <- UMV.replicate words64 (0 :: Word64)
+  forM_ nodeColumns $ \column -> forRange_ 0 (UV.length column) $ \k -> do
+    let i = toInt (UV.unsafeIndex column k)
+    UMV.unsafeModify bits (`setBit` (i .&. 63)) (i `shiftR` 6)
+  UV.unsafeFreeze bits
+
+-- A piece's rows of the table of units, once it has been copied: kinds, names, tags and nodes.
+data Rows = Rows !(UV.Vector Word32) !(UV.Vector Word32) !(UV.Vector Int32) !(UV.Vector Word32)
+
+-- The last place in a column that is not larger than a number, the column being in order, or minus one
+-- when there is none.
+lastAtMost :: UV.Vector Word32 -> Word32 -> Int
+lastAtMost column x = go 0 (UV.length column)
+  where
+    go lo hi
+      | lo >= hi = lo - 1
+      | UV.unsafeIndex column mid <= x = go (mid + 1) hi
+      | otherwise = go lo mid
+      where
+        mid = (lo + hi) `div` 2
+
+bitAt :: UV.Vector Word64 -> Int -> Bool
+bitAt column i = testBit (column UV.! (i `shiftR` 6)) (i .&. 63)
+
+-- The row of a branch among the branches, if the node is one.
+branchRow :: Forest -> NodeId -> Maybe Int
+branchRow f n
+  | bitAt (fBranchBits f) i = Just (toInt (fBranchRanks f UV.! w) + popCount ((fBranchBits f UV.! w) .&. (bit (i .&. 63) - 1)))
+  | otherwise = Nothing
+  where
+    i = slot n
+    w = i `shiftR` 6
+
+-- The hash of a leaf's kind and token, which is its shape and, with what a unit adds, its semantic
+-- hash: the same mix of the two texts' hashes as the raw tree made.
+leafHash :: Forest -> NodeId -> Word64
+leafHash f n = mix (mix tagLeaf (UV.unsafeIndex hashes (toInt (at (fKinds f) n)))) (UV.unsafeIndex hashes (toInt (at (fTokens f) n)))
+  where
+    hashes = tableHashes (fTable f)
 
 -- | The node above every file.
 root :: NodeId
@@ -488,11 +612,16 @@ leafKey f n = (fromIntegral (at (fKinds f) n) `shiftL` 32) .|. fromIntegral (at 
 
 -- | Whether a node is a token that is a name a program may rename.
 isName :: Forest -> NodeId -> Bool
-isName f n = at (fFlags f) n == 1
+isName f n = bitAt (fNamed f) (slot n)
 
 -- The row of a node in the table of units, if it is a unit.
 unitRow :: Forest -> NodeId -> Maybe Int
-unitRow f n = let r = at (fUnitRows f) n in if r == none then Nothing else Just (toInt r)
+unitRow f n
+  | bitAt (fUnitBits f) i = Just (toInt (fUnitRanks f UV.! w) + popCount ((fUnitBits f UV.! w) .&. (bit (i .&. 63) - 1)))
+  | otherwise = Nothing
+  where
+    i = slot n
+    w = i `shiftR` 6
 
 -- | The unit a node is, with its kind and its name, if it is one.
 unit :: Forest -> NodeId -> Maybe (Kind, UnitName)
@@ -504,7 +633,7 @@ unit f n = case unitRow f n of
 
 -- | Whether a node is a unit.
 isUnit :: Forest -> NodeId -> Bool
-isUnit f n = at (fUnitRows f) n /= none
+isUnit f n = bitAt (fUnitBits f) (slot n)
 
 -- | The kind of the unit a node is, as the grammar labels it, empty for a node that is not one.
 unitKindText :: Forest -> NodeId -> Text
@@ -529,15 +658,19 @@ tag f n = maybe (-1) (\r -> fromIntegral (fUnitTags f UV.! r)) (unitRow f n)
 
 -- | A hash of what a node is, which a rename of a unit's own name and a reformat leave alone.
 semanticHash :: Forest -> NodeId -> Word64
-semanticHash f = at (fSems f)
+semanticHash f n = case branchRow f n of
+  Just r -> fSems f UV.! r
+  Nothing -> mix (leafHash f n) (if isUnit f n then tagUnit else 0)
 
 -- | A hash of the shape of a node, which also a renaming of every name that occurs only inside it leaves alone.
 shapeHash :: Forest -> NodeId -> Word64
-shapeHash f = at (fShapes f)
+shapeHash f n = case branchRow f n of
+  Just r -> fShapes f UV.! r
+  Nothing -> leafHash f n
 
 -- | How many nodes a node holds, itself included.
 subtreeSize :: Forest -> NodeId -> Int
-subtreeSize f n = toInt (at (fSizes f) n)
+subtreeSize f n = maybe 1 (\r -> toInt (fSizes f UV.! r)) (branchRow f n)
 
 -- | The last node inside a node, which is the node itself for a leaf.
 lastInside :: Forest -> NodeId -> NodeId
@@ -545,7 +678,7 @@ lastInside f n = NodeId (slot n + subtreeSize f n - 1)
 
 -- | The longest way down from a node, counting the node.
 height :: Forest -> NodeId -> Int
-height f n = toInt (at (fHeights f) n)
+height f n = maybe 1 (\r -> toInt (fHeights f UV.! r)) (branchRow f n)
 
 -- | The node a node is a child of, none for the root.
 parent :: Forest -> NodeId -> Maybe NodeId
@@ -582,13 +715,21 @@ ancestors f n = case parent f n of
 
 -- | The unit a node stands in, the node itself if it is one, none outside every unit.
 enclosingUnit :: Forest -> NodeId -> Maybe NodeId
-enclosingUnit f n = optional (at (fEncls f) n)
+enclosingUnit f n = go (lastAtMost (fUnitNodes f) (fromIntegral (slot n)))
+  where
+    go row
+      | row < 0 = Nothing
+      | slot n <= slot (lastInside f (NodeId (toInt u))) = Just (NodeId (toInt u))
+      | otherwise = go (up row)
+      where
+        u = fUnitNodes f UV.! row
+        up r = let above = fUnitUps f UV.! r in if above == none then -1 else toInt above
 
 -- | The path of the file a node is in, empty for the root.
 fileOf :: Forest -> NodeId -> FilePath
-fileOf f n = case at (fFiles f) n of
-  0 -> ""
-  k -> fPaths f V.! (toInt k - 1)
+fileOf f n
+  | slot n == 0 = ""
+  | otherwise = fPaths f V.! lastAtMost (fFileStarts f) (fromIntegral (slot n))
 
 -- | Whether a node has no children.
 isLeaf :: Forest -> NodeId -> Bool

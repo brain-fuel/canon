@@ -18,12 +18,11 @@ candidates, or two old units for one new), the same name in another file, a copy
 stays, and swapped pairs from commits that moved two siblings at once. Entries were judged before any matcher ran on them.
 All are confirmed-by harness-author, for the owner to review.
 
-Produced with canon-replay report +RTS -M6g -RTS --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine,
-the five other default repositories, every language, a warm cache.
-Cost on this machine: 559 s wall, 6.06 GB peak resident. The executable's default heap limit of 1,700 MB is NOT enough for
-this set: a first run under the default limit died with "Heap exhausted" after the 33rd of 72 commits (the commits after it are
-mostly the atlas and refine ones), so this report was run with a 6 GB heap limit. That is a finding of its own (the 1.85 GB peak that
-docs/how-to/replay-report.md states for the held-out set does not hold for commits of this size), recorded here and not fixed.
+Produced with canon-replay report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine,
+the five other default repositories, every language, a warm cache, under the executable's default heap limit of 1,700 MB.
+Cost on this machine: 583 s wall, 3.13 GB peak resident (macOS counts the heap's freed pages until the system takes them back; the
+heap itself stays within its limit). Before the memory work this set exhausted the default heap after the 33rd of 72 commits, on the
+one commit of 31.5 million nodes (lawtwin 8ffb998f), and was run under a 6 GB limit (559 s, 6.06 GB).
 
 canon replay report
 

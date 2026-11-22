@@ -11,6 +11,7 @@ module Canon.Match.Gum
   , Revision (..)
   , partnerOf
   , mappedPairs
+  , foldMappedPairs
   , Thresholds (..)
   , defaultThresholds
   , emptyMapping
@@ -80,7 +81,7 @@ data StageKey
 -- seeds the container pass for nodes whose subtrees differ only a little.
 exactPass :: Forest -> Forest -> Mapping
 exactPass old new = runST $ do
-  m <- thaw (emptyMapping old new)
+  m <- emptyBuilder old new
   link m root root
   byHash m semanticHash
   byHash m shapeHash
@@ -89,14 +90,18 @@ exactPass old new = runST $ do
   where
     candidate f n = n /= root && (height f n >= 2 || isUnit f n)
     byHash m hashOf = do
-      before <- snapshot m
+      before <- view m
       let oldIndex = indexNodes old (\n -> candidate old n && isNothing (partnerOf Old before n)) (hashOf old)
-          newIndex = indexNodes new (\n -> candidate new n && isNothing (partnerOf New before n)) (hashOf new)
-          groups = sharedGroups oldIndex newIndex
+          groups = sharedGroups oldIndex new (\n -> candidate new n && isNothing (partnerOf New before n)) (hashOf new)
           -- Largest first, by the size of the first old node of the group, and by hash among equals.
-          ordered = groupsBy (\o -> maxBound - fromIntegral (subtreeSize old o)) groups
-      forM_ [g | g <- ordered, groupSingle g] (pairGroup m . groupMembers)
-      forM_ [g | g <- ordered, not (groupSingle g)] (pairGroup m . groupMembers)
+          order = groupOrderBy (\o -> maxBound - fromIntegral (subtreeSize old o)) groups
+      -- The groups are made whole, and so every question put to the mapping as it was is answered, before
+      -- the first pair is made, which is what lets the mapping be read in place. The two walks read the
+      -- groups through the order and hold none of them, because a list of every group held between the
+      -- walks is a million boxed groups.
+      groups `seq` order `seq` pure ()
+      forGroups_ groups order groupSingle (pairGroup m . groupMembers)
+      forGroups_ groups order (not . groupSingle) (pairGroup m . groupMembers)
     pairGroup m (os, ns) = do
       os' <- filterM (fmap not . isMappedIn m Old) os
       ns' <- filterM (fmap not . isMappedIn m New) ns
@@ -130,10 +135,11 @@ exactPass old new = runST $ do
     fileKey forest x = ByFile (fileOf forest x)
     placeOf forest x = ByPlace (fileOf forest x) (enclosingUnit forest x >>= unit forest)
     tokens m = do
-      before <- snapshot m
+      before <- view m
       let wanted forest rev n = isLeaf forest n && wantedToken forest n && isNothing (partnerOf rev before n)
-          groups = sharedGroups (indexNodes old (wanted old Old) (leafKey old)) (indexNodes new (wanted new New) (leafKey new))
-      forM_ [groupFirsts g | g <- groupsInOrder groups, groupSingle g] (uncurry (link m))
+          groups = sharedGroups (indexNodes old (wanted old Old) (leafKey old)) new (wanted new New) (leafKey new)
+      groups `seq` pure ()
+      forGroups_ groups (groupOrderInKeys groups) groupSingle (uncurry (link m) . groupFirsts)
     wantedToken forest n = isName forest n || T.length (tokenText forest (token forest n)) > 1
 
 -- | The container pass. Going from the last old node to the first, each unmapped container with
