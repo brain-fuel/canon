@@ -1,9 +1,15 @@
 decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest:
   digest: sha256:f81d0b3872f7b869
   verdict: pending
+decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/haskellEquations:
+  digest: sha256:6120531bb860afd9
+  verdict: pending
 decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/oneAddress:
   digest: sha256:2d41a6b78d39fa74
   verdict: pending
 decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/tests:
   digest: sha256:1b696bdd90d4f5c2
+  verdict: pending
+decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/timeIndependent:
+  digest: sha256:ab5e354fd415f641
   verdict: pending

@@ -1,0 +1,9 @@
+decision/haskell/src/Canon/Match/NodeId.hs/module/Canon.Match.NodeId:
+  digest: sha256:534d8485fdf042c5
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeId.hs/module/Canon.Match.NodeId/function/slot:
+  digest: sha256:85e25307b0335ec9
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeId.hs/module/Canon.Match.NodeId/newtype/NodeId:
+  digest: sha256:6acd441618f281c3
+  verdict: pending

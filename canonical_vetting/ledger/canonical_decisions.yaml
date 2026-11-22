@@ -235,6 +235,12 @@ ledger/DEC-make-dialect:
 ledger/DEC-marker-label:
   digest: sha256:7a98330e37874066
   verdict: pending
+ledger/DEC-matcher-determinism:
+  digest: sha256:1598ad336891d1b5
+  verdict: pending
+ledger/DEC-matcher-forest:
+  digest: sha256:4f784b9caad88c62
+  verdict: pending
 ledger/DEC-matcher-node-passes:
   digest: sha256:28114c229af34228
   verdict: pending

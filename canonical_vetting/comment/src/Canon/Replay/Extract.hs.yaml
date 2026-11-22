@@ -4,6 +4,9 @@ decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract:
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/data/Extractor:
   digest: sha256:31bfed47be598587
   verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/data/Languages:
+  digest: sha256:9bfc9444586d3cf6
+  verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/engineFingerprint:
   digest: sha256:25b116cc016e9548
   verdict: pending
@@ -28,8 +31,17 @@ decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/functio
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/loadExtractor:
   digest: sha256:2d9cf36cb5e03423
   verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/loadExtractorWith:
+  digest: sha256:0755f9813dd6b3da
+  verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/nestedProjects:
+  digest: sha256:df0e964d00d7d2e5
+  verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/parseCharacters:
   digest: sha256:a6cf3c0ff94ef8e7
+  verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/parseLanguages:
+  digest: sha256:76336281dab826b6
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/replayExtractVersion:
   digest: sha256:8017db7e94583546
@@ -42,6 +54,9 @@ decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/functio
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/treeSizeLimit:
   digest: sha256:09bc45a29a0837a9
+  verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/withNestedProjects:
+  digest: sha256:eeddaf35118a7e45
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/withParseMemory:
   digest: sha256:f78b27ad6eed6298

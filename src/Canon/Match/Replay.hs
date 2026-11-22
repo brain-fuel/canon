@@ -9,9 +9,9 @@ module Canon.Match.Replay
   , greenMatcherAt
   , greenMatchersAt
   , greenSides
+  , nodeBudget
   , greenResultAt
   , withTextIdentity
-  , nodeBudget
   , resultMatching
   , rawOfIndexed
   , tagGreen
@@ -20,7 +20,8 @@ module Canon.Match.Replay
   , Token (..)
   ) where
 
-import Canon.Match (Named (..), Result (..), matchForests)
+import Canon.Match (Named (..), Result (..), matchForests, matchTrees)
+import qualified Canon.Match.Forest as F
 import Canon.Match.Gum (Thresholds (..), defaultThresholds)
 import Canon.Match.Refactor (Change (..), Direction (..), Step (..), refactorName)
 import Canon.Match.Tree
@@ -38,13 +39,15 @@ matcher = matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin def
 
 -- | The matcher with chosen thresholds, as the sweep uses it, on trees read from each unit's text.
 matcherAt :: Double -> Double -> Matcher
-matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (trees olds) (trees news))
-  where
-    trees us = forestOfRaw (rawOfUnits us)
+matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (rawOfUnits olds) (rawOfUnits news))
 
 -- | The most nodes, in the old and new trees of a commit together, that the green trees are used for.
+-- It is a size, so what a commit is read from never depends on time or on the machine. It is the
+-- largest round number at which the replay report stays under 2 GB of resident memory with a margin:
+-- at 4,100,000 the largest held-out commit (7.2 million nodes) exhausts the report's heap of 1,700 MB.
+-- ref:DEC-matcher-determinism
 nodeBudget :: Int
-nodeBudget = 400000
+nodeBudget = 3500000
 
 -- | The matcher on the lossless tree. Each side has the raw tree of every changed file the green
 -- tree could be built for, from 'Canon.Match.Tree.rawOfGreen', and the replay's units. A green unit
@@ -61,26 +64,24 @@ greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t
 -- | The same at several thresholds, building the trees and their hashes once, which is where most of
 -- the time goes, so that a sweep over thresholds costs little more than one run.
 greenMatchersAt :: [(Double, Double)] -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> [Matching]
-greenMatchersAt points oldTrees newTrees olds news = [withTextIdentity olds news (matchSides t margin oldForest newForest) | (t, margin) <- points]
+greenMatchersAt points oldTrees newTrees olds news = [withTextIdentity olds news (matchForestsAt t margin oldForest newForest) | (t, margin) <- points]
   where
     (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
-    oldForest = forestOfRaw oldRaws
-    newForest = forestOfRaw newRaws
+    (oldForest, newForest) = F.fromRaws oldRaws newRaws
 
 -- | What the matcher derived for a commit, before it is reduced to a matching: every score, decider
 -- and ambiguity, in the indices of the units given. It is what the replay's explain command prints.
 greenResultAt :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> Result
-greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t margin) Map.empty oldForest newForest
+greenResultAt t margin oldTrees newTrees olds news = matchTrees (Thresholds t margin) Map.empty oldRaws newRaws
   where
     (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
-    oldForest = forestOfRaw oldRaws
-    newForest = forestOfRaw newRaws
 
 -- | The raw trees the matcher reads for the two sides of a commit, one per path, each unit tagged
--- with its index in the list it came from. A commit that rewrites many large files would hold
--- millions of nodes, so green trees are used for files in path order until the two sides together
--- reach a budget, and the rest are read from the text of their units. The same files are chosen on
--- both sides, so that a move still matches.
+-- with its index in the list it came from. The files are taken in path order, the same ones on both
+-- sides so that a move still matches, until the two sides together reach the budget of nodes; the
+-- green tree of each is used, and the text of the units of every file after them, and of every file
+-- that has no tree because it does not parse or is longer than the limit on the size of a tree.
+-- ref:DEC-matcher-node-passes ref:DEC-matcher-determinism
 greenSides :: [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> ([(FilePath, Raw)], [(FilePath, Raw)])
 greenSides oldTrees newTrees olds news = (side oldTrees olds, side newTrees news)
   where
@@ -127,8 +128,11 @@ withTextIdentity olds news m
     pairedOld = Set.fromList [o | (o, _, _) <- pairs]
     pairedNew = Set.fromList [n | (_, n, _) <- pairs]
 
-matchSides :: Double -> Double -> Forest -> Forest -> Matching
-matchSides t margin oldForest newForest = resultMatching (matchForests (Thresholds t margin) Map.empty oldForest newForest)
+matchSides :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> Matching
+matchSides t margin oldRaws newRaws = resultMatching (matchTrees (Thresholds t margin) Map.empty oldRaws newRaws)
+
+matchForestsAt :: Double -> Double -> F.Forest -> F.Forest -> Matching
+matchForestsAt t margin oldForest newForest = resultMatching (matchForests (Thresholds t margin) Map.empty oldForest newForest)
 
 -- | A result as the replay harness's matching: asserted edges carry that origin and derived ones
 -- theirs.
@@ -168,8 +172,12 @@ tagGreen raw group = (tagged, [(i, u) | (i, u) <- group, not (Set.member i used)
       let (r', qs') = case rawUnit r of
             Just key | Just (i : rest) <- Map.lookup key qs -> (r {rawTag = i}, Map.insert key rest qs)
             _ -> (r, qs)
-          (kids, qs'') = foldl (\(acc, q) k -> let (k', q') = walk k q in (acc ++ [k'], q')) ([], qs') (rawKids r')
-       in (r' {rawKids = kids}, qs'')
+       in case rawKids r' of
+            [] -> (r', qs')
+            ks -> let (reversedKids, qs'') = foldl' walkKid ([], qs') ks in (r' {rawKids = reverse reversedKids}, qs'')
+    -- Each child is tagged as soon as it is reached, so that no node of a large tree waits as a thunk.
+    walkKid (acc, q) k = case walk k q of
+      (k', q') -> k' `seq` q' `seq` (k' : acc, q')
 
 -- | A token of source text: its kind, one of id, num, str, sym, open, close and punct, and its text.
 data Token = Token Text Text

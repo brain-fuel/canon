@@ -210,6 +210,8 @@ and this project adheres to
 
 ### Changed
 
+- The matcher's forest is a table of 49-byte rows with the kinds, tokens and unit names of both sides of a change interned in one table (`Canon.Match.Forest.fromRaws`), its mapping two dense arrays of 32-bit numbers behind `Mapping` and `partnerOf` (`Canon.Match.Mapping`), the bag of hashes a unit owns two sorted unboxed arrays (`Canon.Match.Bag`), and the passes of `Canon.Match.Gum` and `Canon.Match` are written against `Forest` and `NodeId`, with maps and sets of nodes in `Canon.Match.NodeMap`; the record `Node` and the raw node numbers are gone. A forest costs 50 bytes a node measured, and the answers are the same. ref:DEC-matcher-forest
+- The replay uses green trees for 3,500,000 nodes of a commit together, where it used 400,000, so every parseable file of every truth commit but the largest has one (LawSpecRuntime.hs among those of the held-out set) and the sealFrame move is found by identity of form. A unit that stays at its place, in its file with its kind and name, now scores its unit bag's Dice coefficient when that is higher than its node votes, which keeps the truth report at 24 correct, 0 wrong and 51 of 51 negatives rejected with the trees. The truth report takes 191 s and 1.86 GB, the held-out report 436 s and 1.84 GB. ref:DEC-matcher-determinism
 - `test/replay/holdout.yaml` is spent: the causes of its failures were fixed, and a holdout-2 mined with the full set of
   languages will replace it. Its report records the score after the fixes, which is no longer an estimate of how
   the matcher does on new history. ref:DEC-replay-holdout

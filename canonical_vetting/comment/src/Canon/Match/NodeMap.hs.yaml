@@ -1,0 +1,78 @@
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap:
+  digest: sha256:1638f6e8952b16aa
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/elems:
+  digest: sha256:70f43b207ade19d2
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/empty:
+  digest: sha256:4df6ddd35d2961e5
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/emptySet:
+  digest: sha256:d0f29cb69c7b08a9
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/findWithDefault:
+  digest: sha256:1d99aac1e83db282
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/fromList:
+  digest: sha256:dd523db938c4c82f
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/fromListWith:
+  digest: sha256:9b87b3ea3b43f0c2
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/insertWith:
+  digest: sha256:c4d77b8d48b445df
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/keys:
+  digest: sha256:342c80f50311f8ba
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/lookup:
+  digest: sha256:bd8c52262e600c16
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/map:
+  digest: sha256:89765d6d2da7e433
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/member:
+  digest: sha256:4a90e0d38239897f
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/notMember:
+  digest: sha256:9bd7697e690a19bd
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setFromList:
+  digest: sha256:a2ab6dd142a9bf1b
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setInsert:
+  digest: sha256:0b1e5578e87dd51c
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setMember:
+  digest: sha256:15f9b688b67ea03f
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setNotMember:
+  digest: sha256:5087d1ccbdb59639
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setNull:
+  digest: sha256:bc5806e74456050b
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setToList:
+  digest: sha256:5571bf53eb55c583
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setUnion:
+  digest: sha256:8244a07dd776db2e
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/setUnions:
+  digest: sha256:af4a35c89a125b60
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/singleton:
+  digest: sha256:743dea41745458f0
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/size:
+  digest: sha256:8cbb3835d50123b9
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/function/toList:
+  digest: sha256:f44e7f657488f880
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/newtype/NodeMap:
+  digest: sha256:4a275170a08ccd9a
+  verdict: pending
+decision/haskell/src/Canon/Match/NodeMap.hs/module/Canon.Match.NodeMap/newtype/NodeSet:
+  digest: sha256:1520a613211ecb4b
+  verdict: pending

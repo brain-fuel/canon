@@ -1,0 +1,33 @@
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest:
+  digest: sha256:00c47e7202cb4b6f
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_extractLeavesCall:
+  digest: sha256:668e455bf643f15c
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_fixedMapping:
+  digest: sha256:f65a3ecec4c81936
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_forestOfRaw:
+  digest: sha256:8f3323d119d6fac2
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_forestQuestions:
+  digest: sha256:50b0c253ae8809e7
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_parameterCounts:
+  digest: sha256:639c78d0bbf77909
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_rawRoundTrip:
+  digest: sha256:8307837ad9439845
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_realFiles:
+  digest: sha256:c0ee6c7824ae9f02
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_renamesTogether:
+  digest: sha256:0cb1ee2f0abd3aae
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_textIdentity:
+  digest: sha256:fa464d3fc620ddd1
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/tests:
+  digest: sha256:1b696bdd90d4f5c2
+  verdict: pending

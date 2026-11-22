@@ -13,7 +13,8 @@ import Canon.IR.Build (Built (..))
 import Canon.IR.Green (Green (..))
 import qualified Canon.IR.Tree as Tree
 import Canon.IR.Load (greenOfText)
-import Canon.Match.Tree (Forest, forestOfRaw, forestSize, rawOfGreen)
+import Canon.Match.Forest (Forest, bytesPerNode, fromRaws, size)
+import Canon.Match.Tree (rawOfGreen)
 import Canon.Antlr4.Interpret (Interpreter, interpretEventsResilient, renderInterpretError, treeSourceEvents)
 import Canon.Profile (Profile (..), UnitRule (..), profileForPath)
 import Control.Monad (when)
@@ -61,11 +62,12 @@ run mode directory path = do
       pure live
     _ -> do
       let forest = forestOfGreen path green
-      n <- evaluate (forestSize forest)
+      n <- evaluate (size forest)
       holdForest forest n
       performMajorGC
       live <- liveBytes
       holdForest forest n
+      putStrLn (unwords ["forest: nodes", show n, "column bytes a node", show bytesPerNode])
       pure live
   end <- getCPUTime
   stats <- getRTSStats
@@ -109,7 +111,7 @@ measureParse interpreter profile path source = do
 -- | The matcher's forest of a green tree, in a function of its own so that the raw tree it passes
 -- through is garbage when it returns.
 forestOfGreen :: FilePath -> Green -> Forest
-forestOfGreen path green = forestOfRaw [(path, fst (rawOfGreen 0 green))]
+forestOfGreen path green = fst (fromRaws [(path, fst (rawOfGreen 0 green))] [])
 {-# NOINLINE forestOfGreen #-}
 
 -- | The live bytes after the last collection.
@@ -122,4 +124,4 @@ holdGreen g = evaluate g >> pure ()
 
 -- | Keeps a forest alive up to this point.
 holdForest :: Forest -> Int -> IO ()
-holdForest f n = evaluate (forestSize f + n) >> pure ()
+holdForest f n = evaluate (size f + n) >> pure ()

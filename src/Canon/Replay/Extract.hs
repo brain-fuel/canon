@@ -27,7 +27,7 @@ import Canon.Extract.Folio (pageExtraction)
 import Canon.Extract.Grammar (Extraction (..), extractWithProfileText, renderGrammarExtractError)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Load (greenOfText)
-import Canon.Match.Tree (Raw, parseRaw, rawOfGreen, renderRaw)
+import Canon.Match.Tree (Raw, parseRaw, rawOfGreen, rawSize, renderRaw)
 import Canon.Folio (Document (..), Element (ElementHeading), scanDocument)
 import Canon.Git.Shell (runGit)
 import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
@@ -359,7 +359,9 @@ extractTreeLazy extractor path blob sourceOrError
                 file = fmap (\dir -> dir </> "replay-tree" </> (T.unpack key ++ ".tree")) (extractorCache extractor)
             cached <- maybe (pure Nothing) readTree file
             case cached of
-              Just hit -> pure hit
+              -- A tree read back is evaluated whole now, since a tree not yet read holds the text it
+              -- is read from and a thunk for each node, and a commit holds the trees of every file.
+              Just hit -> evaluate (maybe 0 rawSize hit) >> pure hit
               Nothing -> case sourceOrError of
                 Left _ -> pure Nothing
                 Right source

@@ -1,0 +1,69 @@
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage:
+  digest: sha256:b707889d59078222
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/Analysis:
+  digest: sha256:b26191668fcc2ca1
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/Applied:
+  digest: sha256:a9ec8cb78b8ec52f
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/Decision:
+  digest: sha256:876fed0f24b9e1a7
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/DecisionKind:
+  digest: sha256:a0e0a6c7a6e7e825
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/LineageCommand:
+  digest: sha256:f6ab2f09ad4fe3ae
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/Params:
+  digest: sha256:27a88a54b8ad9a3d
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/Spec:
+  digest: sha256:dc8418160191c120
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/UnitInfo:
+  digest: sha256:788df723c4efab0f
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/data/Verb:
+  digest: sha256:cb3d81d69da7d7a9
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/analyse:
+  digest: sha256:363468dfcab7a794
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/assertionFor:
+  digest: sha256:06108f29df090c2d
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/findDecision:
+  digest: sha256:a371b5b279857746
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/mergeAssertion:
+  digest: sha256:c50ab9bfc7dca8e5
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/moveAssertion:
+  digest: sha256:200d16a99b51d53d
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/parseLineage:
+  digest: sha256:5ffccd9899dd4731
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/parseSpec:
+  digest: sha256:b88a91944f11b82b
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/renderAnalysis:
+  digest: sha256:fd0c30d2e9f7326e
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/renderDecision:
+  digest: sha256:f46e9bd752c4bfa7
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/resolveUnit:
+  digest: sha256:73da585c2c4f0894
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/specLabel:
+  digest: sha256:e0c41de4983d9353
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/splitAssertion:
+  digest: sha256:aa516874ae6a96bc
+  verdict: pending
+decision/haskell/src/Canon/Lineage.hs/module/Canon.Lineage/function/unitLabel:
+  digest: sha256:7c7dcc703bdb3370
+  verdict: pending

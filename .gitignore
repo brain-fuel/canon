@@ -3,6 +3,5 @@ canon.cabal
 stack.yaml.lock
 *~
 .canon-cache/
-.stack-work-profile/
 _site/
-.stack-work-O*/
+.stack-work-*/

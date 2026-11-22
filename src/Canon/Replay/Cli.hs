@@ -312,12 +312,21 @@ parentOf path hash = do
 
 judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text, [Text])]
 judgeTruths extractor options truths = fmap concat . withTruthDeltas extractor options truths $ \d ts -> do
-  -- The units and the hash are taken out of the delta first, and only the matchers hold the delta
-  -- after that, so that its trees are garbage as soon as the last matcher has run. ref:DEC-parser-memory
-  let olds = deltaOld d
-      news = deltaNew d
-      hash = commitHash (deltaCommit d)
-      matchings = [(name, matcher d) | (name, matcher) <- matchers]
+  -- The units and the hash are taken out of the delta first, the matcher on the trees runs before the
+  -- others, which read only units, and nothing else holds the delta's trees, so that they are garbage
+  -- as soon as that matcher has run and the commit never holds them beside the forests built from
+  -- them. ref:DEC-parser-memory
+  olds <- evaluate (deltaOld d)
+  news <- evaluate (deltaNew d)
+  hash <- evaluate (commitHash (deltaCommit d))
+  slim <- evaluate d {deltaOldTrees = [], deltaNewTrees = []}
+  green <- case lookup "node-passes" matchers of
+    Just matcher -> do
+      let m = matcher d
+      _ <- evaluate (length (matchContinued m) + length (matchEnded m) + length (matchNew m) + length (matchAmbiguous m) + length (matchEdges m) + length (matchNames m))
+      pure m
+    Nothing -> pure (emptyMatching (length olds) (length news))
+  let matchings = [(name, if name == "node-passes" then green else matcher slim) | (name, matcher) <- matchers]
       rows = [(truthCandidate t, [(name, judge m olds news t) | (name, m) <- matchings], lookup "node-passes" matchings >>= \m -> refactorLabel m olds news t, maybe [] (\m -> continuedAs m olds news t) (lookup "node-passes" matchings)) | t <- ts]
   start <- getMonotonicTime
   _ <- evaluate (length (show [(map snd rs, l, as) | (_, rs, l, as) <- rows]))

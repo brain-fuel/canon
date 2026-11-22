@@ -1,0 +1,27 @@
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag:
+  digest: sha256:39495950adadf3a7
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/data/Bag:
+  digest: sha256:43eb6cb680b3697e
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/empty:
+  digest: sha256:282f772479cc5aea
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/fromHashes:
+  digest: sha256:3a733a7ab36f6f1b
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/keys:
+  digest: sha256:4af633d90ae879ae
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/lessBy:
+  digest: sha256:0794ba83506f3d9c
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/shared:
+  digest: sha256:249b151ef4e13188
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/size:
+  digest: sha256:99f9ac076a10721c
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/unions:
+  digest: sha256:d13cac6072476d48
+  verdict: pending
