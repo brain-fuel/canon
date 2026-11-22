@@ -23,17 +23,20 @@ module Canon.Match
 
 import qualified Canon.Match.Bag as Bag
 import Canon.Match.Bag (Bag)
-import Canon.Match.Index (Owned (..), nearOf, ownedByUnit, postingsOf)
+import Canon.Match.Index (Owned (..), nearOf, ownedByUnit, postingsOf, samePlaces)
 import Canon.Match.Forest (Forest, NodeId)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Gum
 import Canon.Match.Refactor
 import qualified Canon.Match.NodeMap as NodeMap
+import qualified Canon.Match.Pairs as Pairs
+import qualified Canon.Match.Words as Words
 import Canon.Match.Tree (Raw)
 import qualified Data.IntMap.Strict as IntMap
 import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Word (Word32)
 import Data.Ord (Down (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -135,7 +138,7 @@ data Side = Side
   , sideUnits :: ![NodeId]
   , sideOwn :: !(NodeMap.NodeMap Int)
   , sideBag :: !(NodeMap.NodeMap Bag)
-  , sideWords :: !(NodeMap.NodeMap (Set.Set Text))
+  , sideWords :: !(NodeMap.NodeMap Words.Words)
   }
 
 sideOf :: Forest -> Side
@@ -147,7 +150,7 @@ sideOf f = Side f us own bags wordsOf
     owned = ownedByUnit f
     own = NodeMap.fromList [(ownedUnit o, ownedCount o) | o <- owned]
     bags = NodeMap.fromList [(ownedUnit o, Bag.fromColumn (ownedHashes o)) | o <- owned]
-    wordsOf = NodeMap.fromList [(ownedUnit o, Set.fromList [F.tokenText f (F.token f n) | n <- ownedNames o]) | o <- owned]
+    wordsOf = NodeMap.fromList [(ownedUnit o, Words.fromColumn (ownedNames o)) | o <- owned]
 
 ownOf :: Side -> NodeId -> Int
 ownOf s u = NodeMap.findWithDefault 0 u (sideOwn s)
@@ -173,21 +176,21 @@ foreign' mine theirs = [n | n <- sideUnits mine, F.unitKindText (sideForest mine
 
 -- The helpers a unit calls: the foreign units whose name occurs among the words the unit owns,
 -- followed transitively and only through those the test accepts, to a small depth.
-closure :: Side -> Map.Map Text [NodeId] -> (NodeId -> Bool) -> NodeId -> [NodeId]
+closure :: Side -> IntMap.IntMap [NodeId] -> (NodeId -> Bool) -> NodeId -> [NodeId]
 closure side helpers accept start = go (3 :: Int) [start] NodeMap.emptySet
   where
-    callsOf u = [h | w <- Set.toList (NodeMap.findWithDefault Set.empty u (sideWords side)), h <- Map.findWithDefault [] w helpers, h /= start]
+    callsOf u = [h | w <- Words.toKeys (NodeMap.findWithDefault Words.empty u (sideWords side)), h <- IntMap.findWithDefault [] (fromIntegral w) helpers, h /= start]
     go 0 _ seen = NodeMap.setToList seen
     go d frontier seen =
       let found = NodeMap.setFromList [h | u <- frontier, h <- callsOf u, accept h, NodeMap.setNotMember h seen]
        in if NodeMap.setNull found then NodeMap.setToList seen else go (d - 1) (NodeMap.setToList found) (NodeMap.setUnion seen found)
 
 data Candidate = Candidate
-  { candOld :: NodeId
-  , candNew :: NodeId
-  , candScore :: Double
-  , candExtracted :: [NodeId]
-  , candInlined :: [NodeId]
+  { candOld :: {-# UNPACK #-} !NodeId
+  , candNew :: {-# UNPACK #-} !NodeId
+  , candScore :: {-# UNPACK #-} !Double
+  , candExtracted :: ![NodeId]
+  , candInlined :: ![NodeId]
   }
 
 derive :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Mapping -> Result
@@ -223,11 +226,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     sn = sideOf fn
     -- The pairs are folded over one at a time and not listed, because a list of every mapped pair is held whole
     -- by whatever reads the pairs a second time. ref:DEC-data-oriented-tree
-    votes = foldMappedPairs (\acc o n -> case (F.enclosingUnit fo o, F.enclosingUnit fn n) of (Just eo, Just en) -> Map.insertWith (+) (eo, en) (1 :: Int) acc; _ -> acc) Map.empty m
-    placeKey f n = (F.fileOf f n, F.unit f n)
-    named' = Map.fromListWith (++) [(placeKey fo n, [n]) | n <- sideUnits so]
-    namedN = Map.fromListWith (++) [(placeKey fn n, [n]) | n <- sideUnits sn]
-    samePlace = [((o, n), ()) | (k, [o]) <- Map.toList named', Just [n] <- [Map.lookup k namedN]]
+    votes = Pairs.finish (foldMappedPairs (\acc o n -> case (F.enclosingUnit fo o, F.enclosingUnit fn n) of (Just eo, Just en) -> Pairs.bump eo en acc; _ -> acc) Pairs.emptyTally m)
     -- Units a rename accounts for are not helpers: a removed unit with a new unit like it under another
     -- name was renamed, and what a helper's name is called in is a matter for the renamed unit.
     -- ref:DEC-matcher-renames
@@ -262,20 +261,23 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- units that are both like an old one are told apart by which of them calls what the old one
     -- called, once the names of the units that were renamed beside it are carried over.
     (renamesSure, _, _) = select margin renameOptions
-    exactRenames = reverse (foldMappedPairs (\acc o n -> if F.isUnit fo o && F.isUnit fn n && kindOf fo o == kindOf fn n && F.semanticHash fo o == F.semanticHash fn n && plainOf so o /= plainOf sn n && not (T.null (plainOf so o)) && not (T.null (plainOf sn n)) then (plainOf so o, plainOf sn n) : acc else acc) [] m)
-    nameSubstitution = Map.fromList (exactRenames ++ [(plainOf so (candOld c), plainOf sn (candNew c)) | c <- renamesSure] ++ [(plainOf so o, plainOf sn n) | (o, n) <- pinnedJoins])
-    carried = Set.map (\w -> Map.findWithDefault w w nameSubstitution)
+    -- The names are put in the map one pair at a time and not listed, a later pair for a name replacing an earlier one.
+    exactRenames = foldMappedPairs (\acc o n -> if F.isUnit fo o && F.isUnit fn n && kindOf fo o == kindOf fn n && F.semanticHash fo o == F.semanticHash fn n && plainOf so o /= plainOf sn n && not (T.null (plainOf so o)) && not (T.null (plainOf sn n)) then Map.insert (plainOf so o) (plainOf sn n) acc else acc) Map.empty m
+    nameSubstitution = foldl' (\acc (a, b) -> Map.insert a b acc) (foldl' (\acc c -> Map.insert (plainOf so (candOld c)) (plainOf sn (candNew c)) acc) exactRenames renamesSure) [(plainOf so o, plainOf sn n) | (o, n) <- pinnedJoins]
+    -- The same renames as the numbers of tokens, which is what the words of a unit are.
+    substitution = tokenSubstitution fo nameSubstitution
+    carried ws = if IntMap.null substitution then ws else Words.mapKeys (\k -> IntMap.findWithDefault k (fromIntegral k) substitution) ws
     affinity u v =
-      let a = carried (NodeMap.findWithDefault Set.empty u (sideWords so))
-          b = NodeMap.findWithDefault Set.empty v (sideWords sn)
-          k = Set.size (Set.union a b)
-       in if k == 0 then 0 else fromIntegral (Set.size (Set.intersection a b)) / fromIntegral k :: Double
+      let a = carried (NodeMap.findWithDefault Words.empty u (sideWords so))
+          b = NodeMap.findWithDefault Words.empty v (sideWords sn)
+          k = Words.union a b
+       in if k == 0 then 0 else fromIntegral (Words.overlap a b) / fromIntegral k :: Double
     (renamesChosen, _, _) = select margin (settle margin placeSet affinity renameOptions)
     renamedOld = NodeMap.setFromList (map candOld renamesChosen)
     renamedNew = NodeMap.setFromList (map candNew renamesChosen)
     helpersN = [h | h <- helpersN0, NodeMap.setNotMember h renamedNew]
     helpersO = [h | h <- helpersO0, NodeMap.setNotMember h renamedOld]
-    indexByName side hs = Map.fromListWith (++) [(plainOf side h, [h]) | h <- hs]
+    indexByName side hs = tokenIndex (sideForest side) (Map.fromListWith (++) [(plainOf side h, [h]) | h <- hs])
     helperNameN = indexByName sn helpersN
     helperNameO = indexByName so helpersO
     -- Whether at least a share of the first bag is in the second: half of T for a helper to count as
@@ -285,7 +287,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     holds = containedAt t
     candidates = Map.elems (Map.unions [keyed scored, keyed substitutes, keyed renameOptions])
     keyed cs = Map.fromList [((candOld c, candNew c), c) | c <- cs]
-    scored = mapMaybe score (Map.keys (Map.union (Map.map (const ()) votes) (Map.fromList samePlace)))
+    scored = mapMaybe score (Pairs.mergePairs votes placeSet)
     -- The node mapping is one to one, so a unit the author asserted apart from the unit the mapping
     -- chose has no vote for any other. Such a unit is offered every free unit of its kind that
     -- reaches T by Dice of the semantic hashes of its own nodes, so that it is derived around the
@@ -317,10 +319,10 @@ derive (Thresholds t margin) authored pins fo fn m =
            , d >= t
            ]
     score (u, v) =
-      let own = 2 * fromIntegral (Map.findWithDefault 0 (u, v) votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
+      let own = 2 * fromIntegral (Pairs.countOf u v votes) / fromIntegral (max 1 (ownOf so u + ownOf sn v))
           -- A unit that stays at its place, in its file with its kind and name, is as like itself as its
           -- unit bags say, whatever the node mapping gave its nodes: a sibling of the same shape may have taken them.
-          base = if Set.member (u, v) placeSet then max own (bagDice (bagOf so u) (bagOf sn v)) else own
+          base = if Pairs.setMember u v placeSet then max own (bagDice (bagOf so u) (bagOf sn v)) else own
           -- A helper counts as drawn from the old unit when its nodes are among those the old unit
           -- has and the new unit lacks, so that a copy of a unit that stays is never an extraction.
           lost = Bag.lessBy (bagOf so u) (bagOf sn v)
@@ -351,7 +353,7 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- the node mapping could not see because it is one to one: a second new unit as like the old one
     -- as the matched one, as when a rule is copied, or a second old unit as like the new one. Such a
     -- match is ambiguous, whichever copy the mapping happened to choose. ref:DEC-matcher-rivals
-    placeSet = Set.fromList (map fst samePlace)
+    placeSet = samePlaces fo fn
     takenNew = NodeMap.setFromList (map candNew selected ++ NodeMap.setToList blockedNew)
     takenOld = NodeMap.setFromList (map candOld selected ++ NodeMap.setToList blockedOld)
     helperSet = NodeMap.setFromList (concatMap candExtracted selected ++ concatMap candInlined selected)
@@ -392,7 +394,7 @@ derive (Thresholds t margin) authored pins fo fn m =
           twinsNew = [w | w <- Map.findWithDefault [] (F.semanticHash fn v) twinNew, w /= v, kindOf fn w == kindOf fn v, NodeMap.setNotMember w blockedNew, Set.notMember (u, w) pinnedApart]
           twinsOld = [w | w <- Map.findWithDefault [] (F.semanticHash fo u) twinOld, w /= u, kindOf fo w == kindOf fo u, NodeMap.setNotMember w blockedOld, Set.notMember (w, v) pinnedApart]
        in (c, nub (newRivals ++ twinsNew), nub (oldRivals ++ twinsOld))
-    checked = [rivalsOf c | c <- selected, Set.notMember (candOld c, candNew c) placeSet]
+    checked = [rivalsOf c | c <- selected, not (Pairs.setMember (candOld c) (candNew c) placeSet)]
     doubted = [(c, ns, os) | (c, ns, os) <- checked, not (null ns && null os)]
     doubtedPairs = Set.fromList [(candOld c, candNew c) | (c, _, _) <- doubted]
     accepted = pinnedCandidates ++ [c | c <- selected, Set.notMember (candOld c, candNew c) doubtedPairs]
@@ -582,7 +584,7 @@ affinityMargin = 0.15
 -- name, is the continuation, and failing that one whose words are the old unit's, with the renames
 -- carried over, by clearly more than any other. The winner is raised just clear of the margin, so the
 -- selection that follows sees no tie. ref:DEC-matcher-renames
-settle :: Double -> Set.Set (NodeId, NodeId) -> (NodeId -> NodeId -> Double) -> [Candidate] -> [Candidate]
+settle :: Double -> Pairs.PairSet -> (NodeId -> NodeId -> Double) -> [Candidate] -> [Candidate]
 settle margin place affinityOf pool = map raise pool
   where
     byOld = Map.fromListWith (++) [(candOld c, [c]) | c <- pool]
@@ -599,7 +601,7 @@ settle margin place affinityOf pool = map raise pool
               (_ : _ : _) -> [(candScore best, w) | Just w <- [resolve tied]]
               _ -> []
       _ -> []
-    resolve tied = case [c | c <- tied, Set.member (key c) place] of
+    resolve tied = case [c | c <- tied, Pairs.setMember (candOld c) (candNew c) place] of
       [only] -> Just only
       [] -> byAffinity tied
       _ -> Nothing
@@ -646,3 +648,24 @@ select margin = go [] [] []
     isTied _ = False
     tied cs@(a : _) = [c | c <- cs, candScore a - candScore c < margin]
     tied [] = []
+
+-- The numbers of the tokens a map of renames between texts is about: for each token whose text is a name
+-- that is renamed, the number of the token of the name it is renamed to. A name that no token of the forests
+-- has is given a number of its own that no token has, so that two of them are two words and neither is any
+-- word of the other side.
+tokenSubstitution :: Forest -> Map.Map Text Text -> IntMap.IntMap Word32
+tokenSubstitution f renames
+  | Map.null renames = IntMap.empty
+  | otherwise = IntMap.fromList [(fromIntegral (F.tokenKey t), idOf (renames Map.! name)) | (t, name) <- F.tokensWhere f (`Map.member` renames)]
+  where
+    targets = Set.fromList (Map.elems renames)
+    present = Map.fromList [(name, F.tokenKey t) | (t, name) <- F.tokensWhere f (`Set.member` targets)]
+    fresh = Map.fromList (zip [name | name <- Set.toAscList targets, Map.notMember name present] [0x80000000 ..])
+    idOf name = case Map.lookup name present of
+      Just k -> k
+      Nothing -> Map.findWithDefault 0 name fresh
+
+-- The nodes of a map from names, indexed by the number of the token of each name, for the names that a token
+-- of the forests has: a word of a unit is such a token, so a name that none has is the word of no unit.
+tokenIndex :: Forest -> Map.Map Text [NodeId] -> IntMap.IntMap [NodeId]
+tokenIndex f byName = IntMap.fromList [(fromIntegral (F.tokenKey t), byName Map.! name) | (t, name) <- F.tokensWhere f (`Map.member` byName)]

@@ -44,6 +44,12 @@ module Canon.Match.Forest
   , kindText
   , token
   , tokenText
+  , tokenKey
+  , kindKey
+  , unitNameKey
+  , filePaths
+  , fileNumber
+  , tokensWhere
   , emptyToken
   , leafKey
   , isName
@@ -600,6 +606,35 @@ token f = Token . at (fTokens f)
 -- | The text of a token.
 tokenText :: Forest -> Token -> Text
 tokenText f (Token i) = text f i
+
+-- | A number that is the same for two tokens of forests built together exactly when their text is, for a
+-- column of tokens that needs no more. ref:DEC-data-oriented-tree
+tokenKey :: Token -> Word32
+tokenKey (Token i) = i
+
+-- | The same for kinds.
+kindKey :: Kind -> Word32
+kindKey (Kind i) = i
+
+-- | The same for unit names.
+unitNameKey :: UnitName -> Word32
+unitNameKey (UnitName i) = i
+
+-- | The paths of the files of the forest, in order.
+filePaths :: Forest -> [FilePath]
+filePaths = V.toList . fPaths
+
+-- | The place of the file a node is in among 'filePaths', minus one for the root, which is in none.
+fileNumber :: Forest -> NodeId -> Int
+fileNumber f n
+  | slot n == 0 = -1
+  | otherwise = lastAtMost (fFileStarts f) (fromIntegral (slot n))
+
+-- | The tokens, among every text the table of the forest holds, whose text a test accepts, each with its
+-- text, in the order of their keys. A text is one number in a table whatever it names, so this finds the
+-- token of a name that is given as text without a map of every text. ref:DEC-matcher-forest
+tokensWhere :: Forest -> (Text -> Bool) -> [(Token, Text)]
+tokensWhere f accept = [(Token (fromIntegral i), t) | (i, t) <- zip [0 :: Int ..] (V.toList (tableTexts (fTable f))), accept t]
 
 -- | The token of no text, which every branch has.
 emptyToken :: Token
