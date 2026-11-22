@@ -16,6 +16,9 @@ decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_fo
 decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_forestQuestions:
   digest: sha256:50b0c253ae8809e7
   verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_pairs:
+  digest: sha256:a54bb748749152cf
+  verdict: pending
 decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_parameterCounts:
   digest: sha256:639c78d0bbf77909
   verdict: pending
@@ -42,6 +45,9 @@ decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_ta
   verdict: pending
 decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_textIdentity:
   digest: sha256:fa464d3fc620ddd1
+  verdict: pending
+decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/prop_words:
+  digest: sha256:bc674edcaf05ecec
   verdict: pending
 decision/haskell/test/Canon/MatchTest.hs/module/Canon.MatchTest/function/tests:
   digest: sha256:1b696bdd90d4f5c2
