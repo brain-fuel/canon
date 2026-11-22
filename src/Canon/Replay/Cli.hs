@@ -10,8 +10,8 @@ module Canon.Replay.Cli
   ) where
 
 import Canon.Match (Decider (..), Named (..), Result (..))
-import Canon.Match.Tree (rawSize)
-import Canon.Match.Replay (nodeBudget, greenMatcherAt, greenMatchersAt, greenResultAt, greenSides)
+import Canon.Match.Forest (pieceSize)
+import Canon.Match.Replay (greenMatcherAt, greenMatchersAt, greenResultAt)
 import Canon.Replay
 import Canon.Replay.Corpus
 import Canon.Replay.Extract
@@ -383,10 +383,9 @@ explainCommand extractor options = do
                       ++ ["  score " <> new b <> " " <> T.pack (show s) | ((a, b), s) <- take 12 (sortOn (negate . snd) [(k, v) | (k@(a', _), v) <- Map.toList (resScores result), a' == o, let a = a']), a == o]
                       ++ ["  score to target " <> T.pack (show s) | ((a, b), s) <- Map.toList (resScores result), a == o, b == n]
                 _ -> "== " <> candidateKind c <> " unlocated\n"
-    let (oldGreen, newGreen) = greenSides (deltaOldTrees d) (deltaNewTrees d) olds news
-        greens = nub (map fst oldGreen ++ map fst newGreen)
-        paths = nub (map unitPath olds ++ map unitPath news)
-        header = "old trees (nodes): " <> T.pack (show [(p, rawSize r) | (p, r) <- deltaOldTrees d]) <> " new trees (nodes): " <> T.pack (show [(p, rawSize r) | (p, r) <- deltaNewTrees d]) <> " budget " <> T.pack (show nodeBudget) <> "\nfiles read from their green trees: " <> T.pack (show (length [p | p <- paths, p `elem` map fst (deltaOldTrees d) ++ map fst (deltaNewTrees d)])) <> " of " <> T.pack (show (length paths)) <> "; trees kept by the budget: " <> T.pack (show (length (nub (map fst oldGreen ++ map fst newGreen)))) <> "; read from text: " <> T.intercalate ", " (map T.pack [p | p <- paths, p `notElem` greens]) <> "\n"
+    let paths = nub (map unitPath olds ++ map unitPath news)
+        greens = map fst (deltaOldTrees d) ++ map fst (deltaNewTrees d)
+        header = "old trees (nodes): " <> T.pack (show [(p, pieceSize r) | (p, r) <- deltaOldTrees d]) <> " new trees (nodes): " <> T.pack (show [(p, pieceSize r) | (p, r) <- deltaNewTrees d]) <> "\nfiles read from their green trees: " <> T.pack (show (length [p | p <- paths, p `elem` greens])) <> " of " <> T.pack (show (length paths)) <> "; read from text: " <> T.intercalate ", " (map T.pack [p | p <- paths, p `notElem` greens]) <> "\n"
         text = header <> T.concat (map entry ts)
     _ <- evaluate (T.length text)
     pure text

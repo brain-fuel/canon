@@ -7,6 +7,9 @@ decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/data/Bag:
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/empty:
   digest: sha256:282f772479cc5aea
   verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/fromColumn:
+  digest: sha256:b82bfca8ddd394a4
+  verdict: pending
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/fromHashes:
   digest: sha256:3a733a7ab36f6f1b
   verdict: pending

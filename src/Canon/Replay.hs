@@ -15,8 +15,8 @@ module Canon.Replay
 import Canon.Git.Shell (runGit)
 import Canon.Antlr4.Interpret (Interpreter, interpreterDeclaresFixities, withImportedFixities)
 import Canon.Fixity (ModuleFacts, importedFixitiesFrom, moduleFacts)
-import Canon.Match.Replay (nodeBudget)
-import Canon.Match.Tree (Raw, rawSize)
+import Canon.Match.Forest (Piece, pieceOfRaw, untagPiece)
+import Canon.Match.Tree (Raw, maskOwnNames)
 import Canon.Replay.Extract
 import Canon.Profile (profileOwns)
 import Canon.Config (Config (..))
@@ -27,7 +27,7 @@ import Canon.Replay.Match (Unit (..))
 import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
 import Control.Concurrent.QSem (QSem, newQSem, signalQSem, waitQSem)
-import Control.Exception (IOException, bracket_, try)
+import Control.Exception (IOException, bracket_, evaluate, try)
 import Crypto.Hash.SHA256 (hash)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as Base16
@@ -48,8 +48,8 @@ data Delta = Delta
   , deltaOld :: [Unit]
   , deltaNew :: [Unit]
   , deltaFailed :: [(FilePath, Text)]
-  , deltaOldTrees :: [(FilePath, Raw)]
-  , deltaNewTrees :: [(FilePath, Raw)]
+  , deltaOldTrees :: [(FilePath, Piece)]
+  , deltaNewTrees :: [(FilePath, Piece)]
   }
 
 -- | The delta of one commit of a repository, read through git alone. Only files a profile reads
@@ -84,10 +84,10 @@ replayChanges withTrees extractor0 repository worktree commit changes = do
           ++ [ (changeNewPath c, True, source c, not (identical c)) | c <- changes, changeStatus c `elem` ("MRAC" :: String), supportedPath extractor (changeNewPath c)
              ]
   full <- mapConcurrently (run slots extractorOf) jobs
-  -- The trees are read after the units, in path order, until the two sides together reach the
-  -- matcher's budget, which is all it uses, so that a commit that rewrites thousands of files never
-  -- holds them all.
-  treeResults <- if withTrees then budgetedTrees slots [(p, s, a) | (p, s, _, Just a) <- full] else pure []
+  -- The trees are read after the units, in path order, and each is made into the rows of its forest
+  -- as soon as it is read, so that no raw tree outlives its file and a commit that rewrites thousands
+  -- of files holds no more than the rows. There is no limit on how many nodes a commit has.
+  treeResults <- if withTrees then readTrees slots [(p, s, a) | (p, s, _, Just a) <- full] else pure []
   let results = [(p, s, u) | (p, s, u, _) <- full]
       failed = [(p, e) | (p, _, Left e) <- results]
       -- A file renamed with the same blob has the units it has after, under its old path: it is read
@@ -96,7 +96,12 @@ replayChanges withTrees extractor0 repository worktree commit changes = do
       newUnits = Map.fromList [(p, us) | (p, True, Right us) <- results]
       pick side = concat [us | (_, s, Right us) <- results, s == side] ++ (if side then [] else clones)
       trees side = [(p, t) | (p, s, t) <- treeResults, s == side]
-  pure (Delta commit changes (pick False) (pick True) failed (trees False) (trees True))
+  -- Each side's list of pieces is made whole here, so that nothing of the delta holds the list the
+  -- two were taken from, and a side's pieces are collected as the matcher copies them.
+  let oldTrees = trees False
+      newTrees = trees True
+  _ <- evaluate (length oldTrees + length newTrees)
+  pure (Delta commit changes (pick False) (pick True) failed oldTrees newTrees)
   where
     -- The blob's text is read when something needs it, once, and a warm cache never does.
     fromGit blob = do
@@ -123,20 +128,14 @@ replayChanges withTrees extractor0 repository worktree commit changes = do
             Right (blob, source') | withTrees, wantTree, Right _ <- units -> Just (extractTreeLazy (extractorOf side) path blob source')
             _ -> Nothing
       pure (path, side, units, tree)
-    budgetedTrees slots actions = go nodeBudget (chunks 16 (Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])))
+    readTrees slots actions = concat <$> mapM batch (chunks 16 (Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])))
       where
-        go _ [] = pure []
-        go budget (batch : rest) = do
-          loaded <- mapConcurrently (\(p, sides) -> (,) p <$> mapConcurrently (\(s, a) -> (,) s <$> bracket_ (waitQSem slots) (signalQSem slots) a) sides) batch
-          let (kept, remaining, stopped) = take' budget loaded
-          more <- if stopped then pure [] else go remaining rest
-          pure (kept ++ more)
-        take' budget [] = ([], budget, False)
-        take' budget ((p, sides) : rest) =
-          let size = sum [rawSize t | (_, Just t) <- sides]
-           in if size > budget
-                then ([], budget, True)
-                else let (more, left, stopped) = take' (budget - size) rest in ([(p, s, t) | (s, Just t) <- sides] ++ more, left, stopped)
+        batch files = do
+          loaded <- mapConcurrently (\(p, sides) -> (,) p <$> mapConcurrently (\(s, a) -> (,) s <$> bracket_ (waitQSem slots) (signalQSem slots) (a >>= piece)) sides) files
+          pure [(p, s, t) | (p, sides) <- loaded, (s, Just t) <- sides]
+        -- A green tree's units are tagged by the matcher, not by the tree, and the names units give
+        -- themselves are masked, as the semantic hash of a unit leaves them out.
+        piece = traverse (\raw -> evaluate (untagPiece (pieceOfRaw False (maskOwnNames raw))))
     chunks n xs = case splitAt n xs of
       (a, []) -> [a | not (null a)]
       (a, b) -> a : chunks n b

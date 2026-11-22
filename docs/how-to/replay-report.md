@@ -57,12 +57,14 @@ No result depends on time or on how canon was compiled. Extraction has no time l
 
 ## What it costs in memory
 
-The default report peaks at about 1.9 GB resident, with a warm or a cold cache: a commit's trees are
-dropped as soon as the matcher on trees has run, and the files whose trees are built (cache misses) are
-parsed no more than four million characters at a time, however many cores there are. A commit that
-rewrites tens of thousands of units holds the most, as its trees hold millions of nodes, and it
-uses green trees for 3,500,000 nodes of them (`nodeBudget`, a size and not a time) and reads the units of
-the files after those from their text. A node of the matcher's forest costs 50 bytes.
+The default report peaks at about 1.5 GB resident for the truth and 1.85 GB for the held-out set, with a warm
+or a cold cache: the executable runs under a heap limit of 1,700 MB and compacts its old generation (`-c1`).
+Each file's tree is made into the rows of its forest as it is read and the raw tree is dropped, so no commit
+has a limit on its nodes (the largest held-out commit has 7.2 million and every parseable file of it has a
+green tree); a file is read as a tree up to a million characters, a size and not a time. The files whose
+trees are built (cache misses) are parsed no more than four million characters at a time, however many cores
+there are. A node of the matcher's forest costs 49 bytes in its columns, and a file's piece waiting to be
+copied into it 29.
 `stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of
 one file's green tree or matcher forest. ref:DEC-compact-trees
 

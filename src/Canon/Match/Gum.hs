@@ -22,6 +22,7 @@ module Canon.Match.Gum
 
 import Canon.Match.Forest
 import Canon.Match.Mapping
+import Canon.Match.Index
 import qualified Canon.Match.NodeMap as NodeMap
 import Control.Monad (filterM, foldM, forM_, when)
 import Control.Monad.ST (ST, runST)
@@ -89,15 +90,13 @@ exactPass old new = runST $ do
     candidate f n = n /= root && (height f n >= 2 || isUnit f n)
     byHash m hashOf = do
       before <- snapshot m
-      let index forest rev = Map.fromListWith (flip (++)) [(hashOf forest n, [n]) | n <- nodes forest, candidate forest n, isNothing (partnerOf rev before n)]
-          oldIdx = index old Old
-          newIdx = index new New
-          shared = [(h, os, ns) | (h, os@(_ : _)) <- Map.toList oldIdx, Just ns <- [Map.lookup h newIdx]]
-          bySize = sortOn (\(h, os, _) -> (Down (sum (map (subtreeSize old) (take 1 os))), h)) shared
-          unique = [(os, ns) | (_, os@[_], ns@[_]) <- bySize]
-          several = [(os, ns) | (_, os, ns) <- bySize, length os > 1 || length ns > 1]
-      forM_ unique (pairGroup m)
-      forM_ several (pairGroup m)
+      let oldIndex = indexNodes old (\n -> candidate old n && isNothing (partnerOf Old before n)) (hashOf old)
+          newIndex = indexNodes new (\n -> candidate new n && isNothing (partnerOf New before n)) (hashOf new)
+          groups = sharedGroups oldIndex newIndex
+          -- Largest first, by the size of the first old node of the group, and by hash among equals.
+          ordered = groupsBy (\o -> maxBound - fromIntegral (subtreeSize old o)) groups
+      forM_ [g | g <- ordered, groupSingle g] (pairGroup m . groupMembers)
+      forM_ [g | g <- ordered, not (groupSingle g)] (pairGroup m . groupMembers)
     pairGroup m (os, ns) = do
       os' <- filterM (fmap not . isMappedIn m Old) os
       ns' <- filterM (fmap not . isMappedIn m New) ns
@@ -132,10 +131,9 @@ exactPass old new = runST $ do
     placeOf forest x = ByPlace (fileOf forest x) (enclosingUnit forest x >>= unit forest)
     tokens m = do
       before <- snapshot m
-      let leavesOf forest rev = Map.fromListWith (flip (++)) [((kind forest n, token forest n), [n]) | n <- nodes forest, isLeaf forest n, wantedToken forest n, isNothing (partnerOf rev before n)]
-          oldLeaves = leavesOf old Old
-          newLeaves = leavesOf new New
-      forM_ [(o, n) | (k, [o]) <- Map.toList oldLeaves, Just [n] <- [Map.lookup k newLeaves]] (uncurry (link m))
+      let wanted forest rev n = isLeaf forest n && wantedToken forest n && isNothing (partnerOf rev before n)
+          groups = sharedGroups (indexNodes old (wanted old Old) (leafKey old)) (indexNodes new (wanted new New) (leafKey new))
+      forM_ [groupFirsts g | g <- groupsInOrder groups, groupSingle g] (uncurry (link m))
     wantedToken forest n = isName forest n || T.length (tokenText forest (token forest n)) > 1
 
 -- | The container pass. Going from the last old node to the first, each unmapped container with
@@ -145,7 +143,7 @@ exactPass old new = runST $ do
 containerPass :: Thresholds -> Forest -> Forest -> Mapping -> Mapping
 containerPass (Thresholds t margin) old new start = runST $ do
   m <- thaw start
-  forM_ (reverse (drop 1 (nodes old))) (step m)
+  forM_ (nodesBackwards old) (step m)
   freeze m
   where
     step m o = do
@@ -154,7 +152,7 @@ containerPass (Thresholds t margin) old new start = runST $ do
         -- How many mapped nodes under the node have each container above their partner as an
         -- ancestor, counted as the nodes are met, so that no list of the ancestors of every mapped node is
         -- held: a file's container has hundreds of thousands of them, each with a chain above it.
-        counts <- foldM (\acc d -> partnerIn m Old d >>= maybe (pure acc) (\p -> foldM (countFitting m o) acc (ancestors new p))) NodeMap.empty (descendants old o)
+        counts <- foldDescendantsM (\acc d -> partnerIn m Old d >>= maybe (pure acc) (\p -> foldM (countFitting m o) acc (ancestors new p))) NodeMap.empty old o
         let scored =
               sortOn (\(s, c) -> (Down s, c))
                 [ (2 * fromIntegral k / fromIntegral (subtreeSize old o - 1 + subtreeSize new c - 1 :: Int), c)

@@ -9,12 +9,12 @@ module Canon.Match.Replay
   , greenMatcherAt
   , greenMatchersAt
   , greenSides
-  , nodeBudget
   , greenResultAt
   , withTextIdentity
   , resultMatching
   , rawOfIndexed
-  , tagGreen
+  , tagPiece
+  , greenSidesWith
   , rawOfUnits
   , tokenise
   , Token (..)
@@ -27,7 +27,7 @@ import Canon.Match.Refactor (Change (..), Direction (..), Step (..), refactorNam
 import Canon.Match.Tree
 import Canon.Replay.Match (Edge (..), Matcher, Matching (..), Origin (..), Unit (..), emptyMatching, maskName)
 import Data.Char (isAlpha, isAlphaNum, isDigit, isSpace)
-import Data.List (isPrefixOf, isSuffixOf, sortOn)
+import Data.List (isPrefixOf, isSuffixOf, mapAccumL, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -41,20 +41,12 @@ matcher = matcherAt (thresholdSimilarity defaultThresholds) (thresholdMargin def
 matcherAt :: Double -> Double -> Matcher
 matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (rawOfUnits olds) (rawOfUnits news))
 
--- | The most nodes, in the old and new trees of a commit together, that the green trees are used for.
--- It is a size, so what a commit is read from never depends on time or on the machine. It is the
--- largest round number at which the replay report stays under 2 GB of resident memory with a margin:
--- at 4,100,000 the largest held-out commit (7.2 million nodes) exhausts the report's heap of 1,700 MB.
--- ref:DEC-matcher-determinism
-nodeBudget :: Int
-nodeBudget = 3500000
-
 -- | The matcher on the lossless tree. Each side has the raw tree of every changed file the green
 -- tree could be built for, from 'Canon.Match.Tree.rawOfGreen', and the replay's units. A green unit
 -- node is tagged with the replay unit of the same kind and name that comes next in the file; a
 -- unit the green tree has no node for, such as a file's own unit, or any unit of a file with no
 -- tree, is read from its text as 'matcherAt' does. ref:DEC-matcher-node-passes
-greenMatcherAt :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> Matcher
+greenMatcherAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> Matcher
 greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t, margin)] oldTrees newTrees olds news)
   where
     head' ms = case ms of
@@ -63,34 +55,34 @@ greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t
 
 -- | The same at several thresholds, building the trees and their hashes once, which is where most of
 -- the time goes, so that a sweep over thresholds costs little more than one run.
-greenMatchersAt :: [(Double, Double)] -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> [Matching]
+greenMatchersAt :: [(Double, Double)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> [Matching]
 greenMatchersAt points oldTrees newTrees olds news = [withTextIdentity olds news (matchForestsAt t margin oldForest newForest) | (t, margin) <- points]
   where
-    (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
-    (oldForest, newForest) = F.fromRaws oldRaws newRaws
+    (oldForest, newForest) = greenForests oldTrees newTrees olds news
 
 -- | What the matcher derived for a commit, before it is reduced to a matching: every score, decider
 -- and ambiguity, in the indices of the units given. It is what the replay's explain command prints.
-greenResultAt :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> Result
-greenResultAt t margin oldTrees newTrees olds news = matchTrees (Thresholds t margin) Map.empty oldRaws newRaws
+greenResultAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> Result
+greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t margin) Map.empty oldForest newForest
   where
-    (oldRaws, newRaws) = greenSides oldTrees newTrees olds news
+    (oldForest, newForest) = greenForests oldTrees newTrees olds news
 
--- | The raw trees the matcher reads for the two sides of a commit, one per path, each unit tagged
--- with its index in the list it came from. The files are taken in path order, the same ones on both
--- sides so that a move still matches, until the two sides together reach the budget of nodes; the
--- green tree of each is used, and the text of the units of every file after them, and of every file
--- that has no tree because it does not parse or is longer than the limit on the size of a tree.
--- ref:DEC-matcher-node-passes ref:DEC-matcher-determinism
-greenSides :: [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> ([(FilePath, Raw)], [(FilePath, Raw)])
-greenSides oldTrees newTrees olds news = (side oldTrees olds, side newTrees news)
-  where
-    side greens us = sideRaws [g | g@(path, _) <- greens, Set.member path kept] us
-    sizes = Map.fromListWith (+) [(path, rawSize raw) | (path, raw) <- oldTrees ++ newTrees]
-    kept = Set.fromList (takeWhileTotal nodeBudget (Map.toList sizes))
-    takeWhileTotal budget entries = case entries of
-      ((path, size) : rest) | size <= budget -> path : takeWhileTotal (budget - size) rest
-      _ -> []
+-- | The pieces the matcher reads for the two sides of a commit, one per file, each unit tagged with
+-- its index in the list it came from: the green tree of every file that has one, and the text of the
+-- units of the files that have none because they do not parse or are longer than the limit on the
+-- size of a tree. There is no limit on how many nodes a commit has, so no file is read from text
+-- for being one of many. ref:DEC-matcher-node-passes ref:DEC-matcher-determinism
+greenSides :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> ([(FilePath, F.Piece)], [(FilePath, F.Piece)])
+greenSides = greenSidesWith False
+
+-- | The forests of the two sides of a commit built from its pieces. Each side's pieces are read once, in
+-- turn, and not held by anything else, so each is collected as its rows are copied.
+greenForests :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> (F.Forest, F.Forest)
+greenForests oldTrees newTrees olds news = F.fromPieces (sidePieces False oldTrees olds) (sidePieces False newTrees news)
+
+-- | The same, with the address of every unit read from text when asked, which `canon lineage` prints.
+greenSidesWith :: Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> ([(FilePath, F.Piece)], [(FilePath, F.Piece)])
+greenSidesWith addresses oldTrees newTrees olds news = (sidePieces addresses oldTrees olds, sidePieces addresses newTrees news)
 
 -- | Pairs the units the trees left unmatched whose text is the same once whitespace is collapsed and
 -- each unit's own name is masked, when exactly one old and one new unit have it. The trees of the
@@ -146,38 +138,36 @@ resultMatching result = Matching continued ended fresh ambiguous edges names
     edges = [Edge (namedFrom e) (namedTo e) (namedName e) Derived | e <- resEdges result] ++ [Edge (namedFrom e) (namedTo e) (namedName e) Asserted | e <- resPinnedEdges result]
     names = [(namedFrom e, namedTo e, namedName e) | e <- resNamed result]
 
--- The raw trees of one side: for each path, the green tree with its units tagged, and the text of the
+-- The pieces of one side: for each path, the green tree with its units tagged, and the text of the
 -- units it could not tag.
-sideRaws :: [(FilePath, Raw)] -> [Unit] -> [(FilePath, Raw)]
-sideRaws greens us = concatMap part (Map.toList byPath)
+sidePieces :: Bool -> [(FilePath, F.Piece)] -> [Unit] -> [(FilePath, F.Piece)]
+sidePieces addresses greens us = merge (sortOn fst greens) (Map.toAscList byPath)
   where
     byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us]
-    greenOf = Map.fromList greens
-    part (path, group) = case Map.lookup path greenOf of
-      Nothing -> rawOfIndexed group
-      Just raw ->
-        let (tagged, leftover) = tagGreen raw group
-         in (path, maskOwnNames tagged) : rawOfIndexed leftover
+    text group = [(path, F.pieceOfRaw addresses raw) | (path, raw) <- rawOfIndexed group]
+    -- The two lists are read in path order together, so that no piece is held for later than its turn.
+    -- A tree of a path no unit is in is not used.
+    merge gs ps = case (gs, ps) of
+      (_, []) -> []
+      ([], (_, group) : more) -> text group ++ merge [] more
+      ((gp, piece) : gs', (pp, group) : more) -> case compare gp pp of
+        LT -> merge gs' ps
+        EQ -> let (tagged, leftover) = tagPiece piece group in (gp, tagged) : text leftover ++ merge gs' more
+        GT -> text group ++ merge gs more
 
--- | Tags the unit nodes of a green raw tree, in source order, with the indices of the units of the
--- same kind and name, in source order, and returns the units no node took.
-tagGreen :: Raw -> [(Int, Unit)] -> (Raw, [(Int, Unit)])
-tagGreen raw group = (tagged, [(i, u) | (i, u) <- group, not (Set.member i used)])
+-- | Tags the unit nodes of a green piece, in source order, with the indices of the units of the same
+-- kind and name, in source order, and returns the units no node took. A unit node no unit takes is
+-- left untagged.
+tagPiece :: F.Piece -> [(Int, Unit)] -> (F.Piece, [(Int, Unit)])
+tagPiece piece group = (F.retagPiece tags piece, [(i, u) | (i, u) <- group, Set.notMember i used])
   where
     ordered = sortOn (\(i, u) -> (fst (unitSpan u), negate (snd (unitSpan u)), i)) group
     queues = Map.fromListWith (flip (++)) [((unitKind u, unitName u), [i]) | (i, u) <- ordered]
-    (tagged, remaining) = walk raw queues
+    (remaining, tags) = mapAccumL pop queues [(tagBefore, (kind, name)) | (tagBefore, kind, name, _) <- F.pieceUnits piece]
+    pop qs (before, key) = case Map.lookup key qs of
+      Just (i : rest) -> (Map.insert key rest qs, i)
+      _ -> (qs, before)
     used = Set.fromList [i | (i, _) <- group] `Set.difference` Set.fromList (concat (Map.elems remaining))
-    walk r qs =
-      let (r', qs') = case rawUnit r of
-            Just key | Just (i : rest) <- Map.lookup key qs -> (r {rawTag = i}, Map.insert key rest qs)
-            _ -> (r, qs)
-       in case rawKids r' of
-            [] -> (r', qs')
-            ks -> let (reversedKids, qs'') = foldl' walkKid ([], qs') ks in (r' {rawKids = reverse reversedKids}, qs'')
-    -- Each child is tagged as soon as it is reached, so that no node of a large tree waits as a thunk.
-    walkKid (acc, q) k = case walk k q of
-      (k', q') -> k' `seq` q' `seq` (k' : acc, q')
 
 -- | A token of source text: its kind, one of id, num, str, sym, open, close and punct, and its text.
 data Token = Token Text Text

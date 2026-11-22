@@ -21,7 +21,10 @@ import Canon.Match (Named (..), Result (..), matchForests, matchTrees)
 import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPairs, partnerOf)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
-import Canon.Match.Replay (matcher, matcherAt, rawOfUnits, withTextIdentity)
+import qualified Canon.Match.Bag as Bag
+import Canon.Match.Radix (sortOrder)
+import Canon.Match.Replay (matcher, matcherAt, rawOfUnits, tagPiece, withTextIdentity)
+import qualified Data.Vector.Unboxed as UV
 import Canon.Match.Tree
 import Canon.Replay.Corpus (Candidate (..), Ref (..), Truth (..))
 import Canon.Replay.Extract (Languages (..), extractTree, loadExtractorWith)
@@ -66,6 +69,11 @@ tests =
     , testProperty "the forest's questions agree with the tree of hashes they replace, and a mapping answers the same both ways, on real files" prop_forestQuestions
     , testProperty "the forest built from raw trees in one pass is the forest of their hashed trees, node for node" prop_forestOfRaw
     , testProperty "sixty units moved between two files and renamed in place all continue, and the mapping pairs are those listed" prop_fixedMapping
+    , testProperty "a unit that stays at its file, kind and name continues on its bag when a sibling in another file took its nodes" prop_stayerKeepsItsBag
+    , testProperty "the radix order is the stable order of the keys" prop_radixOrder
+    , testProperty "a bag of a column of many hashes is the bag of the same hashes as a list" prop_bigBag
+    , testProperty "the forest built from pieces is the forest built from the raw trees, whatever order the pieces were made in" prop_piecesAssemble
+    , testProperty "a green piece's units are tagged in source order by kind and name, and the units no node took are left over" prop_tagPiece
     , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
     ]
 
@@ -486,6 +494,89 @@ prop_fixedMapping = withTests 1 $ property $ do
   length pairs === expectedMappedPairs
   where
     expectedMappedPairs = 543
+
+-- | A function that stays in its file under its name while a function of a similar body is added in
+-- another file, as renderVettingError stayed in Vetting.hs when renderExemptionsError was added in
+-- Exemptions.hs. The node mapping is one to one and gives the old function's nodes to the sibling,
+-- which holds more of them, so the function that stayed has no votes, and only its unit bag, the
+-- semantic hashes of the nodes it owns, can say it is the old function. It does, and the pair is at
+-- its place, so it is the continuation and the sibling is a new unit. Without the rule that scores
+-- a unit that stays at its place by its bag, the function that stayed is not a candidate for the old
+-- one. ref:DEC-matcher-determinism
+prop_stayerKeepsItsBag :: Property
+prop_stayerKeepsItsBag = withTests 1 $ property $ do
+  let statement :: Int -> Raw
+      statement = statementOf "call"
+      statementOf :: String -> Int -> Raw
+      statementOf prefix k = branchRaw "stmt" [leafRaw "id" (T.pack (prefix ++ show k)) True, leafRaw "open" "(" False, leafRaw "str" (T.pack ("message " ++ prefix ++ show k)) False, leafRaw "num" (T.pack (show (k * 11))) False, leafRaw "close" ")" False]
+      unitOf :: Int -> Text -> [Raw] -> Raw
+      unitOf tag name statements = (branchRaw "unit" (leafRaw "id" name True : statements)) {rawUnit = Just ("function", name), rawTag = tag}
+      file path us = (path, maskOwnNames (branchRaw "file" us))
+      block ks = branchRaw "block" (map statement ks)
+      -- The old body holds a block of six statements, which the sibling holds whole, and the nodes of
+      -- the largest identical subtrees are mapped first, so the sibling gets the block. The function
+      -- that stayed holds the same six statements loose, beside new ones at its end.
+      oldBody = block [1 .. 6] : map statement [7 .. 10]
+      siblingBody = block [1 .. 6] : map (statementOf "other") [1 .. 4]
+      stayerBody = map statement [1 .. 9] ++ map statement [21 .. 22]
+      oldFiles = [file "Vetting.hs" [unitOf 0 "renderVettingError" oldBody]]
+      newFiles = [file "Exemptions.hs" [unitOf 1 "renderExemptionsError" siblingBody], file "Vetting.hs" [unitOf 0 "renderVettingError" stayerBody]]
+      (oldForest, newForest) = F.fromRaws oldFiles newFiles
+      result = matchForests defaultThresholds Map.empty oldForest newForest
+  resContinued result === [(0, 0)]
+  resNew result === [1]
+  resEnded result === []
+
+-- | The order that sorts keys, checked against the sort of the library, on keys that repeat and keys
+-- that differ in every digit.
+prop_radixOrder :: Property
+prop_radixOrder = property $ do
+  keys <- forAll (Gen.list (Range.linear 0 300) (Gen.choice [Gen.word64 Range.constantBounded, Gen.word64 (Range.linear 0 5), Gen.element [0x10000, 0x100000000, 0xFFFFFFFFFFFFFFFF]]))
+  let order = map fromIntegral (UV.toList (sortOrder (UV.fromList keys))) :: [Int]
+  order === map snd (sortOn fst (zip keys [0 ..]))
+
+-- | A column over the size at which a bag is sorted as a list is the bag of the same hashes given as a
+-- list, which is checked by the hashes it shares with itself and with a bag of part of them.
+prop_bigBag :: Property
+prop_bigBag = withTests 1 $ property $ do
+  let hashes = [fromIntegral ((i * 7919) `mod` 1500) * 0x9E3779B97F4A7C15 | i <- [0 .. 9999 :: Int]]
+      big = Bag.fromHashes hashes
+      small = Bag.fromHashes (take 1000 hashes)
+      model = foldr (\h -> Map.insertWith (+) h (1 :: Int)) Map.empty hashes
+  Bag.size big === 10000
+  Bag.keys big === Map.keys model
+  Bag.shared big big === 10000
+  Bag.shared big small === 1000
+  Bag.shared small big === 1000
+
+-- | Forests of pieces made file by file are the forests of the raw trees, the same hashes and numbers
+-- for every node and the same table, so that what is compared across the two sides is.
+prop_piecesAssemble :: Property
+prop_piecesAssemble = withTests 1 $ property $ do
+  let tree name words' = (branchRaw "unit" (leafRaw "id" name True : [branchRaw "stmt" [leafRaw "id" w True, leafRaw "num" "1" False] | w <- words'])) {rawUnit = Just ("function", name), rawTag = 3}
+      file path us = (path, maskOwnNames (branchRaw "file" us))
+      olds = [file "b.hs" [tree "g" ["x", "y"]], file "a.hs" [tree "f" ["x"], tree "h" ["z", "x", "z"]]]
+      news = [file "a.hs" [tree "f" ["x", "q"]], file "c.hs" [tree "g" ["y", "x"]]]
+      (fo, fn') = F.fromRaws olds news
+      (po, pn) = F.fromPieces [(p, F.pieceOfRaw False r) | (p, r) <- reverse olds] [(p, F.pieceOfRaw False r) | (p, r) <- news]
+      view f = [(F.kindText f (F.kind f n), F.tokenText f (F.token f n), F.semanticHash f n, F.shapeHash f n, F.subtreeSize f n, F.height f n, F.parent f n, F.enclosingUnit f n, F.fileOf f n, F.tag f n, F.isName f n) | n <- F.nodes f]
+  -- The pieces of one path are given in the order of their paths either way, since the assembly orders them.
+  view po === view fo
+  view pn === view fn'
+  F.sameTable po pn === True
+  F.size po === F.size fo
+
+-- | The units of a green piece are tagged with the units of the same kind and name in source order, and
+-- the units no node took are returned.
+prop_tagPiece :: Property
+prop_tagPiece = withTests 1 $ property $ do
+  let unitNode name = (branchRaw "unit" [leafRaw "id" name True]) {rawUnit = Just ("function", name), rawTag = 99}
+      piece = F.pieceOfRaw False (branchRaw "file" [unitNode "f", unitNode "g", unitNode "f"])
+      unit' name from = Unit "a.hs" "function" name [] "" (from, from)
+      group = [(10, unit' "f" 7), (11, unit' "f" 1), (12, unit' "h" 4)]
+      (tagged, leftover) = tagPiece piece group
+  [(t, n) | (t, _, n, _) <- F.pieceUnits tagged] === [(11, "f"), (99, "g"), (10, "f")]
+  map fst leftover === [12]
 
 -- The model the forest is checked against: the tree of hashes, numbered in pre-order the plain way,
 -- one record a node.
