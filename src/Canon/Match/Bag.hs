@@ -7,6 +7,7 @@
 module Canon.Match.Bag
   ( Bag
   , fromHashes
+  , fromColumn
   , empty
   , size
   , shared
@@ -15,6 +16,7 @@ module Canon.Match.Bag
   , lessBy
   ) where
 
+import Canon.Match.Radix (sortOrder)
 import Data.List (group, sort)
 import qualified Data.Vector.Unboxed as UV
 import Data.Word (Word32, Word64)
@@ -28,7 +30,23 @@ empty = Bag UV.empty UV.empty 0
 
 -- | The bag of the hashes given, each as many times as it is given.
 fromHashes :: [Word64] -> Bag
-fromHashes hs = fromAscending [(h, 1 + length rest) | (h : rest) <- group (sort hs)]
+fromHashes = fromColumn . UV.fromList
+
+-- | The bag of the hashes in a column.
+fromColumn :: UV.Vector Word64 -> Bag
+fromColumn column
+  | UV.length column <= smallBag = fromAscending [(h, 1 + length rest) | (h : rest) <- group (sort (UV.toList column))]
+  | otherwise = Bag (UV.backpermute sorted starts) (UV.zipWith (\a b -> fromIntegral (b - a)) starts ends) (UV.length sorted)
+  where
+    -- A bag of millions of hashes, which a unit that owns most of a huge file has, is sorted as an
+    -- unboxed column; a sorted list of them costs about 150 bytes each while it is made.
+    sorted = UV.backpermute column (UV.map fromIntegral (sortOrder column))
+    starts = UV.findIndices id (UV.imap (\i h -> i == 0 || UV.unsafeIndex sorted (i - 1) /= h) sorted)
+    ends = UV.snoc (UV.drop 1 starts) (UV.length sorted)
+
+-- The most hashes a bag is sorted as a list for.
+smallBag :: Int
+smallBag = 4096
 
 -- Builds a bag from distinct hashes in ascending order with their counts.
 fromAscending :: [(Word64, Int)] -> Bag

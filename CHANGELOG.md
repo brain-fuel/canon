@@ -8,8 +8,13 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Changed
+
+- The replay has no node budget: every parseable file of every commit has a green tree, however many nodes the commit has (the held-out set's largest has 7.2 million; it was read partly from text past 3,500,000). Each file's tree is made into the rows of its forest as it is read and dropped (`Canon.Match.Forest.pieceOfRaw`, `fromPieces`; 29 bytes a node waiting, 49 in the forest), the exact pass's indexes and a unit's owned nodes are unboxed columns (`Canon.Match.Index`, `Canon.Match.Radix`), and `canon-replay` runs under `-M1700m -c1`. Both reports are identical to the committed ones (24 of 24 and 51 of 51 negatives for the truth, 37 of 37 and 40 of 40 for the held-out set), no entry flipped; the truth report takes 162 s and 1.50 GB and the held-out one 592 s and 1.85 GB. A green tree read from a cold cache no longer keeps the numbers the green tree gave its units. ref:DEC-matcher-determinism
+
 ### Added
 
+- A test that a function that stays at its file, kind and name continues on its unit bag when a sibling in another file took its nodes (the case of renderVettingError beside renderExemptionsError), which fails without the rule, and tests of the radix order, of a bag of many hashes, of a forest assembled from pieces and of tagging a piece's units. ref:DEC-matcher-determinism
 - `tools/determinism-check.sh` builds `canon-replay` at -O0, -O1 and -O2 and fails on a byte of difference between the answers on the commits of `test/replay/determinism.yaml`; a test fixes the matcher's answer on sixty moved and renamed units, and a test replays a history slowed and under load and asserts the same units, trees and matching. ref:DEC-matcher-determinism
 - A file's tokens are held as a stream of flat unboxed arrays over the source (`Canon.Antlr4.TokenStream`): twelve bytes a token, its text a slice of the source and its line and column found when asked, with the `Token` record kept as a view; the parser, the events and `Canon.IR.Load` read it by index. Every tree, hash, EDN, unit list and error message is unchanged; with the tree layout and the builder reading the stream, the 300 KB Haskell module peaks at 86 bytes a character, a 106 KB TypeScript file at 98 and commons-lang's StringUtils.java at 72. ref:DEC-data-oriented-tree
 - The recognizer's table is a few flat unboxed arrays behind `Canon.Antlr4.Table` (an entry is eight bytes in an arena addressed by 32-bit indexes, where it was twenty-four in a boxed row per position); every tree, hash, EDN, unit list and error message is unchanged, and the table of the 300 KB Haskell module falls from 28 MB to 11 MB (the peak of a TypeScript file from 157 to 133 bytes a character, a Python file's from 144 to 122). ref:DEC-parser-memory

@@ -38,9 +38,9 @@ module Canon.Lineage
 import Canon.Blake3 (blake3Hex)
 import Canon.Lineage.Registry
 import Canon.Match
-import Canon.Match.Forest (fromRaws)
+import Canon.Match.Forest (Piece, fromPieces, pieceUnits)
 import Canon.Match.Refactor (signatureOf)
-import Canon.Match.Replay (greenSides)
+import Canon.Match.Replay (greenSidesWith)
 import Canon.Match.Tree
 import Canon.Replay.Match (Unit (..))
 import Data.Char (isHexDigit)
@@ -129,12 +129,12 @@ addressDigest a = case a of
 -- since most assertions concern other changes, and is reported when its address matches several
 -- units that its path and name do not tell apart, or when it contradicts an earlier assertion,
 -- earlier meaning the smaller file digest. ref:DEC-lineage-assertions
-analyse :: Params -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> [Unit] -> [Unit] -> Analysis
+analyse :: Params -> [(FilePath, Piece)] -> [(FilePath, Piece)] -> [Unit] -> [Unit] -> Analysis
 analyse params oldTrees newTrees olds news = Analysis decisions applied infosOld infosNew result
   where
-    (rawsOld, rawsNew) = greenSides oldTrees newTrees olds news
-    (forestOld, forestNew) = fromRaws rawsOld rawsNew
-    infosOf raws = [UnitInfo tag (T.pack path) kind name addr | (path, raw) <- raws, (tag, kind, name, addr) <- rawUnits raw]
+    (rawsOld, rawsNew) = greenSidesWith True oldTrees newTrees olds news
+    (forestOld, forestNew) = fromPieces rawsOld rawsNew
+    infosOf pieces = [UnitInfo tag (T.pack path) kind name addr | (path, piece) <- pieces, (tag, kind, name, addr) <- pieceUnits piece, tag >= 0]
     infosOld = sortOn unitTag (infosOf rawsOld)
     infosNew = sortOn unitTag (infosOf rawsNew)
     oldByTag = IntMap.fromList [(unitTag u, u) | u <- infosOld]

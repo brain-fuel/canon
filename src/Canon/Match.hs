@@ -22,6 +22,7 @@ module Canon.Match
 
 import qualified Canon.Match.Bag as Bag
 import Canon.Match.Bag (Bag)
+import Canon.Match.Index (Owned (..), ownedByUnit)
 import Canon.Match.Forest (Forest, NodeId)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Gum
@@ -137,13 +138,12 @@ sideOf :: Forest -> Side
 sideOf f = Side f us own bags wordsOf
   where
     us = F.units f
-    -- The nodes that stand in a unit, the unit itself first, found for one unit at a time, so that no
-    -- list of them is held beyond the unit's own bag. Units nest a few deep, so each node is looked at
-    -- once for every unit above it. ref:DEC-parser-memory
-    ownedBy u = u : [n | n <- F.descendants f u, F.enclosingUnit f n == Just u]
-    own = NodeMap.fromList [(u, length (ownedBy u)) | u <- us]
-    bags = NodeMap.fromList [(u, Bag.fromHashes [F.semanticHash f n | n <- drop 1 (ownedBy u)]) | u <- us]
-    wordsOf = NodeMap.fromList [(u, Set.fromList [F.tokenText f (F.token f n) | n <- ownedBy u, F.isLeaf f n, F.isName f n]) | u <- us]
+    -- What each unit owns is found for all of them at once, in unboxed columns, so that no list of the
+    -- nodes a unit owns is held beyond the unit's own bag. ref:DEC-parser-memory
+    owned = ownedByUnit f
+    own = NodeMap.fromList [(ownedUnit o, ownedCount o) | o <- owned]
+    bags = NodeMap.fromList [(ownedUnit o, Bag.fromColumn (ownedHashes o)) | o <- owned]
+    wordsOf = NodeMap.fromList [(ownedUnit o, Set.fromList [F.tokenText f (F.token f n) | n <- ownedNames o]) | o <- owned]
 
 ownOf :: Side -> NodeId -> Int
 ownOf s u = NodeMap.findWithDefault 0 u (sideOwn s)

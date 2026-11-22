@@ -4,6 +4,9 @@ decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay:
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/data/Token:
   digest: sha256:5b614b7e75222786
   verdict: pending
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenForests:
+  digest: sha256:0d638077fbfe4b66
+  verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenMatcherAt:
   digest: sha256:2bd05ab26e677c8f
   verdict: pending
@@ -16,14 +19,14 @@ decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/gr
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenSides:
   digest: sha256:8bc4abab53aa5952
   verdict: pending
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenSidesWith:
+  digest: sha256:715be54aaaa037cd
+  verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/matcher:
   digest: sha256:66d96265ae794846
   verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/matcherAt:
   digest: sha256:dda60e4af8c984c7
-  verdict: pending
-decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/nodeBudget:
-  digest: sha256:46c1f0c414c7357e
   verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/rawOfIndexed:
   digest: sha256:e128c7bbca1c12a3
@@ -34,8 +37,8 @@ decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/ra
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/resultMatching:
   digest: sha256:dfee7e398f7240e7
   verdict: pending
-decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tagGreen:
-  digest: sha256:3641f62916e9fd1a
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tagPiece:
+  digest: sha256:6b042ba684f2f385
   verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tokenise:
   digest: sha256:5dfd04d8a58cc63c

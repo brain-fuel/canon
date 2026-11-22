@@ -20,10 +20,18 @@ module Canon.Match.Forest
   , Kind
   , Token
   , UnitName
+  , Piece
+  , pieceOfRaw
+  , pieceSize
+  , pieceUnits
+  , retagPiece
+  , untagPiece
   , fromRaws
+  , fromPieces
   , sameTable
   , root
   , nodes
+  , nodesBackwards
   , size
   , bytesPerNode
   , kind
@@ -31,6 +39,7 @@ module Canon.Match.Forest
   , token
   , tokenText
   , emptyToken
+  , leafKey
   , isName
   , unit
   , isUnit
@@ -47,6 +56,7 @@ module Canon.Match.Forest
   , parent
   , children
   , descendants
+  , foldDescendantsM
   , ancestors
   , enclosingUnit
   , fileOf
@@ -55,8 +65,11 @@ module Canon.Match.Forest
   ) where
 
 import Canon.Match.NodeId (NodeId (..), slot)
-import Canon.Match.Tree (Raw (..), hashText, mix, plainName, rawSize, shapeOf, tagBranch, tagLeaf, tagUnit, wordsOf)
-import Control.Monad (foldM)
+import Canon.Match.Tree (Address (..), Raw (..), hashText, mix, plainName, rawAddress, rawSize, shapeOf, tagBranch, tagLeaf, tagUnit, wordsOf)
+import Control.Monad (foldM, forM_, when)
+import Control.Monad.ST.Unsafe (unsafeIOToST)
+import System.Mem (performMajorGC)
+import Data.Bits (shiftL, (.|.))
 import Control.Monad.ST (ST, runST)
 import Data.Int (Int32)
 import Data.List (sortOn)
@@ -123,25 +136,55 @@ bytesPerNode = 4 + 4 + 4 + 1 + 8 + 8 + 4 + 4 + 4 + 4 + 4
 sameTable :: Forest -> Forest -> Bool
 sameTable a b = tableStamp (fTable a) == tableStamp (fTable b) && V.length (tableTexts (fTable a)) == V.length (tableTexts (fTable b))
 
+-- | One file's rows, built as its tree is read, so that the raw tree is dropped at once and a commit
+-- never holds the trees of its files beside their forests. The columns are those of a 'Forest' with
+-- the file's nodes numbered from zero in pre-order, a table of the texts of its own, and a row for
+-- each unit with the tag a caller gave it and its address; 'fromPieces' puts the pieces of a side
+-- under one root in path order and shares one table of texts between the two sides, which is the
+-- only place a node gets its number in a forest. ref:DEC-matcher-forest
+data Piece = Piece
+  { pTexts :: !(V.Vector Text)
+  , pKinds :: !(UV.Vector Word32)
+  , pTokens :: !(UV.Vector Word32)
+  , pFlags :: !(UV.Vector Word8)
+  , pSems :: !(UV.Vector Word64)
+  , pShapes :: !(UV.Vector Word64)
+  , pSizes :: !(UV.Vector Word32)
+  , pUnitKinds :: !(UV.Vector Word32)
+  , pUnitNames :: !(UV.Vector Word32)
+  , pUnitTags :: !(UV.Vector Int32)
+  , pUnitNodes :: !(UV.Vector Word32)
+  , pUnitAddrs :: !(V.Vector Address)
+  }
+  deriving (Eq, Show)
+
+-- | How many nodes a piece holds.
+pieceSize :: Piece -> Int
+pieceSize = UV.length . pKinds
+
+-- | The units of a piece in pre-order: the tag a caller gave each, its kind, its name and its address.
+pieceUnits :: Piece -> [(Int, Text, Text, Address)]
+pieceUnits p =
+  [ (fromIntegral (pUnitTags p UV.! i), pTexts p V.! toInt (pUnitKinds p UV.! i), pTexts p V.! toInt (pUnitNames p UV.! i), pUnitAddrs p V.! i)
+  | i <- [0 .. UV.length (pUnitKinds p) - 1]
+  ]
+
+-- | The piece with the tags of its units replaced, one for each unit in pre-order.
+retagPiece :: [Int] -> Piece -> Piece
+retagPiece tags p = p {pUnitTags = UV.fromListN (UV.length (pUnitTags p)) (map fromIntegral tags)}
+
+-- | The piece with no unit tagged.
+untagPiece :: Piece -> Piece
+untagPiece p = p {pUnitTags = UV.map (const (-1)) (pUnitTags p)}
+
 -- | The forests of an old side's files and a new side's, in path order under one root each, so that
 -- a match can cross files and the order the files were given in changes nothing. They share one
 -- table of kinds, tokens and unit names. The hashes of every node are the hashes of the tree of
 -- hashes that the raw tree makes, which a test compares node for node. ref:DEC-parser-memory
 fromRaws :: [(FilePath, Raw)] -> [(FilePath, Raw)] -> (Forest, Forest)
-fromRaws olds news = runST $ do
-  table <- newSTRef Map.empty
-  _ <- intern table T.empty
-  oldSide <- build table olds
-  newSide <- build table news
-  final <- readSTRef table
-  let ordered = V.fromListN (Map.size final) (map fst (sortOn snd (Map.toList final)))
-      !stamp = V.foldl' (\h t -> mix h (hashText t)) 0 ordered
-      shared = Table ordered stamp
-      !oldForest = oldSide shared
-      !newForest = newSide shared
-  pure (oldForest, newForest)
+fromRaws olds news = fromPieces [(path, pieceOfRaw False raw) | (path, raw) <- olds] [(path, pieceOfRaw False raw) | (path, raw) <- news]
 
--- The number of a text in the table, giving it the next number when it is new. The text is copied, so
+-- The number of a text in a table, giving it the next number when it is new. The text is copied, so
 -- that the table does not keep alive the source a slice of it was read from.
 intern :: STRef s (Map.Map Text Word32) -> Text -> ST s Word32
 intern table t = do
@@ -154,14 +197,125 @@ intern table t = do
       pure i
 
 -- A unit's row, as it is gathered while the nodes are numbered.
-data UnitRow = UnitRow !Word32 !Word32 !Int32 !Word32
+data UnitRow = UnitRow !Word32 !Word32 !Int32 !Word32 !Address
 
--- What filling a node reports to its parent: its semantic and shape hashes, its size and its height.
-data R = R !Word64 !Word64 !Int !Int
+-- What filling a node reports to its parent: its semantic and shape hashes and its size.
+data R = R !Word64 !Word64 !Int
 
--- One side's columns, filled and frozen, waiting for the table that the two sides share.
-build :: STRef s (Map.Map Text Word32) -> [(FilePath, Raw)] -> ST s (Table -> Forest)
-build table files = do
+-- | The rows of one file's raw tree. Each text is numbered in the order the nodes first name it (a
+-- node's kind, its token, then its unit's kind and name, in pre-order), so that putting pieces
+-- together gives the numbers the whole forest would. A unit read from a green tree is addressed by
+-- its semantic hash; one read from text has an address only when asked for, which costs a digest of
+-- its text form for every unit.
+pieceOfRaw :: Bool -> Raw -> Piece
+pieceOfRaw withAddresses raw = runST $ do
+  table <- newSTRef Map.empty
+  kinds <- UMV.new total
+  tokens <- UMV.new total
+  flags <- UMV.new total
+  sems <- UMV.new total
+  shapes <- UMV.new total
+  sizes <- UMV.new total
+  unitList <- newSTRef []
+  unitCount <- newSTRef (0 :: Int)
+  let counts = Map.fromListWith (+) [(w, 1 :: Int) | w <- wordsOf raw]
+      put n k t named sem shape sz = do
+        UMV.write kinds n k
+        UMV.write tokens n t
+        UMV.write flags n (if named then 1 else 0)
+        UMV.write sems n sem
+        UMV.write shapes n shape
+        UMV.write sizes n (fromIntegral (sz :: Int))
+      fill n r = do
+        let leaf = null (rawKids r)
+        k <- intern table (rawKind r)
+        t <- intern table (rawText r)
+        case rawUnit r of
+          Nothing -> pure ()
+          Just (unitKind, unitName) -> do
+            uk <- intern table unitKind
+            un <- intern table unitName
+            i <- readSTRef unitCount
+            writeSTRef unitCount (i + 1)
+            -- The address is evaluated and copied here, so that it holds nothing of the raw tree.
+            let !address = case (T.null (rawAddr r), withAddresses) of
+                  (False, _) -> let !a = T.copy (rawAddr r) in Semantic a
+                  (True, True) -> case rawAddress r of
+                    TextForm a -> let !a' = T.copy a in TextForm a'
+                    Semantic a -> let !a' = T.copy a in Semantic a'
+                  (True, False) -> TextForm T.empty
+            modifySTRef' unitList (UnitRow uk un (fromIntegral (rawTag r)) (fromIntegral n) address :)
+        let step (acc, m) kid = do
+              R s _ sz <- fill m kid
+              pure (s : acc, m + sz)
+        (revSems, next) <- foldM step ([], n + 1) (rawKids r)
+        let kidSems = reverse revSems
+            sem
+              | leaf = mix (mix tagLeaf (hashText (rawKind r))) (hashText (rawText r))
+              | otherwise = foldl' mix (mix tagBranch (hashText (rawKind r))) kidSems
+            semFinal = mix sem (maybe 0 (const tagUnit) (rawUnit r))
+            shape = if leaf then sem else shapeOf counts r
+            sz = next - n
+        put n k t (rawWord r) semFinal shape sz
+        pure (R semFinal shape sz)
+  _ <- fill 0 raw
+  collected <- reverse <$> readSTRef unitList
+  count <- readSTRef unitCount
+  final <- readSTRef table
+  let !texts = V.fromListN (Map.size final) (map fst (sortOn snd (Map.toList final)))
+      !unitKinds = UV.fromListN count [k | UnitRow k _ _ _ _ <- collected]
+      !unitNames = UV.fromListN count [x | UnitRow _ x _ _ _ <- collected]
+      !unitTags = UV.fromListN count [x | UnitRow _ _ x _ _ <- collected]
+      !unitNodes = UV.fromListN count [x | UnitRow _ _ _ x _ <- collected]
+      !unitAddrs = V.fromListN count [x | UnitRow _ _ _ _ x <- collected]
+  pKinds' <- UV.unsafeFreeze kinds
+  pTokens' <- UV.unsafeFreeze tokens
+  pFlags' <- UV.unsafeFreeze flags
+  pSems' <- UV.unsafeFreeze sems
+  pShapes' <- UV.unsafeFreeze shapes
+  pSizes' <- UV.unsafeFreeze sizes
+  pure
+    Piece
+      { pTexts = texts
+      , pKinds = pKinds'
+      , pTokens = pTokens'
+      , pFlags = pFlags'
+      , pSems = pSems'
+      , pShapes = pShapes'
+      , pSizes = pSizes'
+      , pUnitKinds = unitKinds
+      , pUnitNames = unitNames
+      , pUnitTags = unitTags
+      , pUnitNodes = unitNodes
+      , pUnitAddrs = unitAddrs
+      }
+  where
+    total = rawSize raw
+
+-- | The forests of an old side's pieces and a new side's, each in path order (pieces of one path in
+-- the order given) under one root, sharing one table of texts. The numbers of the texts are those of
+-- the first node that names them, the old side's files first.
+fromPieces :: [(FilePath, Piece)] -> [(FilePath, Piece)] -> (Forest, Forest)
+fromPieces olds news = runST $ do
+  table <- newSTRef Map.empty
+  _ <- intern table T.empty
+  oldSide <- assemble table olds
+  newSide <- assemble table news
+  final <- readSTRef table
+  let ordered = V.fromListN (Map.size final) (map fst (sortOn snd (Map.toList final)))
+      !stamp = V.foldl' (\h t -> mix h (hashText t)) 0 ordered
+      shared = Table ordered stamp
+      !oldForest = oldSide shared
+      !newForest = newSide shared
+  pure (oldForest, newForest)
+
+-- One side's columns, copied from its pieces and frozen, waiting for the table that the two sides
+-- share. Each piece is read once, in order, and nothing of it is kept but its few unit rows, so a
+-- caller that holds no other reference to the pieces lets each be collected as it is copied, and the
+-- side never holds its pieces beside its columns.
+assemble :: STRef s (Map.Map Text Word32) -> [(FilePath, Piece)] -> ST s (Table -> Forest)
+assemble table files = do
+  let (total, paths) = foldl' (\(!n, ps) (path, p) -> (n + pieceSize p, path : ps)) (1, []) sorted
   kinds <- UMV.new total
   tokens <- UMV.new total
   unitRows <- UMV.new total
@@ -173,64 +327,78 @@ build table files = do
   parents <- UMV.new total
   fileNos <- UMV.new total
   encls <- UMV.new total
-  unitList <- newSTRef []
-  unitCount <- newSTRef (0 :: Int)
-  let put n k t unitIx named sem shape sz h parentOf file encl = do
-        UMV.write kinds n k
-        UMV.write tokens n t
-        UMV.write unitRows n unitIx
-        UMV.write flags n (if named then 1 else 0)
-        UMV.write sems n sem
-        UMV.write shapes n shape
-        UMV.write sizes n (fromIntegral (sz :: Int))
-        UMV.write heights n (fromIntegral (h :: Int))
-        UMV.write parents n (if parentOf < 0 then none else fromIntegral (parentOf :: Int))
-        UMV.write fileNos n (fromIntegral (file :: Int))
-        UMV.write encls n (if encl < 0 then none else fromIntegral (encl :: Int))
-      -- Numbers each file's tree after the one before, returning the heights of the trees.
-      numbered _ [] = pure []
-      numbered n ((fileNo, (_, raw)) : rest) = do
-        let counts = Map.fromListWith (+) [(w, 1 :: Int) | w <- wordsOf raw]
-        R _ _ sz h <- fill counts 0 fileNo (-1) n raw
-        more <- numbered (n + sz) rest
-        pure (h : more)
-      fill counts parentOf file encl n r = do
-        let here = maybe encl (const n) (rawUnit r)
-            leaf = null (rawKids r)
-        k <- intern table (rawKind r)
-        t <- intern table (rawText r)
-        unitIx <- case rawUnit r of
-          Nothing -> pure none
-          Just (unitKind, unitName) -> do
-            uk <- intern table unitKind
-            un <- intern table unitName
-            i <- readSTRef unitCount
-            writeSTRef unitCount (i + 1)
-            modifySTRef' unitList (UnitRow uk un (fromIntegral (rawTag r)) (fromIntegral n) :)
-            pure (fromIntegral i)
-        let step (acc, m, hs) kid = do
-              R s _ sz h <- fill counts n file here m kid
-              pure (s : acc, m + sz, h `max` hs)
-        (revSems, next, kidHeight) <- foldM step ([], n + 1, 0) (rawKids r)
-        let kidSems = reverse revSems
-            sem
-              | leaf = mix (mix tagLeaf (hashText (rawKind r))) (hashText (rawText r))
-              | otherwise = foldl' mix (mix tagBranch (hashText (rawKind r))) kidSems
-            semFinal = mix sem (maybe 0 (const tagUnit) (rawUnit r))
-            shape = if leaf then sem else shapeOf counts r
-            sz = next - n
-        put n k t unitIx (rawWord r) semFinal shape sz (1 + kidHeight) parentOf file here
-        pure (R semFinal shape sz (1 + kidHeight))
-  heightsOf <- numbered 1 (zip [1 :: Int ..] sorted)
+  let copy (base, unitBase, fileNo, units, tallest) (_, piece) = do
+        remap <- UV.fromListN (V.length (pTexts piece)) <$> mapM (intern table) (V.toList (pTexts piece))
+        let n = pieceSize piece
+        -- The pieces already copied are garbage, and their arrays are large objects that only a major
+        -- collection frees, so one is asked for as often as a million nodes have been copied.
+        when ((base + n) `div` 1000000 /= base `div` 1000000) (unsafeIOToST performMajorGC)
+        -- What the piece does not hold, it is derived from the sizes: a node's parent is the nearest
+        -- node before it whose subtree reaches it, its height one more than its tallest child's, and the
+        -- unit it stands in the nearest unit it is or has above it.
+        local <- UMV.new n
+        high <- UMV.replicate n (1 :: Word32)
+        unitAt <- UMV.replicate n none
+        forM_ (zip [0 ..] (UV.toList (pUnitNodes piece))) $ \(row, node) -> UMV.write unitAt (toInt node) (row :: Word32)
+        let climb stack i = case stack of
+              ((_, end) : more) | end <= i -> climb more i
+              _ -> stack
+            walk _ i | i >= n = pure ()
+            walk stack i = do
+              let stack' = climb stack i
+                  size' = UV.unsafeIndex (pSizes piece) i
+              UMV.write local i (case stack' of ((top, _) : _) -> top; [] -> none)
+              walk ((fromIntegral i, i + toInt size') : stack') (i + 1)
+        walk [] 0
+        forM_ [n - 1, n - 2 .. 1] $ \i -> do
+          p <- UMV.read local i
+          h <- UMV.read high i
+          q <- UMV.read high (toInt p)
+          when (h + 1 > q) (UMV.write high (toInt p) (h + 1))
+        forM_ [0 .. n - 1] $ \i -> do
+          let at' column = UV.unsafeIndex column i
+          parentOf <- UMV.read local i
+          row <- UMV.read unitAt i
+          height' <- UMV.read high i
+          nearest <- if row /= none then pure (fromIntegral (base + i)) else if parentOf == none then pure none else UMV.read encls (base + toInt parentOf)
+          UMV.write kinds (base + i) (UV.unsafeIndex remap (toInt (at' (pKinds piece))))
+          UMV.write tokens (base + i) (UV.unsafeIndex remap (toInt (at' (pTokens piece))))
+          UMV.write unitRows (base + i) (if row == none then none else row + fromIntegral unitBase)
+          UMV.write flags (base + i) (at' (pFlags piece))
+          UMV.write sems (base + i) (at' (pSems piece))
+          UMV.write shapes (base + i) (at' (pShapes piece))
+          UMV.write sizes (base + i) (at' (pSizes piece))
+          UMV.write heights (base + i) height'
+          UMV.write parents (base + i) (if parentOf == none then 0 else parentOf + fromIntegral base)
+          UMV.write fileNos (base + i) fileNo
+          UMV.write encls (base + i) nearest
+        top <- if n > 0 then UMV.read high 0 else pure 0
+        let !rows =
+              ( UV.map (UV.unsafeIndex remap . toInt) (pUnitKinds piece)
+              , UV.map (UV.unsafeIndex remap . toInt) (pUnitNames piece)
+              , pUnitTags piece
+              , UV.map (+ fromIntegral base) (pUnitNodes piece)
+              )
+        pure (base + n, unitBase + UV.length (pUnitKinds piece), fileNo + 1, rows : units, max tallest top)
+  (_, _, _, revUnits, tallest) <- foldM copy (1, 0, 1, [], 0) sorted
   rootKind <- intern table (T.pack "forest")
   rootToken <- intern table T.empty
-  put 0 rootKind rootToken none False 0 0 total (1 + maximum (0 : heightsOf)) (-1) 0 (-1)
-  collected <- reverse <$> readSTRef unitList
-  count <- readSTRef unitCount
-  let !unitKinds = UV.fromListN count [k | UnitRow k _ _ _ <- collected]
-      !unitNames = UV.fromListN count [x | UnitRow _ x _ _ <- collected]
-      !unitTags = UV.fromListN count [x | UnitRow _ _ x _ <- collected]
-      !unitNodes = UV.fromListN count [x | UnitRow _ _ _ x <- collected]
+  UMV.write kinds 0 rootKind
+  UMV.write tokens 0 rootToken
+  UMV.write unitRows 0 none
+  UMV.write flags 0 0
+  UMV.write sems 0 0
+  UMV.write shapes 0 0
+  UMV.write sizes 0 (fromIntegral total)
+  UMV.write heights 0 (fromIntegral (1 + tallest))
+  UMV.write parents 0 none
+  UMV.write fileNos 0 0
+  UMV.write encls 0 none
+  let rows = reverse revUnits
+      !unitKinds = UV.concat [k | (k, _, _, _) <- rows]
+      !unitNames = UV.concat [x | (_, x, _, _) <- rows]
+      !unitTags = UV.concat [x | (_, _, x, _) <- rows]
+      !unitNodes = UV.concat [x | (_, _, _, x) <- rows]
   fKinds' <- UV.unsafeFreeze kinds
   fTokens' <- UV.unsafeFreeze tokens
   fUnitRows' <- UV.unsafeFreeze unitRows
@@ -260,12 +428,10 @@ build table files = do
       , fUnitNames = unitNames
       , fUnitTags = unitTags
       , fUnitNodes = unitNodes
-      , fPaths = paths
+      , fPaths = V.fromList (reverse paths)
       }
   where
     sorted = sortOn fst files
-    total = 1 + sum [rawSize r | (_, r) <- sorted]
-    paths = V.fromList [path | (path, _) <- sorted]
 
 -- | The node above every file.
 root :: NodeId
@@ -274,6 +440,10 @@ root = NodeId 0
 -- | Every node, each before the nodes under it.
 nodes :: Forest -> [NodeId]
 nodes f = map NodeId [0 .. size f - 1]
+
+-- | Every node but the root, the last first, read as it is asked for and never held whole.
+nodesBackwards :: Forest -> [NodeId]
+nodesBackwards f = map NodeId [size f - 1, size f - 2 .. 1]
 
 -- | How many nodes the forest has.
 size :: Forest -> Int
@@ -310,6 +480,11 @@ tokenText f (Token i) = text f i
 -- | The token of no text, which every branch has.
 emptyToken :: Token
 emptyToken = Token 0
+
+-- | A number that is the same for two nodes of forests built together exactly when their kinds and
+-- their tokens are the same, for an index that needs a key and no more.
+leafKey :: Forest -> NodeId -> Word64
+leafKey f n = (fromIntegral (at (fKinds f) n) `shiftL` 32) .|. fromIntegral (at (fTokens f) n)
 
 -- | Whether a node is a token that is a name a program may rename.
 isName :: Forest -> NodeId -> Bool
@@ -388,6 +563,16 @@ children f n = go (slot n + 1)
 -- | Every node strictly under a node, each before the nodes under it.
 descendants :: Forest -> NodeId -> [NodeId]
 descendants f n = map NodeId [slot n + 1 .. slot (lastInside f n)]
+
+-- | Folds the nodes strictly under a node, each before the nodes under it, in a monad, one at a time: no
+-- list of them is made, which for the container of a whole file is millions of nodes.
+foldDescendantsM :: Monad m => (a -> NodeId -> m a) -> a -> Forest -> NodeId -> m a
+foldDescendantsM step start f n = go (slot n + 1) start
+  where
+    end = slot (lastInside f n)
+    go !i !acc
+      | i > end = pure acc
+      | otherwise = step acc (NodeId i) >>= go (i + 1)
 
 -- | The nodes above a node, nearest first.
 ancestors :: Forest -> NodeId -> [NodeId]

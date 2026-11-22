@@ -4,6 +4,9 @@ decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest:
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/data/Forest:
   digest: sha256:e67f2dd610d43cd4
   verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/data/Piece:
+  digest: sha256:8f48e2d07672b71b
+  verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/ancestors:
   digest: sha256:31f90a84fd9de830
   verdict: pending
@@ -25,8 +28,14 @@ decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/en
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/fileOf:
   digest: sha256:76f4c1cfe3a0a403
   verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/foldDescendantsM:
+  digest: sha256:a3ee71e5394a87da
+  verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/foldPostOrder:
   digest: sha256:082eb5992a461fa3
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/fromPieces:
+  digest: sha256:9b7c62437b5eb9c6
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/fromRaws:
   digest: sha256:4b14a7050b314a10
@@ -52,14 +61,32 @@ decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/ki
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/lastInside:
   digest: sha256:98a7cc65502d8ef6
   verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/leafKey:
+  digest: sha256:0bbbc4eb9da57052
+  verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/nodes:
   digest: sha256:9923ba6bc284581e
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/nodesBackwards:
+  digest: sha256:72f9435fda642138
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/parent:
   digest: sha256:3d188cb28ad7ca21
   verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/pieceOfRaw:
+  digest: sha256:2b5b263da0b823e8
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/pieceSize:
+  digest: sha256:fdec0910027c4556
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/pieceUnits:
+  digest: sha256:0afb8cb1475a92de
+  verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/plainUnitName:
   digest: sha256:7561370ffba162cb
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/retagPiece:
+  digest: sha256:d6b27f70ad272e26
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/root:
   digest: sha256:ab4bee80d5ffd024
@@ -99,6 +126,9 @@ decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/un
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/units:
   digest: sha256:174f2a53822fb13a
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/untagPiece:
+  digest: sha256:4becb87ef82b0ae0
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/newtype/Kind:
   digest: sha256:e4bdb51aa9fcd824
