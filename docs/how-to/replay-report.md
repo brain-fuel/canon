@@ -31,6 +31,16 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 
 `--timings` adds the seconds each matcher took and `--out FILE` writes the report to a file.
 
+## The two held-out sets
+
+`test/replay/truth.yaml` was tuned on, and `test/replay/holdout.yaml` was used once and is spent. `test/replay/holdout-2.yaml` is the set to measure against: 111 entries from 72 commits of six repositories (add refine with `--repo refine=PATH`; the others are default), over 14 languages, with hard negatives. It is never used for tuning, and its committed score is `test/replay/holdout-2-report.txt`:
+
+```
+stack run canon-replay -- report +RTS -M6g -RTS --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
+```
+
+It needs more than the default 1,700 MB heap, about 6 GB and nine minutes warm, and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
+
 ## What is read
 
 The replay reads every language canon has a grammar for, not only the ones the canon project's

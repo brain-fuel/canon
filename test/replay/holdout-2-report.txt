@@ -1,0 +1,135 @@
+canon replay holdout-2 report
+
+NEVER USED FOR TUNING. DEC-replay-holdout-2 says test/replay/holdout-2.yaml is for measuring only: the matcher, its
+thresholds T and epsilon, the sweep grids and the report's scoring must not be tuned against it, no entry is added to truth.yaml
+because the matcher gets it wrong, and none is removed from this file because it gets it right. Every failure below is a
+finding and stands. The numbers are the matcher at f587ffe as it was, untouched.
+
+What it holds: 111 entries from 72 commits of six repositories on this machine (lawspec 50, the atlas 42, refine 13, ricestax 3,
+canon 2, lawtwin 1), in none of truth.yaml, candidates.yaml, holdout.yaml or determinism.yaml. 68 are confirmed refactors
+(33 rename, 14 move, 6 rename-move, 11 extract, 4 signature-change; 55 continues and 13 derives) and 43 are negatives (37
+distinct, 6 ambiguous). By language of the old unit: C# 23, Rust 21, Go 18, Haskell 15, Python 8, JavaScript 8, Erlang 7,
+Java 5, and one each of Groovy, Swift, Elixir, ANTLR4, F# and Gleam (14 languages; none above 21% of the entries).
+How it was chosen: commit ranges of each repository were scanned with a throwaway script (not the matcher) for units one
+side lost that the other side gained with similar bodies, for look-alikes added beside an original that stayed, and for
+renames within a file; each pair was then read as a diff, and the confirmed-by and the one-line reason in each entry say what
+was read. Negatives include a deleted unit and an unrelated look-alike, ambiguous ties (an old unit with two equal new
+candidates, or two old units for one new), the same name in another file, a copy that diverges beside its original that
+stays, and swapped pairs from commits that moved two siblings at once. Entries were judged before any matcher ran on them.
+All are confirmed-by harness-author, for the owner to review.
+
+Produced with canon-replay report +RTS -M6g -RTS --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine,
+the five other default repositories, every language, a warm cache.
+Cost on this machine: 559 s wall, 6.06 GB peak resident. The executable's default heap limit of 1,700 MB is NOT enough for
+this set: a first run under the default limit died with "Heap exhausted" after the 33rd of 72 commits (the commits after it are
+mostly the atlas and refine ones), so this report was run with a 6 GB heap limit. That is a finding of its own (the 1.85 GB peak that
+docs/how-to/replay-report.md states for the held-out set does not hold for commits of this size), recorded here and not fixed.
+
+canon replay report
+
+truth: 111 entries, 43 of them negative
+  matcher exact-text  correct 10  wrong 0  refused 0  missed 58  unlocated 3  rejected 39  linked 1  precision 0.909  recall 0.147  rejection 0.975
+    extract  correct 0  wrong 0  refused 0  missed 11  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    move  correct 9  wrong 0  refused 0  missed 5  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.643  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 39  linked 1  precision 0.000  recall 1.000  rejection 0.975
+    rename  correct 0  wrong 0  refused 0  missed 33  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    rename-move  correct 1  wrong 0  refused 0  missed 5  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.167  rejection 1.000
+    signature-change  correct 0  wrong 0  refused 0  missed 4  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+  matcher node-passes  correct 60  wrong 0  refused 2  missed 6  unlocated 3  rejected 37  linked 3  precision 0.952  recall 0.882  rejection 0.925
+    extract  correct 10  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.909  rejection 1.000
+    move  correct 13  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.929  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 37  linked 3  precision 0.000  recall 1.000  rejection 0.925
+    rename  correct 28  wrong 0  refused 2  missed 3  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.848  rejection 1.000
+    rename-move  correct 6  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    signature-change  correct 3  wrong 0  refused 0  missed 1  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.750  rejection 1.000
+  matcher path-kind-name  correct 0  wrong 0  refused 0  missed 68  unlocated 3  rejected 40  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    extract  correct 0  wrong 0  refused 0  missed 11  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    move  correct 0  wrong 0  refused 0  missed 14  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 40  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    rename  correct 0  wrong 0  refused 0  missed 33  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    rename-move  correct 0  wrong 0  refused 0  missed 6  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    signature-change  correct 0  wrong 0  refused 0  missed 4  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+  matcher similarity-probe  correct 47  wrong 0  refused 6  missed 15  unlocated 3  rejected 33  linked 7  precision 0.870  recall 0.691  rejection 0.825
+    extract  correct 0  wrong 0  refused 0  missed 11  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.000  rejection 1.000
+    move  correct 13  wrong 0  refused 1  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.929  rejection 1.000
+    negative  correct 0  wrong 0  refused 0  missed 0  unlocated 3  rejected 33  linked 7  precision 0.000  recall 1.000  rejection 0.825
+    rename  correct 26  wrong 0  refused 5  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.788  rejection 1.000
+    rename-move  correct 6  wrong 0  refused 0  missed 0  unlocated 0  rejected 0  linked 0  precision 1.000  recall 1.000  rejection 1.000
+    signature-change  correct 2  wrong 0  refused 0  missed 2  unlocated 0  rejected 0  linked 0  precision 1.000  recall 0.500  rejection 1.000
+refactor names node-passes gave to confirmed refactors
+  extract  Change Function Declaration  5
+  extract  Extract Function  5
+  move  Move Function  10
+  move  Move Struct  1
+  rename  Change Function Declaration  1
+  rename  Extract Function  2
+  rename  Inline Function  1
+  rename  Rename Class  4
+  rename  Rename Function  20
+  rename-move  Move Function  4
+  rename-move  Move Struct  1
+  rename-move  Rename and Move Struct  1
+  signature-change  Change Function Declaration  3
+not resolved by node-passes (14)
+  Linked  negative  your-word-is-truth-interactive-atlas  MatchIsCaseInsensitive (client.Tests/PlaceMentionsTests.cs) -> ExactlyCasedTextStillMatches (client.Tests/PlaceMentionsTests.cs)
+      the matcher continued it as ExactlyCasedTextStillMatches (client.Tests/PlaceMentionsTests.cs)
+  Linked  negative  refine  TestWithDerivedOpenAPIOperationsRejectsOpenAPI30DirectionalRequiredBodies (native/openapi_operation_derivation_gp_test.go) -> TestWithDerivedOpenAPIOperationsDoesNotScanDirectionalExampleLookalikes (native/openapi_operation_derivation_gp_test.go)
+      the matcher continued it as TestWithDerivedOpenAPIOperationsDoesNotScanDirectionalExampleLookalikes (native/openapi_operation_derivation_gp_test.go)
+  Linked  negative  your-word-is-truth-interactive-atlas  ColdStart_PreVC1SplitReaderWorld_MapsToSplitHReaderWorld (client.Tests/State/ViewArrangementTests.cs) -> EnterSplit_ProducesTheR2WorkedExample (client.Tests/State/ViewArrangementTests.cs)
+      the matcher continued it as EnterSplit_ProducesTheR2WorkedExample (client.Tests/State/ViewArrangementTests.cs)
+  Missed  extract  lawspec  lawspecFiles (npm/bin/lawspec.mjs) -> collectSources (npm/files.mjs)
+  Missed  move  lawspec  visit (npm/bin/lawspec.mjs) -> visit (npm/files.mjs)
+  Missed  rename  your-word-is-truth-interactive-atlas  Words (client/Exploring/ServedPages.cs) -> Elements (client/Exploring/ServedPages.cs)
+  Missed  rename  your-word-is-truth-interactive-atlas  Law2_Idempotence_ClearIsIdempotent (client.Tests/State/SelectionTests.cs) -> Clearing_an_already_empty_selection_is_a_no_op (client.Tests/State/SelectionTests.cs)
+  Missed  rename  your-word-is-truth-interactive-atlas  NodeIdsTests (client.Tests/Contract/NodeIdsTests.cs) -> LegacyNodeIdsTests (client.Tests/Contract/LegacyNodeIdsTests.cs)
+  Missed  signature-change  lawspec  remote_mailbox (runtime/lawspec_runtime.rs) -> remote_mailbox_within (runtime/lawspec_runtime.rs)
+      the matcher continued it as remote_mailbox (runtime/lawspec_runtime.rs)
+  Refused  rename  your-word-is-truth-interactive-atlas  CatechismLink (graph-types/src/edge.rs) -> ProofText (graph-types/src/edge.rs)
+  Refused  rename  your-word-is-truth-interactive-atlas  PlaceOrPerson (graph-types/src/edge.rs) -> MentionedEntity (graph-types/src/edge.rs)
+  Unlocated  negative  ricestax  createGreetingServer (examples/greeting-service-go/tools/server.mjs) -> createGreetingServer (examples/greeting-service-typescript/src/server.ts)
+  Unlocated  negative  ricestax  createGreetingServer (examples/greeting-service-java/tools/server.mjs) -> createGreetingServer (examples/greeting-service-typescript/src/server.ts)
+  Unlocated  negative  ricestax  TestHTTPContract (examples/greeting-service-go/src/main_test.go) -> TestGeneratedHTTPContract (examples/greeting-service-go/src/main_test.go)
+
+
+Findings (what node-passes got wrong, with a read of why; nothing was changed)
+  Positives: 60 correct, 0 wrong, 2 refused, 6 missed of 68 (recall 0.882, precision 0.952 with the three linked negatives).
+  Negatives: 37 of 40 locatable rejected (0.925), 3 linked; 3 more are unlocated and count in neither. The two baselines:
+  exact-text links 10 of 68, path-kind-name 0, the similarity probe links 47 and 7 negatives.
+  - Linked (3 negatives). These are the matcher's real false positives.
+    MatchIsCaseInsensitive -> ExactlyCasedTextStillMatches (atlas 29a5f2ab, PlaceMentionsTests.cs; ambiguous). The old test
+      was split into two, and the node mapping gave 0.94 to ExactlyCasedTextStillMatches (the sibling DifferentlyCasedTextNeverMatches
+      scores less), so it linked one half instead of calling the split. The matcher has no notion of a unit that ended into two.
+    ColdStart_PreVC1SplitReaderWorld_MapsToSplitHReaderWorld -> EnterSplit_ProducesTheR2WorkedExample (atlas 45160faa;
+      distinct). A cold-start migration test deleted and an EnterSplit test added, 5 lines lower in the same file: the node
+      mapping scored 0.98 because both are Arrange/Act/Assert bodies over the same helpers, and nothing in the name was
+      weighed against that. Structure alone cannot say the two check different things; this is the kind of case the owner
+      should look at, because the entry may be contested (the test could be read as rewritten in place).
+    TestWithDerivedOpenAPIOperationsRejectsOpenAPI30DirectionalRequiredBodies -> ...DoesNotScanDirectionalExampleLookalikes
+      (refine db493144; ambiguous). A table-driven test was split, one of its three rows staying in the old place. The
+      node score was 0.64 and the position the same, so it continued in place. Also the entry most open to dispute: reading
+      it as a continuation is defensible.
+  - Missed (6 positives)
+    Law2_Idempotence_ClearIsIdempotent -> Clearing_an_already_empty_selection_is_a_no_op (atlas 90b3722f): ended, no
+      candidate scored above the threshold. A rewrite of the name, the Arrange/Act/Assert comments and variable names beside
+      many sibling tests of the same shape leaves about 0.6 of the tokens in common with several of them.
+    Words -> Elements (atlas a103b11c, ServedPages.cs): ended. The body's one served read stayed but was widened to return
+      elements and a new PassageWords sits beside it; the old Words has about 0.57 and 0.73 against the two candidates.
+    NodeIdsTests -> LegacyNodeIdsTests (atlas da7e00d9): the class was left ended although every method inside it (identical
+      text) continued into the renamed class and file. A class that is renamed while its file is renamed and its members move
+      is read as ended, with the members matched individually.
+    visit -> visit and lawspecFiles -> collectSources (lawspec 98c5cf79, npm/bin/lawspec.mjs to npm/files.mjs): both ended,
+      target new. The nested closure visit moved inside a function that was itself lifted into another module with an extra
+      parameter and a reformat; the host stayed behind as a caller, so the unit bag of the old host is split between two places.
+    remote_mailbox -> remote_mailbox_within (lawspec e393e0a2; derives): the old unit continued as itself (score 0.76 to
+      the same-named unit at its place) and no derives edge to the new variant was made, so the extraction was not seen.
+  - Refused (2 positives, both Rust enums/structs)
+    PlaceOrPerson -> MentionedEntity (atlas 3b81c4c6): a tie at 0.961 with the new Namesake enum written beside it.
+    CatechismLink -> ProofText (atlas a103b11c): a tie at 0.992 between ProofText and an unrelated UnplacedRange.
+    Both ties are between near-identical derive-and-serde boilerplate shapes; epsilon was not tuned to them.
+  - Unlocated (3 negatives, ricestax 0dfbab10 and b9280967): the greeting-service-* directories carry a canon.yaml of their own,
+    so the replay skips them as nested projects (DEC-replay-languages) and the units are not there to be judged. They are
+    kept as the entries they are; they say nothing about the matcher.
+  - What the set says in general: renames inside a file, moves, extractions and the many-way ties of Rust boilerplate were
+    handled well (13 of 14 moves, 10 of 11 extractions, 28 of 33 renames, 6 of 6 rename-moves); what it does not handle is
+    a unit that ended into two, a look-alike test body that really is a different test, and containers (classes) whose members
+    moved on their own. The negatives of the first holdout were all easy; here 3 of 40 were not.
