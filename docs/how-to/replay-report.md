@@ -93,7 +93,7 @@ own), and a file's piece waiting to be copied into it 29. The derivation of unit
 of each unit and the names a unit owns in sorted unboxed columns and works out what each unit owns one unit at
 a time.
 `stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of
-one file's green tree or matcher forest. ref:DEC-compact-trees ref:DEC-memory-target
+one file's green tree or matcher forest; `canon-memory phases [PROJECT-DIR] FILE +RTS -T -F1.05` prints the cost of each phase of the file's tree, from lexing to the node mapping, with the floor and the aims of the memory plan beside it (the table is in DEC-memory-target). ref:DEC-compact-trees ref:DEC-memory-target
 
 ## What invalidates the caches
 

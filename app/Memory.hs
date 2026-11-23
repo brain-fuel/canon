@@ -1,14 +1,18 @@
 -- | Measures what one file costs in memory: the lossless tree, and the matcher's forest built from
 -- it. Run it with @+RTS -T@ from a project directory that owns the file's language:
--- @canon-memory parse|green|forest [PROJECT-DIR] FILE@. Mode parse stops once the parser has made
+-- @canon-memory parse|green|forest|phases [PROJECT-DIR] FILE@. Mode parse stops once the parser has made
 -- its events, so what the tree builder adds to the peak is the difference of two runs. It prints
 -- the file's characters, the live heap in bytes while the tree is held after a major collection,
 -- the bytes per character, the peak of live data, and the run's peak residency, and for the tree
--- the size of each array. ref:DEC-parser-memory ref:DEC-data-oriented-tree
+-- the size of each array. Mode phases prints the cost of each phase of the file's tree, in bytes, bytes a
+-- character and bytes a node, from lexing to the node mapping, with the floor and the aims of DEC-memory-target;
+-- run it with @+RTS -T -F1.05@ so that the peak of the recognizer's table is seen. ref:DEC-parser-memory
+-- ref:DEC-data-oriented-tree ref:DEC-memory-target
 module Main (main) where
 
 import Canon.Antlr4.Interpret (readSourceFile)
 import Canon.Config (Config (..))
+import Canon.Memory (measureBreakdown, renderBreakdown)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Green (Green (..))
 import qualified Canon.IR.Tree as Tree
@@ -33,9 +37,11 @@ main :: IO ()
 main = do
   args <- getArgs
   case args of
-    [mode, path] | mode `elem` ["parse", "green", "forest"] -> run mode "." path
-    [mode, project, path] | mode `elem` ["parse", "green", "forest"] -> run mode project path
-    _ -> die "usage: canon-memory (parse|green|forest) [PROJECT-DIR] FILE +RTS -T"
+    [mode, path] | mode `elem` modes -> run mode "." path
+    [mode, project, path] | mode `elem` modes -> run mode project path
+    _ -> die "usage: canon-memory (parse|green|forest|phases) [PROJECT-DIR] FILE +RTS -T -F1.05"
+  where
+    modes = ["parse", "green", "forest", "phases"]
 
 -- | Builds the tree of a file in a project directory, in the mode given, and prints what it cost.
 run :: String -> FilePath -> FilePath -> IO ()
@@ -48,6 +54,10 @@ run mode directory path = do
   interpreter <- case Map.lookup lang interpreters of
     Just (Right i) -> pure i
     _ -> die "language not loaded"
+  when (mode == "phases") $ do
+    measured <- measureBreakdown interpreter lang profile path source
+    either (die . T.unpack) (putStr . renderBreakdown) measured
+    exitSuccess
   start <- getCPUTime
   when (mode == "parse") (measureParse interpreter profile path source)
   built <- either (die . T.unpack) pure (greenOfText interpreter lang profile path path source)

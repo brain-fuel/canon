@@ -27,6 +27,7 @@ import qualified Canon.DiffTest
 import qualified Canon.ProjectTest
 import qualified Canon.ParityTest
 import qualified Canon.MatchTest
+import qualified Canon.MemoryTest
 import qualified Canon.LineageTest
 import qualified Canon.ReplayTest
 import qualified Canon.TangleTest
@@ -61,11 +62,20 @@ import qualified Canon.RegistryTest
 import qualified Canon.VettingTest
 import qualified Canon.TestingTest
 import qualified CanonTest
+import System.Environment (getArgs)
 import Test.Tasty (defaultMain, testGroup)
 
 -- | Runs the whole suite.
 main :: IO ()
-main =
+main = do
+  args <- getArgs
+  case args of
+    ["--memory-probe", path] -> Canon.MemoryTest.probe path
+    _ -> suite
+
+-- The tests, run when the executable was not asked to measure a file.
+suite :: IO ()
+suite =
   defaultMain
     ( testGroup
         "canon"
@@ -98,6 +108,7 @@ main =
             , Canon.ParityTest.tests
             , Canon.ReplayTest.tests
             , Canon.MatchTest.tests
+            , Canon.MemoryTest.tests
             , Canon.LineageTest.tests
             , Canon.TangleTest.tests
             , Canon.HighlightTest.tests

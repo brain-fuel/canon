@@ -107,6 +107,7 @@ tests:
     - time
     - directory
     - filepath
+    - process
     - vector
 
 benchmarks:
@@ -117,6 +118,6 @@ benchmarks:
     ghc-options:
     - -threaded
     - -rtsopts
-    - '"-with-rtsopts=-N -qg -T"'
+    - '"-with-rtsopts=-N -qg -T -F1.05"'
     dependencies:
     - canon
