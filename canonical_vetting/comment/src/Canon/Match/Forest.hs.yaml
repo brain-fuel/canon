@@ -7,6 +7,9 @@ decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/data/Forest
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/data/Piece:
   digest: sha256:8f48e2d07672b71b
   verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/data/Unchanged:
+  digest: sha256:236fb5c3b5193ed5
+  verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/ancestors:
   digest: sha256:31f90a84fd9de830
   verdict: pending
@@ -132,6 +135,9 @@ decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/to
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/tokensWhere:
   digest: sha256:c48fd634eadff0e4
+  verdict: pending
+decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/unchangedOf:
+  digest: sha256:4186855fde44630b
   verdict: pending
 decision/haskell/src/Canon/Match/Forest.hs/module/Canon.Match.Forest/function/unit:
   digest: sha256:d7fdda0a5f08e838

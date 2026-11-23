@@ -13,3 +13,9 @@ decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/tests
 decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/timeIndependent:
   digest: sha256:ab5e354fd415f641
   verdict: pending
+decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/twinsAtOnePlace:
+  digest: sha256:08af486e936b5ffc
+  verdict: pending
+decision/haskell/test/Canon/ReplayTest.hs/module/Canon.ReplayTest/function/unchangedFilesLeftOut:
+  digest: sha256:fbffe892141929f7
+  verdict: pending

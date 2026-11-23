@@ -4,6 +4,9 @@ decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli:
 decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/data/Options:
   digest: sha256:d10ecb0a81aae5f5
   verdict: pending
+decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/checkSkipping:
+  digest: sha256:065cf514b4d346a9
+  verdict: pending
 decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/defaultRepositories:
   digest: sha256:bc222353722b13af
   verdict: pending

@@ -19,6 +19,9 @@ decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/matchForests:
 decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/matchForestsPinned:
   digest: sha256:32e139ffc9fed17a
   verdict: pending
+decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/matchForestsWith:
+  digest: sha256:38394ccccdf9fdca
+  verdict: pending
 decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/matchTrees:
   digest: sha256:fc4d05958ab95127
   verdict: pending

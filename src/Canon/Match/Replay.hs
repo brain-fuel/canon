@@ -14,13 +14,14 @@ module Canon.Match.Replay
   , resultMatching
   , rawOfIndexed
   , tagPiece
+  , tagRows
   , greenSidesWith
   , rawOfUnits
   , tokenise
   , Token (..)
   ) where
 
-import Canon.Match (Named (..), Result (..), matchForests, matchTrees)
+import Canon.Match (Named (..), Result (..), matchForests, matchForestsWith, matchTrees, noPins)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Gum (Thresholds (..), defaultThresholds)
 import Canon.Match.Refactor (Change (..), Direction (..), Step (..), refactorName)
@@ -46,8 +47,8 @@ matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (
 -- node is tagged with the replay unit of the same kind and name that comes next in the file; a
 -- unit the green tree has no node for, such as a file's own unit, or any unit of a file with no
 -- tree, is read from its text as 'matcherAt' does. ref:DEC-matcher-node-passes
-greenMatcherAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> Matcher
-greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t, margin)] oldTrees newTrees olds news)
+greenMatcherAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> Matcher
+greenMatcherAt t margin oldTrees newTrees unchanged olds news = head' (greenMatchersAt [(t, margin)] oldTrees newTrees unchanged olds news)
   where
     head' ms = case ms of
       (m : _) -> m
@@ -55,17 +56,18 @@ greenMatcherAt t margin oldTrees newTrees olds news = head' (greenMatchersAt [(t
 
 -- | The same at several thresholds, building the trees and their hashes once, which is where most of
 -- the time goes, so that a sweep over thresholds costs little more than one run.
-greenMatchersAt :: [(Double, Double)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> [Matching]
-greenMatchersAt points oldTrees newTrees olds news = [withTextIdentity olds news (matchForestsAt t margin oldForest newForest) | (t, margin) <- points]
+greenMatchersAt :: [(Double, Double)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> [Matching]
+greenMatchersAt points oldTrees newTrees unchanged olds news = [withTextIdentity olds news (withUnchanged pairs (matchForestsAt t margin names oldForest newForest)) | (t, margin) <- points]
   where
-    (oldForest, newForest) = greenForests oldTrees newTrees olds news
+    (oldForest, newForest) = greenForests oldTrees newTrees unchanged olds news
+    (names, pairs) = leftOut unchanged olds news
 
 -- | What the matcher derived for a commit, before it is reduced to a matching: every score, decider
 -- and ambiguity, in the indices of the units given. It is what the replay's explain command prints.
 greenResultAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> Result
 greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t margin) Map.empty oldForest newForest
   where
-    (oldForest, newForest) = greenForests oldTrees newTrees olds news
+    (oldForest, newForest) = greenForests oldTrees newTrees [] olds news
 
 -- | The pieces the matcher reads for the two sides of a commit, one per file, each unit tagged with
 -- its index in the list it came from: the green tree of every file that has one, and the text of the
@@ -77,12 +79,14 @@ greenSides = greenSidesWith False
 
 -- | The forests of the two sides of a commit built from its pieces. Each side's pieces are read once, in
 -- turn, and not held by anything else, so each is collected as its rows are copied.
-greenForests :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> (F.Forest, F.Forest)
-greenForests oldTrees newTrees olds news = F.fromPieces (sidePieces False oldTrees olds) (sidePieces False newTrees news)
+greenForests :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> (F.Forest, F.Forest)
+greenForests oldTrees newTrees unchanged olds news = F.fromPieces (sidePieces False skipped oldTrees olds) (sidePieces False skipped newTrees news)
+  where
+    skipped = Set.fromList (map fst unchanged)
 
 -- | The same, with the address of every unit read from text when asked, which `canon lineage` prints.
 greenSidesWith :: Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> ([(FilePath, F.Piece)], [(FilePath, F.Piece)])
-greenSidesWith addresses oldTrees newTrees olds news = (sidePieces addresses oldTrees olds, sidePieces addresses newTrees news)
+greenSidesWith addresses oldTrees newTrees olds news = (sidePieces addresses Set.empty oldTrees olds, sidePieces addresses Set.empty newTrees news)
 
 -- | Pairs the units the trees left unmatched whose text is the same once whitespace is collapsed and
 -- each unit's own name is masked, when exactly one old and one new unit have it. The trees of the
@@ -123,8 +127,39 @@ withTextIdentity olds news m
 matchSides :: Double -> Double -> [(FilePath, Raw)] -> [(FilePath, Raw)] -> Matching
 matchSides t margin oldRaws newRaws = resultMatching (matchTrees (Thresholds t margin) Map.empty oldRaws newRaws)
 
-matchForestsAt :: Double -> Double -> F.Forest -> F.Forest -> Matching
-matchForestsAt t margin oldForest newForest = resultMatching (matchForests (Thresholds t margin) Map.empty oldForest newForest)
+matchForestsAt :: Double -> Double -> ([Text], [Text]) -> F.Forest -> F.Forest -> Matching
+matchForestsAt t margin names oldForest newForest = resultMatching (matchForestsWith (Thresholds t margin) Map.empty noPins names oldForest newForest)
+
+-- | What the derivation reads of the files left out of the forests because their tree is the same on both sides: the plain
+-- names of their units, as the old side and the new side have them, which are the same, and the pairs of units that
+-- continue, each a unit and the unit at its place on the other side. Every unit of such a file is a row of its tree or of
+-- the text piece of the units the tree has no node for, which the forests hold as they hold every file, and each side's rows
+-- are tagged as the forests' are, so the unit of a row is paired with the unit of the same row. ref:DEC-memory-target
+leftOut :: [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> (([Text], [Text]), [(Int, Int)])
+leftOut unchanged olds news = ((names, names), pairs)
+  where
+    paths = Set.fromList (map fst unchanged)
+    byPath units = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] units, Set.member (unitPath u) paths]
+    oldBy = byPath olds
+    newBy = byPath news
+    side by path u = leftOutSide (F.unchangedRows u) (Map.findWithDefault [] path by)
+    sides = [(side oldBy path u, side newBy path u, u) | (path, u) <- unchanged]
+    names = concat [map (plainName . snd) (F.unchangedRows u) ++ [plainName n | (_, _, n) <- textOld] | ((_, textOld), _, u) <- sides]
+    pairs = concat [[(a, b) | (a, b) <- zip greenOld greenNew, a >= 0, b >= 0] ++ [(a, b) | ((a, _, _), (b, _, _)) <- zip textOld textNew, a >= 0, b >= 0] | ((greenOld, textOld), (greenNew, textNew), _) <- sides]
+
+-- The tags of the rows of a tree's units on one side, and the rows, with their tags, of the text piece of the units
+-- no row took, as the forests are made from them.
+leftOutSide :: [(Text, Text)] -> [(Int, Unit)] -> ([Int], [(Int, Text, Text)])
+leftOutSide rows group = (tags, textRows)
+  where
+    (tags, leftover) = tagRows [(-1, row) | row <- rows] group
+    textRows = [(t, k, n) | (_, raw) <- rawOfIndexed leftover, (t, k, n, _) <- F.pieceUnits (F.pieceOfRaw False raw)]
+
+-- | The units of files left out continue as the unit at their place in the other side's file.
+withUnchanged :: [(Int, Int)] -> Matching -> Matching
+withUnchanged pairs m
+  | null pairs = m
+  | otherwise = m {matchContinued = matchContinued m ++ pairs}
 
 -- | A result as the replay harness's matching: asserted edges carry that origin and derived ones
 -- theirs.
@@ -140,10 +175,11 @@ resultMatching result = Matching continued ended fresh ambiguous edges names
 
 -- The pieces of one side: for each path, the green tree with its units tagged, and the text of the
 -- units it could not tag.
-sidePieces :: Bool -> [(FilePath, F.Piece)] -> [Unit] -> [(FilePath, F.Piece)]
-sidePieces addresses greens us = merge (sortOn fst greens) (Map.toAscList byPath)
+sidePieces :: Bool -> Set.Set FilePath -> [(FilePath, F.Piece)] -> [Unit] -> [(FilePath, F.Piece)]
+sidePieces addresses skipped greens us = merge (sortOn fst greens) (Map.toAscList byPath)
   where
-    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us]
+    -- The units of a file that is left out are numbered with the rest and not read.
+    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us, Set.notMember (unitPath u) skipped]
     text group = [(path, F.pieceOfRaw addresses raw) | (path, raw) <- rawOfIndexed group]
     -- The two lists are read in path order together, so that no piece is held for later than its turn.
     -- A tree of a path no unit is in is not used.
@@ -159,11 +195,19 @@ sidePieces addresses greens us = merge (sortOn fst greens) (Map.toAscList byPath
 -- kind and name, in source order, and returns the units no node took. A unit node no unit takes is
 -- left untagged.
 tagPiece :: F.Piece -> [(Int, Unit)] -> (F.Piece, [(Int, Unit)])
-tagPiece piece group = (F.retagPiece tags piece, [(i, u) | (i, u) <- group, Set.notMember i used])
+tagPiece piece group = (F.retagPiece tags piece, leftover)
+  where
+    (tags, leftover) = tagRows [(tagBefore, (kind, name)) | (tagBefore, kind, name, _) <- F.pieceUnits piece] group
+
+-- | The tags of the unit rows of a tree, each the row's tag before or the index of the unit of its kind and name that
+-- comes next in the file, and the units no row took. 'tagPiece' tags a piece's rows by this, and a file left out of the
+-- forests, whose rows are all that is kept of it, is tagged by it as the piece would be.
+tagRows :: [(Int, (Text, Text))] -> [(Int, Unit)] -> ([Int], [(Int, Unit)])
+tagRows rows group = (tags, [(i, u) | (i, u) <- group, Set.notMember i used])
   where
     ordered = sortOn (\(i, u) -> (fst (unitSpan u), negate (snd (unitSpan u)), i)) group
     queues = Map.fromListWith (flip (++)) [((unitKind u, unitName u), [i]) | (i, u) <- ordered]
-    (remaining, tags) = mapAccumL pop queues [(tagBefore, (kind, name)) | (tagBefore, kind, name, _) <- F.pieceUnits piece]
+    (remaining, tags) = mapAccumL pop queues rows
     pop qs (before, key) = case Map.lookup key qs of
       Just (i : rest) -> (Map.insert key rest qs, i)
       _ -> (qs, before)

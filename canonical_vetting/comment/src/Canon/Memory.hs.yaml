@@ -1,0 +1,48 @@
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory:
+  digest: sha256:9eebae4590d1c095
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/data/Aim:
+  digest: sha256:8d3e32cf754b8b7f
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/data/Breakdown:
+  digest: sha256:e756cfa76af7098b
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/data/Row:
+  digest: sha256:bc7dc60c27de562c
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/aims:
+  digest: sha256:ddf2937dcab56bbc
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/firstHalf:
+  digest: sha256:a64877e3e0f85490
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/floorBytes:
+  digest: sha256:b7bf6eec8ec7b4a7
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/floorHolds:
+  digest: sha256:94eece4a97014945
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/grammarCost:
+  digest: sha256:33028ed733e59c5f
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/holding:
+  digest: sha256:be51efc5f498875e
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/measureBreakdown:
+  digest: sha256:6c8fb11f38ece538
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/parsePeak:
+  digest: sha256:727a1dccc10863b9
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/peakOfParse:
+  digest: sha256:552c5fb3f41b209f
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/peaking:
+  digest: sha256:053c30e5467be05a
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/renderBreakdown:
+  digest: sha256:46e364120511471c
+  verdict: pending
+decision/haskell/src/Canon/Memory.hs/module/Canon.Memory/function/settle:
+  digest: sha256:7e9525da46e6d3dd
+  verdict: pending
