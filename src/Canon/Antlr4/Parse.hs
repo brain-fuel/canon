@@ -96,9 +96,9 @@ import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, when)
 import Control.Monad.State.Strict (execState, gets, modify)
 import Control.Monad.ST (runST)
-import Data.Bits (shiftL, shiftR, (.&.), (.|.))
+import Data.Bits (bit, shiftL, shiftR, testBit, (.&.), (.|.))
 import Data.Int (Int32)
-import Data.Word (Word32)
+import Data.Word (Word32, Word64)
 import Data.STRef (newSTRef, readSTRef, writeSTRef)
 import Data.List (sortOn)
 import Data.Ord (Down (..))
@@ -233,6 +233,22 @@ type Step = Int -> ([Int], Int)
 -- | A tree builder's step: the children read from a position to each end, in preference order.
 type Build = Int -> [(Children, Int)]
 
+-- | A set of small numbers, the classes of tokens an alternative admits or the rules that can start
+-- at a class of token, as a bit each in words of sixty-four, so that the compiled grammar holds an
+-- eighth of the bytes a vector of booleans does. ref:DEC-parser-memory
+type ClassSet = V.Vector Word64
+
+-- | The set of the numbers below a limit that pass a test.
+classSet :: Int -> (Int -> Bool) -> ClassSet
+classSet limit member = V.generate ((limit + 63) `shiftR` 6) (\w -> foldl' (.|.) 0 [bit b | b <- [0 .. 63], let c = w * 64 + b, c < limit, member c])
+
+-- | Whether a number is in a set.
+inClassSet :: ClassSet -> Int -> Bool
+inClassSet set c = case set V.!? (c `shiftR` 6) of
+  Just word -> testBit word (c .&. 63)
+  Nothing -> False
+{-# INLINE inClassSet #-}
+
 data FirstSet = FirstSet
   { firstTypes :: Set Name
   , firstTexts :: Set Text
@@ -286,7 +302,7 @@ data CompiledElement
 data CompiledAlternative = CompiledAlternative
   { alternativeFirst :: FirstSet
   , alternativeNullable :: Bool
-  , alternativeAdmits :: V.Vector Bool
+  , alternativeAdmits :: ClassSet
   , compiledAlternativeElements :: [CompiledElement]
   }
 
@@ -548,9 +564,9 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
     classRepresentative = Map.map (tokenAtIndex visible) (Map.fromList [(classIndex Map.! classKeyAt visible i, i) | i <- visibleIndices])
     candidatesOf c = [r | r <- [0 .. ruleCount - 1], c == errorClass || admits (firstTable BV.! r) (Map.lookup c classRepresentative)]
     admits (fs, nullable) representative = nullable || maybe False (canStart fs) representative
-    classCandidates :: BV.Vector (V.Vector Bool)
-    classCandidates = BV.generate (Map.size classIndex + 1) (\c -> V.replicate ruleCount False V.// [(r, True) | r <- candidatesOf c])
-    admitsOf fs = V.generate (Map.size classIndex + 1) (\c -> c > 0 && (c == errorClass || maybe False (canStart fs) (Map.lookup c classRepresentative)))
+    classCandidates :: BV.Vector ClassSet
+    classCandidates = BV.generate (Map.size classIndex + 1) (\c -> let candidates = IntSet.fromList (candidatesOf c) in classSet ruleCount (`IntSet.member` candidates))
+    admitsOf fs = classSet (Map.size classIndex + 1) (\c -> c > 0 && (c == errorClass || maybe False (canStart fs) (Map.lookup c classRepresentative)))
 
     groups =
       [ map (ruleIndex Map.!) (NonEmpty.toList g)
@@ -589,7 +605,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
           CompiledNotSet tests -> not (isEofAt toks q) && not (any (passes toks q) tests)
           CompiledAny -> not (isEofAt toks q)
           CompiledRuleRef _ -> False
-        admitsAt alt p = alternativeNullable alt || V.unsafeIndex (alternativeAdmits alt) (V.unsafeIndex classOfPos p)
+        admitsAt alt p = alternativeNullable alt || inClassSet (alternativeAdmits alt) (V.unsafeIndex classOfPos p)
 
         -- The recognizer. --------------------------------------------------------------------------
 
@@ -601,7 +617,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
 
         lookupR r prec p
           | p > n = Failed p
-          | not (classCandidates BV.! (classOfPos V.! p) V.! r) = Failed p
+          | not (inClassSet (classCandidates BV.! (classOfPos V.! p)) r) = Failed p
           | otherwise = memoise memo p (r * precStride + prec) (entryAt r prec p)
 
         entryAt r prec p = case ruleShapes (compiled BV.! r) of
@@ -733,7 +749,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
         innerCanStart inner p = case inner of
           Right alts -> any (`admitsAt` p) alts
           Left atom -> case atom of
-            CompiledRuleRef r -> classCandidates BV.! (classOfPos V.! p) V.! r
+            CompiledRuleRef r -> inClassSet (classCandidates BV.! (classOfPos V.! p)) r
             _ -> atomTakes atom p
 
         loopEntryR i p = memoise memo p (loopKey i) (toEntry (manyR (loopGreedy i) (innerR (loopInner i)) p))
@@ -1090,7 +1106,7 @@ computeFirst rules ruleIndex = go (BV.replicate (length rules) (emptyFirst, Fals
       Just (EbnfSuffix ZeroOrMore _) -> True
       _ -> False
 
-compileRule :: (FirstSet -> V.Vector Bool) -> Map Name Int -> BV.Vector (FirstSet, Bool) -> ParserRule () -> CompiledRule
+compileRule :: (FirstSet -> ClassSet) -> Map Name Int -> BV.Vector (FirstSet, Bool) -> ParserRule () -> CompiledRule
 compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName rule) alternatives shapes Nothing
   where
     self = parserRuleName rule

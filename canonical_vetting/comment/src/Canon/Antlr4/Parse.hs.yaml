@@ -46,6 +46,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Tokens
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/data/Walk:
   digest: sha256:29374713414116df
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/classSet:
+  digest: sha256:33de9adb44990083
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/compiledFirstSets:
   digest: sha256:c97f8564ed573388
   verdict: pending
@@ -99,6 +102,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ex
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/hPutParseTree:
   digest: sha256:0c529e0eb68a831d
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/inClassSet:
+  digest: sha256:230f5f5a10d5e57a
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/isEofAt:
   digest: sha256:807c683732715f78
@@ -243,6 +249,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/newtype/Rec
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/type/Build:
   digest: sha256:15f1d103258a9e9e
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/type/ClassSet:
+  digest: sha256:0abb88bced62b23b
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/type/PredicateHook:
   digest: sha256:9d800490195bc6b8
