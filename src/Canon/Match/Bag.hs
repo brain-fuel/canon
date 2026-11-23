@@ -8,11 +8,13 @@ module Canon.Match.Bag
   ( Bag
   , fromHashes
   , fromColumn
+  , fromCounted
   , empty
   , size
   , shared
   , keys
   , hashes
+  , counts
   , unions
   , lessBy
   ) where
@@ -46,6 +48,10 @@ fromColumn column
     sorted = UV.backpermute column (UV.map fromIntegral (sortOrder column))
     starts = UV.findIndices id (UV.imap (\i h -> i == 0 || UV.unsafeIndex sorted (i - 1) /= h) sorted)
     ends = UV.snoc (UV.drop 1 starts) (UV.length sorted)
+
+-- | The bag of distinct hashes in ascending order and how many of each there are, as two columns of one length.
+fromCounted :: UV.Vector Word64 -> UV.Vector Word32 -> Bag
+fromCounted hs cs = Bag hs cs (UV.foldl' (\a c -> a + fromIntegral c) 0 cs)
 
 -- The most hashes a bag is sorted as a list for.
 smallBag :: Int
@@ -87,6 +93,10 @@ entries (Bag hs cs _) = zip (UV.toList hs) (map fromIntegral (UV.toList cs))
 -- | The distinct hashes as a column, in ascending order.
 hashes :: Bag -> UV.Vector Word64
 hashes (Bag hs _ _) = hs
+
+-- | How many there are of each distinct hash, in the order of 'hashes'.
+counts :: Bag -> UV.Vector Word32
+counts (Bag _ cs _) = cs
 
 -- | The bag that holds every hash of the bags as often as they hold it together.
 unions :: [Bag] -> Bag

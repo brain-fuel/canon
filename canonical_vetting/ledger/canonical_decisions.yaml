@@ -28,6 +28,12 @@ ledger/DEC-canon-self-folio:
 ledger/DEC-canonical-antlr4-dialect:
   digest: sha256:f580cad5d3ca5295
   verdict: pending
+ledger/DEC-check-diff-scope:
+  digest: sha256:56e7883ebabed443
+  verdict: pending
+ledger/DEC-check-sides:
+  digest: sha256:48e718c65b1bcc78
+  verdict: pending
 ledger/DEC-clojure-dialect:
   digest: sha256:3664b1743ff356ad
   verdict: pending
@@ -399,6 +405,9 @@ ledger/DEC-tests-not-exempt:
   verdict: pending
 ledger/DEC-typescript-dialect:
   digest: sha256:4cb3269e72ee1e93
+  verdict: pending
+ledger/DEC-uncommitted-provenance:
+  digest: sha256:e6970525d411b297
   verdict: pending
 ledger/DEC-units-by-tangled-path:
   digest: sha256:b669bd4a8ec212a5

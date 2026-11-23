@@ -1,3 +1,4 @@
+{-# OPTIONS_GHC -fno-full-laziness #-}
 -- | The matcher as the replay harness runs it. The harness holds the units of a commit's changed
 -- files as text with a line span, not as green trees, so this module reads each unit's text into a
 -- tree of lines, bracket groups and tokens, nests units by their spans, and gives the files to the
@@ -16,12 +17,13 @@ module Canon.Match.Replay
   , tagPiece
   , tagRows
   , greenSidesWith
+  , collapseHashes
   , rawOfUnits
   , tokenise
   , Token (..)
   ) where
 
-import Canon.Match (Named (..), Result (..), matchForests, matchForestsWith, matchTrees, noPins)
+import Canon.Match (Named (..), Result (..), matchForests, matchForestsWith, matchTrees, noPins, pieceArities)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Gum (Thresholds (..), defaultThresholds)
 import Canon.Match.Refactor (Change (..), Direction (..), Step (..), refactorName)
@@ -31,6 +33,10 @@ import Data.Char (isAlpha, isAlphaNum, isDigit, isSpace)
 import Data.List (isPrefixOf, isSuffixOf, mapAccumL, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
+import qualified Data.Vector.Unboxed as UV
+import Data.Word (Word64)
+import System.IO.Unsafe (unsafePerformIO)
+import System.Mem (performMajorGC)
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -47,8 +53,8 @@ matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (
 -- node is tagged with the replay unit of the same kind and name that comes next in the file; a
 -- unit the green tree has no node for, such as a file's own unit, or any unit of a file with no
 -- tree, is read from its text as 'matcherAt' does. ref:DEC-matcher-node-passes
-greenMatcherAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> Matcher
-greenMatcherAt t margin oldTrees newTrees unchanged olds news = head' (greenMatchersAt [(t, margin)] oldTrees newTrees unchanged olds news)
+greenMatcherAt :: Double -> Double -> Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> Matcher
+greenMatcherAt t margin collapsing oldTrees newTrees unchanged olds news = head' (greenMatchersAt [(t, margin)] collapsing oldTrees newTrees unchanged olds news)
   where
     head' ms = case ms of
       (m : _) -> m
@@ -56,10 +62,10 @@ greenMatcherAt t margin oldTrees newTrees unchanged olds news = head' (greenMatc
 
 -- | The same at several thresholds, building the trees and their hashes once, which is where most of
 -- the time goes, so that a sweep over thresholds costs little more than one run.
-greenMatchersAt :: [(Double, Double)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> [Matching]
-greenMatchersAt points oldTrees newTrees unchanged olds news = [withTextIdentity olds news (withUnchanged pairs (matchForestsAt t margin names oldForest newForest)) | (t, margin) <- points]
+greenMatchersAt :: [(Double, Double)] -> Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> [Matching]
+greenMatchersAt points collapsing oldTrees newTrees unchanged olds news = [withTextIdentity olds news (withUnchanged pairs (matchForestsAt t margin names oldForest newForest)) | (t, margin) <- points]
   where
-    (oldForest, newForest) = greenForests oldTrees newTrees unchanged olds news
+    (oldForest, newForest) = greenForests collapsing oldTrees newTrees unchanged olds news
     (names, pairs) = leftOut unchanged olds news
 
 -- | What the matcher derived for a commit, before it is reduced to a matching: every score, decider
@@ -67,7 +73,7 @@ greenMatchersAt points oldTrees newTrees unchanged olds news = [withTextIdentity
 greenResultAt :: Double -> Double -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> Result
 greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t margin) Map.empty oldForest newForest
   where
-    (oldForest, newForest) = greenForests oldTrees newTrees [] olds news
+    (oldForest, newForest) = greenForests False oldTrees newTrees [] olds news
 
 -- | The pieces the matcher reads for the two sides of a commit, one per file, each unit tagged with
 -- its index in the list it came from: the green tree of every file that has one, and the text of the
@@ -78,11 +84,82 @@ greenSides :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit]
 greenSides = greenSidesWith False
 
 -- | The forests of the two sides of a commit built from its pieces. Each side's pieces are read once, in
--- turn, and not held by anything else, so each is collected as its rows are copied.
-greenForests :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> (F.Forest, F.Forest)
-greenForests oldTrees newTrees unchanged olds news = F.fromPieces (sidePieces False skipped oldTrees olds) (sidePieces False skipped newTrees news)
+-- turn, and not held by anything else, so each is collected as its rows are copied. The subtrees that are the same on both
+-- sides, and that no other node of the commit that is not collapsed with them has the hash of, are collapsed to a node each,
+-- as 'Canon.Match.Forest.collapsePiece' makes them: they are found by reading every piece of the two sides once, keeping the
+-- hashes of its large subtrees and nothing else, and are collapsed as the green trees are taken, which are then let go
+-- whole, and the text of the units is read a second time, since a piece that was held for the second reading would be what
+-- the collapse is for. ref:DEC-memory-target
+greenForests :: Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> (F.Forest, F.Forest)
+greenForests False oldTrees newTrees unchanged olds news = F.fromPieces (sidePieces False skipped oldTrees olds) (sidePieces False skipped newTrees news)
   where
     skipped = Set.fromList (map fst unchanged)
+greenForests True oldTrees newTrees unchanged olds news = F.fromPieces (collapsedPieces (stagesOf skipped oldTrees olds)) (collapsedPieces (stagesOf skipped newTrees news))
+  where
+    skipped = Set.fromList (map fst unchanged)
+    -- A file left out has the subtrees it has on both sides, which no collapsed subtree may be the same as.
+    censusOfUnchanged = [F.unchangedBig u | (_, u) <- unchanged]
+    -- The green trees were collapsed as they were read (Canon.Replay), so the text of the units is what is read twice.
+    wanted = collapseHashes F.collapseMinimum censusOfUnchanged (textPieces (stagesOf skipped oldTrees olds)) (textPieces (stagesOf skipped newTrees news))
+    textPieces stages = concat [[((p, 1), F.pieceOfRaw False raw) | (p, raw) <- rawOfIndexed units] | Stage _ _ units <- stages]
+    collapsedPieces stages = collectOften (concat [[(path, g) | Just g <- [green]] ++ [(p, F.collapsePiece pieceArities wanted (F.pieceOfRaw False raw)) | (p, raw) <- rawOfIndexed units] | Stage path green units <- stages])
+
+-- The pieces of a list, with a major collection asked for as often as two million nodes of the pieces before have been made, since the
+-- arrays of a piece that has been copied are large objects that only a major collection frees. ref:DEC-data-oriented-tree
+collectOften :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)]
+collectOften = go 0
+  where
+    go _ [] = []
+    go sofar ((path, piece) : more) =
+      let sofar' = sofar + F.pieceSize piece
+          limit = 2000000 :: Int
+       in if sofar' `div` limit /= sofar `div` limit
+            then unsafePerformIO (performMajorGC >> pure ((path, piece) : go sofar' more))
+            else (path, piece) : go sofar' more
+
+-- What is known of one path of a side: its green tree with the units tagged, if it has one, and the units the tree has no node for,
+-- which are read from their text.
+data Stage = Stage FilePath (Maybe F.Piece) [(Int, Unit)]
+
+-- The stages of a side, in path order.
+stagesOf :: Set.Set FilePath -> [(FilePath, F.Piece)] -> [Unit] -> [Stage]
+stagesOf skipped greens us = merge (sortOn fst greens) (Map.toAscList byPath)
+  where
+    -- The units of a file that is left out are numbered with the rest and not read.
+    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us, Set.notMember (unitPath u) skipped]
+    -- The two lists are read in path order together, so that no piece is held for later than its turn.
+    -- A tree of a path no unit is in is not used.
+    merge gs ps = case (gs, ps) of
+      (_, []) -> []
+      ([], (pp, group) : more) -> Stage pp Nothing group : merge [] more
+      ((gp, piece) : gs', (pp, group) : more) -> case compare gp pp of
+        LT -> merge gs' ps
+        EQ -> let (tagged, leftover) = tagPiece piece group in Stage gp (Just tagged) leftover : merge gs' more
+        GT -> Stage pp Nothing group : merge gs more
+
+-- | The hashes of the subtrees that may be collapsed in the pieces of two sides, which a piece is then given to
+-- 'Canon.Match.Forest.collapsePiece' with. A hash qualifies when the old side and the new side have as many nodes of it, each
+-- a subtree of a number of nodes or more with no unit in it but possibly itself, and no file left out has a node of it: the
+-- nodes of the hash are then all collapsed on both sides, and the exact pass pairs them with each other as it pairs the
+-- nodes they stand for, whatever stage of it pairs them, since a collapsed node is asked what the subtree is asked. The
+-- hashes the files left out have are given. The pieces are tagged with their file and their place in it and read in that
+-- order, each only once, so that none is held. ref:DEC-memory-target
+collapseHashes :: Int -> [UV.Vector Word64] -> [((FilePath, Int), F.Piece)] -> [((FilePath, Int), F.Piece)] -> UV.Vector Word64
+collapseHashes minimum' unchangedEntries olds news = F.collapsibleHashes freeOld freeNew (unchangedEntries ++ otherOld ++ otherNew)
+  where
+    (freeOld, otherOld) = censusOf minimum' olds
+    (freeNew, otherNew) = censusOf minimum' news
+
+-- The hashes of the large subtrees of the pieces of one side, those that may be collapsed and those that may not, one column
+-- of each for every piece, read in turn, each piece let go once it has given its columns.
+censusOf :: Int -> [((FilePath, Int), F.Piece)] -> ([UV.Vector Word64], [UV.Vector Word64])
+censusOf minimum' = go [] []
+  where
+    go free other pieces = case pieces of
+      [] -> (free, other)
+      (_, piece) : more ->
+        let (f, o) = F.pieceBigHashes minimum' piece
+         in UV.length f `seq` UV.length o `seq` go (f : free) (o : other) more
 
 -- | The same, with the address of every unit read from text when asked, which `canon lineage` prints.
 greenSidesWith :: Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> ([(FilePath, F.Piece)], [(FilePath, F.Piece)])
@@ -176,20 +253,7 @@ resultMatching result = Matching continued ended fresh ambiguous edges names
 -- The pieces of one side: for each path, the green tree with its units tagged, and the text of the
 -- units it could not tag.
 sidePieces :: Bool -> Set.Set FilePath -> [(FilePath, F.Piece)] -> [Unit] -> [(FilePath, F.Piece)]
-sidePieces addresses skipped greens us = merge (sortOn fst greens) (Map.toAscList byPath)
-  where
-    -- The units of a file that is left out are numbered with the rest and not read.
-    byPath = Map.fromListWith (flip (++)) [(unitPath u, [(i, u)]) | (i, u) <- zip [0 ..] us, Set.notMember (unitPath u) skipped]
-    text group = [(path, F.pieceOfRaw addresses raw) | (path, raw) <- rawOfIndexed group]
-    -- The two lists are read in path order together, so that no piece is held for later than its turn.
-    -- A tree of a path no unit is in is not used.
-    merge gs ps = case (gs, ps) of
-      (_, []) -> []
-      ([], (_, group) : more) -> text group ++ merge [] more
-      ((gp, piece) : gs', (pp, group) : more) -> case compare gp pp of
-        LT -> merge gs' ps
-        EQ -> let (tagged, leftover) = tagPiece piece group in (gp, tagged) : text leftover ++ merge gs' more
-        GT -> text group ++ merge gs more
+sidePieces addresses skipped greens us = concat [[(path, g) | Just g <- [green]] ++ [(p, F.pieceOfRaw addresses raw) | (p, raw) <- rawOfIndexed units] | Stage path green units <- stagesOf skipped greens us]
 
 -- | Tags the unit nodes of a green piece, in source order, with the indices of the units of the same
 -- kind and name, in source order, and returns the units no node took. A unit node no unit takes is

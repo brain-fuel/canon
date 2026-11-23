@@ -20,6 +20,7 @@ module Canon.Match
   , matchForests
   , matchForestsPinned
   , matchForestsWith
+  , pieceArities
   ) where
 
 import qualified Canon.Match.Bag as Bag
@@ -37,11 +38,13 @@ import qualified Data.IntMap.Strict as IntMap
 import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe, mapMaybe)
+import Data.Int (Int32)
 import Data.Word (Word32)
 import Data.Ord (Down (..))
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Vector.Unboxed as UV
 
 -- | A match with the name the classifier gave it and the steps of the normal form it needed.
 data Named = Named
@@ -158,7 +161,12 @@ sideOf f = case foldl' addOwned (Owns NodeMap.empty NodeMap.empty NodeMap.empty)
     -- bag and its words are made, so that the hashes of every node of the forest are never held together.
     -- ref:DEC-parser-memory
     addOwned (Owns own bags wordsOf) o =
-      Owns (NodeMap.insertWith const (ownedUnit o) (ownedCount o) own) (NodeMap.insertWith const (ownedUnit o) (Bag.fromColumn (ownedHashes o)) bags) (NodeMap.insertWith const (ownedUnit o) (Words.fromColumn (ownedNames o)) wordsOf)
+      Owns (NodeMap.insertWith const (ownedUnit o) (ownedCount o) own) (NodeMap.insertWith const (ownedUnit o) (bagOfOwned o) bags) (NodeMap.insertWith const (ownedUnit o) (Words.fromColumn (ownedNames o UV.++ F.extraNames (ownedExtra o))) wordsOf)
+    -- The hashes the unit's own nodes have, and the hashes of the nodes of the subtrees that were collapsed to one node, which
+    -- are held as a bag already.
+    bagOfOwned o
+      | UV.null (F.extraHashes (ownedExtra o)) = Bag.fromColumn (ownedHashes o)
+      | otherwise = Bag.unions [Bag.fromColumn (ownedHashes o), Bag.fromCounted (F.extraHashes (ownedExtra o)) (F.extraTallies (ownedExtra o))]
 
 -- What the units of a side own, as they are tallied.
 data Owns = Owns !(NodeMap.NodeMap Int) !(NodeMap.NodeMap Bag) !(NodeMap.NodeMap Words.Words)
@@ -241,7 +249,7 @@ derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
     sn = sideOf fn
     -- The pairs are folded over one at a time and not listed, because a list of every mapped pair is held whole
     -- by whatever reads the pairs a second time. ref:DEC-data-oriented-tree
-    votes = Pairs.finish (foldMappedPairs (\acc o n -> case (F.enclosingUnit fo o, F.enclosingUnit fn n) of (Just eo, Just en) -> Pairs.bump eo en acc; _ -> acc) Pairs.emptyTally m)
+    votes = Pairs.finish (foldMappedPairs (\acc o n -> case (F.enclosingUnit fo o, F.enclosingUnit fn n) of (Just eo, Just en) -> Pairs.bumpBy (1 + F.collapsedExtra fo o) eo en acc; _ -> acc) Pairs.emptyTally m)
     -- Units a rename accounts for are not helpers: a removed unit with a new unit like it under another
     -- name was renamed, and what a helper's name is called in is a matter for the renamed unit.
     -- ref:DEC-matcher-renames
@@ -515,9 +523,18 @@ derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
 -- has none of these, or when its left-hand side is not a plain application.
 -- ref:DEC-matcher-normal-form
 arityOf :: Side -> NodeId -> Maybe Int
-arityOf side u = case groupedArity side u of
-  Just n -> Just n
-  Nothing -> equationArity side u
+arityOf side u = case F.arityOverride (sideForest side) u of
+  Just counted -> counted
+  Nothing -> case groupedArity side u of
+    Just n -> Just n
+    Nothing -> equationArity side u
+
+-- | The count of parameters of every unit of a piece, in the order of its units, minus one for a unit with none: what
+-- 'Canon.Match.Forest.collapsePiece' is given to keep for the units whose own nodes it takes out. ref:DEC-memory-target
+pieceArities :: F.Piece -> UV.Vector Int32
+pieceArities piece = UV.fromList [maybe (-1) fromIntegral (arityOf (Side whole [] NodeMap.empty NodeMap.empty NodeMap.empty) u) | u <- F.units whole]
+  where
+    (whole, _) = F.fromPieces [("", piece)] []
 
 -- The parameters of a unit whose grammar groups them. The list is the first node, no deeper than
 -- four below the unit and outside any unit nested in it, whose kind has param in it and is not about

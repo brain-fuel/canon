@@ -4,14 +4,23 @@ decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag:
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/data/Bag:
   digest: sha256:43eb6cb680b3697e
   verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/counts:
+  digest: sha256:4eb838c38dececda
+  verdict: pending
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/empty:
   digest: sha256:282f772479cc5aea
   verdict: pending
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/fromColumn:
   digest: sha256:b82bfca8ddd394a4
   verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/fromCounted:
+  digest: sha256:47a46df67a266d7e
+  verdict: pending
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/fromHashes:
   digest: sha256:3a733a7ab36f6f1b
+  verdict: pending
+decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/hashes:
+  digest: sha256:4748f3b8fb483722
   verdict: pending
 decision/haskell/src/Canon/Match/Bag.hs/module/Canon.Match.Bag/function/keys:
   digest: sha256:4af633d90ae879ae

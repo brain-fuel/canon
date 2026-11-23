@@ -84,7 +84,7 @@ executables:
     ghc-options:
     - -threaded
     - -rtsopts
-    - '"-with-rtsopts=-N -qg -M1700m -c1 -T"'
+    - '"-with-rtsopts=-N -qg -M1700m -c1 -F1.2 -T"'
     dependencies:
     - canon
 

@@ -16,7 +16,7 @@ stack run canon-replay -- report
 The six repositories the truth names (canon, lawspec, ricestax, ironframe, lawtwin and the interactive atlas) are known by their paths under `~/para/projects`, so the plain command scores everything. A `--repo NAME=PATH` flag points a name at another checkout, or adds one. A truth entry that names a repository nobody passed is not skipped quietly: the report opens with a `WARNING` that counts the entries it did not score, per repository, and so does standard error, as it does for a commit git cannot read.
 
 By default it reads only the truth's commits, through the per-blob caches in `.canon-cache`, so a
-warm run of the truth takes about three minutes on a laptop and peaks near 0.8 GB of memory (the held-out set, whose commits are bigger, about eight minutes and 1.1 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
+warm run of the truth takes about three minutes on a laptop and peaks near 0.6 GB of memory (the held-out set, whose commits are bigger, about eight minutes and 0.9 GB; the executable runs under a 1,700 MB heap limit), and the first run fills the caches. It prints:
 
 - the score of each matcher on the truth, by kind of refactor;
 - the name `node-passes` gave each confirmed refactor;
@@ -39,7 +39,7 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 stack run canon-replay -- report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
 ```
 
-It runs under the default 1,700 MB heap in about eight minutes warm and peaks at 2.7 GB resident (its one commit of 31.5 million nodes is what sets the peak; the next biggest is 1.0 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
+It runs under the default 1,700 MB heap in about ten minutes warm and peaks at 2.0 GB resident (its one commit of 31.5 million nodes, 5.9 million of them left in the forests, is what sets the peak; the next biggest is 0.6 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
 
 ## What is read
 
@@ -68,12 +68,11 @@ No result depends on time or on how canon was compiled. Extraction has no time l
 ## What it costs in memory
 
 The target is stated for a commit, not for the report (DEC-memory-target). Every report completes under the
-executable's default heap, a limit of 1,700 MB with the old generation compacted (`-c1`). A commit holds about
-38 bytes live for each node of one side at its peak (the largest, with 31.5 million nodes a side, holds 1.18 GB,
-37.6 bytes a node), so a commit completes under the default heap up to about 34 million nodes a side. The peak
-resident size is more than the heap: the largest commit alone takes 2.6 GB resident under a heap of 1.76 GB,
-and the whole second held-out report peaks there, because every other commit is a separate process of at most
-1.0 GB. The truth peaks at 0.82 GB and the held-out set at 1.14 GB.
+executable's default heap, a limit of 1,700 MB with the old generation compacted (`-c1`) and grown by a factor of
+1.2 between collections (`-F1.2`). The largest commit (lawtwin 8ffb998f, 31.5 million nodes on the two sides, 5.9
+million of them held after the subtrees that did not change are collapsed) holds 777 MB live at its peak, a heap
+of 1.58 GB and 1.9 GB resident at exit; the whole second held-out report peaks there, because every other commit
+is a separate process of at most 0.6 GB. The truth peaks at 0.56 GB and the held-out set at 0.87 GB.
 
 `report` judges each commit in a worker process of its own, a hidden `worker` command of the same executable
 that is given the commit and the options (`--repo`, `--truth`, `--languages`, `--cache`, `--project`) and writes
@@ -98,7 +97,12 @@ and the kind and hash of each are kept, its units continue as the units at their
 units are counted among the names the two sides have, which is all the derivation of units reads of it. A file
 left out that has a unit whose hash a changed file's unit has is read again, as a changed file is, since a copy
 of a unit is a rival of it. `--check-skipping` reads each commit both ways and fails if the matchings differ.
-The report is the same with and without it, and the figures are in DEC-memory-target. A node of the matcher's
+The report is the same with and without it, and the figures are in DEC-memory-target.
+A subtree of 32 nodes or more that is the same on both sides, has no unit in it but possibly its own root and whose hash the old and the
+new side have as many of (and no file left out has any of) is collapsed to one node that keeps its kind, its hashes, its size and its
+height, in the green trees as they are read (a tree of more than 20,000 nodes is read from the cache a second time, once the hashes to
+collapse are known) and in the text of the units as the forests are built; what a unit owns inside such subtrees is kept as a bag, a
+bag of twelve bytes a distinct hash, and the answers of the passes are the ones the whole forests give, scores included. A node of the matcher's
 forest costs at most 49 bytes in its columns (a branch has no token of its own), and a file's piece waiting to
 be copied into it 29. The derivation of units holds its votes, the place
 of each unit and the names a unit owns in sorted unboxed columns and works out what each unit owns one unit at

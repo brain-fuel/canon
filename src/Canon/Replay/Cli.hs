@@ -190,7 +190,7 @@ matchers =
   ]
 
 greenAt :: Double -> Double -> DeltaMatcher
-greenAt t e d = greenMatcherAt t e (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
+greenAt t e d = greenMatcherAt t e (deltaSkipping d) (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
 
 -- | Runs a command line and returns the exit code, writing the report to standard output.
 runReplay :: [String] -> IO ExitCode
@@ -528,7 +528,7 @@ sweepTruths extractor options truths = do
       passPoints = [(t, epsilon) | t <- [0.3, 0.5, 0.7, 0.9]] ++ [(0.5, 0.2)]
   perDelta <- withTruthDeltas WholeTrees extractor options truths $ \d ts -> do
     let probe = [[judge (similarity (Thresholds t e) (deltaOld d) (deltaNew d)) (deltaOld d) (deltaNew d) x | x <- ts] | (t, e) <- probePoints]
-        passes = [[judge m (deltaOld d) (deltaNew d) x | x <- ts] | m <- greenMatchersAt passPoints (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)]
+        passes = [[judge m (deltaOld d) (deltaNew d) x | x <- ts] | m <- greenMatchersAt passPoints False (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)]
     _ <- evaluate (length (show (probe, passes)))
     pure (probe, passes)
   pure

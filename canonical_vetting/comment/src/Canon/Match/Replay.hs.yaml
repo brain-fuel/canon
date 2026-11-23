@@ -4,6 +4,9 @@ decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay:
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/data/Token:
   digest: sha256:5b614b7e75222786
   verdict: pending
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/collapseHashes:
+  digest: sha256:1a57d73bb7fdb530
+  verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenForests:
   digest: sha256:0d638077fbfe4b66
   verdict: pending

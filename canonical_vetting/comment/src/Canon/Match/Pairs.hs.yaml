@@ -10,6 +10,9 @@ decision/haskell/src/Canon/Match/Pairs.hs/module/Canon.Match.Pairs/data/Tally:
 decision/haskell/src/Canon/Match/Pairs.hs/module/Canon.Match.Pairs/function/bump:
   digest: sha256:c00e394ffa98e9d2
   verdict: pending
+decision/haskell/src/Canon/Match/Pairs.hs/module/Canon.Match.Pairs/function/bumpBy:
+  digest: sha256:cb089736efb39ace
+  verdict: pending
 decision/haskell/src/Canon/Match/Pairs.hs/module/Canon.Match.Pairs/function/countOf:
   digest: sha256:ab50617ae43f3e19
   verdict: pending

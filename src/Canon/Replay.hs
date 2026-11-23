@@ -18,7 +18,8 @@ module Canon.Replay
 import Canon.Git.Shell (runGit)
 import Canon.Antlr4.Interpret (Interpreter, interpreterDeclaresFixities, withImportedFixities)
 import Canon.Fixity (ModuleFacts, importedFixitiesFrom, moduleFacts)
-import Canon.Match.Forest (Piece, Unchanged (..), pieceOfRaw, unchangedOf, untagPiece)
+import Canon.Match.Forest (Piece, Unchanged (..), collapseMinimum, collapsePiece, collapsibleHashes, pieceBigHashes, pieceOfRaw, pieceSize, unchangedOf, untagPiece)
+import Canon.Match (pieceArities)
 import Canon.Match.Replay (rawOfIndexed, tagRows)
 import Canon.Match.Tree (Raw, maskOwnNames)
 import Canon.Replay.Extract
@@ -32,16 +33,20 @@ import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
 import Control.Concurrent.QSem (QSem, newQSem, signalQSem, waitQSem)
 import Control.Exception (IOException, bracket_, evaluate, try)
+import Control.Monad (void)
+import System.Mem (performMajorGC)
 import Crypto.Hash.SHA256 (hash)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Base16 as Base16
 import Data.Either (partitionEithers)
 import qualified Data.Set as Set
+import qualified Data.Vector.Unboxed as UV
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (lenientDecode)
+import Data.Word (Word64)
 import System.FilePath (takeDirectory, (</>))
 import System.IO.Unsafe (unsafeInterleaveIO)
 
@@ -58,7 +63,20 @@ data Delta = Delta
   , deltaUnchanged :: [(FilePath, Unchanged)]
   -- ^ The files whose tree is the same on both sides, which have no piece in either list: only the kind and name of
   -- each unit is kept of them, in pre-order, with the kind and hash of each. ref:DEC-memory-target
+  , deltaSkipping :: Bool
+  -- ^ Whether the delta was read to leave out what the matcher need not hold: the files whose tree did not change, and, when
+  -- the matcher builds its forests, the subtrees of the others that did not. ref:DEC-memory-target
   }
+
+-- What is kept of a file that is held, once its pieces are read: the path, the side, the keys of its units, the hashes of its large
+-- subtrees (those that may be collapsed, then the others) and its piece, if it is small enough to be kept.
+data Kept = Kept !FilePath !Bool [(Text, Word64)] !(UV.Vector Word64) !(UV.Vector Word64) !(Maybe Piece)
+
+-- The most nodes a piece may have to be kept while the others of the commit are read: a larger piece is read from the cache again when
+-- the hashes that may be collapsed are known, since the pieces of a commit that changes every file are most of what it holds. A number of
+-- nodes and not a time. ref:DEC-memory-target
+retainLimit :: Int
+retainLimit = 20000
 
 -- | Which trees of a commit's files a delta holds: none, the tree of every file that has one on either side, or only
 -- of the files whose tree changed, a file whose two sides have the same tree being kept as its units' kinds, names and
@@ -139,7 +157,7 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
   let oldUnits = if trees == PrepareTrees then [] else pick False
       newUnits' = if trees == PrepareTrees then [] else pick True
   _ <- evaluate (length oldUnits + length newUnits' + length failed + length oldTrees + length newTrees + length unchanged)
-  pure (Delta commit changes oldUnits newUnits' failed oldTrees newTrees unchanged)
+  pure (Delta commit changes oldUnits newUnits' failed oldTrees newTrees unchanged (trees == ChangedTrees))
   where
     withTrees = trees /= NoTrees
     -- The blob's text is read when something needs it, once, and a warm cache never does.
@@ -176,21 +194,55 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
     -- file is, since a copy of a unit is a rival of it that the derivation counts. ref:DEC-memory-target
     readTrees slots unitsOf actions = do
       let files = Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])
-      judged <- concat <$> mapM (batch slots unitsOf) (chunks 16 files)
-      let kept = [(p, s, t) | Right (p, s, t) <- judged]
+          textKeys group = concat [unchangedKeys (unchangedOf (pieceOfRaw False raw)) | (_, raw) <- rawOfIndexed group]
+          -- What is wanted of a file that is held, taken while its piece is at hand: the keys its units and the units its tree has no
+          -- node for give, and the hashes of its large subtrees. Everything is made whole, so that it holds nothing of the piece, which
+          -- is kept only if it is small and is otherwise read again when it is wanted. ref:DEC-memory-target
+          summarise (p, s, t) =
+            let green = unchangedOf t
+                keys = unchangedKeys green ++ textKeys (snd (tagRows [(-1, row) | row <- unchangedRows green] (Map.findWithDefault [] (p, s) unitsOf)))
+                (free, other) = pieceBigHashes collapseMinimum t
+                whole = foldr (\(k, h) r -> T.length k `seq` h `seq` r) () keys
+             in whole `seq` Kept p s keys free other (if pieceSize t <= retainLimit then Just t else Nothing)
+          settle chunk = do
+            r <- batch slots unitsOf chunk
+            let summary = map (fmap summarise) r
+            mapM_ (either (const (pure ())) (void . evaluate)) summary
+            -- The arrays of the pieces that were read are large objects that only a major collection frees.
+            performMajorGC
+            pure summary
+      judged <- concat <$> mapM settle (chunks 16 files)
+      let kept = [k | Right k <- judged]
           skipped = [(p, u) | Left (p, u) <- judged]
           -- The units of the files that are held, whether a node of a tree or a unit read from its text, and the units of the
           -- files that have no tree, which are all read from their text.
-          held = Set.fromList [(p, s) | (p, s, _) <- kept] `Set.union` Set.fromList [(p, s) | (p, _) <- skipped, s <- [False, True]]
-          textKeys group = concat [unchangedKeys (unchangedOf (pieceOfRaw False raw)) | (_, raw) <- rawOfIndexed group]
+          held = Set.fromList [(p, s) | Kept p s _ _ _ _ <- kept] `Set.union` Set.fromList [(p, s) | (p, _) <- skipped, s <- [False, True]]
           wanted =
             Set.fromList
-              ( concat [unchangedKeys (unchangedOf t) ++ textKeys (snd (tagRows [(-1, row) | row <- unchangedRows (unchangedOf t)] (Map.findWithDefault [] (p, s) unitsOf))) | (p, s, t) <- kept]
+              ( concat [keys | Kept _ _ keys _ _ _ <- kept]
                   ++ concat [textKeys group | (key, group) <- Map.toList unitsOf, Set.notMember key held]
               )
           (hit, quiet) = partitionEithers [if any (`Set.member` wanted) (unchangedKeys u) then Left p else Right (p, u) | (p, u) <- skipped]
       again <- batchRead slots [(p, sides) | (p, sides) <- files, p `elem` hit]
-      pure (kept ++ again, quiet)
+      -- The subtrees that may be collapsed are those the old side and the new side have as many of, and no file left out has any
+      -- of: found from the hashes of every held file, which are all that is kept of those that are read again.
+      let againSummary = [(s, pieceBigHashes collapseMinimum t) | (_, s, t) <- again]
+          freeOf side = [f | Kept _ s' _ f _ _ <- kept, s' == side] ++ [f | (s', (f, _)) <- againSummary, s' == side]
+          otherOf = [o | Kept _ _ _ _ o _ <- kept] ++ [o | (_, (_, o)) <- againSummary] ++ [unchangedBig u | (_, u) <- quiet]
+          wantedHashes = if trees == ChangedTrees then collapsibleHashes (freeOf False) (freeOf True) otherOf else UV.empty
+      -- Every piece is collapsed in turn and made whole, so that nothing holds a piece that was read whole once it is collapsed: the small
+      -- ones were kept, and the others are read again a few files at a time.
+      _ <- evaluate (UV.length wantedHashes)
+      let collapseNow (p, s, t) = do
+            let c = collapsePiece pieceArities wantedHashes t
+            _ <- evaluate (pieceSize c)
+            pure (p, s, c)
+          lets = Set.fromList [(p, s) | Kept p s _ _ _ Nothing <- kept]
+          rereadFiles = [(p, [side | side@(s, _) <- sides, Set.member (p, s) lets]) | (p, sides) <- files, any (\(s, _) -> Set.member (p, s) lets) sides]
+      reread <- concat <$> mapM (\chunk -> (batchRead slots chunk >>= mapM collapseNow) <* performMajorGC) (chunks 16 rereadFiles)
+      retained <- mapM collapseNow [(p, s, t) | Kept p s _ _ _ (Just t) <- kept]
+      againCollapsed <- mapM collapseNow again
+      pure (retained ++ reread ++ againCollapsed, quiet)
     batch slots unitsOf fileChunk = do
       loaded <- mapConcurrently (\(p, sides) -> (,) p <$> mapConcurrently (\(s, a) -> (,) s <$> bracket_ (waitQSem slots) (signalQSem slots) (a piece)) sides) fileChunk
       pure (concat [classify unitsOf p sides | (p, sides) <- loaded])
@@ -200,7 +252,7 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
       pure [(p, s, t) | (p, sides) <- loaded, (s, Just t) <- sides]
     classify unitsOf p sides = case sides of
       [(False, Just o), (True, Just n)]
-        | trees == ChangedTrees, o == n, textOld == textNew, alone -> [Left (p, Unchanged (unchangedRows green) (unchangedKeys green ++ concatMap (unchangedKeys . unchangedOf) textOld))]
+        | trees == ChangedTrees, o == n, textOld == textNew, alone -> [Left (p, Unchanged (unchangedRows green) (unchangedKeys green ++ concatMap (unchangedKeys . unchangedOf) textOld) (UV.concat (unchangedBig green : map (unchangedBig . unchangedOf) textOld)))]
         where
           green = unchangedOf o
           -- The units the tree has no node for are read from their text, a piece of their own, which has to be the same too.

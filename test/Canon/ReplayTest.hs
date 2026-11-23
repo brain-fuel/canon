@@ -228,7 +228,7 @@ unchangedFilesLeftOut = withTests 1 $ property $ do
         whole <- replayCommitTrees WholeTrees extractor root c
         case (skipped, whole) of
           (Right a, Right b) -> do
-            let answer d = let m = greenMatcherAt 0.5 0.05 (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
+            let answer d = let m = greenMatcherAt 0.5 0.05 (deltaSkipping d) (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
                             in (sort (matchContinued m), sort (matchEnded m), sort (matchNew m), sort (matchAmbiguous m), sort (matchEdges m), sort (matchNames m))
             pure (Just (map fst (deltaUnchanged a), map fst (deltaOldTrees a), answer a, answer b, length (deltaOld a)))
           _ -> pure Nothing
@@ -290,7 +290,7 @@ timeIndependent = withTests 1 $ property $ do
           Right extractor <- loadExtractor "." Nothing
           rows <- mapM (replayCommitWith True extractor root) commits
           texts <- mapM (\row -> case row of
-            Right d -> let m = greenMatcherAt 0.5 0.05 (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
+            Right d -> let m = greenMatcherAt 0.5 0.05 (deltaSkipping d) (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
                         in evaluate (T.pack (show (deltaChanges d, deltaOld d, deltaNew d, deltaFailed d, deltaOldTrees d, deltaNewTrees d, m)))
             Left err -> pure err) rows
           pure (T.concat texts)

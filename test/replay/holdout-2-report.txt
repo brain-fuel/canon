@@ -28,6 +28,8 @@ the first fix took it to 583 s and 3.13 GB in one process.
 Step 1 of the memory plan (the body below is unchanged): with a warm cache 1,240 s and 2.83 GB peak resident on a machine shared with other work (a file whose tree
 did not change is left out of the forests; lawtwin 8ffb998f has none, so it is still the peak); with an empty cache 2,420 s and 2.85 GB, where before the worker of
 lawtwin 8ffb998f ran out of the 1,700 MB heap (a worker of its own now fills the cache first, so the one that judges holds what it holds with a full cache).
+Step 1b (the body below is unchanged): the subtrees that did not change inside a file are collapsed, so lawtwin 8ffb998f holds 5.9 of its 31.5 million nodes, 777 MB live (it was 1.11 GB), a heap of
+1,579 MB and 1.90 GB resident at exit; the report, warm, takes 1,512 s and peaks at 1.99 GB resident (it was 2.83 GB) on a machine running the other checks too, under the heap options -M1700m -c1 -F1.2.
 
 canon replay report
 
