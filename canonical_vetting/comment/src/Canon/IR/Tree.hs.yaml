@@ -7,6 +7,9 @@ decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/data/Encoding:
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/data/NodeId:
   digest: sha256:1f2c2153da968fa9
   verdict: pending
+decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/data/Sem:
+  digest: sha256:5d1be6cb07305a5a
+  verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/data/SomeTree:
   digest: sha256:a2f5c48537f938e9
   verdict: pending
@@ -115,8 +118,14 @@ decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/replaceWord:
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/root:
   digest: sha256:b4bed25d8af32799
   verdict: pending
+decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/sameSemantics:
+  digest: sha256:d3c3237828975406
+  verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/semanticHash:
   digest: sha256:30209ade97345cf0
+  verdict: pending
+decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/semanticPrefix:
+  digest: sha256:b280f8283874dc37
   verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/shapeHash:
   digest: sha256:77b54300d1c38441
@@ -129,6 +138,9 @@ decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/span:
   verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/storageSizes:
   digest: sha256:6cf00360648fc67f
+  verdict: pending
+decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/strictBytes:
+  digest: sha256:7bea898568ba4f92
   verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/textStart:
   digest: sha256:ec2464020c696e72

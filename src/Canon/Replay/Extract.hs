@@ -137,10 +137,12 @@ cacheWeight path = do
 -- trusted. It is 2 since the parser groups declared operator chains (ref:DEC-pratt-tables), which
 -- changes the trees and the semantic hashes of the files they hold, 4 since the tree cache holds
 -- each unit's semantic hash, and 5 since the table is run as a Pratt loop with the Report's negation
--- and errors, and recovery keeps declarations apart (ref:DEC-resilient-recovery). The key also holds digests of the grammars and of the parser source as
+-- and errors, and recovery keeps declarations apart (ref:DEC-resilient-recovery), and 6 since the
+-- semantic hash is a Merkle hash in the domain canon-ir-semantic-2, which changes every address
+-- (ref:DEC-ir-hash-encoding). The key also holds digests of the grammars and of the parser source as
 -- they are on disk, which cover the parser's own changes. ref:DEC-replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 5
+replayExtractVersion = 6
 
 -- | The fixities the imports of a file bring, as part of its cache key, since they decide how its
 -- operators group. They are those of the revision the extractor was made for

@@ -20,7 +20,9 @@
 -- exact bytes. The semantic hash and the shape hash are of a canonical serialisation of the node's
 -- form, which ref:DEC-ir-hash-encoding records: it drops trivia and comments but keeps pragmas,
 -- replaces a unit's own name by a marker, and for the shape hash renames the identifiers that occur
--- only inside the node, so that the matcher can tell a rename or a reformat from an edit.
+-- only inside the node, so that the matcher can tell a rename or a reformat from an edit. The
+-- semantic hash is a Merkle hash, made for every node in one bottom-up pass into a column of 64-bit
+-- prefixes beside the nodes, with the full digest kept for the root and the units.
 module Canon.IR.Tree
   ( -- * Trees and nodes
     Tree
@@ -76,6 +78,8 @@ module Canon.IR.Tree
   , hashHex
   , presentationHash
   , semanticHash
+  , semanticPrefix
+  , sameSemantics
   , shapeHash
   , identifierCounts
   , isComment
@@ -103,15 +107,17 @@ module Canon.IR.Tree
 
 import Canon.Blake3 (blake3, hexOf)
 import Canon.IR.Layout
-import Control.Monad (forM_)
-import Control.Monad.ST (runST)
+import Control.Monad (forM_, when)
+import Control.Monad.ST (ST, runST)
 import qualified Data.ByteString as B
 import qualified Data.ByteString.Builder as BB
+import qualified Data.ByteString.Builder.Extra as BX
 import qualified Data.ByteString.Lazy as BL
 import Data.Char (isAlphaNum, isSpace)
 import qualified Data.IntMap.Strict as IntMap
 import qualified Data.Map.Strict as Map
-import Data.Maybe (listToMaybe)
+import Data.Bits (shiftL, (.|.))
+import Data.Maybe (catMaybes, fromMaybe, listToMaybe)
 import Data.STRef (modifySTRef', newSTRef, readSTRef)
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -122,7 +128,7 @@ import qualified Data.Text.Unsafe as TU
 import qualified Data.Vector as BV
 import qualified Data.Vector.Unboxed as U
 import qualified Data.Vector.Unboxed.Mutable as UMV
-import Data.Word (Word32, Word8)
+import Data.Word (Word32, Word64, Word8)
 import Prelude hiding (span)
 
 -- | How a file's bytes were read into the text the tree holds: UTF-8, or Latin-1 when the file is not
@@ -201,6 +207,18 @@ data Tree s = Tree
   , treeParents :: U.Vector Word32
   , treeLines :: U.Vector Word32
   , treeAscii :: Bool
+  , treeSem :: Sem
+  }
+
+-- | The semantic hashes of every node, which one bottom-up pass makes when a hash is first asked
+-- for: a parallel column of 64-bit prefixes beside the nodes, with the full 256-bit digest kept only
+-- for the root and the units, which are the nodes whose digests are addresses. A node's place in the
+-- column is the start of its stored node's chain plus its depth in the chain. A node the form leaves
+-- out, and every node below one, has prefix 0. ref:DEC-ir-hash-encoding ref:DEC-data-oriented-tree
+data Sem = Sem
+  { semOff :: !(U.Vector Word32)
+  , semPrefix :: !(U.Vector Word64)
+  , semFull :: !(IntMap.IntMap Hash)
   }
 
 -- | A tree of some file, for a caller that does not care which.
@@ -218,7 +236,9 @@ data NodeId s = NodeId {-# UNPACK #-} !Int {-# UNPACK #-} !Int
   deriving (Eq, Ord, Show)
 
 mkTree :: Layout -> Tree s
-mkTree ly = Tree ly (parentsOf ly) (linesOf (lySource ly)) (T.length (lySource ly) == TU.lengthWord8 (lySource ly))
+mkTree ly = t
+  where
+    t = Tree ly (parentsOf ly) (linesOf (lySource ly)) (T.length (lySource ly) == TU.lengthWord8 (lySource ly)) (buildSem t)
 
 -- | The tree of a flat form. Only the builders call it.
 fromFlat :: Flat -> Edits -> H -> SomeTree
@@ -553,16 +573,128 @@ ownName t n = case nodeUnit t n of
 presentationHash :: Tree s -> NodeId s -> Hash
 presentationHash t n = Hash (blake3 (TE.encodeUtf8 (render t n)))
 
--- | The hash of the node's form with trivia and comments dropped and a unit's own name replaced, so
--- a reformat, a comment edit and a rename of the unit leave it unchanged.
+-- | The Merkle hash of a node's form: BLAKE3 over a domain string, the node's tag, kind, labels and
+-- unit byte, then the 32-byte digests of its children that the form keeps, then the closing tag. A
+-- token's digest is of its labels, type and text in the same domain. Trivia and comments leave the
+-- form, so a reformat and a comment edit leave the hash alone, and a unit's own name, wherever it
+-- stands in the unit as the first identifier's text, is replaced by a marker in the hash of every
+-- node of that unit, a nested unit resetting it to its own name, so a rename of the unit leaves the
+-- hash of its body alone. The root's and the units' digests are held; any other node's is made
+-- from its subtree when asked. ref:DEC-ir-hash-encoding
 semanticHash :: Tree s -> NodeId s -> Hash
-semanticHash t n = digest "canon-ir-semantic-1" (encode t (selfLeaf (ownName t n)) n)
+semanticHash t n@(NodeId i d) = case IntMap.lookup i (semFull (treeSem t)) of
+  Just h | d == 0 -> h
+  _ -> Hash (fromMaybe emptyDigest (runST (merkle t (\_ _ -> pure ()) (enclosingName t n) n)))
+
+-- | The first 64 bits of a node's semantic digest, from the column the tree holds beside its nodes,
+-- and 0 for a node the form leaves out. Two equal prefixes are only a candidate for equal forms:
+-- 'sameSemantics' settles it by the full digests, and a caller that matches on the prefix alone must
+-- be one whose answer a collision cannot change. A digest whose prefix is 0 has it written as 1,
+-- so that 0 stays the mark of a node with no form.
+semanticPrefix :: Tree s -> NodeId s -> Word64
+semanticPrefix t (NodeId i d) = U.unsafeIndex (semPrefix sem) (fromIntegral (U.unsafeIndex (semOff sem) i) + d)
   where
-    selfLeaf self ty text role = case self of
-      Just (sty, stext)
-        | role == Identifier, ty == sty, text == stext -> selfMarker ty
-        | role == Directive -> BB.word8 tagDirective <> string ty <> string (replaceWord stext text)
-      _ -> plainLeaf ty text role
+    sem = treeSem t
+
+-- | Whether two nodes, of any two trees, have the same semantic form: the prefixes in the column
+-- first, which settle every pair of nodes with a form that differs, and the full digests for the
+-- rest. A prefix of 0 says nothing, as the node is left out of the form or lies in a part that is.
+sameSemantics :: Tree s -> NodeId s -> Tree r -> NodeId r -> Bool
+sameSemantics a x b y
+  | pa /= 0 && pb /= 0 && pa /= pb = False
+  | otherwise = semanticHash a x == semanticHash b y
+  where
+    pa = semanticPrefix a x
+    pb = semanticPrefix b y
+
+-- The name the nearest unit above a node, the node not included, calls itself by.
+enclosingName :: Tree s -> NodeId s -> Maybe (Text, Text)
+enclosingName t n = case parent t n of
+  Nothing -> Nothing
+  Just p -> case nodeUnit t p of
+    Just _ -> ownName t p
+    Nothing -> enclosingName t p
+
+semanticDomain :: Text
+semanticDomain = "canon-ir-semantic-2"
+
+-- The hash of a form with nothing in it.
+emptyDigest :: B.ByteString
+emptyDigest = blake3 (strictBytes (string semanticDomain))
+
+prefixOf :: B.ByteString -> Word64
+prefixOf bytes = case B.foldl' (\acc b -> (acc `shiftL` 8) .|. fromIntegral b) 0 (B.take 8 bytes) of
+  0 -> 1
+  p -> p
+
+-- One bottom-up pass over the whole tree that fills the column: each node's digest is made from its
+-- children's, which the recursion returns, so only the digests of the children of the nodes on the
+-- path being walked are alive at a time and the column holds the prefixes. The root and every unit
+-- also keep their full digests.
+buildSem :: Tree s -> Sem
+buildSem t = runST $ do
+  let ly = treeLayout t
+      stored = U.length (lyKind ly)
+      off = U.scanl' (+) 0 (U.generate stored (fromIntegral . chainLength ly)) :: U.Vector Word32
+  column <- UMV.replicate (fromIntegral (U.last off)) 0
+  full <- newSTRef IntMap.empty
+  let record n@(NodeId i d) result = case result of
+        Nothing -> pure ()
+        Just digest' -> do
+          UMV.unsafeWrite column (fromIntegral (U.unsafeIndex off i) + d) (prefixOf digest')
+          when (d == 0 && (i == 0 || nodeUnit t n /= Nothing)) (modifySTRef' full (IntMap.insert i (Hash digest')))
+  _ <- merkle t record Nothing (root t)
+  frozen <- U.unsafeFreeze column
+  Sem off frozen <$> readSTRef full
+
+-- The Merkle digest of a node under the name its enclosing unit calls itself by, reporting each
+-- node's digest to a function as it is made. A subtree read as a comment is left out whole and is
+-- not walked.
+merkle :: Tree s -> (NodeId s -> Maybe B.ByteString -> ST st ()) -> Maybe (Text, Text) -> NodeId s -> ST st (Maybe B.ByteString)
+merkle t record = visit
+  where
+    visit outer n
+      | isComment t n = pure Nothing
+      | otherwise = do
+          let self = case nodeUnit t n of
+                Just _ -> ownName t n
+                Nothing -> outer
+          result <-
+            if isToken t n
+              then pure (leafDigest self n)
+              else do
+                kids <- mapM (visit self) (children t n)
+                pure (branchDigest n (catMaybes kids) (null kids))
+          record n result
+          pure result
+    leafDigest self n =
+      let text = tokenText t n
+          role = tokenRole t n
+       in if role == Code && not (T.null text) && T.all isSpace text
+            then Nothing
+            else Just (digestOf (labelsB t n <> selfLeaf self (tokenTypeName (tokenType t n)) text role))
+    branchDigest n kept childless
+      | null kept && not childless = Nothing
+      | otherwise = Just (digestOf (opening n <> foldMap BB.byteString kept <> BB.word8 tagClose))
+    opening n
+      | isError t n = BB.word8 tagError <> labelsB t n
+      | otherwise = BB.word8 tagOpen <> string (kindName (kind t n)) <> labelsB t n <> unitPart (nodeUnit t n)
+    digestOf form = blake3 (strictBytes (string semanticDomain <> form))
+
+selfLeaf :: Maybe (Text, Text) -> Text -> Text -> Role -> BB.Builder
+selfLeaf self ty text role = case self of
+  Just (sty, stext)
+    | role == Identifier, ty == sty, text == stext -> selfMarker ty
+    | role == Directive -> BB.word8 tagDirective <> string ty <> string (replaceWord stext text)
+  _ -> plainLeaf ty text role
+
+labelsB :: Tree s -> NodeId s -> BB.Builder
+labelsB t n = let ls = labels t n in varint (length ls) <> foldMap (string . nameText) ls
+
+unitPart :: Maybe Unit -> BB.Builder
+unitPart unit = case unit of
+  Nothing -> BB.word8 0
+  Just u -> BB.word8 1 <> string (unitKind u)
 
 -- | The hash of the semantic form with every identifier that occurs only inside the node renamed
 -- to its first-occurrence index, given the identifier counts of the whole file. It lets the matcher
@@ -604,18 +736,14 @@ encode t leafOf g = maybe mempty id (form g)
       | isToken t n =
           let text = tokenText t n
               role = tokenRole t n
-           in if role == Code && not (T.null text) && T.all isSpace text then Nothing else Just (labelsB n <> leafOf (tokenTypeName (tokenType t n)) text role)
-      | isError t n = branch (children t n) (BB.word8 tagError <> labelsB n)
-      | otherwise = branch (children t n) (BB.word8 tagOpen <> string (kindName (kind t n)) <> labelsB n <> unitPart (nodeUnit t n))
+           in if role == Code && not (T.null text) && T.all isSpace text then Nothing else Just (labelsB t n <> leafOf (tokenTypeName (tokenType t n)) text role)
+      | isError t n = branch (children t n) (BB.word8 tagError <> labelsB t n)
+      | otherwise = branch (children t n) (BB.word8 tagOpen <> string (kindName (kind t n)) <> labelsB t n <> unitPart (nodeUnit t n))
     -- A branch whose children all leave the form, as one holding only a newline does, leaves it
     -- too, so that where layout puts whitespace never changes the form.
     branch kids opening = case [k | Just k <- map form kids] of
       [] | not (null kids) -> Nothing
       parts -> Just (opening <> mconcat parts <> BB.word8 tagClose)
-    labelsB n = let ls = labels t n in varint (length ls) <> foldMap (string . nameText) ls
-    unitPart unit = case unit of
-      Nothing -> BB.word8 0
-      Just u -> BB.word8 1 <> string (unitKind u)
 
 plainLeaf :: Text -> Text -> Role -> BB.Builder
 plainLeaf ty text _ = BB.word8 tagToken <> string ty <> string text
@@ -640,7 +768,12 @@ varint n
 
 -- | A domain string, then the form, so a semantic hash and a shape hash of one form differ.
 digest :: Text -> BB.Builder -> Hash
-digest domain form = Hash (blake3 (BL.toStrict (BB.toLazyByteString (string domain <> form))))
+digest domain form = Hash (blake3 (strictBytes (string domain <> form)))
+
+-- | The bytes a builder writes, in a small first buffer: a node's form is a hundred bytes or so, and
+-- the usual buffer of a few kilobytes would cost more than the hash of it, node after node.
+strictBytes :: BB.Builder -> B.ByteString
+strictBytes = BL.toStrict . BX.toLazyByteStringWith (BX.safeStrategy 192 BX.smallChunkSize) BL.empty
 
 -- | A subtree as plain nested data: what a node is, with its children in order. It is the same
 -- tree 'fromView' reads back, so a tree can be written out, compared and rebuilt without knowing how

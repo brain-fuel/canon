@@ -28,7 +28,8 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
-import Data.Word (Word8)
+import Data.Maybe (fromMaybe)
+import Data.Word (Word64, Word8)
 import Hedgehog (Gen, Property, PropertyT, annotate, assert, evalIO, forAll, property, withTests, (===))
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
@@ -50,6 +51,12 @@ tests =
     , testProperty "parents, spans and positions agree with the children" prop_parentsSpansAndPositionsAgreeWithTheChildren
     , testProperty "the nodes of one tree are not nodes of another" prop_theNodesOfOneTreeAreNotNodesOfAnother
     , testProperty "the corpus trees satisfy the laws" prop_theCorpusTreesSatisfyTheLaws
+    , testProperty "a reformat leaves every semantic hash unchanged" prop_aReformatLeavesTheMerkleHashUnchanged
+    , testProperty "a comment edit leaves every semantic hash unchanged" prop_aCommentEditLeavesTheMerkleHashUnchanged
+    , testProperty "a unit rename leaves its body's semantic hashes unchanged" prop_aUnitRenameLeavesItsBodyUnchanged
+    , testProperty "a nested unit resets the name that stands for the unit" prop_aNestedUnitResetsTheSelfName
+    , testProperty "different semantic forms give different hashes" prop_differentFormsGiveDifferentHashes
+    , testProperty "equal prefixes are confirmed by the digest" prop_equalPrefixesAreConfirmedByTheDigest
     ]
 
 -- | Text that stresses the storage: multi-byte characters, whitespace, and the empty text.
@@ -105,27 +112,59 @@ prop_aTreeGivesBackTheViewItWasMadeFrom = withTests 300 . property $ do
       source t === viewSource v
 
 -- | The semantic hash of plain data by the definition ref:DEC-ir-hash-encoding gives, written
--- over nested data and nothing else.
+-- over nested data and nothing else: a recursive Merkle definition, in which a node's digest is
+-- made from the digests of its children and the name of the nearest enclosing unit, which a nested
+-- unit resets.
 refSemantic :: View -> Hash
-refSemantic v = refDigest "canon-ir-semantic-1" (refEncode selfLeaf v)
+refSemantic v = Hash (fromMaybe refEmpty (refMerkle Nothing v))
+
+refEmpty :: B.ByteString
+refEmpty = blake3 (BL.toStrict (BB.toLazyByteString (refString "canon-ir-semantic-2")))
+
+-- | The digest of a node under the name of the unit around it, none when the form leaves the node out.
+refMerkle :: Maybe (Text, Text) -> View -> Maybe B.ByteString
+refMerkle outer v
+  | refComment v = Nothing
+  | otherwise = case v of
+      VToken _ ty text _ role
+        | role == Code, not (T.null text), T.all isSpace text -> Nothing
+        | otherwise -> Just (dig (refLabelsB v <> selfLeaf ty text role))
+      VBranch _ k unit kids -> branch kids (BB.word8 1 <> refString k <> refLabelsB v <> maybe (BB.word8 0) (\u -> BB.word8 1 <> refString (unitKind u)) unit)
+      VError _ _ kids -> branch kids (BB.word8 6 <> refLabelsB v)
   where
-    self = refOwn v
+    self = refSelf outer v
+    dig form = blake3 (BL.toStrict (BB.toLazyByteString (refString "canon-ir-semantic-2" <> form)))
+    branch kids opening = case [d | Just d <- map (refMerkle self) kids] of
+      [] | not (null kids) -> Nothing
+      parts -> Just (dig (opening <> foldMap BB.byteString parts <> BB.word8 2))
     selfLeaf ty text role = case self of
       Just (sty, stext)
         | role == Identifier, ty == sty, text == stext -> BB.word8 4 <> refString ty
         | role == Directive -> BB.word8 7 <> refString ty <> refString (refReplace stext text)
       _ -> BB.word8 3 <> refString ty <> refString text
 
+-- | The name that stands for the unit in a node's form: its own when the node is a unit, else its enclosing unit's.
+refSelf :: Maybe (Text, Text) -> View -> Maybe (Text, Text)
+refSelf outer v = case v of
+  VBranch _ _ (Just _) _ -> refOwn v
+  _ -> outer
+
+refLabelsB :: View -> BB.Builder
+refLabelsB v = let ls = refLabels v in refVarint (length ls) <> foldMap refString ls
+
+refPrefix :: B.ByteString -> Word64
+refPrefix bytes = case foldl (\acc b -> acc * 256 + fromIntegral b) 0 (B.unpack (B.take 8 bytes)) of
+  0 -> 1
+  p -> p
+
 refShape :: Map.Map (Text, Text) Int -> View -> Hash
 refShape file v = refDigest "canon-ir-shape-1" (refEncode leafOf v)
   where
     self = refOwn v
     inside = Map.fromListWith (+) [(k, 1 :: Int) | k <- refIdents v]
-    firsts = foldr (\k acc -> if k `elem` acc then acc else acc ++ [k]) [] (reverse (reverse (refIdents v)))
     locals = [k | k <- uniq (refIdents v), Just k /= self, Map.lookup k file == Map.lookup k inside]
     uniq = foldl (\acc k -> if k `elem` acc then acc else acc ++ [k]) []
     index = Map.fromList (zip locals [0 :: Int ..])
-    _ = firsts
     leafOf ty text role
       | role == Identifier, Just (ty, text) == self = BB.word8 4 <> refString ty
       | role == Identifier, Just i <- Map.lookup (ty, text) index = BB.word8 5 <> refString ty <> refVarint i
@@ -202,10 +241,12 @@ referenceLaws t = do
   presentationHash t (root t) === Hash (blake3 (TE.encodeUtf8 (viewSource v)))
   length (preorder t (root t)) === nodeCount t
   -- Every node's kind, labels and children, node by node, against the view's.
-  nodeLaws t (root t) v
+  nodeLaws t Nothing True (root t) v
 
-nodeLaws :: Tree s -> NodeId s -> View -> PropertyT IO ()
-nodeLaws t n v = case v of
+-- The laws of one node and, below it, of every node: its kind, labels and children, and its semantic
+-- hash and the prefix in the column against the reference's, under the name of the unit around it.
+nodeLaws :: Tree s -> Maybe (Text, Text) -> Bool -> NodeId s -> View -> PropertyT IO ()
+nodeLaws t outer visible n v = hashLaws >> case v of
   VBranch ls k u kids -> do
     kindName (kind t n) === k
     map nameText (labels t n) === ls
@@ -227,9 +268,14 @@ nodeLaws t n v = case v of
     tokenRole t n === role
     children t n === []
   where
+    expected = refMerkle outer v
+    hashLaws = do
+      semanticHash t n === Hash (fromMaybe refEmpty expected)
+      -- The column holds the prefix of every node the pass reaches and 0 for the rest.
+      semanticPrefix t n === (if visible then maybe 0 refPrefix expected else 0)
     sameKids kids = do
       length (children t n) === length kids
-      mapM_ (\(c, k) -> nodeLaws t c k) (zip (children t n) kids)
+      mapM_ (\(c, k) -> nodeLaws t (refSelf outer v) (visible && not (refComment v)) c k) (zip (children t n) kids)
 
 prop_whatATreeSaysIsWhatTheReferenceSays :: Property
 prop_whatATreeSaysIsWhatTheReferenceSays = withTests 200 . property $ do
@@ -335,3 +381,136 @@ prop_theCorpusTreesSatisfyTheLaws = withTests 1 . property $ do
                       pure [(path, builtGreen built)]
                     Left _ -> pure []
               _ -> pure []
+
+-- | Every semantic hash of a tree, node by node in pre-order.
+allHashes :: View -> [Hash]
+allHashes v = withView v (\t -> [semanticHash t n | n <- preorder t (root t)])
+
+-- | A view with every token's trivia replaced and every whitespace-only token given other
+-- whitespace, which is what a reformat does.
+reformatted :: [Trivia] -> View -> View
+reformatted fresh v = case v of
+  VBranch ls k u kids -> VBranch ls k u (map (reformatted fresh) kids)
+  VError ls m kids -> VError ls m (map (reformatted fresh) kids)
+  VToken ls ty text _ role
+    | role == Code, not (T.null text), T.all isSpace text -> VToken ls ty "\n  " fresh role
+    | otherwise -> VToken ls ty text fresh role
+
+prop_aReformatLeavesTheMerkleHashUnchanged :: Property
+prop_aReformatLeavesTheMerkleHashUnchanged = withTests 300 . property $ do
+  v <- forAll genView
+  fresh <- forAll (Gen.list (Range.linear 0 3) genTrivia)
+  allHashes (reformatted fresh v) === allHashes v
+
+-- | A view with every comment's text changed and every canonical comment's content replaced.
+recommented :: Text -> View -> View
+recommented text v
+  | any (`elem` ["why", "orphan", "file"]) (refLabels v) = case v of
+      VBranch ls k u _ -> VBranch ls k u [VToken [] "ID" text [] Identifier]
+      VError ls m _ -> VError ls m [VToken [] "ID" text [] Identifier]
+      VToken ls ty _ tr role -> VToken ls ty text tr role
+  | otherwise = case v of
+      VBranch ls k u kids -> VBranch ls k u (map (recommented text) kids)
+      VError ls m kids -> VError ls m (map (recommented text) kids)
+      VToken ls ty _ tr Comment -> VToken ls ty text tr Comment
+      _ -> v
+
+prop_aCommentEditLeavesTheMerkleHashUnchanged :: Property
+prop_aCommentEditLeavesTheMerkleHashUnchanged = withTests 300 . property $ do
+  v <- forAll genView
+  text <- forAll genText
+  -- Only the hashes of the nodes the form keeps and of the nodes above comments are compared: a
+  -- node inside a comment is no part of any form.
+  let edited = recommented text v
+  refSemantic edited === refSemantic v
+  withView v (\a -> withView edited (\b -> semanticHash a (root a) === semanticHash b (root b)))
+
+-- A unit of function kind with a name and a body of plain rules and identifiers, no unit in it.
+genBody :: [Text] -> Gen View
+genBody names = Gen.recursive Gen.choice [leaf] [node]
+  where
+    leaf = Gen.choice
+      [ (\n -> VToken [] "ID" n [Trivia Whitespace " "] Identifier) <$> Gen.element names
+      , (\n -> VToken [] "NUM" n [] Code) <$> Gen.element ["1", "2"]
+      , VToken [] "PRAGMA" <$> Gen.element ["INLINE f", "NOINLINE x", "INLINE x"] <*> pure [] <*> pure Directive
+      ]
+    node = VBranch [] <$> Gen.element ["a", "b"] <*> pure Nothing <*> Gen.list (Range.linear 1 3) (genBody names)
+
+-- Renames every identifier and directive word from one text to another.
+renameIn :: Text -> Text -> View -> View
+renameIn from to v = case v of
+  VBranch ls k u kids -> VBranch ls k u (map (renameIn from to) kids)
+  VToken ls ty text tr Identifier | text == from -> VToken ls ty to tr Identifier
+  VToken ls ty text tr Directive -> VToken ls ty (T.unwords [if w == from then to else w | w <- T.words text]) tr Directive
+  _ -> v
+
+prop_aUnitRenameLeavesItsBodyUnchanged :: Property
+prop_aUnitRenameLeavesItsBodyUnchanged = withTests 300 . property $ do
+  body <- forAll (Gen.list (Range.linear 1 4) (genBody ["f", "x", "y"]))
+  let unitOf name kids = VBranch [] "decl" (Just (Unit "function" name)) (VToken [] "ID" name [] Identifier : kids)
+      before = unitOf "f" body
+      after = unitOf "g" (map (renameIn "f" "g") body)
+  allHashes after === allHashes before
+
+prop_aNestedUnitResetsTheSelfName :: Property
+prop_aNestedUnitResetsTheSelfName = withTests 300 . property $ do
+  outerBody <- forAll (Gen.list (Range.linear 1 3) (genBody ["f", "x"]))
+  innerBody <- forAll (Gen.list (Range.linear 1 3) (genBody ["f", "g", "x"]))
+  let unitOf kind' name kids = VBranch [] kind' (Just (Unit "function" name)) (VToken [] "ID" name [] Identifier : kids)
+      inner = unitOf "inner" "g" innerBody
+      whole outerName outerKids = unitOf "outer" outerName (outerKids ++ [inner])
+      hashOf = refSemantic
+      innerOf w = case w of VBranch _ _ _ kids -> last kids; _ -> w
+  -- The outer name is replaced in the outer unit alone: renaming it there leaves the whole alone and
+  -- the nested unit, which has its own name, is untouched by the rename.
+  let renamed = whole "h" (map (renameIn "f" "h") outerBody)
+  hashOf renamed === hashOf (whole "f" outerBody)
+  hashOf (innerOf renamed) === hashOf inner
+  -- The nested unit's hash does not depend on the unit around it, whatever that unit is called.
+  withView (whole "f" outerBody) (\t -> semanticHash t (last (children t (root t))) === refSemantic inner)
+  -- An occurrence of the outer name inside the nested unit is a name there, so renaming it changes the whole
+  -- when the nested unit holds one.
+  let innerRenamed = unitOf "inner" "g" (map (renameIn "f" "h") innerBody)
+  when' (any (hasIdentifier "f") innerBody) (assert (hashOf (whole "f" outerBody) /= hashOf (VBranch [] "outer" (Just (Unit "function" "f")) (VToken [] "ID" "f" [] Identifier : outerBody ++ [innerRenamed]))))
+  where
+    when' c a = if c then a else pure ()
+    hasIdentifier name view = case view of
+      VBranch _ _ _ kids -> any (hasIdentifier name) kids
+      VToken _ _ text _ Identifier -> text == name
+      _ -> False
+
+-- | The first token the form keeps whose text is changed, which changes the form.
+mutated :: View -> Maybe View
+mutated v
+  | refComment v = Nothing
+  | otherwise = case v of
+      VToken ls ty text tr Code | not (T.null text), not (T.all isSpace text) -> Just (VToken ls ty (text <> "!") tr Code)
+      VToken {} -> Nothing
+      VBranch ls k u kids -> (\ks -> VBranch ls k u ks) <$> inKids kids
+      VError ls m kids -> VError ls m <$> inKids kids
+  where
+    inKids kids = case break (\k -> mutated k /= Nothing) kids of
+      (before, k : after) | Just k' <- mutated k -> Just (before ++ k' : after)
+      _ -> Nothing
+
+prop_differentFormsGiveDifferentHashes :: Property
+prop_differentFormsGiveDifferentHashes = withTests 400 . property $ do
+  v <- forAll genView
+  case mutated v of
+    Nothing -> pure ()
+    Just v' -> do
+      refSemantic v' /== refSemantic v
+      withView v (\a -> withView v' (\b -> assert (semanticHash a (root a) /= semanticHash b (root b))))
+  where
+    x /== y = assert (x /= y)
+
+prop_equalPrefixesAreConfirmedByTheDigest :: Property
+prop_equalPrefixesAreConfirmedByTheDigest = withTests 300 . property $ do
+  a <- forAll genView
+  b <- forAll genView
+  withView a $ \ta -> withView b $ \tb -> do
+    let nodesA = take 20 (preorder ta (root ta))
+        nodesB = take 20 (preorder tb (root tb))
+    mapM_ (\(x, y) -> sameSemantics ta x tb y === (semanticHash ta x == semanticHash tb y)) [(x, y) | x <- nodesA, y <- nodesB]
+    -- The prefix is the digest's first 64 bits wherever the form keeps the node.
+    mapM_ (\x -> let Hash h = semanticHash ta x; p = semanticPrefix ta x in assert (p == 0 || p == refPrefix h)) nodesA

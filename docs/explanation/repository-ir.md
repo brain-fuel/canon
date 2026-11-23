@@ -96,7 +96,7 @@ The **presentation hash** covers a node's exact bytes, trivia included.
 The **semantic hash** covers a normalised form, built as follows:
 
 1. Trivia is dropped: whitespace and comments.
-2. A unit's own name is replaced by `#self`, as in Unison. Renaming `double` keeps its address.
+2. A unit's own name is replaced by `#self`, as in Unison. Renaming `double` keeps its address. A node is hashed under the name of the nearest unit around it, and a nested unit starts again with its own name.
 3. References to other units go through their semantic hashes where canon can resolve them, and stay as names where it cannot.
 4. Local variable names are kept for now. Grammar-driven parsing does not know binders. Treating `\x -> x` and `\y -> y` as the same needs per-grammar binder declarations, which is a later step.
 
@@ -110,6 +110,8 @@ How each edit affects the two hashes:
 | Move `double` to another module | changes | same | same lineage, moved |
 | Rename local `x` → `n` | changes | changes | similarity match (§3) |
 | Change `* 2` to `* 3` | changes | changes | similarity match (§3) |
+
+The hash is a Merkle hash (DEC-ir-hash-encoding, domain `canon-ir-semantic-2`): a node's digest is BLAKE3 over its own tag, kind, labels and unit byte and then the 32-byte digests of its children, as a git tree is the ids of its entries and as Unison hashes a definition from the hashes of what it holds. A child the form leaves out (a comment, trivia, a whitespace-only token) has no digest and contributes nothing. One bottom-up pass over a file's tree makes the digest of every node, keeps a 64-bit prefix of each in a column beside the nodes, and keeps the full 256 bits only for the root and the units, which are the addresses below. An equal prefix is only a candidate; the full digest confirms it. The shape hash (§7) is not Merkle and is unchanged, and the presentation hash is still the hash of the bytes.
 
 Comments stay out of the semantic hash because canon vets them separately. A comment is a trivia node with its own presentation digest, which is what vetting rows already key on.
 
