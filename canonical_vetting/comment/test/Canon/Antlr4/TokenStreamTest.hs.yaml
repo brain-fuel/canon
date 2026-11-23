@@ -10,6 +10,9 @@ decision/haskell/test/Canon/Antlr4/TokenStreamTest.hs/module/Canon.Antlr4.TokenS
 decision/haskell/test/Canon/Antlr4/TokenStreamTest.hs/module/Canon.Antlr4.TokenStreamTest/function/positionOf:
   digest: sha256:c439ac85b3d1f32a
   verdict: pending
+decision/haskell/test/Canon/Antlr4/TokenStreamTest.hs/module/Canon.Antlr4.TokenStreamTest/function/prop_tokensTheWordCannotHold:
+  digest: sha256:f7163b2db0ae65bd
+  verdict: pending
 decision/haskell/test/Canon/Antlr4/TokenStreamTest.hs/module/Canon.Antlr4.TokenStreamTest/function/tests:
   digest: sha256:1b696bdd90d4f5c2
   verdict: pending

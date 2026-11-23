@@ -24,6 +24,7 @@ tests =
     [ testProperty "every token comes back as it went in" prop_tokensComeBack
     , testProperty "a token's text is the source between its offsets" prop_textIsTheSourceSlice
     , testProperty "removing, splicing and slicing act as they do on a list" prop_editsActAsOnLists
+    , testProperty "a token too long for the stream's word, and more types and channels than it holds, come back as they went in" prop_tokensTheWordCannotHold
     ]
 
 -- | A source with line breaks of every kind and characters of one to four bytes.
@@ -105,3 +106,33 @@ prop_editsActAsOnLists = withTests 200 . property $ do
   let marker = Token (Name "<error>") (T.pack "7") 3 3 (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 1)
   streamTokens (spliceIntoStream from to marker stream) === take from toks ++ [marker] ++ drop to toks
   streamTokens (sliceStream from (to - from) stream) === take (to - from) (drop from toks)
+
+-- | The stream's word holds a length of sixty-five thousand characters, four thousand types and
+-- eight channels; a token or a stream beyond them is kept whole and gives the same answers.
+-- ref:DEC-data-oriented-tree
+prop_tokensTheWordCannotHold :: Property
+prop_tokensTheWordCannotHold = withTests 1 . property $ do
+  let source = T.replicate 70000 "a" <> " b"
+      long = Token (Name "ID") (T.replicate 70000 "a") 0 70000 (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 1)
+      short = Token (Name "ID") "b" 70001 70002 (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 70002)
+      justOver = Token (Name "ID") (T.replicate 65535 "a") 0 65535 (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 1)
+      check toks = do
+        let stream = streamOfTokens source toks
+        streamLength stream === length toks
+        streamTokens stream === toks
+        mapM_ (\(i, t) -> do
+          tokenTypeAt stream i === tokenType t
+          tokenTextAt stream i === tokenText t
+          tokenChannelAt stream i === tokenChannel t
+          tokenSpanAt stream i === (tokenStart t, tokenEnd t)) (zip [0 ..] toks)
+  check [long, short]
+  check [justOver, short {tokenStart = 65536, tokenEnd = 65537, tokenPosition = Position 1 65537}]
+  let manyTypes = [Token (Name (T.pack ("T" ++ show i))) "a" i (i + 1) (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 (i + 1)) | i <- [0 .. 4200]]
+      manyChannels = [Token (Name "ID") "a" i (i + 1) (Name (T.pack ("C" ++ show (i `mod` 12)))) (Position 1 (i + 1)) | i <- [0 .. 40]]
+  checkWith (T.replicate 5000 "a") manyTypes
+  checkWith (T.replicate 100 "a") manyChannels
+  where
+    checkWith source toks = do
+      let stream = streamOfTokens source toks
+      streamTokens stream === toks
+      streamLength (streamOnChannel (Name "C0") stream) === length [() | t <- toks, tokenChannel t == Name "C0"]

@@ -13,11 +13,17 @@ decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream
 decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/internAll:
   digest: sha256:b73aa1edec0f3397
   verdict: pending
+decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/keeping:
+  digest: sha256:ffcdc736884d0ef6
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/lineStarts:
   digest: sha256:6cea1c90add6a013
   verdict: pending
 decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/maybeTokenAt:
   digest: sha256:ece6d87ca079a43f
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/onChannel:
+  digest: sha256:24c4034b1a7ab400
   verdict: pending
 decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/removeFromStream:
   digest: sha256:a27266801a0a4cb8
@@ -81,6 +87,9 @@ decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream
   verdict: pending
 decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/tokenTypeAt:
   digest: sha256:e63851a75d26e06d
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/typeLimit:
+  digest: sha256:62f2d6a9f85f4be3
   verdict: pending
 decision/haskell/src/Canon/Antlr4/TokenStream.hs/module/Canon.Antlr4.TokenStream/function/wholeBit:
   digest: sha256:ee27ebe31f38aa1c

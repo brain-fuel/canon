@@ -173,7 +173,7 @@ measureBreakdown interpreter lang profile path source = do
   loaded <- settle
   let grammarPeak = max 0 (emptyPeak - loadedBefore)
   -- Lexing: the stream of every token, held.
-  (_, lexHeld) <- holding (pure (lexed interpreter source)) (pure . tokensRead)
+  ((_, lexHeld), lexPeak) <- peaking (holding (pure (lexed interpreter source)) (pure . tokensRead))
   afterLex <- settle
   let lexBytes = lexHeld - afterLex
   -- The parse: its events and its visible tokens, held, and the highest the heap reached on the way.
@@ -233,7 +233,7 @@ measureBreakdown interpreter lang profile path source = do
                   , bdGrammarPeak = intercept
                   , bdSlope = slope
                   , bdPeak = peak - loaded
-                  , bdPeaks = [("tree builder (parse again, then the columns)", greenPeak - loaded), ("forest, one side", forestPeak - afterHash), ("mapping, both sides held", mapPeak - pairHeld)]
+                  , bdPeaks = [("lexing (the lexer's tokens and the stream made of them)", lexPeak - loaded), ("tree builder (parse again, then the columns)", greenPeak - loaded), ("forest, one side", forestPeak - afterHash), ("mapping, both sides held", mapPeak - pairHeld)]
                   , bdRows =
                       [ Row "lexing (the stream of every token)" lexBytes (Just ("token", tokens))
                       , Row "recognizer table (peak above what the parse leaves)" tableBytes Nothing

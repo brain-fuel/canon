@@ -118,6 +118,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ma
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/manyR:
   digest: sha256:01a1ed709bd905b3
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/nameLimit:
+  digest: sha256:1157a620e8bfe33e
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/noLoop:
   digest: sha256:bedbfb5dc150c766
   verdict: pending
@@ -129,6 +132,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/nu
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/numberLoops:
   digest: sha256:790ab65f5db1501d
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/packedAt:
+  digest: sha256:1c26ace99d8b50dc
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/parseTokens:
   digest: sha256:df25a5ab39721ab8
@@ -178,6 +184,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/re
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/renderParseTreeLazy:
   digest: sha256:5e83d3797e1fed40
   verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ruleFields:
+  digest: sha256:5ff5f75670ef7fff
+  verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/ruleLoops:
   digest: sha256:69eaa8b0cd19b432
   verdict: pending
@@ -222,6 +231,9 @@ decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/tr
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/treeTokens:
   digest: sha256:7f3ae18366420bbb
+  verdict: pending
+decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/function/wordAt:
+  digest: sha256:0b8cb67c4e6535ab
   verdict: pending
 decision/haskell/src/Canon/Antlr4/Parse.hs/module/Canon.Antlr4.Parse/newtype/EventNode:
   digest: sha256:9affaf86788e6bc3

@@ -30,6 +30,7 @@ tests =
     , testProperty "operators of a non-associative level chained without parentheses are a located error" nonAssociative
     , testProperty "operators of one level that disagree in associativity are a located error" mixedAssociativity
     , testProperty "a tree turned into events and back is the same tree, labels and alternatives included" eventsRoundTrip
+    , testProperty "events keep the names and alternatives a rule's word cannot hold" eventsKeepLargeFields
     , testProperty "a refusal says what it refused" refusalMessages
     , testProperty "a prefix minus has the level of the Report's negation" negation
     , testProperty "a section's operator ends the chain before it" sectionEnd
@@ -343,3 +344,14 @@ eventsRoundTrip = withTests 1 $ property $ do
   -- A label is an element of its own, and a lone token is an event.
   let labelled = RuleNode (Name "r") 2 [Labeled "why" (RuleNode (Name "a") 0 []), TokenNode (head (treeTokens tree))]
   eventsTreeOfTokens (treeEvents labelled) (treeTokens labelled) === labelled
+
+-- | A rule whose name's number or alternative does not fit the one word a rule's events begin with,
+-- as an error node's alternative, which is its number, may not, and the alternative of minus one a
+-- repair makes, come back as they went in. ref:DEC-event-parser
+eventsKeepLargeFields :: Property
+eventsKeepLargeFields = withTests 1 $ property $ do
+  let token = Token (Name "T") "x" 0 1 (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 1)
+      alternatives = cycle [-1, 0, 65533, 65534, 65535, 70000, 1073741824]
+      rules = [RuleNode (Name (T.pack ("n" ++ show i))) a [Labeled "why" (RuleNode (Name "leaf") a [TokenNode token])] | (i, a) <- zip [0 :: Int .. 20000] alternatives]
+      tree = RuleNode (Name "root") (-1) (rules ++ [TokenNode token])
+  eventsTreeOfTokens (treeEvents tree) (treeTokens tree) === tree
