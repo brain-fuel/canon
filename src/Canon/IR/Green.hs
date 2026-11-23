@@ -35,6 +35,7 @@ module Canon.IR.Green
   , hashHex
   , presentationHash
   , semanticHash
+  , semanticPrefix
   , shapeHash
   , identifierCounts
   , isComment
@@ -49,6 +50,7 @@ import Canon.IR.Tree (Encoding (..), Hash (..), Role (..), SomeTree (..), Tree, 
 import qualified Canon.IR.Tree as T
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
+import Data.Word (Word64)
 
 -- | A green node: a node of a file's tree, with the tree.
 data Green = forall s. Green !(Tree s) !(T.NodeId s)
@@ -116,10 +118,16 @@ render (Green t n) = T.render t n
 presentationHash :: Green -> Hash
 presentationHash (Green t n) = T.presentationHash t n
 
--- | The hash of the node's form with trivia and comments dropped and a unit's own name replaced, so
--- a reformat, a comment edit and a rename of the unit leave it unchanged.
+-- | The Merkle hash of the node's form, made from the digests of its children, with trivia and
+-- comments dropped and a unit's own name replaced, so a reformat, a comment edit and a rename of
+-- the unit leave it unchanged.
 semanticHash :: Green -> Hash
 semanticHash (Green t n) = T.semanticHash t n
+
+-- | The first 64 bits of the semantic hash, from the tree's column of them, 0 for a node the form
+-- leaves out. Equal prefixes are candidates, to be confirmed by the full hash.
+semanticPrefix :: Green -> Word64
+semanticPrefix (Green t n) = T.semanticPrefix t n
 
 -- | The hash of the semantic form with every identifier that occurs only inside the node renamed
 -- to its first-occurrence index, given the identifier counts of the whole file. It lets the matcher

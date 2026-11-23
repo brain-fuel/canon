@@ -361,6 +361,9 @@ renameWithin scope (ty, text) new = foldr replace (redSource scope) targets
 taken :: Text -> Text -> Bool
 taken source name = name `T.isInfixOf` source
 
+-- A unit with no unit nested in it: a nested unit hashes under its own name, so an outer unit's name
+-- inside it is a name and not the marker, and renaming the outer unit throughout changes the hash of
+-- the unit around it (ref:DEC-ir-hash-encoding, Merkle).
 prop_renamingAUnitKeepsItsSemanticHash :: Property
 prop_renamingAUnitKeepsItsSemanticHash = withTests 60 . property $ do
   language <- haskell
@@ -369,7 +372,7 @@ prop_renamingAUnitKeepsItsSemanticHash = withTests 60 . property $ do
   source <- evalIO (readSourceFile path)
   before <- treeOf language source
   let root = redRoot path before
-      named = [(u, r, key) | (u, r) <- redUnits root, Just key <- [ownName (redGreen r)], T.length (snd key) >= 3]
+      named = [(u, r, key) | (u, r) <- redUnits root, length (units (redGreen r)) == 1, Just key <- [ownName (redGreen r)], T.length (snd key) >= 3]
   case drop (index `mod` max 1 (length named)) named of
     [] -> discard
     ((_, scope, key) : _) -> do
