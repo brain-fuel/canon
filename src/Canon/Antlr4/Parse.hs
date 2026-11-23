@@ -96,7 +96,9 @@ import Control.Exception (evaluate)
 import Control.Monad (forM, forM_, when)
 import Control.Monad.State.Strict (execState, gets, modify)
 import Control.Monad.ST (runST)
+import Data.Bits (bit, shiftL, shiftR, testBit, (.&.), (.|.))
 import Data.Int (Int32)
+import Data.Word (Word32, Word64)
 import Data.STRef (newSTRef, readSTRef, writeSTRef)
 import Data.List (sortOn)
 import Data.Ord (Down (..))
@@ -231,6 +233,22 @@ type Step = Int -> ([Int], Int)
 -- | A tree builder's step: the children read from a position to each end, in preference order.
 type Build = Int -> [(Children, Int)]
 
+-- | A set of small numbers, the classes of tokens an alternative admits or the rules that can start
+-- at a class of token, as a bit each in words of sixty-four, so that the compiled grammar holds an
+-- eighth of the bytes a vector of booleans does. ref:DEC-parser-memory
+type ClassSet = V.Vector Word64
+
+-- | The set of the numbers below a limit that pass a test.
+classSet :: Int -> (Int -> Bool) -> ClassSet
+classSet limit member = V.generate ((limit + 63) `shiftR` 6) (\w -> foldl' (.|.) 0 [bit b | b <- [0 .. 63], let c = w * 64 + b, c < limit, member c])
+
+-- | Whether a number is in a set.
+inClassSet :: ClassSet -> Int -> Bool
+inClassSet set c = case set V.!? (c `shiftR` 6) of
+  Just word -> testBit word (c .&. 63)
+  Nothing -> False
+{-# INLINE inClassSet #-}
+
 data FirstSet = FirstSet
   { firstTypes :: Set Name
   , firstTexts :: Set Text
@@ -284,7 +302,7 @@ data CompiledElement
 data CompiledAlternative = CompiledAlternative
   { alternativeFirst :: FirstSet
   , alternativeNullable :: Bool
-  , alternativeAdmits :: V.Vector Bool
+  , alternativeAdmits :: ClassSet
   , compiledAlternativeElements :: [CompiledElement]
   }
 
@@ -546,9 +564,9 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
     classRepresentative = Map.map (tokenAtIndex visible) (Map.fromList [(classIndex Map.! classKeyAt visible i, i) | i <- visibleIndices])
     candidatesOf c = [r | r <- [0 .. ruleCount - 1], c == errorClass || admits (firstTable BV.! r) (Map.lookup c classRepresentative)]
     admits (fs, nullable) representative = nullable || maybe False (canStart fs) representative
-    classCandidates :: BV.Vector (V.Vector Bool)
-    classCandidates = BV.generate (Map.size classIndex + 1) (\c -> V.replicate ruleCount False V.// [(r, True) | r <- candidatesOf c])
-    admitsOf fs = V.generate (Map.size classIndex + 1) (\c -> c > 0 && (c == errorClass || maybe False (canStart fs) (Map.lookup c classRepresentative)))
+    classCandidates :: BV.Vector ClassSet
+    classCandidates = BV.generate (Map.size classIndex + 1) (\c -> let candidates = IntSet.fromList (candidatesOf c) in classSet ruleCount (`IntSet.member` candidates))
+    admitsOf fs = classSet (Map.size classIndex + 1) (\c -> c > 0 && (c == errorClass || maybe False (canStart fs) (Map.lookup c classRepresentative)))
 
     groups =
       [ map (ruleIndex Map.!) (NonEmpty.toList g)
@@ -587,7 +605,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
           CompiledNotSet tests -> not (isEofAt toks q) && not (any (passes toks q) tests)
           CompiledAny -> not (isEofAt toks q)
           CompiledRuleRef _ -> False
-        admitsAt alt p = alternativeNullable alt || V.unsafeIndex (alternativeAdmits alt) (V.unsafeIndex classOfPos p)
+        admitsAt alt p = alternativeNullable alt || inClassSet (alternativeAdmits alt) (V.unsafeIndex classOfPos p)
 
         -- The recognizer. --------------------------------------------------------------------------
 
@@ -599,7 +617,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
 
         lookupR r prec p
           | p > n = Failed p
-          | not (classCandidates BV.! (classOfPos V.! p) V.! r) = Failed p
+          | not (inClassSet (classCandidates BV.! (classOfPos V.! p)) r) = Failed p
           | otherwise = memoise memo p (r * precStride + prec) (entryAt r prec p)
 
         entryAt r prec p = case ruleShapes (compiled BV.! r) of
@@ -731,7 +749,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
         innerCanStart inner p = case inner of
           Right alts -> any (`admitsAt` p) alts
           Left atom -> case atom of
-            CompiledRuleRef r -> classCandidates BV.! (classOfPos V.! p) V.! r
+            CompiledRuleRef r -> inClassSet (classCandidates BV.! (classOfPos V.! p)) r
             _ -> atomTakes atom p
 
         loopEntryR i p = memoise memo p (loopKey i) (toEntry (manyR (loopGreedy i) (innerR (loopInner i)) p))
@@ -1088,7 +1106,7 @@ computeFirst rules ruleIndex = go (BV.replicate (length rules) (emptyFirst, Fals
       Just (EbnfSuffix ZeroOrMore _) -> True
       _ -> False
 
-compileRule :: (FirstSet -> V.Vector Bool) -> Map Name Int -> BV.Vector (FirstSet, Bool) -> ParserRule () -> CompiledRule
+compileRule :: (FirstSet -> ClassSet) -> Map Name Int -> BV.Vector (FirstSet, Bool) -> ParserRule () -> CompiledRule
 compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName rule) alternatives shapes Nothing
   where
     self = parserRuleName rule
@@ -1341,9 +1359,10 @@ manyB greedy m start = fst (visit (IntSet.singleton start) id start) []
 
 -- | A parse tree as a flat stream of events, after rust-analyzer's parser and rowan's green trees: a
 -- rule starts (its name, its alternative and how many words it takes up, so a reader can skip it), a
--- token is read (its index among the tokens, which a tree lists in order), a label marks the next
--- element, and a rule finishes. It is a vector of 32-bit words, a few bytes a node where the tree is
--- about fifty, with the names and labels in two small tables. ref:DEC-event-parser
+-- token is read (its index among the tokens, which a tree lists in order), and a label marks the
+-- next element. It is a vector of 32-bit words, eight bytes for a rule and four for a token where
+-- the tree is about fifty a node, with the names and labels in two small tables.
+-- ref:DEC-event-parser
 data Events = Events
   { eventWords :: !(V.Vector Int32)
   , eventNames :: !(BV.Vector Name)
@@ -1392,14 +1411,13 @@ treeEvents tree = runST $ do
         RuleNode name alternative kids -> do
           i <- intern namesRef name
           start <- readSTRef lengthRef
-          push (i * 4)
-          push alternative
-          push 0
+          if i < nameLimit && alternative >= -1 && alternative + 1 < alternativeLimit
+            then push (ruleWord i alternative) >> push 0
+            else push escapedWord >> push 0 >> push i >> push alternative
           mapM_ go kids
-          push 3
           end <- readSTRef lengthRef
           buffer <- readSTRef bufferRef
-          UMV.unsafeWrite buffer (start + 2) (fromIntegral (end - start))
+          UMV.unsafeWrite buffer (start + 1) (fromIntegral (end - start))
   go tree
   n <- readSTRef lengthRef
   buffer <- readSTRef bufferRef
@@ -1422,21 +1440,17 @@ eventsTree events = eventsTreeOver events . streamOfVector
 eventsTreeOver :: Events -> TokenStream -> ParseTree
 eventsTreeOver (Events ws names labels) toks = nodeAt 0
   where
-    w :: Int -> Int
-    w i = fromIntegral (V.unsafeIndex ws i)
     nodeAt i =
-      let x = w i
-       in case x `mod` 4 of
-            1 -> TokenNode (tokenAtIndex toks (x `div` 4))
-            2 -> Labeled (labels BV.! (x `div` 4)) (nodeAt (i + 1))
-            _ -> RuleNode (names BV.! (x `div` 4)) (w (i + 1)) (kids (i + 3) (i + w (i + 2) - 1))
+      let x = packedAt ws i
+       in case x .&. 3 of
+            1 -> TokenNode (tokenAtIndex toks (x `shiftR` 2))
+            2 -> Labeled (labels BV.! (x `shiftR` 2)) (nodeAt (i + 1))
+            _ ->
+              let (nameId, alternative, header) = ruleFields ws i
+               in RuleNode (names BV.! nameId) alternative (kids (i + header) (i + extentAt ws i))
     kids i stop
       | i >= stop = []
-      | otherwise = nodeAt i : kids (i + size i) stop
-    size i = case w i `mod` 4 of
-      1 -> 1
-      2 -> 1 + size (i + 1)
-      _ -> w (i + 2)
+      | otherwise = nodeAt i : kids (i + extentAt ws i) stop
 
 -- | Some events with the tokens they were made from, to be read in place: a node is named by where
 -- it starts, and what it holds is read from the events when asked, so nothing but the events and the
@@ -1469,25 +1483,59 @@ eventRoot = EventNode 0
 -- | Reads a node.
 eventView :: EventTree -> EventNode -> EventView
 eventView (EventTree (Events ws names labels) toks) (EventNode i) =
-  let x = fromIntegral (V.unsafeIndex ws i) :: Int
-   in case x `mod` 4 of
-        1 -> ViewToken (tokenAtIndex toks (x `div` 4))
-        2 -> ViewLabeled (labels BV.! (x `div` 4)) (EventNode (i + 1))
-        _ -> ViewRule (names BV.! (x `div` 4)) (word ws (i + 1)) (children ws (i + 3) (i + word ws (i + 2) - 1))
+  let x = packedAt ws i
+   in case x .&. 3 of
+        1 -> ViewToken (tokenAtIndex toks (x `shiftR` 2))
+        2 -> ViewLabeled (labels BV.! (x `shiftR` 2)) (EventNode (i + 1))
+        _ ->
+          let (nameId, alternative, header) = ruleFields ws i
+           in ViewRule (names BV.! nameId) alternative (children ws (i + header) (i + extentAt ws i))
   where
     children vs j stop
       | j >= stop = []
       | otherwise = EventNode j : children vs (j + extentAt vs j) stop
 
-word :: V.Vector Int32 -> Int -> Int
-word ws i = fromIntegral (V.unsafeIndex ws i)
+-- | A word of the events as the unsigned number it holds.
+packedAt :: V.Vector Int32 -> Int -> Int
+packedAt ws i = fromIntegral (fromIntegral (V.unsafeIndex ws i) :: Word32)
+
+-- | A word of the events as the signed number it holds.
+wordAt :: V.Vector Int32 -> Int -> Int
+wordAt ws i = fromIntegral (V.unsafeIndex ws i)
+
+-- | A rule's events are a word that holds its name's number in bits 2 to 15 and its alternative
+-- plus one from bit 16, then the words the rule takes up, then its children; a name or an
+-- alternative too large for the word is written after the extent, and the word then holds
+-- ones in both fields. A token is a word of its index among the tokens, from bit 2, and a label a
+-- word of its number from bit 2, with the tag in bits 0 and 1 (0 a rule, 1 a token, 2 a label), so a
+-- rule that is a chain of one child takes eight bytes. ref:DEC-event-parser
+nameLimit :: Int
+nameLimit = 0x3FFF
+
+alternativeLimit :: Int
+alternativeLimit = 0xFFFF
+
+ruleWord :: Int -> Int -> Int
+ruleWord nameId alternative = nameId `shiftL` 2 .|. (alternative + 1) `shiftL` 16
+
+escapedWord :: Int
+escapedWord = nameLimit `shiftL` 2 .|. alternativeLimit `shiftL` 16
+
+-- | The name's number, the alternative and the number of words before the children of the rule
+-- that starts at a position.
+ruleFields :: V.Vector Int32 -> Int -> (Int, Int, Int)
+ruleFields ws i =
+  let x = packedAt ws i
+   in if x == escapedWord
+        then (wordAt ws (i + 2), wordAt ws (i + 3), 4)
+        else ((x `shiftR` 2) .&. nameLimit, (x `shiftR` 16) - 1, 2)
 
 -- | How many words the node at a position takes up.
 extentAt :: V.Vector Int32 -> Int -> Int
-extentAt ws i = case word ws i `mod` 4 of
+extentAt ws i = case packedAt ws i .&. 3 of
   1 -> 1
   2 -> 1 + extentAt ws (i + 1)
-  _ -> word ws (i + 2)
+  _ -> wordAt ws (i + 1)
 
 -- | The tokens below a node in order, read off the events without reading the nodes.
 eventTokens :: EventTree -> EventNode -> [Token]
@@ -1501,10 +1549,10 @@ eventTokenNodes (EventTree (Events ws _ _) toks) (EventNode i) = go i
     go j
       | j >= stop = []
       | otherwise =
-          let x = word ws j
-           in case x `mod` 4 of
-                1 -> (EventNode j, tokenAtIndex toks (x `div` 4)) : go (j + 1)
-                0 -> go (j + 3)
+          let x = packedAt ws j
+           in case x .&. 3 of
+                1 -> (EventNode j, tokenAtIndex toks (x `shiftR` 2)) : go (j + 1)
+                0 -> let (_, _, header) = ruleFields ws j in go (j + header)
                 _ -> go (j + 1)
 
 -- | The ParseTree of a node, built as it is read.

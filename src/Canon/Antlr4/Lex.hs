@@ -597,7 +597,7 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
            in go (token : acc0) (repair : repairs0) st0 {stateOffset = resume, stateModes = [defaultMode], stateMoreStart = Nothing, stateEntry = Nothing}
       | stateOffset st >= n =
           let (emitted, _) = hooksOnEmit hooks (mkToken lines' input eofTokenName n n defaultChannelName) (stateHooks st)
-           in Right (reverse acc ++ emitted, reverse repairs)
+           in Right (foldl' (flip (:)) emitted acc, reverse repairs)
       | otherwise = case currentMode st of
           Left err -> fault acc repairs st err (stateOffset st + 1) (st {stateModes = [defaultMode]})
           Right mode -> case Map.lookup mode (tableModes table) of
@@ -693,7 +693,10 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
                         then go acc repairs (next (Just start) hookState)
                         else
                           let (emitted, hookState') = hooksOnEmit hooks token {tokenText = text} hookState
-                           in hookState' `seq` go (foldl' (\a t -> t `seq` (t : a)) acc emitted) repairs (next Nothing hookState')
+                              -- The tokens are made as each is lexed, so that no thunk that names the tokens a
+                              -- layout rule made, and the state it made them from, waits for the end of the file.
+                              acc' = foldl' (\a t -> t `seq` (t : a)) acc emitted
+                           in hookState' `seq` acc' `seq` go acc' repairs (next Nothing hookState')
 
     commandEffect rule command = case knownLexerCommand command of
       Just LexerSkip -> Right EffectSkip

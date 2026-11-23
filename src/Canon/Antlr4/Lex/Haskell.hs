@@ -682,8 +682,15 @@ closeDocs toks = case toks of
 retagSplices :: [Token] -> [Token]
 retagSplices tokens
   | not (any isDollar tokens) = tokens
-  | otherwise = zipWith3 retag (Nothing : map Just tokens) tokens (drop 1 (map Just tokens) ++ [Nothing])
+  | otherwise = walk Nothing tokens
   where
+    -- Each token is made as the list is read, from the one before it and the one after it as they
+    -- were lexed, so no thunk is kept for a token that has not been asked for.
+    walk previous ts = case ts of
+      [] -> []
+      (token : rest) ->
+        let token' = retag previous token (case rest of (n : _) -> Just n; [] -> Nothing)
+         in token' `seq` (token' : walk (Just token) rest)
     isDollar t = tokenType t == Name "Dollar" || tokenType t == Name "DDollar"
     retag previous token next
       | tokenType token `elem` [Name "Dollar", Name "DDollar"], tightAfter token next, not (tightBefore previous token) =
