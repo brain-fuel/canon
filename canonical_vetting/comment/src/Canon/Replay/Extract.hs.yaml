@@ -7,14 +7,23 @@ decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/data/Ex
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/data/Languages:
   digest: sha256:9bfc9444586d3cf6
   verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/cachedFor:
+  digest: sha256:f45e741f534b6dbc
+  verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/engineFingerprint:
   digest: sha256:25b116cc016e9548
+  verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/ensureTree:
+  digest: sha256:5d5dd6c5b0d3e63e
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/extractTree:
   digest: sha256:58a6b0d1858906a2
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/extractTreeLazy:
   digest: sha256:8ca6cb6770520bbe
+  verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/extractTreeWith:
+  digest: sha256:ba62dce4de9423da
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/extractUnits:
   digest: sha256:3646bfb890e4fd3a
@@ -34,6 +43,9 @@ decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/functio
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/loadExtractorWith:
   digest: sha256:0755f9813dd6b3da
   verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/lookupUnits:
+  digest: sha256:d96163de5c5c1f1b
+  verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/nestedProjects:
   digest: sha256:df0e964d00d7d2e5
   verdict: pending
@@ -49,15 +61,24 @@ decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/functio
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/sectionUnits:
   digest: sha256:cfedddbcf91569c5
   verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/shareUnitText:
+  digest: sha256:c21df1a36bb608d0
+  verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/supportedPath:
   digest: sha256:0dbc2c5ced6b6fec
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/treeSizeLimit:
   digest: sha256:09bc45a29a0837a9
   verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/withMemory:
+  digest: sha256:950ab9b20fb95592
+  verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/withNestedProjects:
   digest: sha256:eeddaf35118a7e45
   verdict: pending
 decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/withParseMemory:
   digest: sha256:f78b27ad6eed6298
+  verdict: pending
+decision/haskell/src/Canon/Replay/Extract.hs/module/Canon.Replay.Extract/function/withTreeMemory:
+  digest: sha256:050de152c8dd107e
   verdict: pending

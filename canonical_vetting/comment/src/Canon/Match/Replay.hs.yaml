@@ -22,6 +22,9 @@ decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/gr
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenSidesWith:
   digest: sha256:715be54aaaa037cd
   verdict: pending
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/leftOut:
+  digest: sha256:180b2b94fdf9c19c
+  verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/matcher:
   digest: sha256:66d96265ae794846
   verdict: pending
@@ -40,9 +43,15 @@ decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/re
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tagPiece:
   digest: sha256:6b042ba684f2f385
   verdict: pending
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tagRows:
+  digest: sha256:8393ddf8beb4e7d1
+  verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tokenise:
   digest: sha256:5dfd04d8a58cc63c
   verdict: pending
 decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/withTextIdentity:
   digest: sha256:005ac185543bfec2
+  verdict: pending
+decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/withUnchanged:
+  digest: sha256:e307837a2cce1bb6
   verdict: pending

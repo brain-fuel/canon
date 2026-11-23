@@ -9,6 +9,7 @@ import Canon.Git.Shell (processRunner, runGit, setGitRunner)
 import Canon.Match.Replay (greenMatcherAt)
 import Control.Concurrent (forkIO, killThread, threadDelay)
 import Control.Exception (evaluate, finally)
+import Control.Monad (forM)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Green (hashHex, semanticHash, units)
 import qualified Canon.IR.Green as G
@@ -16,6 +17,7 @@ import Canon.IR.Load (greenOfText)
 import Canon.Profile (profileForPath)
 import Canon.Project (Project (..), greenOfProjectFile, loadProject)
 import qualified Data.Map.Strict as Map
+import Data.List (sort)
 import System.Directory (getCurrentDirectory)
 import Canon.Replay.Cli (Options (..), defaultRepositories, parseOptions)
 import Canon.Replay
@@ -44,6 +46,8 @@ tests =
     , testProperty "a candidates file and a truth file survive a round trip" fileRoundTrip
     , testProperty "a unit has one address through the replay's extraction and through canon spit on the same commit" oneAddress
     , testProperty "a synthetic history yields its rename, its extraction, and the outcome of each" syntheticHistory
+    , testProperty "a file whose tree is the same on both sides is left out of the forests and the matching is the same as with it" unchangedFilesLeftOut
+    , testProperty "a file with two units at one place is read though its tree did not change" twinsAtOnePlace
     , testProperty "no result depends on time: a slowed, loaded run of a history gives the same units, trees and matching" timeIndependent
     , testProperty "every language canon has a grammar for is read by default, and the flag restricts it" languagesRead
     , testProperty "a Haskell function unit holds its signature and every equation, whatever the patterns" haskellEquations
@@ -178,6 +182,92 @@ syntheticHistory = withTests 1 $ property $ do
         [] -> assert False
       assert (all ((== "synthetic") . candidateRepo) (concat mined))
 
+-- A file with nothing in it that changes a tree.
+keep :: String -> String
+keep note =
+  unlines
+    [ "module Keep where"
+    , ""
+    , "double :: Int -> Int"
+    , "double n = n * 2 -- " ++ note
+    , ""
+    , "name :: String"
+    , "name = \"keep\""
+    , ""
+    , "twice :: Int -> Int"
+    , "twice n = double (double n)"
+    ]
+
+-- | A commit that changes only a comment of one file and rewrites another leaves the first out of the forests, whose
+-- units are continued without being read, and the matching is exactly the one that reads every tree, as the answer on the
+-- units of both files. ref:DEC-memory-target
+unchangedFilesLeftOut :: Property
+unchangedFilesLeftOut = withTests 1 $ property $ do
+  found <- evalIO $ withScratch "unchanged" $ \root -> do
+    let git = runGit root . (["-c", "user.name=t", "-c", "user.email=t@example.com"] ++)
+    _ <- runGit root ["init", "--quiet"]
+    writeFile (root </> "Foo.hs") before
+    writeFile (root </> "Keep.hs") (keep "one")
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "start"]
+    writeFile (root </> "Foo.hs") extracted
+    writeFile (root </> "Keep.hs") (keep "another")
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "extract, and a comment elsewhere"]
+    -- A function of Keep.hs is copied into Foo.hs, under another name, which is a rival of the one that stays: Keep.hs
+    -- is then read as a changed file is, though its comment is all that changed.
+    writeFile (root </> "Foo.hs") (extracted ++ "\ndoubled :: Int -> Int\ndoubled n = n * 2 -- the same\n")
+    writeFile (root </> "Keep.hs") (keep "a third")
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "a copy, and a comment elsewhere"]
+    loaded <- loadExtractor "." Nothing
+    commits <- commitsIn root "HEAD" 2
+    case (loaded, commits) of
+      (Right extractor, Right cs) -> fmap sequence . forM cs $ \c -> do
+        skipped <- replayCommitTrees ChangedTrees extractor root c
+        whole <- replayCommitTrees WholeTrees extractor root c
+        case (skipped, whole) of
+          (Right a, Right b) -> do
+            let answer d = let m = greenMatcherAt 0.5 0.05 (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
+                            in (sort (matchContinued m), sort (matchEnded m), sort (matchNew m), sort (matchAmbiguous m), sort (matchEdges m), sort (matchNames m))
+            pure (Just (map fst (deltaUnchanged a), map fst (deltaOldTrees a), answer a, answer b, length (deltaOld a)))
+          _ -> pure Nothing
+      _ -> pure Nothing
+  case found of
+    Just [(left, held, skippedAnswer, wholeAnswer, units), (copyLeft, copyHeld, copySkipped, copyWhole, _)] -> do
+      left === ["Keep.hs"]
+      held === ["Foo.hs"]
+      skippedAnswer === wholeAnswer
+      assert (units > 0)
+      copyLeft === []
+      copyHeld === ["Foo.hs", "Keep.hs"]
+      copySkipped === copyWhole
+    _ -> assert False
+
+-- | Two units of one file that share a kind and a name are not each alone at their place, which the passes tell apart or
+-- call ambiguous only with the file in the forests, so a file with such units is read though its tree did not change.
+-- ref:DEC-memory-target
+twinsAtOnePlace :: Property
+twinsAtOnePlace = withTests 1 $ property $ do
+  found <- evalIO $ withScratch "twins" $ \root -> do
+    let git = runGit root . (["-c", "user.name=t", "-c", "user.email=t@example.com"] ++)
+        twins note = unlines ["def helper(x):", "    return x + 1  # " ++ note, "", "def helper(x):", "    return x + 1", "", "def other(y):", "    return y"]
+    _ <- runGit root ["init", "--quiet"]
+    writeFile (root </> "twins.py") (twins "one")
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "start"]
+    writeFile (root </> "twins.py") (twins "another")
+    _ <- git ["add", "."]
+    _ <- git ["commit", "--quiet", "-m", "a comment"]
+    loaded <- loadExtractorWith AllLanguages "." Nothing
+    commits <- commitsIn root "HEAD" 1
+    case (loaded, commits) of
+      (Right extractor, Right (c : _)) -> do
+        skipped <- replayCommitTrees ChangedTrees extractor root c
+        pure (either (const Nothing) (\d -> Just (map fst (deltaUnchanged d), map fst (deltaOldTrees d))) skipped)
+      _ -> pure Nothing
+  found === Just ([], ["twins.py"])
+
 -- | The units, trees and matching of every commit of a small history, written out as text, read with
 -- the machine as it is and again with every git call delayed and four threads spinning. Extraction
 -- has no time limit and the matcher none, so the two readings are the same text.
@@ -200,7 +290,7 @@ timeIndependent = withTests 1 $ property $ do
           Right extractor <- loadExtractor "." Nothing
           rows <- mapM (replayCommitWith True extractor root) commits
           texts <- mapM (\row -> case row of
-            Right d -> let m = greenMatcherAt 0.5 0.05 (deltaOldTrees d) (deltaNewTrees d) (deltaOld d) (deltaNew d)
+            Right d -> let m = greenMatcherAt 0.5 0.05 (deltaOldTrees d) (deltaNewTrees d) (deltaUnchanged d) (deltaOld d) (deltaNew d)
                         in evaluate (T.pack (show (deltaChanges d, deltaOld d, deltaNew d, deltaFailed d, deltaOldTrees d, deltaNewTrees d, m)))
             Left err -> pure err) rows
           pure (T.concat texts)

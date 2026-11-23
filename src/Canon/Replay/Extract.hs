@@ -16,6 +16,8 @@ module Canon.Replay.Extract
   , extractUnitsLazy
   , extractTreeLazy
   , extractTreeWith
+  , ensureTree
+  , cachedFor
   , ledgerUnits
   , sectionUnits
   , replayExtractVersion
@@ -60,6 +62,8 @@ import qualified Data.Vector.Unboxed as UV
 import qualified Data.Text.Encoding as TE
 import System.Directory (createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getFileSize, listDirectory)
 import System.FilePath ((</>), takeDirectory, takeFileName)
+import System.IO (IOMode (WriteMode), withBinaryFile)
+import Data.ByteString.Builder (hPutBuilder)
 
 -- | What a replay extracts with: the project whose grammars and profiles are used, the interpreters
 -- loaded once, where results are cached, and a digest of what the extraction depends on, so a
@@ -118,6 +122,12 @@ parseCharacters = 4000000
 -- the source, up to the whole allowance, are taken from the allowance while it runs.
 withParseMemory :: Extractor -> Text -> IO a -> IO a
 withParseMemory extractor source = withMemory extractor (T.length source)
+
+-- | The same for the parse of a file's tree, which holds the file's raw tree and its text beside the parse, about
+-- three hundred bytes a character at its peak where the parse of its units holds a hundred and fifty, so each character
+-- counts twice against the allowance. ref:DEC-memory-target
+withTreeMemory :: Extractor -> Text -> IO a -> IO a
+withTreeMemory extractor source = withMemory extractor (2 * T.length source)
 
 -- | Runs something that holds memory in proportion to a number, taking that many of the allowance, at
 -- least one and at most the whole of it, while it runs. Nothing depends on how long it waits: what
@@ -247,11 +257,18 @@ extractUnitsLazy extractor path blob sourceOrError = do
       case sourceOrError of
         Left err -> pure (Left err)
         Right source -> do
-          result <- withParseMemory extractor source (fmap (fmap (shareUnitText path)) (extractFresh extractor path source) >>= force)
+          result <- withParseMemory extractor source (fmap (fmap (shareUnitText path . map detach)) (extractFresh extractor path source) >>= force)
           maybe (pure ()) (\dir -> storeUnits dir key result) (extractorCache extractor)
           pure result
   where
     force = forceUnits
+
+-- A unit with the texts it names, its kind and its chain of enclosing names, copied: the extraction cuts them out of the
+-- source, and a name that is a slice of it keeps the whole text of the file alive for as long as the unit is, which for
+-- every file of a commit read for the first time is hundreds of megabytes that a unit read back from the cache does not
+-- hold. ref:DEC-memory-target
+detach :: Unit -> Unit
+detach u = u {unitName = T.copy (unitName u), unitKind = T.copy (unitKind u), unitChain = map T.copy (unitChain u)}
 
 -- Evaluates what a file's units hold, so that nothing a result was read from is kept alive by a part of
 -- it that is not yet read.
@@ -454,7 +471,7 @@ extractTreeWith extractor path blob sourceOrError consume
                 Left _ -> consume Nothing
                 Right source
                   | T.length source > treeSizeLimit -> consume Nothing
-                  | otherwise -> withParseMemory extractor source $ do
+                  | otherwise -> withTreeMemory extractor source $ do
                       result <- evaluate' (greenRaw interpreter lang profile source)
                       maybe (pure ()) (\f -> storeTree f result) file
                       consume result
@@ -464,8 +481,53 @@ extractTreeWith extractor path blob sourceOrError consume
       Right built -> Just (fst (rawOfGreen 0 (builtGreen built)))
       Left _ -> Nothing
     evaluate' r = do
-      _ <- evaluate (maybe 0 (T.length . renderRaw) r)
+      _ <- evaluate (maybe 0 rawSize r)
       pure r
+
+-- | Whether the cache holds what a commit's file needs to be read as a warm cache reads it: its units and, when its tree is
+-- wanted and the language has one, its tree. A file too long for a tree has none stored, so it is never found, and the
+-- answer for a commit that has one is no. Nothing without a cache needs preparing. ref:DEC-memory-target
+cachedFor :: Extractor -> FilePath -> Text -> Bool -> IO Bool
+cachedFor extractor path blob wantTree = case extractorCache extractor of
+  Nothing -> pure True
+  Just dir -> do
+    let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" [extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))
+    units <- doesFileExist (cachePath dir key)
+    tree <- case (wantTree, treeFile extractor dir path blob) of
+      (True, Just file) -> doesFileExist file
+      _ -> pure True
+    pure (units && tree)
+
+-- The file a tree is cached in, for a path whose language has trees.
+treeFile :: Extractor -> FilePath -> FilePath -> Text -> Maybe FilePath
+treeFile extractor dir path blob = case profileForPath (configLanguages (extractorConfig extractor)) path of
+  Just (lang, _)
+    | not (isLedger path), lang /= "folio", Just (Right _) <- Map.lookup lang (extractorInterpreters extractor) ->
+        Just (dir </> "replay-tree" </> (T.unpack (TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" ["tree", extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))) ++ ".tree"))
+  _ -> Nothing
+
+-- | Makes sure a file's tree is in the cache, parsing the file when it is not and letting the tree go as soon as it is
+-- stored, so that nothing is held but the file's text while it is parsed. A commit whose trees are not cached reads them
+-- through this first, and then through the cache as a warm run does, so that the raw trees of its files, which are
+-- boxed and three hundred bytes a character at their peak, are never in memory beside the rows of the forests built from
+-- the files read before them: a parse that did both took the largest commit past the default heap when the cache was
+-- empty and not when it was full. ref:DEC-memory-target
+ensureTree :: Extractor -> FilePath -> Text -> Either Text Text -> IO ()
+ensureTree extractor path blob sourceOrError = case (extractorCache extractor, profileForPath (configLanguages (extractorConfig extractor)) path) of
+  (Just dir, Just (lang, profile))
+    | not (isLedger path), lang /= "folio", Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> do
+        let key = TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 (T.intercalate "\0" ["tree", extractorSalt extractor, blob, T.pack path, fixityKey extractor path]))))
+            file = dir </> "replay-tree" </> (T.unpack key ++ ".tree")
+        present <- doesFileExist file
+        case sourceOrError of
+          Right source
+            | not present, T.length source <= treeSizeLimit -> withTreeMemory extractor source $ do
+                result <- case greenOfText interpreter lang profile path path source of
+                  Right built -> pure (Just (fst (rawOfGreen 0 (builtGreen built))))
+                  Left _ -> pure Nothing
+                storeTree file result
+          _ -> pure ()
+  _ -> pure ()
 
 -- | The longest file, in characters, whose green tree the replay builds. The parser's memory is
 -- linear in the file, about a kilobyte of resident memory for each character at the green tree
@@ -493,7 +555,9 @@ readTree file = do
 storeTree :: FilePath -> Maybe Raw -> IO ()
 storeTree file result = do
   createDirectoryIfMissing True (takeDirectory file)
-  outcome <- try (BS.writeFile file (TE.encodeUtf8 (maybe "none\n" (\r -> "tree\n" <> renderRaw r) result)))
+  -- The tree is rendered once, as text, and written as it is encoded, a chunk at a time, so that no second copy of it
+  -- as bytes is made beside it.
+  outcome <- try (withBinaryFile file WriteMode (\h -> hPutBuilder h (TE.encodeUtf8Builder (maybe "none\n" (\r -> "tree\n" <> renderRaw r) result))))
   case outcome of
     Left (_ :: IOException) -> pure ()
     Right () -> pure ()

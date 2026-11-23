@@ -31,6 +31,8 @@ module Canon.Match.Forest
   , pieceOfRaw
   , pieceSize
   , pieceUnits
+  , Unchanged (..)
+  , unchangedOf
   , retagPiece
   , untagPiece
   , fromRaws
@@ -195,6 +197,33 @@ pieceUnits p =
   [ (fromIntegral (pUnitTags p UV.! i), pTexts p V.! toInt (pUnitKinds p UV.! i), pTexts p V.! toInt (pUnitNames p UV.! i), pUnitAddrs p V.! i)
   | i <- [0 .. UV.length (pUnitKinds p) - 1]
   ]
+
+-- | What is kept of a file whose two sides have the same piece, so that neither piece is: the kind and name of each of its
+-- units in pre-order, which is what a caller tags its own units by, and the kind and the matcher's hash of each unit, which
+-- is what another file's unit has to equal to be a copy of one of them. Sixteen bytes and two texts a unit, and none a node.
+-- ref:DEC-memory-target
+data Unchanged = Unchanged
+  { unchangedRows :: [(Text, Text)]
+  , unchangedKeys :: [(Text, Word64)]
+  }
+  deriving (Eq, Show)
+
+-- | The units of a piece, as 'Unchanged' keeps them. The hash of a unit is its node's semantic hash, which is the row of
+-- the branches' hashes at the number of branches before it, or the mix of its kind and token for a unit that is a leaf.
+unchangedOf :: Piece -> Unchanged
+unchangedOf p = Unchanged rows keys
+  where
+    count = UV.length (pUnitKinds p)
+    kindAt i = pTexts p V.! toInt (pUnitKinds p UV.! i)
+    nameAt i = pTexts p V.! toInt (pUnitNames p UV.! i)
+    rows = [(kindAt i, nameAt i) | i <- [0 .. count - 1]]
+    branchesBefore = UV.prescanl' (+) (0 :: Word32) (UV.map (\z -> if z > 1 then 1 else 0) (pSizes p))
+    hashAt i =
+      let n = toInt (pUnitNodes p UV.! i)
+       in if pSizes p UV.! n > 1
+            then pSems p UV.! toInt (branchesBefore UV.! n)
+            else mix (mix (mix tagLeaf (hashText (pTexts p V.! toInt (pKinds p UV.! n)))) (hashText (pTexts p V.! toInt (pTokens p UV.! n)))) tagUnit
+    keys = [(kindAt i, hashAt i) | i <- [0 .. count - 1]]
 
 -- | The piece with the tags of its units replaced, one for each unit in pre-order.
 retagPiece :: [Int] -> Piece -> Piece

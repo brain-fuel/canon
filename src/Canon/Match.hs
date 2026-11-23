@@ -19,6 +19,7 @@ module Canon.Match
   , matchTrees
   , matchForests
   , matchForestsPinned
+  , matchForestsWith
   ) where
 
 import qualified Canon.Match.Bag as Bag
@@ -106,10 +107,18 @@ matchForests th authored = matchForestsPinned th authored noPins
 -- | The same with the author's assertions honoured first: asserted pairs are fixed, pairs asserted
 -- apart are never joined, and the rest is derived around them.
 matchForestsPinned :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Result
-matchForestsPinned th authored pins fo fn = case mapForests th fo fn of
+matchForestsPinned th authored pins = matchForestsWith th authored pins ([], [])
+
+-- | The same for forests that leave out the files whose two sides are the same, as the replay's do for a file whose
+-- tree did not change (ref:DEC-memory-target): the plain names of the units of those files, as the old side and the new
+-- side have them, are the only thing of them the derivation reads. A unit is a helper the change introduced or removed
+-- only if the other side has no unit of its name, and a unit of a file that did not change is on both sides, so a name
+-- one of them has is a name the other side has, whether or not the file is in the forests.
+matchForestsWith :: Thresholds -> Map.Map Text Text -> Pins -> ([Text], [Text]) -> Forest -> Forest -> Result
+matchForestsWith th authored pins (namesOld, namesNew) fo fn = case mapForests th fo fn of
   -- The mapping is made before anything of the derivation is, which would otherwise hold the bag of every
   -- unit of both sides while the passes build their indexes.
-  !mapping -> settled (derive th authored pins (F.forDerivation fo) (F.forDerivation fn) mapping)
+  !mapping -> settled (derive th authored pins (Set.fromList namesOld, Set.fromList namesNew) (F.forDerivation fo) (F.forDerivation fn) mapping)
 
 -- A result with every field evaluated. A field that is still to be computed holds the whole of what
 -- it is computed from, the forests of both sides and the bag of every unit, for as long as the result
@@ -167,11 +176,12 @@ plainOf s = F.plainUnitName (sideForest s)
 -- The units a side introduced or removed relative to the other: those whose name the other side
 -- lacks and whose whole form is not that of a unit the other side lost, which are the only ones the
 -- normal form may inline.
-foreign' :: Side -> Side -> [NodeId]
-foreign' mine theirs = [n | n <- sideUnits mine, F.unitKindText (sideForest mine) n /= "file", not (T.null (plainOf mine n)), Set.notMember (plainOf mine n) names, Set.notMember (F.semanticHash (sideForest mine) n) forms]
+foreign' :: Side -> Set.Set Text -> Side -> Set.Set Text -> [NodeId]
+foreign' mine extraMine theirs extraTheirs = [n | n <- sideUnits mine, F.unitKindText (sideForest mine) n /= "file", not (T.null (plainOf mine n)), Set.notMember (plainOf mine n) names, Set.notMember (F.semanticHash (sideForest mine) n) forms]
   where
-    names = Set.fromList (map (plainOf theirs) (sideUnits theirs))
-    mineNames = Set.fromList (map (plainOf mine) (sideUnits mine))
+    -- The names of the units of files left out of the forests count, as those of the units that are in them.
+    names = Set.union extraTheirs (Set.fromList (map (plainOf theirs) (sideUnits theirs)))
+    mineNames = Set.union extraMine (Set.fromList (map (plainOf mine) (sideUnits mine)))
     -- A unit with the form of one the other side has is a rename or a move of it, unless that one
     -- is still there under its own name, in which case this is a copy or an extraction of it.
     forms = Set.fromList [F.semanticHash (sideForest theirs) n | n <- sideUnits theirs, Set.notMember (plainOf theirs n) mineNames]
@@ -195,8 +205,8 @@ data Candidate = Candidate
   , candInlined :: ![NodeId]
   }
 
-derive :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Forest -> Mapping -> Result
-derive (Thresholds t margin) authored pins fo fn m =
+derive :: Thresholds -> Map.Map Text Text -> Pins -> (Set.Set Text, Set.Set Text) -> Forest -> Forest -> Mapping -> Result
+derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
   -- What is asked of the mapping is asked first, and all of it, so that the mapping is garbage before the bag of
   -- every unit of both sides is built, which is when the derivation holds the most. ref:DEC-matcher-forest
   votes `seq` exactRenames `seq`
@@ -235,8 +245,8 @@ derive (Thresholds t margin) authored pins fo fn m =
     -- Units a rename accounts for are not helpers: a removed unit with a new unit like it under another
     -- name was renamed, and what a helper's name is called in is a matter for the renamed unit.
     -- ref:DEC-matcher-renames
-    helpersN0 = foreign' sn so
-    helpersO0 = foreign' so sn
+    helpersN0 = foreign' sn extraNew so extraOld
+    helpersO0 = foreign' so extraOld sn extraNew
     -- A rename in place: a removed unit and a new unit of one kind in one file, as like each other as
     -- T asks, and the closest to each other of those either has, within the margin. A unit renamed
     -- into another file has the node mapping's votes to say so; here only the unit bags speak, and a

@@ -86,10 +86,21 @@ and its resident size at exit, in mebibytes. It is how the peak resident size of
 
 Each file's tree is made into the rows of its forest as it is read and the raw tree is dropped, so no commit
 has a limit on its nodes (the largest held-out commit has 7.2 million and every parseable file of it has a
-green tree); a file is read as a tree up to a million characters, a size and not a time. The files whose
-trees are built (cache misses) are parsed no more than four million characters at a time, however many cores
-there are. A node of the matcher's forest costs at most 49 bytes in its columns (a branch has no token of its
-own), and a file's piece waiting to be copied into it 29. The derivation of units holds its votes, the place
+green tree); a file is read as a tree up to a million characters, a size and not a time. A file whose tree is
+not in the cache is parsed and stored first, holding nothing but its text, no more than two million characters
+at a time however many cores there are (a tree counts its characters twice), and then every tree is read from
+the cache as a warm run reads it, so a commit with an empty cache holds what one with a full cache does; the
+largest commit of the second held-out set ran out of heap when the cache was empty and not when it was full.
+A file whose tree is the same on both sides (every node, token, unit name and Merkle digest, and the text piece
+of the units the tree has no node for) and whose units are each alone at their place, in the file with their kind and
+name, is left out of both forests: only the kind and name of each of its units
+and the kind and hash of each are kept, its units continue as the units at their places, and the names of its
+units are counted among the names the two sides have, which is all the derivation of units reads of it. A file
+left out that has a unit whose hash a changed file's unit has is read again, as a changed file is, since a copy
+of a unit is a rival of it. `--check-skipping` reads each commit both ways and fails if the matchings differ.
+The report is the same with and without it, and the figures are in DEC-memory-target. A node of the matcher's
+forest costs at most 49 bytes in its columns (a branch has no token of its own), and a file's piece waiting to
+be copied into it 29. The derivation of units holds its votes, the place
 of each unit and the names a unit owns in sorted unboxed columns and works out what each unit owns one unit at
 a time.
 `stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of

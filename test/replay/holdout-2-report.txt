@@ -25,6 +25,9 @@ default 1,700 MB heap. The peak is the one commit of 31.5 million nodes (lawtwin
 resident at exit (macOS counts the heap's freed pages until the system takes them back); the next biggest commit is 1.0 GB. Before the
 memory work this set exhausted the default heap after the 33rd of 72 commits, on that commit, and was run under a 6 GB limit (559 s, 6.06 GB);
 the first fix took it to 583 s and 3.13 GB in one process.
+Step 1 of the memory plan (the body below is unchanged): with a warm cache 1,240 s and 2.83 GB peak resident on a machine shared with other work (a file whose tree
+did not change is left out of the forests; lawtwin 8ffb998f has none, so it is still the peak); with an empty cache 2,420 s and 2.85 GB, where before the worker of
+lawtwin 8ffb998f ran out of the 1,700 MB heap (a worker of its own now fills the cache first, so the one that judges holds what it holds with a full cache).
 
 canon replay report
 
