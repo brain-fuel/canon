@@ -17,7 +17,7 @@ import System.FilePath (makeRelative)
 
 import Canon.IR.Green (Role (..), leaf, node, units)
 import qualified Canon.IR.Green as G
-import Canon.Match (Named (..), Result (..), matchForests, matchTrees)
+import Canon.Match (Named (..), Result (..), matchForests, matchTrees, pieceArities)
 import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPairs, partnerOf)
 import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
@@ -27,7 +27,7 @@ import qualified Canon.Match.Pairs as Pairs
 import qualified Canon.Match.Words as Words
 import qualified Data.Set as Set
 import Canon.Match.Radix (sortOrder)
-import Canon.Match.Replay (matcher, matcherAt, rawOfUnits, tagPiece, withTextIdentity)
+import Canon.Match.Replay (collapseHashes, matcher, matcherAt, rawOfUnits, tagPiece, withTextIdentity)
 import qualified Data.Vector.Unboxed as UV
 import Canon.Match.Tree
 import Canon.Replay.Corpus (Candidate (..), Ref (..), Truth (..))
@@ -42,7 +42,7 @@ import Data.Text (Text)
 import Data.Word (Word64)
 import qualified Data.Text as T
 import GHC.Clock (getMonotonicTime)
-import Hedgehog (Property, assert, evalIO, failure, forAll, property, withTests, (===))
+import Hedgehog (Gen, Property, assert, cover, evalIO, failure, forAll, property, withTests, (===))
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
 import Test.Tasty (TestTree, testGroup)
@@ -79,6 +79,8 @@ tests =
     , testProperty "a set of words counts what two sets share and hold together as sets of numbers do, big and small" prop_words
     , testProperty "a tally of pair votes is the map of them, runs apart added, and the pairs merged with a set are its union" prop_pairs
     , testProperty "the forest built from pieces is the forest built from the raw trees, whatever order the pieces were made in" prop_piecesAssemble
+    , testProperty "collapsing the subtrees that are the same on both sides and have no other of their hash gives the matcher the same answer, scores included" prop_collapse
+    , testProperty "a collapsed forest answers every question of the forest it replaces, for the nodes it holds" prop_collapsedQuestions
     , testProperty "a green piece's units are tagged in source order by kind and name, and the units no node took are left over" prop_tagPiece
     , testProperty "a raw tree read back from its text is the tree that was written, escapes and all" prop_rawRoundTrip
     ]
@@ -606,6 +608,91 @@ prop_piecesAssemble = withTests 1 $ property $ do
   view pn === view fn'
   F.sameTable po pn === True
   F.size po === F.size fo
+
+-- A world of files for the collapse tests: files of units, each unit a block of statements drawn from a few, so that statements, and blocks,
+-- repeat inside files and across them. The new side keeps, edits, renames, moves, drops and adds units of the old one.
+data World = World [(Int, [(Int, [Int])])] [(Int, [(Int, [Int])])]
+  deriving (Show)
+
+genWorld :: Gen World
+genWorld = do
+  let genStatement = Gen.int (Range.linear 0 9)
+      genUnit = (,) <$> Gen.int (Range.linear 0 5) <*> Gen.list (Range.linear 3 12) genStatement
+      genFile k = (,) k <$> Gen.list (Range.linear 1 5) genUnit
+  oldFiles <- mapM genFile [0 .. 2]
+  newFiles <- mapM (\(k, us) -> (,) k . concat <$> mapM changeUnit us) oldFiles
+  extra <- Gen.list (Range.linear 0 2) genUnit
+  pure (World oldFiles (case newFiles of ((k, us) : rest) -> (k, us ++ extra) : rest; [] -> []))
+  where
+    changeUnit (name, ss) =
+      Gen.frequency
+        [ (6, pure [(name, ss)])
+        , (3, (\i x -> [(name, take i ss ++ [x] ++ drop (i + 1) ss)]) <$> Gen.int (Range.linear 0 11) <*> Gen.int (Range.linear 0 9))
+        , (1, pure [])
+        , (1, (\n -> [(n, ss)]) <$> Gen.int (Range.linear 0 5))
+        , (1, pure [(name, ss), (name, ss)])
+        ]
+
+rawsOfWorld :: [(Int, [(Int, [Int])])] -> Int -> [(FilePath, Raw)]
+rawsOfWorld files first = snd (foldl step (first, []) files)
+  where
+    step (tag, acc) (k, us) =
+      let (tag', units') = foldl (\(t, ur) (name, ss) -> (t + 1, ur ++ [unitRaw t name ss])) (tag, []) us
+       in (tag', acc ++ [("f" ++ show k ++ ".hs", maskOwnNames (branchRaw "file" units'))])
+    statement i = branchRaw "stmt" [leafRaw "id" (T.pack ("v" ++ show i)) True, leafRaw "sym" "=" False, branchRaw "call" [leafRaw "id" (T.pack ("g" ++ show (i `mod` 3))) True, leafRaw "open" "(" False, leafRaw "num" (T.pack (show i)) False, leafRaw "close" ")" False]]
+    unitRaw tag name ss =
+      let n = T.pack ("u" ++ show name)
+       in (branchRaw "unit" [leafRaw "id" n True, branchRaw "block" (map statement ss)]) {rawUnit = Just ("function", n), rawTag = tag}
+
+collapsedAndWhole :: World -> ((F.Forest, F.Forest), (F.Forest, F.Forest), Int)
+collapsedAndWhole (World oldFiles newFiles) = ((wholeOld, wholeNew), (collapsedOld, collapsedNew), sum (map (F.pieceStubs . snd) (oldCollapsed ++ newCollapsed)))
+  where
+    olds = rawsOfWorld oldFiles 0
+    news = rawsOfWorld newFiles 1000
+    oldPieces = [(path, F.pieceOfRaw False raw) | (path, raw) <- olds]
+    newPieces = [(path, F.pieceOfRaw False raw) | (path, raw) <- news]
+    tagged ps = [((path, 0), piece) | (path, piece) <- sortOn fst ps]
+    wanted = collapseHashes 8 [] (tagged oldPieces) (tagged newPieces)
+    oldCollapsed = [(path, F.collapsePiece pieceArities wanted piece) | (path, piece) <- oldPieces]
+    newCollapsed = [(path, F.collapsePiece pieceArities wanted piece) | (path, piece) <- newPieces]
+    (wholeOld, wholeNew) = F.fromPieces oldPieces newPieces
+    (collapsedOld, collapsedNew) = F.fromPieces oldCollapsed newCollapsed
+
+prop_collapse :: Property
+prop_collapse = withTests 400 $ property $ do
+  world <- forAll genWorld
+  let ((wholeOld, wholeNew), (collapsedOld, collapsedNew), stubs) = collapsedAndWhole world
+  cover 30 "some subtree was collapsed" (stubs > 0)
+  matchForests defaultThresholds Map.empty collapsedOld collapsedNew === matchForests defaultThresholds Map.empty wholeOld wholeNew
+  assert (F.size collapsedOld <= F.size wholeOld)
+
+-- Every node a collapsed forest holds is a node of the forest it replaces, found by walking the two together, and answers as
+-- that node does: the same kind, token, hashes, size, height and unit, and the same nodes under it up to the collapsed ones.
+prop_collapsedQuestions :: Property
+prop_collapsedQuestions = withTests 200 $ property $ do
+  world <- forAll genWorld
+  let ((whole, _), (collapsed, _), stubs) = collapsedAndWhole world
+  cover 30 "some subtree was collapsed" (stubs > 0)
+  let walk c w =
+        let same =
+              F.kindText collapsed (F.kind collapsed c) == F.kindText whole (F.kind whole w)
+                && F.semanticHash collapsed c == F.semanticHash whole w
+                && F.shapeHash collapsed c == F.shapeHash whole w
+                && F.subtreeSize collapsed c == F.subtreeSize whole w
+                && F.height collapsed c == F.height whole w
+                && F.isUnit collapsed c == F.isUnit whole w
+                && F.tag collapsed c == F.tag whole w
+            cs = F.children collapsed c
+            ws = F.children whole w
+         in same
+              && if F.isCollapsed collapsed c
+                then F.collapsedExtra collapsed c == F.subtreeSize whole w - 1 && null cs
+                else
+                  F.tokenText collapsed (F.token collapsed c) == F.tokenText whole (F.token whole w)
+                    && F.isName collapsed c == F.isName whole w
+                    && length cs == length ws
+                    && and (zipWith walk cs ws)
+  assert (walk F.root F.root)
 
 -- | The units of a green piece are tagged with the units of the same kind and name in source order, and
 -- the units no node took are returned.

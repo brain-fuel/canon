@@ -191,6 +191,9 @@ data Owned = Owned
   , ownedCount :: !Int
   , ownedHashes :: !(UV.Vector Word64)
   , ownedNames :: !(UV.Vector Word32)
+  , ownedExtra :: !F.Extra
+  -- ^ What the unit owns inside the subtrees that were collapsed to a node each: they are in the count, and their hashes and
+  -- names are not in the columns above. ref:DEC-memory-target
   }
 
 -- | What every unit of a forest owns, in the order of 'F.units', each worked out when it is asked for and
@@ -224,7 +227,8 @@ ownedOf f u = runST $ do
   (count, hashed, named) <- walk (first + 1) 1 0 0
   hashColumn <- UV.freeze (UMV.take hashed hashes)
   nameColumn <- UV.freeze (UMV.take named names)
-  pure (Owned u count hashColumn nameColumn)
+  let extra = F.unitExtra f u
+  pure (Owned u (count + fromIntegral (F.extraCount extra)) hashColumn nameColumn extra)
 
 -- | The units that have a hash, as two sorted columns, the hashes and the unit that has each: what a map
 -- from hash to the list of units costs a hundred and thirty bytes for, a pair of them costs twelve.

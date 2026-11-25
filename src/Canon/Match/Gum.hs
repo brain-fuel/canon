@@ -83,13 +83,15 @@ exactPass :: Forest -> Forest -> Mapping
 exactPass old new = runST $ do
   m <- emptyBuilder old new
   link m root root
-  byHash m semanticHash
-  byHash m shapeHash
+  byHash m semanticHash (\h -> ghostHash old h || ghostHash new h)
+  byHash m shapeHash (const False)
   tokens m
   freeze m
   where
     candidate f n = n /= root && (height f n >= 2 || isUnit f n)
-    byHash m hashOf = do
+    -- A hash that a node inside a collapsed subtree has is the hash of a group that has more nodes than the forests hold, so a group of
+    -- one on each side is not alone and is paired with the groups that are not, as it would be with the nodes inside left in.
+    byHash m hashOf ghostOf = do
       before <- view m
       let oldIndex = indexNodes old (\n -> candidate old n && isNothing (partnerOf Old before n)) (hashOf old)
           groups = sharedGroups oldIndex new (\n -> candidate new n && isNothing (partnerOf New before n)) (hashOf new)
@@ -100,8 +102,9 @@ exactPass old new = runST $ do
       -- groups through the order and hold none of them, because a list of every group held between the
       -- walks is a million boxed groups.
       groups `seq` order `seq` pure ()
-      forGroups_ groups order groupSingle (pairGroup m . groupMembers)
-      forGroups_ groups order (not . groupSingle) (pairGroup m . groupMembers)
+      let alone g = groupSingle g && not (ghostOf (hashOf old (fst (groupFirsts g))))
+      forGroups_ groups order alone (pairGroup m . groupMembers)
+      forGroups_ groups order (not . alone) (pairGroup m . groupMembers)
     pairGroup m (os, ns) = do
       os' <- filterM (fmap not . isMappedIn m Old) os
       ns' <- filterM (fmap not . isMappedIn m New) ns
@@ -158,7 +161,9 @@ containerPass (Thresholds t margin) old new start = runST $ do
         -- How many mapped nodes under the node have each container above their partner as an
         -- ancestor, counted as the nodes are met, so that no list of the ancestors of every mapped node is
         -- held: a file's container has hundreds of thousands of them, each with a chain above it.
-        counts <- foldDescendantsM (\acc d -> partnerIn m Old d >>= maybe (pure acc) (\p -> foldM (countFitting m o) acc (ancestors new p))) NodeMap.empty old o
+        -- A node that stands for a collapsed subtree counts as many times as the nodes it stands for, which are all mapped
+        -- to the nodes the partner stands for.
+        counts <- foldDescendantsM (\acc d -> partnerIn m Old d >>= maybe (pure acc) (\p -> foldM (countFitting m o (1 + collapsedExtra old d)) acc (ancestors new p))) NodeMap.empty old o
         let scored =
               sortOn (\(s, c) -> (Down s, c))
                 [ (2 * fromIntegral k / fromIntegral (subtreeSize old o - 1 + subtreeSize new c - 1 :: Int), c)
@@ -170,9 +175,9 @@ containerPass (Thresholds t margin) old new start = runST $ do
             | best < t -> pure ()
             | ((s2, _) : _) <- rest, best - s2 < margin -> maybe (pure ()) (\c' -> link m o c') (tieBreak o c rest best)
             | otherwise -> link m o c
-    countFitting m o acc x = do
+    countFitting m o weight acc x = do
       ok <- fits m o x
-      pure (if ok then NodeMap.insertWith (+) x (1 :: Int) acc else acc)
+      pure (if ok then NodeMap.insertWith (+) x weight acc else acc)
     fits m o x = do
       taken <- isMappedIn m New x
       pure (x /= root && not taken && not (isLeaf new x) && (if isUnit old o then isUnit new x else not (isUnit new x) && kind new x == kind old o))

@@ -14,6 +14,7 @@ module Canon.Match.Pairs
   , Tally
   , emptyTally
   , bump
+  , bumpBy
   , Counts
   , finish
   , countOf
@@ -89,6 +90,15 @@ bump o n (Tally cur count ks cs)
   | k == cur = Tally cur (count + 1) ks cs
   | cur == maxBound = Tally k 1 ks cs
   | otherwise = Tally k 1 (cur : ks) (fromIntegral count : cs)
+  where
+    k = pairKey o n
+
+-- | The tally with some votes for the pair added, as many as the nodes of a collapsed subtree that the one pair stands for.
+bumpBy :: Int -> NodeId -> NodeId -> Tally -> Tally
+bumpBy by o n (Tally cur count ks cs)
+  | k == cur = Tally cur (count + by) ks cs
+  | cur == maxBound = Tally k by ks cs
+  | otherwise = Tally k by (cur : ks) (fromIntegral count : cs)
   where
     k = pairKey o n
 

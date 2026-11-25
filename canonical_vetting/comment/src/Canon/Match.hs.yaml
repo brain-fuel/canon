@@ -28,3 +28,6 @@ decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/matchTrees:
 decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/noPins:
   digest: sha256:2dd60d666ac930ab
   verdict: pending
+decision/haskell/src/Canon/Match.hs/module/Canon.Match/function/pieceArities:
+  digest: sha256:781ce90b01de210f
+  verdict: pending
