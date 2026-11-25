@@ -69,7 +69,7 @@ No result depends on time or on how canon was compiled. Extraction has no time l
 
 The target is stated for a commit, not for the report (DEC-memory-target). Every report completes under the
 executable's default heap, a limit of 1,700 MB with the old generation compacted (`-c1`) and grown by a factor of
-1.2 between collections (`-F1.2`). The largest commit (lawtwin 8ffb998f, 31.5 million nodes on the two sides, 5.9
+1.2 between collections (`-F1.2`). Both options are needed: the default compaction threshold, a growth factor of 1.5 and the non-moving collector were each tried on the largest commit and each ran out of the limit or took five times as long. The commit's live data is mostly large unboxed arrays, which are not copied whatever is done with them, so no arena would hold it more cheaply. The largest commit (lawtwin 8ffb998f, 31.5 million nodes on the two sides, 5.9
 million of them held after the subtrees that did not change are collapsed) holds 777 MB live at its peak, a heap
 of 1.58 GB and 1.9 GB resident at exit; the whole second held-out report peaks there, because every other commit
 is a separate process of at most 0.6 GB. The truth peaks at 0.56 GB and the held-out set at 0.87 GB.
@@ -81,7 +81,7 @@ when they are all judged in one process, which `--in-process` does. A worker tha
 error. `sweep`, `explain` and the history replay read their commits in one process.
 
 `--timings` writes, on standard error, a line for each commit: the heap the worker reached, the most it held live
-and its resident size at exit, in mebibytes. It is how the peak resident size of each commit is read.
+and its resident size at exit, in mebibytes, and of the live heap how much is large objects (an array of more than about 3 KB, which the collector does not copy) and how much is slop. It is how the peak resident size of each commit is read.
 
 Each file's tree is made into the rows of its forest as it is read and the raw tree is dropped, so no commit
 has a limit on its nodes (the largest held-out commit has 7.2 million and every parseable file of it has a

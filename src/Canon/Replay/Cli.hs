@@ -488,7 +488,7 @@ reportMemory hash = do
           [(k, _)] -> megabytes (k * 1024 :: Integer)
           _ -> "unknown"
         _ -> "unknown"
-  hPutStrLn stderr $ T.unpack hash ++ " peak heap " ++ maybe "unknown" (megabytes . toInteger . max_mem_in_use_bytes) stats ++ ", most live " ++ maybe "unknown" (megabytes . toInteger . max_live_bytes) stats ++ ", resident at exit " ++ kilobytes
+  hPutStrLn stderr $ T.unpack hash ++ " peak heap " ++ maybe "unknown" (megabytes . toInteger . max_mem_in_use_bytes) stats ++ ", most live " ++ maybe "unknown" (megabytes . toInteger . max_live_bytes) stats ++ " (large objects " ++ maybe "unknown" (megabytes . toInteger . max_large_objects_bytes) stats ++ ", compacted " ++ maybe "unknown" (megabytes . toInteger . max_compact_bytes) stats ++ ", slop " ++ maybe "unknown" (megabytes . toInteger . max_slop_bytes) stats ++ "), resident at exit " ++ kilobytes
 
 judgeDelta :: Options -> Delta -> [Truth] -> IO [Judged]
 judgeDelta options d ts = do
