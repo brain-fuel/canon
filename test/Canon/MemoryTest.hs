@@ -1,6 +1,6 @@
 -- | The floor of DEC-memory-target for the parser: the highest live heap of a parse, above what is held
 -- before it, may not exceed what the language's grammar costs and a hundred bytes for each character of the
--- file, which is that a character adds at most a hundred bytes to it: the test parses canon's own parser module (real code: 70 bytes a
+-- file, which is that a character adds at most a hundred bytes to it: the test parses canon's own parser module (real code: 39 bytes a
 -- character today) repeated twice and four times, each in a copy of the executable. The runtime keeps one maximum for a whole process and the other tests would set it, so the file is
 -- measured by a copy of this executable that runs nothing else: 'probe' is what that copy runs, asked for on
 -- the command line before the suite starts. The aims (24 bytes a character, a held tree of 8, a grammar of
