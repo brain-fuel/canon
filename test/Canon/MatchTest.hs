@@ -22,6 +22,7 @@ import Canon.Match.Gum (Revision (..), defaultThresholds, mapForests, mappedPair
 import qualified Canon.Match.Forest as F
 import Canon.Match.Refactor
 import qualified Canon.Match.Bag as Bag
+import Canon.Match.Index (nearOf, postingsOf)
 import Canon.Match.NodeId (NodeId (..))
 import qualified Canon.Match.Pairs as Pairs
 import qualified Canon.Match.Words as Words
@@ -76,6 +77,7 @@ tests =
     , testProperty "a unit that stays at its file, kind and name continues on its bag when a sibling in another file took its nodes" prop_stayerKeepsItsBag
     , testProperty "the radix order is the stable order of the keys" prop_radixOrder
     , testProperty "a bag of a column of many hashes is the bag of the same hashes as a list" prop_bigBag
+    , testProperty "the postings find the units that share a hash that is in sixty-four units or fewer, and leave out the others" prop_postings
     , testProperty "a set of words counts what two sets share and hold together as sets of numbers do, big and small" prop_words
     , testProperty "a tally of pair votes is the map of them, runs apart added, and the pairs merged with a set are its union" prop_pairs
     , testProperty "the forest built from pieces is the forest built from the raw trees, whatever order the pieces were made in" prop_piecesAssemble
@@ -556,6 +558,19 @@ prop_bigBag = withTests 1 $ property $ do
   Bag.shared big big === 10000
   Bag.shared big small === 1000
   Bag.shared small big === 1000
+
+-- | The units a bag is near are, for each of its hashes in ascending order, the units that have the hash when it is in sixty-four
+-- units or fewer, in the order the units were given in, which is what the index counted without leaving a hash out gave.
+-- The hashes come from a small alphabet so that some are in more than sixty-four units.
+prop_postings :: Property
+prop_postings = withTests 20 $ property $ do
+  count <- forAll (Gen.int (Range.linear 1 150))
+  columns <- forAll (Gen.list (Range.singleton count) (Gen.list (Range.linear 0 12) (Gen.word64 (Range.linear 0 40))))
+  query <- forAll (Gen.list (Range.linear 0 12) (Gen.word64 (Range.linear 0 45)))
+  let bags = [(NodeId u, Bag.fromHashes column) | (u, column) <- zip [0 ..] columns]
+      holders h = [u | (u, b) <- bags, h `elem` Bag.keys b]
+      expected = [u | h <- Bag.keys (Bag.fromHashes query), length (holders h) <= 64, u <- holders h]
+  nearOf (postingsOf bags) (Bag.fromHashes query) === expected
 
 -- | A set of words, whether it is sorted as a list or as a column, holds each key once and counts what it
 -- shares with another and what the two hold together as sets of numbers do.

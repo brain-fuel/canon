@@ -231,22 +231,63 @@ ownedOf f u = runST $ do
   pure (Owned u (count + fromIntegral (F.extraCount extra)) hashColumn nameColumn extra)
 
 -- | The units that have a hash, as two sorted columns, the hashes and the unit that has each: what a map
--- from hash to the list of units costs a hundred and thirty bytes for, a pair of them costs twelve.
+-- from hash to the list of units costs a hundred and thirty bytes for, a pair of them costs twelve. A hash that
+-- is in more than 'commonUnits' units is not held at all, since 'nearOf' counts it for none: the hashes are
+-- sorted alone first, eight bytes each, to find the common ones, and the pairs of the rest, which are the
+-- larger part of what an index costs while it is made, are made after. ref:DEC-memory-target
 data Postings = Postings !(UV.Vector Word64) !(UV.Vector Word32)
+
+-- | The most units a hash may be in for a unit that has it to be found by it.
+commonUnits :: Int
+commonUnits = 64
 
 -- | The postings of the bags of some units.
 postingsOf :: [(NodeId, Bag)] -> Postings
 postingsOf bags = runST $ do
   let total = sum [UV.length (Bag.hashes b) | (_, b) <- bags]
-  keys <- UMV.new total
-  units <- UMV.new total
+  everyKey <- UMV.new total
+  _ <- foldM (\at (_, b) -> do
+                let column = Bag.hashes b
+                forRange_ 0 (UV.length column) $ \k -> UMV.unsafeWrite everyKey (at + k) (UV.unsafeIndex column k)
+                pure (at + UV.length column)) 0 bags
+  everyKey' <- UV.unsafeFreeze everyKey
+  let common = commonHashes (sortKeys everyKey')
+      isCommon h = binaryMember common h
+      kept = sum [UV.foldl' (\c h -> if isCommon h then c else c + 1) (0 :: Int) (Bag.hashes b) | (_, b) <- bags]
+  keys <- UMV.new kept
+  units <- UMV.new kept
   _ <- foldM (\at (u, b) -> do
                 let column = Bag.hashes b
-                forRange_ 0 (UV.length column) $ \k -> UMV.unsafeWrite keys (at + k) (UV.unsafeIndex column k) >> UMV.unsafeWrite units (at + k) (fromIntegral (slot u))
-                pure (at + UV.length column)) 0 bags
+                foldRangeM 0 (UV.length column) at (\to k -> let h = UV.unsafeIndex column k
+                                                              in if isCommon h
+                                                                   then pure to
+                                                                   else UMV.unsafeWrite keys to h >> UMV.unsafeWrite units to (fromIntegral (slot u)) >> pure (to + 1))) 0 bags
   keys' <- UV.unsafeFreeze keys
   units' <- UV.unsafeFreeze units
   pure (uncurry Postings (sortPairs keys' units'))
+
+-- The hashes of a sorted column that are in it more than 'commonUnits' times, in ascending order. A hash is in a
+-- bag once, so the times it is in the column are the units that have it.
+commonHashes :: UV.Vector Word64 -> UV.Vector Word64
+commonHashes sorted = UV.map (UV.unsafeIndex sorted) (UV.filter wide (UV.enumFromN 0 n))
+  where
+    n = UV.length sorted
+    -- Whether a run starts here and is long: the hash commonUnits places on is the same.
+    wide i = (i == 0 || UV.unsafeIndex sorted (i - 1) /= UV.unsafeIndex sorted i) && i + commonUnits < n && UV.unsafeIndex sorted (i + commonUnits) == UV.unsafeIndex sorted i
+
+-- Whether a hash is in a sorted column of hashes.
+binaryMember :: UV.Vector Word64 -> Word64 -> Bool
+binaryMember column h = go 0 (UV.length column)
+  where
+    go !lo !hi
+      | lo >= hi = False
+      | otherwise =
+          let mid = (lo + hi) `div` 2
+              m = UV.unsafeIndex column mid
+           in case compare m h of
+                EQ -> True
+                LT -> go (mid + 1) hi
+                GT -> go lo mid
 
 -- | The units that share a hash with a bag, a hash that is in more than sixty-four units counting for
 -- none, so that no unit is compared with every other; a unit may be named more than once.
