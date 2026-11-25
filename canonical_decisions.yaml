@@ -1016,8 +1016,8 @@ DEC-datalog-syntax:
     Symbols, strings, and numbers are distinct kinds of value, as in Soufflé, because a symbol such as a status is not the string with the same letters and a declared type must be able to say which a column holds. Soufflé's records, subtypes, functors, and aggregates are left out; canon's checks need joins, recursion, negation, and comparison. Unlike Soufflé, = does not bind a variable: every variable of a comparison must be bound by a positive atom, which keeps range restriction a single rule.
 
     The parser is hand-written and has no dependency that would have to build to WebAssembly; every error carries the line and column and what was expected there. The printer writes the same syntax in one fixed layout and the parser reads it back to the same program.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [souffle-docs, foundations-of-databases]
 
 DEC-datalog-stratification:
@@ -1029,8 +1029,8 @@ DEC-datalog-stratification:
     The stratification is Apt, Blair and Walker's: the dependency graph has an edge from each head to each body predicate, marked negative for a negated atom, and a program is stratifiable exactly when no strongly connected component contains a negative edge. The components are taken in dependency order and each is one stratum, so every negated predicate is complete before it is read, which gives the standard (perfect) model of chapter 15 and not a well-founded or stable one. A program with recursion through negation is rejected with the position of the negated atom and the cycle named, as in p -> not r -> p, found by a breadth-first search over the component in sorted order so the message does not vary between runs. canon's checks do not need unstratified negation; that would call for the well-founded semantics of chapter 15, which the engine does not implement.
 
     Soufflé stratifies the same way and rejects the same programs with a cycle through a negated relation.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [souffle-docs, foundations-of-databases, apt-blair-walker-1988, DEC-datalog-syntax]
 
 DEC-datalog-evaluation:
@@ -1044,8 +1044,8 @@ DEC-datalog-evaluation:
     Each rule is planned once per stratum. The delta atom is joined first, then the positive atom with the most columns already bound, never a cross product while a joined atom exists, the smaller relation breaking ties, and a negation or comparison runs as soon as its variables are bound. Every relation read in a join is indexed on the bound columns it is probed by, an index is built once and kept across strata, and new tuples are added to the indexes as each round absorbs them. A transitive closure over a 2,000-node chain, 1,999,000 tuples, takes about six seconds.
 
     A naive evaluator is kept beside it, with no indexes and no delta, and a property test checks that the two agree on random positive and random stratified programs; transitive closure is also checked against a reference closure. Facts supplied by the caller are checked against the arity and types the program fixes, so a misshapen relation is an error rather than a rule that never fires. Query answers and facts have a JSON form (DEC-datalog-json).
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [souffle-docs, foundations-of-databases, DEC-datalog-syntax, DEC-datalog-stratification]
 
 DEC-datalog-json:
@@ -1053,8 +1053,8 @@ DEC-datalog-json:
   question: How are facts and query answers written as JSON for canon query --json?
   answer: |
     Facts are an object from predicate to an array of tuples, each an array of values, sorted. A number is a JSON number and a symbol is a bare JSON string, because symbols carry the kinds and statuses a consumer branches on; a string is {"string": s}, so the two kinds cannot collide. Query answers are an array of objects from variable to value, sorted. Facts read back from the same form, so a tool that writes facts as JSON can feed the engine.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-datalog-syntax]
 
 DEC-blake3-port:
@@ -1062,8 +1062,8 @@ DEC-blake3-port:
   question: The lossless tree hashes every node of every file, and canon also builds to WebAssembly, where a C hash library cannot be linked. Which BLAKE3 does canon use?
   answer: |
     Canon.Blake3, a pure Haskell BLAKE3-256 ported unchanged from LawSpec's LawSpec.Blake3, where it follows goforge's blake3sum design: unboxed Word32 state threaded through a fully unrolled compression function, message words read straight from the input, one compression for an input of one block, the left-complete tree for longer inputs, and a batch hashMany. It adds no C dependency, so the native and WebAssembly builds agree. LawSpec and canon pin the same code, and canon carries the official BLAKE3 test vectors and the blake3sum fixture as properties, over lengths that cross block, chunk and tree boundaries, so a port that drifts fails here before any hash is stored. The port is not audited beyond those vectors.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [blake3sum, blake3-spec]
 
 DEC-compact-trees:
@@ -1077,8 +1077,8 @@ DEC-compact-trees:
     The matcher's trees (Canon.Match.Tree) were the larger cost. The shape hash was lazy, and each lazy shape hash held the raw tree and the hashed tree it was made from, so a forest held three trees; every shape hash is now strict, since the matcher indexes every branch by it. A forest is built from raw trees in one pass into a vector of the size counted first, with no tree of hashes between them (forestOfRaw gives the nodes, numbers and hashes forestOf gives for treeOfRaw, which a test compares node for node). A node no longer holds a list of its children, because in a pre-order numbering they are the nodes that follow it, each next one after the last number inside the one before (kidsOf), nor its last number, which is its own plus its size less one; and what a node is apart from where it stands, its kind, text, whether it is a name and its unit, is one shared value for all nodes alike, so a token that occurs a thousand times is held once. A stored tree read back shares each kind and text in the same way and does not keep the text it was read from alive. The replay takes the units and the hash out of a commit's delta before it runs the matchers, so the commit's trees are garbage when the last matcher has run, and parses that run at once are limited to four million characters of source together, at about a quarter of a kilobyte of resident memory for each at the peak, however many cores there are.
 
     Measured against the tree before this change, with a cold cache and the same report: live heap after building the green tree, 506 bytes for each character of a 956,000-character Haskell module (canon's own sources joined), 262 for commons-lang's ArrayUtils.java and 277 for ky's hooks.ts, are 72, 39 and 52; the matcher's forest of the module, 1,069, 299 and 617, is 100, 17 and 65; the peak live heap while building the green tree, which holds the parse tree and the builder's own trees beside the result, is 241 for each character of the module from 519, 124 for ArrayUtils.java from 269 and 154 for hooks.ts from 306. The default replay report's maximum residency is 2.1 GB and its resident set 6.0 GB before, and 0.58 to 0.67 GB and 1.8 GB after, cold and warm, with the same text. The semantic, presentation and shape hash of every file's root, and the SHA of the whole EDN view of each of the 1,789 files of canon and its 22 language samples, which holds every node's and every unit's hash and every token, are identical to those of the tree before, compared with the digests in test/Canon/IR/GreenTest.hs. What remains of the peak while a tree is built is mostly the lexer's and the parser's own state, the parse tree and the recognizer's table, which this change leaves alone.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [roslyn-red-green-trees, DEC-lossless-green-tree, DEC-parser-memory, DEC-matcher-node-passes]
 
 DEC-lossless-green-tree:
@@ -1092,8 +1092,8 @@ DEC-lossless-green-tree:
     A hidden-channel token the parser never reads, such as a pragma, is a leaf of the tree where it occurs, not trivia: the builder takes the tokens the lexer produced on the hidden channel, drops those inside a comment range of the language profile's comment syntax and those that are only whitespace, and places each remaining one before the next token the parser read, as a sibling of that token, or before the whole comment when the next token is inside one; its extent is not counted when a unit's tokens are matched, so a pragma beside a unit never moves the unit's span. Likewise a token whose text is only whitespace, which a layout grammar may read as a real token or lay over the space after the last real one, takes no part in where a unit starts and ends: a unit's span is moved onto the first and last tokens that hold other text, so a trailing space after the final newline changes neither the unit's tag nor its hash. The bytes in the gaps stay trivia, and render still reproduces the source exactly.
 
     This follows Roslyn's red-green trees (the precedent for trivia on the next token and for position-free green nodes). The matcher, the registry, error recovery and printing are other steps; this one is only the tree, its round trip and its hashes. It is not a new parser and adds no dependency.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [roslyn-red-green-trees, DEC-one-tree-per-span, DEC-grammar-carries-extraction-rules, DEC-blake3-port]
 
 DEC-ir-hash-encoding:
@@ -1113,8 +1113,8 @@ DEC-ir-hash-encoding:
     The semantic hash of a unit does not depend on the rest of the file: the unit's node, or the wrapper of its nodes, has the same children wherever the unit stands (DEC-lossless-green-tree), and the form leaves out trivia, so moving a declaration to another file, or adding a neighbour to its file, keeps it.
 
     The presentation hash of a node is computed lazily from its bytes. The semantic digests of a file are all made together, in one pass, when the first is asked for, so asking every unit for its address costs one pass over the file and not the sum of the subtree sizes.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [unison-hashing, blake3-spec, DEC-blake3-port, DEC-lossless-green-tree, DEC-data-oriented-tree, DEC-matcher-forest]
 
 DEC-ir-edn-encoding:
@@ -1128,8 +1128,8 @@ DEC-ir-edn-encoding:
     The text is a function of the tree alone. A node, an error and the document are laid out over several lines, a map's pairs one to a line, a node's children one to a line, each nesting indented by one column past its opener and the value of a key that holds a block on the line after the key; a leaf and its trivia are on one line, and the text ends with a newline. A string escapes the quote, the backslash, newline, carriage return and tab by their names and writes every other control character, DEL, the C1 controls, U+2028, U+2029 and the byte order mark as a four-digit hexadecimal escape, and everything else as itself, so source stays readable and one string has one spelling. The reader skips white space, commas and line comments, so a hand-edited document reads, but only the printer's layout is canonical.
 
     The reader rebuilds the tree with the same constructors the builder uses, so every width and hash is computed, never taken on trust, then prints the rebuilt tree as a value and compares it with the one it read. A hash that does not match, a key it does not know, a missing field, an unsupported version and text after the document are all errors that name the path of the difference. The laws are: reading what the printer wrote gives the tree back, printing a tree read from canonical text gives the text back, the file's bytes come out of the read-back tree unchanged, and its hashes equal the printed ones. They are properties over random trees with hostile text and a test over every file the corpus parses. A document records the encoding the file was read in, :encoding :utf-8 or :encoding :latin-1 (DEC-source-encoding: a file that is not valid UTF-8 is read as Latin-1), and canon slurp and encodeText turn the tree's text back into the file's bytes with it, so the view is lossless for every file; a Latin-1 document that holds a character above U+00FF is refused.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-lossless-green-tree, DEC-ir-hash-encoding, DEC-source-encoding]
 
 DEC-replay-tuning:
@@ -1141,8 +1141,8 @@ DEC-replay-tuning:
     Truth is a hand-confirmed file, test/replay/truth.yaml, each entry carrying confirmed-by: harness-author so the owner can re-check it, drawn from candidates mined automatically: text identical once the unit's own name is masked, files git reports renamed, helpers whose body came out of a function that still calls them, and commit messages that name a refactor. Precision is the share of links the matcher made for a confirmed refactor that were right, recall the share of confirmed refactors it linked correctly, and a refusal on a tie counts as neither right nor wrong, so a matcher is not rewarded for guessing.
 
     T and epsilon move only by a sweep over the truth: the starting points stand until a setting raises recall without lowering precision on the truth and without raising the count of ambiguous units on the replayed ranges beyond what the baselines show, and a change is recorded here with the numbers that justified it. The replay is a separate executable and stays out of stack test, which tests the harness only on a synthetic repository. Extraction, mining, and the matcher are pure Haskell and git runs through runGit.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-extraction-cache]
 
 DEC-matcher-node-passes:
@@ -1160,8 +1160,8 @@ DEC-matcher-node-passes:
     Result on the 80-entry truth (29 refactors, 51 negatives), green trees: 24 of 24 locatable refactors correct (extract 8 of 8, move 9 of 9, rename 5 of 5, signature change 2 of 2), none wrong, 50 of 51 negatives rejected. The one it links is an ambiguous entry, localModifier in the removed Scala3Parser.g4 to modifier in ScalaParser.g4, a subset rule beside a superset rule that exists twice. Five file-level entries are unlocated for every matcher. The matcher's cost on the truth's 50 commits is 1,000 seconds (20 per commit, up to 140 for one commit of 48,000 new units), against 705 seconds on text trees.
 
     Sweep on the truth only (T; epsilon 0.05 unless stated): T 0.3 and 0.5 give 24 correct, 1 negative linked; T 0.7 gives 23 correct and 1 linked; T 0.9 gives 20 correct and 0 linked; epsilon 0.2 at T 0.5 changes nothing. No T keeps all 24 and rejects all 51, and the lowest T reaching the best recall is 0.3 to 0.5, so T of 0.5 and epsilon of 0.05 stand. The probe, for comparison, needs T of 0.6 to reject every negative and then recalls 13 of 24. The grid is coarse because each point replays every truth commit.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-replay-tuning, DEC-lossless-green-tree, DEC-ir-hash-encoding, gumtree-2014, refactoringminer]
 
 DEC-matcher-normal-form:
@@ -1171,8 +1171,8 @@ DEC-matcher-normal-form:
     By comparing under a normal form, only over what the change introduced or removed. A helper is introduced when the new side has a unit whose name the old side lacks and whose whole form is not that of an old unit that is gone, and removed by the mirror rule; a unit with the form of an old unit that still stands under its own name is a copy or an extraction of it, not a rename of it. Only introduced and removed helpers are inlined, so an existing helper is never mistaken for extracted code and two long-lived units never pair. For each candidate pair of an old and a new unit, a helper the new unit calls, transitively to depth three, counts as drawn from the old unit when at least half of T of its nodes are among the nodes the old unit has and the new unit lacks, so that a copy of a unit that stays is never an extraction; a helper the old unit calls counts as inlined into the new unit by the mirror test. The two sides, with their helpers, are then compared by Dice over the multiset of the semantic hashes of their own nodes, and the pair scores the higher of that and the plain score. A pair a helper explains is not offered as a continuation of the helper. A match that used helpers gives a derived edge from the old unit to each extracted helper, or from each inlined helper to the new unit, and the helper itself stays new or ended. The residual rule is what finds an extraction from a unit that is already 95 percent unchanged, as stepCode and closeDoBlocks are; and the form rule finds the one where the old body became the helper and the caller is a new, thin wrapper of the same name, as onEmit and emitToken are.
 
     Implemented steps: inline, and params to the extent that a helper that holds the whole of the old unit with another arity is a signature change, and rehome to the extent that a continuation across file, kind or container is named a move. Not implemented, because they need grammar labels for binding, clause and instance that no grammar declares yet: subst (extract and inline variable) and cases (conditional and dispatch). They are unresolved, not approximated. Parameter counts are read from the tree: on a text tree the words before the first equals sign or the commas of the first parenthesis, and on the lossless tree the arguments of the application that stands before the right-hand side, so the green tree sees a parameter that was added to a function (see DEC-matcher-rivals). A grammar that groups parameters has them read from its groups instead, for the C family, Python, Rust, Go, Kotlin and TypeScript alike: the list is the first node, no deeper than four below the unit and outside any unit nested in it, whose kind has param in it and is not about types, generics, lifetimes, returns or results, and its parameters are the topmost nodes under it whose kind names a parameter and is not itself a list (Python's tfpdef and vfpdef, Go's declarations counted by the names they list). A function-like unit with no such group and two parentheses after its name takes none. Where the grammar groups nothing the equation is read as before, and a unit with neither has no arity, which is unresolved, not approximated. ref:DEC-matcher-renames
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-node-passes, DEC-matcher-renames, fowler-refactoring, refactoringminer]
 
 DEC-matcher-refactor-names:
@@ -1180,8 +1180,8 @@ DEC-matcher-refactor-names:
   question: How is a derived match named?
   answer: |
     Each derived match records the steps it used, in order, as its normalisation signature, such as inline·params, and Canon.Match.Refactor turns it into a name: the author's name for that signature when the registry has one, then a Fowler name for a known shape (Extract Function, Inline Function, Change Function Declaration, Move, Rename), and otherwise a name composed from the sorted steps, joined by plus, which is deterministic. A continuation with no steps is named only if its name or place changed. Names of continuations are returned in the matcher's result; the replay's matching carries edges only for derived relations, so that a link that is not a continuation is never mistaken for one.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-normal-form]
 
 DEC-matcher-rivals:
@@ -1191,8 +1191,8 @@ DEC-matcher-rivals:
     The node mapping is one to one, so when a rule is copied only one copy receives the old rule's nodes, and the unit derivation, which takes its candidates from the mapping's votes, never saw the other copy. localModifier in Scala3Parser.g4 had two new candidates, modifier in ScalaParser.g4 and its identical copy under canonically_commented, and was linked to whichever the mapping happened to take. The fix is general, with no entry named: a continuation between units that are not the same by name and place is checked against every free unit of the same kind on either side, free meaning not matched, not asserted and not an extracted helper, and the match is ambiguous when another unit reaches T by Dice of the unit's own semantic hashes within epsilon of the matched one. The check is a bound on sizes first (the best Dice two bags can have is twice the smaller over the sum), so a commit with many renames does not pay for it.
 
     Signature changes were named Extract Function because the arity read nothing on the lossless tree: the equals sign sits inside the node that holds the right-hand side, so there were no words before it. The arity is now read from the structure: the node before the right-hand side, followed down while it has one child, is an application whose first child is the function and whose others are its parameters; a left-hand side that is not a plain application has no arity and shifts nothing. Where a grammar puts parameters elsewhere, as in parentheses, the first bracket group is read as before on a text tree, and a lossless tree whose grammar has no such group reports no arity, which is unresolved, not approximated.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-node-passes, DEC-matcher-normal-form]
 
 DEC-lineage-assertions:
@@ -1206,8 +1206,8 @@ DEC-lineage-assertions:
     The matcher honours assertions before deriving (Canon.Match.matchForestsPinned). A pair that continues is fixed and its units leave the pool; a pair asserted distinct is never offered; an old unit asserted ended, and a new unit asserted new, leave the pool; the rest is derived around them by the same passes, so the result is deterministic and an assertion changes only what it names and what the matcher would have paired with it. Assertions are read in the order of their file names, one that contradicts an earlier one is reported and ignored, one about units not in the change does not apply and is not an error, and a file that cannot be read is reported and skipped. Rice's Tax plays no part.
 
     Trust boundary: the registry is the only stored state; the matcher still only derives, and nothing it derives is stored. What is bespoke is the pin interface and the EDN subset, which reuses Canon.IR.Edn, and everything is pure Haskell with no new dependency.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-node-passes, DEC-matcher-refactor-names, DEC-ir-edn-encoding]
 
 DEC-replay-report-default:
@@ -1217,8 +1217,8 @@ DEC-replay-report-default:
     canon-replay report reads only the commits the truth names, 50 of them, through the per-blob caches, and prints the truth report, the unresolved entries and the refactor names. Replaying whole histories (--history, with --range and --limit) and sweeping the thresholds (--sweep) are opt-in, because each costs tens of minutes and gigabytes. The cache key holds the version of canon, the version of the replay's extraction, a digest of every language's profile and grammar files as they are on disk (the same bytes Canon.Project hashes for the check's own cache), and a digest of the source of the interpreter, the green tree and the extraction as they are on disk when the project directory holds canon's source, so that a change to a grammar or to the parser, committed or not, invalidates the cached units and trees and nothing else does. This one key replaces the one that read the committed trees of grammars, extraction, parser and green tree through git; the version is 4 since the parser groups operator chains and the tree cache holds each unit's semantic hash.
 
     Six repositories are known by name and path, so that the plain command scores the whole truth: canon, lawspec, ricestax, ironframe, lawtwin and the interactive atlas. A --repo flag points a name at another checkout or adds one. A truth entry that names a repository nobody passed is not skipped in silence: the report opens with a warning that counts the entries it did not score, per repository, and standard error says the same, as it does for a commit git cannot read.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-replay-tuning, DEC-extraction-cache]
 
 DEC-replay-negatives:
@@ -1230,8 +1230,8 @@ DEC-replay-negatives:
     A negative is judged by continuation alone. A distinct pair is wrong when the matcher continues the old unit as the new one, and an ambiguous entry is wrong when it continues the old unit as anything; a derives edge is not a claim of continuation, so a copy may descend from its original without being it. A refusal on a tie and a unit left ended or new both count as rejection. Precision now counts a link to a negative's pair beside a wrong link to a refactor, and rejection, the share of negatives left unlinked, is reported beside recall. The sweep runs T from 0.3 to 0.9 in steps of 0.05 at the fixed epsilon of 0.05, because the margin is judged on the ambiguous entries and the sweep of epsilon on the positives alone had no effect.
 
     The mined negatives are honest about what history offers. Where a near-copy sits beside a surviving original the baselines never link it, so those entries test the real matcher and not the probe; only a deleted unit and an unrelated new one, of which the three histories hold few, move the probe's score, and none scores above 0.6. At T of 0.5 the probe links two of them, at 0.50 and 0.57, and at 0.6 and above none, so the sweep supports a T no lower than 0.6 on the pairs confirmed so far and says nothing between 0.6 and 0.9 until negatives of that similarity are found.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-replay-tuning]
 
 DEC-replay-holdout:
@@ -1245,8 +1245,8 @@ DEC-replay-holdout:
     holdout.yaml is spent. The owner accepted that fixing the causes of its five failures (DEC-matcher-renames, DEC-matcher-text-identity, the grouped arity of DEC-matcher-normal-form) was tuning against it, and that the harness's reading of every language (DEC-replay-languages) changes what the commits it names contain, so its score after those changes, kept in test/replay/holdout-report.txt, is no longer an estimate of how the matcher does on new history. A holdout-2 will replace it, mined with the full set of languages from commits in none of truth.yaml, candidates.yaml and holdout.yaml, and the same rules hold for it from the day it is made: it is read only to measure.
 
     Precedent: the held-out test set of any learned or tuned system, and RefactoringMiner's evaluation on oracles built independently of the tool. When the holdout has been used to choose between matchers or settings it is spent and a new one has to be mined; a new holdout takes commits that appear in neither file.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-replay-negatives, DEC-replay-tuning, DEC-matcher-node-passes]
 
 DEC-replay-holdout-2:
@@ -1258,8 +1258,8 @@ DEC-replay-holdout-2:
     How it differs from holdout.yaml, whose negatives were all easy and which leaned on Haskell. The pairs were found by a throwaway script over each repository's history that lists units one side lost and the other gained with similar bodies, look-alikes added beside an original that stays, and renames within a file, not by running the matcher, and each pair was read as a diff before it was written. There are 68 confirmed refactors (33 renames, 14 moves, 6 renames with a move, 11 extractions, 4 signature changes) and 43 negatives: a deleted unit and an unrelated look-alike, ambiguous ties (one old unit and two equally good new ones, or two old units for one new), the same name in another file, a copy that diverges beside its original, and swapped pairs from a commit that moved two siblings at once. Every entry is confirmed-by harness-author with a one-line reason and is for the owner to review.
 
     The honest score of the matcher at f587ffe is committed in test/replay/holdout-2-report.txt and is not an optimum: node-passes links 60 of 68 positives correctly (2 refused, 6 missed, none wrong) and rejects 37 of 40 locatable negatives (3 linked, 3 unlocated because the ricestax examples are nested projects). Its three false positives are a test split in two whose one half the node mapping took at 0.94, a deleted cold-start test taken for a new test of the same shape at 0.98, and a table test rewritten in place. The report's cost is also a finding: it needs a 6 GB heap and takes 559 s, where the default 1,700 MB limit stops it, which is recorded and not fixed here. Trust boundary: the entries are the author's reading of diffs and the owner's review is the check; the script that proposed pairs is scratch and not part of canon, and nothing here changes what the matcher does.
-  opened: 0.2.5
-  decided: 0.2.5
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-replay-holdout, DEC-replay-negatives, DEC-replay-languages, DEC-matcher-determinism]
 
 DEC-memory-target:
@@ -1321,8 +1321,8 @@ DEC-memory-target:
     What it says. The held rows fall on every file: lexing from 12.6 to 8.6 bytes a token (4.3 to 2.9 a character on LawSpecRuntime.hs) and the events from 53.8 to 29.4 bytes a token (18.5 to 10.1 a character). The green columns and the Merkle column are unchanged, so a held tree is still 26 to 30 bytes a character for the Haskell files against the aim of 8: no step touched the Merkle column, whose 64-bit prefix for every node is the encoding of DEC-ir-hash-encoding and cannot be held in less without deriving it from the subtree each time it is asked for. The floor test's slope, which is deterministic (`-F1.05`, one capability, no idle collection, a copy of the test executable that parses canon's parser module two and four times), is 39.3 bytes a character where it was 70.3. The parse peak of LawSpecRuntime.hs is 68.6 and falls to 43.1, and the k of its two halves reads 82 (72 to 87) before and 42 (39 to 48) after, against the aim of 24: what sets the peak now is the lexer's own transient (the boxed tokens, 64 bytes each, are all live before the stream is made from them, 37.5 bytes a character) and the end of the recognizer, where the table (18 bytes a character on this file) and the events held are live together. The small files' peaks are sampled and overlap before and after (FlowTest.kt's and serializer.py's read higher after, within the spread of the three runs of each); the held rows are why none is read as a rise. The grammar's cost is not claimed (DEC-parser-memory says why). Not done: the table's bound (step 2), a held tree of 8 bytes, the tokens' boxed form in the lexer (the lexer makes a list of tokens and the stream is made from it; making the stream as the lexer goes is the next lever on the peak), the grammar's rule, alternative and first-set arrays and interned names of step 3b, and the node and token columns of the tree (a 16-bit kind with a size, an 8-byte token), which would save about 2 of the 9.6 bytes a character of the green columns.
 
     Step 1b of the memory plan, memory proportional to the change inside a file. A subtree that is the same on both sides and has no counterpart that is not collapsed with it is collapsed to one node of the forest (Canon.Match.Forest.collapsePiece): it keeps its kind, its semantic and shape hashes, the number of nodes it stands for and its height, so that every question a pass asks of the node is answered as of the subtree, and none of the nodes under it. The rule is a census, Canon.Match.Forest.collapsibleHashes: a hash qualifies when the old side and the new side have as many subtrees of it of 32 nodes or more (collapseMinimum, a size and not a time), none of which holds a unit but possibly itself, and no file left out of the forests has a node of it; all its subtrees are then collapsed on both sides, wherever they stand. Because every node of the hash is a collapsed node, the exact pass puts them in a group of the same size on both sides and pairs them stage by stage (by the partner of the parent, by file and unit, by file, at last in order) as it would pair the subtrees, and maps the nodes under each pair through the pair, which the forests need not hold. What a pass reads of the nodes that are not there is kept as numbers. (1) The container pass counts a collapsed node as the nodes it stands for and takes the sizes of containers from the virtual size. (2) The votes of a pair count as many as the nodes it stands for, and what a unit owns inside collapsed subtrees (how many nodes, the semantic hashes as a bag of twelve bytes for each distinct hash, the tokens of the names) is an Extra on the unit's row, merged into the unit's bag and words when they are made, so that the bags, the postings and every score are the ones they were. (3) A node outside the collapsed subtrees that has a hash a node inside has is not alone with its partner as it would be with none inside left out, so the exact pass counts the hashes of the branches inside collapsed subtrees (the forest's ghosts, a sorted column) and treats a group of one on each side whose hash is a ghost as the larger group it is. (4) The number of parameters of a unit is read from its tree, so a unit that has a collapsed subtree among its own nodes is given the count of the whole piece (pieceArities, an override on its row): it was the one thing found by the three reports and not by the property tests, which gave 2 and 1 names fewer or more in the truth report of an earlier form of this step. The text of every collapsed subtree is not held, and neither is the table of texts it used: a collapsed piece keeps only the texts the nodes left, its units and its extras name. The green trees are collapsed where they are read (Canon.Replay.readTrees: the hashes of the large subtrees of every file are taken while its piece is at hand, a piece of 20,000 nodes or fewer is kept and a larger one is read from the cache again, a few files at a time, once the hashes that may be collapsed are known), and the text pieces of the units, which are the larger part, where the matcher builds its forests (Canon.Match.Replay.greenForests: the text is made twice, once for the census and once collapsed), each only once at a time. It is a strategy and not a tuning: Canon.MatchTest compares, on four hundred random worlds of files of units whose statements repeat inside files and across them (a copy, a move, a rename, a drop), the whole Result of the matcher on the collapsed forests, the scores included, with the one on the whole forests, and checks every question of a collapsed forest against the forest it replaces; `canon-replay report --check-skipping` passes on the truth, the held-out set and the second held-out set, with the three reports byte-identical to their committed bodies, warm; the second held-out report with an empty cache is byte-identical too (1,822 s, 2.19 GB peak resident, lawtwin 8ffb998f at a heap of 1,722 MB, a live peak of 788 MB and 2.09 GB resident); and tools/determinism-check.sh gives one answer at -O0, -O1 and -O2. Measured on the largest commit of the second held-out set (lawtwin 8ffb998f, 126 files, all changed), by the workers' own count, before then after: forest nodes 15.6 and 15.9 million (old and new side) then 2.79 and 3.07 million, 82 percent fewer, with 65,179 collapsed subtrees on each side (38,405 in green trees, 26,774 in the text of units) and 32,755 and 32,767 units that own something inside them (5.5 million distinct hashes on each side, in the bags); heap 1,763 MB then 1,579 MB, live peak 1,113 then 777 MB (30 percent less; 797 MB, 1,630 MB heap and 1,927 MB resident when run alone with the other checks going), resident size at exit 2,670 then 1,899 MB; the three reports, peak resident size, truth 0.82 then 0.56 GB, held-out 1.14 then 0.87 GB, second held-out 2.83 then 1.99 GB, on a machine with the three reports, the check of skipping, the determinism check and the tests running together, so that the seconds (281, 1,316 and 1,512) are not a claim of speed. The executable's heap options are now -M1700m -c1 -F1.2: with the default growth factor of two the old generation grew to the limit between major collections, and the worker of this commit, whose live peak is 777 MB, ran out of 1,700 MB (and of 2,000), where with 1.2 it completes. The stretch aims are not met: 512 MB for the truth is 0.56 GB, and 1 GB for the second held-out set is 1.99 GB, which is its largest commit alone, whose resident size is its heap of 1.58 GB and what the system has not taken back. What is left in the largest commit is not its nodes: it is the unit texts of the replay's units (180 MB), the bags, words and postings of the derivation (5.5 million distinct hashes on each side for the units that own collapsed subtrees, and as many for the rest, twelve bytes each and again in the postings), and the pieces of the green trees while the commit is read (a piece of a file larger than 20,000 nodes is read twice, which is a cost of time, a third to a half more for a commit that changes every file). Smaller bags for the file units, which own most of the hashes, would need the bag of a collapsed subtree to be summarised, and the exact answers of the passes that ask how many hashes two units share are not a function of a summary: it is the next lever.
-  opened: 0.2.5
-  decided: 0.2.5
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-forest, DEC-data-oriented-tree, DEC-matcher-determinism, DEC-replay-report-default, DEC-replay-holdout-2]
 
 DEC-pratt-tables:
@@ -1340,8 +1340,8 @@ DEC-pratt-tables:
     A Template Haskell splice is a `$` or `$$` tight to a name or an opening parenthesis and not tight to an operand before it, GHC's prefix occurrence, which the lexer cannot tell from the operator, so a pass after lexing (Canon.Antlr4.Lex.Haskell.retagSplices) retypes it `PrefixDollar` or `PrefixDDollar`, which only the splice rules take; `f $ g x`, `f$g` and `($ x)` are the operator and nest by the table, and `f $g`, `$(g)` and `f $ $(g)` have a splice.
 
     Adopted in the Haskell grammar for infixexp, with the fixities of the Haskell Report and of the base library's common operators, the Report's negation at level 6 (Haskell 2010; GHC's LexicalNegation, which reads a tight prefix minus differently, is not read), and program declarations; and in the C# grammar for the left-associative levels that are single loops, additive, multiplicative, equality, conditional and and conditional or. The semantic hashes of Haskell units that hold a negation or a chain whose operators a program or an import fixes change, as do those of the units of the 0.3 table; the replay's extraction version is 5. C#'s relational level is outside the tables.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-precedence-climbing, DEC-one-tree-per-span, pratt-1973, matklad-pratt, haskell-report-2010, ghc-renamer]
 
 DEC-event-parser:
@@ -1355,8 +1355,8 @@ DEC-event-parser:
     What was not achieved, honestly. The target of 100 bytes a character at the peak is not met: the peak of a 300 KB Haskell module is 66 MB, 220 bytes a character, as before, and it moved from the end of parsing to the extraction of units, which still reads a whole ParseTree (about 560,000 nodes for 100,000 tokens, 38 MB), with the tokens (12 MB) and the maps of positions (6 MB) beside it. Getting under 100 needs the units to be found from the events, or from the green tree, instead of the ParseTree, which is the extraction of every language (Canon.Extract.Grammar and the profiles' unit rules) rewritten over a stream, and the builder of the green tree to tag units while it converts, not after, so the tree under construction (Raw, 16 MB with 6.6 MB of specs) need not exist beside the specs. Neither is done. What the events do give is a parse whose result is 5 MB where the tree was 38, a parse peak of about 40 MB, and the structure those two changes need. Since then a node with one child, most of a tree's nodes, is kept without a list (a pattern synonym keeps RuleNode as it was for every reader), a token holds its position unpacked, and the positions of the units are found through an IntMap, which took the peak of the 300 KB Haskell module to 61 MB (203 bytes a character), the 183 KB one to 37 MB, and StringUtils.java to 36 MB (90 bytes a character, under the target). The three steps that remain are not done, because each is a rewrite and not a change: the extraction of units over the events or the green tree (Canon.Extract.Grammar is 900 lines of navigation over ParseTree, with the Haskell binding heads, Python docstrings and every profile's unit rules), the builder that tags units as it converts, and tokens as offsets with interned type ids (Token is read in every module). Trust boundary: the events are made from the tree the recognizer's builder returns and read back into the same tree, with no other parser, solver or library.
 
     Update: units from the events. Canon.Extract.Grammar now finds units over the events themselves (`unitsFromEvents`): a node is a position in the event vector (`EventNode`), what it holds is read when asked (`eventView`), its tokens are read off the events without reading nodes (`eventTokens`), and a unit's candidate keeps positions, not trees, so no ParseTree exists on the ingest path. `unitsFromTree` derives events and calls it. Faithfulness is checked by an oracle: the previous extraction is kept in the test suite (Canon.Extract.GrammarOracle) and a property compares the two on every corpus file, canon's own sources and the Haskell sources of LawSpec (2,381 files, none differing), and the corpus digests of every file the change did not edit equal those written before it. Also: a unit's offsets are found in one pass over the tokens for only the positions the units name (no map of every token's position), the builder makes each raw node as it converts instead of leaving thunks that held the tree until the root, and a raw branch of one child holds it without a list. Peak resident (canon-memory, bytes a character, before then after): LawSpecRuntime.hs 204 to 141, StringUtils.java 92 to 73, a 106 KB TypeScript file 149 to 149, a 15 KB Python file 138 to 123. What remains: the peak of every file that is not Java is now the end of the parse itself, the recognizer's table (about 28 of 42 MB for the 300 KB Haskell module, three Ints an entry), before any tree is built, so under 100 bytes a character needs that table made smaller (Int32 or packed entries) or the data-oriented layout of DEC-data-oriented-tree; the builder's raw tree is still a pointer tree beside the tokens, and tokens are not yet offsets into the source.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [rust-analyzer-syntax, rowan, matklad-resilient-ll, DEC-parser-memory, DEC-lossless-green-tree, DEC-data-oriented-tree]
 
 DEC-data-oriented-tree:
@@ -1381,8 +1381,8 @@ DEC-data-oriented-tree:
 
     Update: the token stream, the first part of this layout that is built. `Canon.Antlr4.TokenStream` holds a file's tokens as flat unboxed arrays over the one source text: per token a word with its interned type and channel, and its start and end offsets, twelve bytes, where a `Token` record, a copy of its text and its position took about a hundred. Its text is a slice of the source (`tokenTextAt`, no copy; a type whose tokens all spell alike, as punctuation and keywords do, shares one text), and its line and column come from a table of line starts when asked (`tokenPositionAt`); a token the source does not account for, as the virtual tokens of a layout rule are, is kept whole beside the arrays, so no token is changed by being held. The operations are named for meaning (`tokenTypeAt`, `tokenTextAt`, `tokenSpanAt`, `tokenPositionAt`, `removeFromStream`, `spliceIntoStream`, `sliceStream`, `streamOnChannel`) and the `Token` record is a view (`tokenAtIndex`, `streamTokens`) for code that still wants one. The parser reads the stream by index and tests terminals by type or text without making a record, the events index it, and `Canon.IR.Load` reads a file's tokens from it (`interpretEventsStream`, `treeSourceStream`, `unitsFromEventsOver`); the list and vector entry points keep their types and are views over it, so no caller outside Canon.Antlr4 had to change but that glue. Laws, as properties: every token comes back as it went in, its text is the source between its offsets, and removing, splicing and slicing act as they do on a list. Canon.IR.Build reads the hidden tokens as a stream (`streamOffChannel`) and the visible ones through the events' stream, making a record only for the token it is laying down. Peak heap of the whole run, canon-memory max-live in bytes a character at -F1.05, at d3f69d2, after the recognizer's table, after the stream before the tree layout, and after both merged with the stream read by the builder: LawSpecRuntime.hs 153, 153, 142, 86; canon's Parse.hs 157, 157, 144, 120; a 106 KB TypeScript file 157, 133, 135, 98; a 15 KB Python file 144, 122, 108, 108; commons-lang's StringUtils.java 80, 80, 84, 72. A file's peak includes the compiled grammar and lexer, a constant: 1.3 MB for Python and 8.9 MB for Haskell, measured on a one-line file, so Parse.hs (84,000 characters) is 120 with 15 a character of its own and the Python file 108 with 22; the per-character figure of a small file cannot go under 100 by any layout of its tokens or tree.
     Update (replay memory, held-out 2): the forest of Canon.Match.Forest is 12 bytes and four bits a node plus 24 bytes a branch. A leaf has no row of hashes: its shape hash is the mix of the hashes of its kind's and its token's text (the table of texts holds one hash a text) and its semantic hash that mixed with the unit tag or zero, the same values the raw tree made, which the forest laws compare node for node. The file is found among the files' first nodes, a unit's row by the count of unit bits before it, and the unit that encloses a node among the units by place and the unit above each. A side is assembled in chunks per file and each column joined alone. Counting loops are loops (Canon.Match.Loop): a list of 0..n the compiler floats out is a list of millions of boxed numbers held between two uses. The exact pass reads the mapping in place, makes the old side an index by radix sort of key and node together, and joins the new side to it without sorting it. Bags merge in unboxed columns and the units' hash postings are two sorted columns. A file's units share the text of the unit above, and a cache is read, and a tree made into its piece, under an allowance of bytes. The commit that set the peak (31.5 million nodes, 102,000 units) now runs under the default 1,700 MB heap. What remains: its peak resident on macOS is 3.1 GB, because the heap's freed pages stay counted; the heap's own peak is 1.8 GB. The forests (740 MB), the mapping (120 MB) and the derivation's bags are the floor of this design; a smaller resident peak needs the node rows narrower still (parents and sizes as 16-bit deltas with exceptions, tokens for leaves only) or the two sides not held at once.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [acton-data-oriented-design, kelley-practical-dod, zig-ast, carbon-toolchain, rowan, DEC-event-parser, DEC-compact-trees, DEC-lossless-green-tree]
 
 DEC-resilient-recovery:
@@ -1396,8 +1396,8 @@ DEC-resilient-recovery:
     Messages state the file, line and column of the token the parse failed at, what was found there, the expected terminals (token names first, then literals, twelve and a count of the rest), and how many tokens the repair skipped, as `Broken.java:3:29: syntax error at ";" (SEMI): expected one of BINARY_LITERAL, ... and 68 more; nothing skipped`. canon check reports the first failure of a file in the same words, and canon fmt reports every error of a file; no formatter is adopted yet.
 
     Limits, honestly. The expected set is what the grammar tried at the failing token, so for a grammar whose lexer has already merged tokens wrongly it is that grammar's view. A recognizer table can be taken over once, so only the first repair tried from a failure reuses the table of the parse that failed, and the others parse again; the number of repairs tried is capped by the size of the file. A repair that cannot keep the declarations apart falls back to one that does not, and may then take later declarations; and where an unclosed construct would run to the end of the file the lexer closes it at a declaration: Python's drops a bracket still open at a line that starts at the left margin with `def`, `class`, `async def` or `@`, so the lines after it have their indentation and the parser sets what the bracket held aside as an error; and a lexer that names words in a `canonResync` option (JavaScript and TypeScript: `function class export import`) rewinds, at the end of the file in a nested mode, to where the mode was entered, sets that span aside as an unlexable token, and resumes in the base mode at the first line that starts with one of the words. A valid file is never touched, since both act only on a construct left open at the end or at a margin declaration; a template literal that is closed is read whole, and one that is left open and holds such a line is closed there. Trust boundary: recovery runs after recognition, is a function of the grammar, the tokens and the recognizer's table alone, and changes no tree of a file that parses.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [matklad-resilient-ll, DEC-lossless-green-tree, DEC-stray-comments, DEC-parser-memory]
 
 DEC-replay-languages:
@@ -1407,8 +1407,8 @@ DEC-replay-languages:
     Every language canon has a grammar for, with the repository's own canon.yaml ignores applied, and a flag to restrict it. The first harness read what the canon project's canon.yaml configures, which is Haskell, Folio pages, Makefiles and ANTLR grammars, and so read no Rust, Go, Python, Java, Kotlin, TypeScript or C# of lawspec, lawtwin, ironframe or the atlas, and the held-out set was almost all lawspec Haskell. The table is tools/replay-languages.yaml, canon.yaml profiles with paths under the canon project directory, taken from the profiles lawspec and the language samples already use; the languages canon.yaml configures keep their own profiles, Folio's embeds among them, and the rest are added. The cache key digests the grammars of the languages loaded, so a change to any of them invalidates what was read with it. --languages all (the default), configured, or a comma-separated list restricts or widens the set.
 
     No ignores. canon.yaml's ignore list scopes which comments the check vets, not what a unit is, and lineage covers every tracked file, so the replay reads every git-tracked file that a grammar or the Folio and ledger readers can read, in every commit, and a truth entry's path needs no exemption. The one thing it skips is a nested project, a directory below the root with a canon.yaml of its own (canon's lang_samples are such), because it answers for itself, as it does for the check; the nested projects are found at the repository's head. canon-replay units prints, per repository and language, how many files were tried, parsed and how many units of which kinds they gave, which is how extraction was checked on real code for every language the repositories hold; explain prints what the matcher derived about each truth entry, and which files had green trees and how large they were.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-replay-tuning, DEC-replay-report-default, DEC-extraction-cache]
 
 DEC-matcher-renames:
@@ -1424,8 +1424,8 @@ DEC-matcher-renames:
     Two of the five held-out failures had a cause that was not in the matcher. The Haskell extraction attached an equation to its signature by the name that began it, and read any operator before the equals sign as the definition of an infix operator, so f x@(Just _) = ... and f P{..} = ... and f !x = ... were bindings of an operator, not of f, and the unit stopped at the signature (emitRustWithBindings, codecDocUsingOwner). The bindings of those shapes now belong to the function (DEC-binding-label), and what had been added to the matcher for that cause (widening only within a kind, continuing a unit at its place whatever its score, scoring it by the nodes it holds, counting the units nested in the old unit, and drawing a helper named for the unit from it) was removed, because the entries pass without it.
 
     Trust boundary: the matcher still only derives. Nothing here is a model of what a person meant; the rules are bounded choices among candidates the node mapping or the unit bags already proposed, and an author's assertion overrides all of them.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-node-passes, DEC-matcher-normal-form, DEC-matcher-rivals, DEC-lineage-assertions, gumtree-2014, refactoringminer]
 
 DEC-matcher-text-identity:
@@ -1433,8 +1433,8 @@ DEC-matcher-text-identity:
   question: How is a unit that moved between a file read from its green tree and one read from the text of its units still a move?
   answer: |
     By its text. The replay builds green trees for the files of a commit up to a budget of nodes and reads the rest, and any file that does not parse, from the text of its units, so one commit holds two kinds of tree, and a unit that moved from a large file with no green tree into a new file that has one (sealFrame, with some thirty definitions, from runtime/LawSpecRuntime.hs to LawSpecNetwork.hs) has two forms that no hash relates. After the matcher has run, an old unit it ended and a new unit it called new are paired when they have the same kind and the same text with whitespace collapsed and the unit's own name masked, and exactly one unit on each side has that text; the pair is named as a move, a rename or both. Two units of one text are left alone, so no copy is guessed at. This runs in Canon.Match.Replay, because the units' text is the replay's, not the matcher's trees'. The reason LawSpecRuntime.hs had no tree is the budget, not the size limit or a parse failure: it parses with no error to about 296,000 nodes on the old side and as many on the new, and the commit's trees together exceed 400,000. Raised to 2,000,000 that one commit reads every file from its green tree, finds the move by identity and peaks at 1.05 GB instead of 0.67 GB. The budget stays at 400,000 because the whole truth report already peaks near 2.9 GB and the held-out one near 3.8 GB at that budget, over the 2 GB the budget could be raised under; the text identity pass is what keeps a move across the budget right until the report's memory falls.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-node-passes, DEC-replay-tuning]
 
 DEC-matcher-forest:
@@ -1450,8 +1450,8 @@ DEC-matcher-forest:
     What bounded the report was not the layout alone. The replay held the hashed Tree of every file beside the raw tree and the forest (367 MB at the largest held-out commit) through the green matcher; it now builds the forest from the raw trees in one pass, as the text matcher already did. A timeout of an extraction was cached as the answer for the file, so a busy machine left text trees behind for good; it is no longer kept. The report runs under a heap limit of 1,700 MB, which makes the collector compact instead of copy.
 
     Measured on this machine (cold cache, then warm): the truth report 575 s with a 1.21 GB peak, then 389 s and 1.37 GB (it was 253 to 870 s and 2.9 to 3.3 GB); the held-out report 1,380 s and 1.75 GB, then 932 s and 1.84 GB (it was 673 to 1,070 s and 3.8 to 5.8 GB); the largest truth commit, 4,342 old units, peaks at 1.17 GB from 2.0 GB. Both reports are byte-identical to the committed ones. The node budget was 400,000 here: with it at 1,000,000 and at 4,000,000 the held-out report exhausted the 1,700 MB heap. The dense layout above and the changes in DEC-matcher-determinism (the container pass counted ancestors as it met them, where it had held a list of every one, a result with every field evaluated, an extraction's tree read back and evaluated at once, the delta's trees dropped once the matcher on trees has run) lifted it to 3,500,000, and building each file's rows as its tree is read and dropping the tree lifted it entirely (DEC-matcher-determinism); the text identity pass (DEC-matcher-text-identity) still keeps a move across the budget right. The latent fault of this entry's first measurement, that with full laziness and common-subexpression elimination off in Canon.Match.Gum the matcher gave different answers on some commits, was a fault in GHC's float-in pass: see DEC-matcher-determinism.
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-parser-memory, DEC-matcher-node-passes, DEC-replay-report-default, DEC-matcher-determinism]
 
 
@@ -1480,8 +1480,8 @@ DEC-matcher-determinism:
 
     What the budget changed in a match, at 3,500,000. Of the truth's 80 entries one flipped when files that had been read from text were read from their trees, and none of the held-out set's 86. The negative renderVettingError (src/Canon/Vetting.hs) to renderExemptionsError (src/Canon/Exemptions.hs) in a commit of 1,489 files was rejected and was linked: renderVettingError grew a second case and stayed at its place, a sibling in another file is what it was, and with trees the node mapping gave the old function's nodes to the sibling, which has the same shape, so the same-named function at the same place had no votes and was not a candidate. The answer was wrong: the harness's own definition of a continuation, a unit that has its own path, kind and name in the new commit, says the same-named function continues it. A unit that stays at its place now scores its unit bag's Dice coefficient when that is higher than its node votes, so it competes on what the bags say, as renames in place and units asserted apart already do; it reaches T here (0.58) above the sibling (0.52). The truth report is byte-identical to test/replay/baseline-report.txt apart from the timings (24 correct, 0 wrong, 51 of 51 negatives rejected), and the held-out report to the committed one (37 of 37 and 40 of 40), with the rule and the budget; with the budget and without the rule it was 50 of 51. The rule has a test (a function that stays at its file, kind and name beside a sibling in another file that took its nodes, which fails without it). With no budget at all no entry flipped, of the truth's or the held-out set's.
 
-  opened: 0.3.0
-  decided: 0.3.0
+  opened: 0.4.0
+  decided: 0.4.0
   refs: [DEC-matcher-forest, DEC-matcher-node-passes, DEC-replay-report-default, DEC-parser-memory]
 
 DEC-uncommitted-provenance:

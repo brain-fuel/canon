@@ -1,11 +1,11 @@
 ---
 id: canon.repository-ir
 kind: explanation
-title: The repository as data, a design pass for canon 0.3
+title: The repository as data, a design pass for canon 0.4
 ---
 # The repository as data: P1 design pass
 
-This page works through canon 0.3's open design items with examples, before any code. It covers:
+This page works through canon 0.4's open design items with examples, before any code. It covers:
 
 - the lossless tree;
 - what a semantic hash covers;
@@ -359,7 +359,7 @@ The names appear in check output, as in `renderHeader: Extract Function from ren
 
 1. ~~Lineage granularity~~: decided, node-level and whole-file, in passes (§6).
 2. ~~Semantic hash~~: decided, (C) (§7).
-3. ~~Thresholds~~: decided. *T* = 0.5 and *ε* = 0.05, tuned by replaying LawSpec's and canon's git histories before 0.3 ships; thresholds per format only if the replay shows they are needed.
+3. ~~Thresholds~~: decided. *T* = 0.5 and *ε* = 0.05, tuned by replaying LawSpec's and canon's git histories before 0.4 ships; thresholds per format only if the replay shows they are needed.
 4. ~~Newspaper signal~~: decided, §5.
 5. ~~Enforcement~~: decided, §5.
 6. ~~Refactor coverage~~: decided, normal form plus a classifier with canonical and author names (§9). Inlining crosses files within one change (decided, owner round 4).

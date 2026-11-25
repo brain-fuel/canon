@@ -123,7 +123,7 @@ and this project adheres to
   smallest span, lexing goes on, and the parser reads the token as an error, so every file has a
   tree that prints its bytes back. The error says `lexical error: ...; set aside N characters`.
   ref:DEC-resilient-recovery
-- A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.3's checks. It
+- A pure-Haskell Datalog evaluator in `Canon.Datalog`, the rules engine for canon 0.4's checks. It
   reads Soufflé-style rules with recursion, stratified negation, comparisons and optional `.decl`
   types, rejects unsafe, ill-typed, arity-inconsistent or unstratifiable programs with a line and
   column, and evaluates semi-naively with indexed joins. Facts and query answers have a JSON form.
