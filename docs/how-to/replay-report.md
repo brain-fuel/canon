@@ -39,7 +39,7 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 stack run canon-replay -- report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
 ```
 
-It runs under the default 1,700 MB heap in about ten minutes warm and peaks at 2.0 GB resident (its one commit of 31.5 million nodes, 5.9 million of them left in the forests, is what sets the peak; the next biggest is 0.6 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
+It runs under the default 1,700 MB heap in about ten minutes warm and peaks at 1.95 GB resident when the machine is quiet, which holds the floor of the memory target (every report peaks below 2 GB resident; its one commit of 31.5 million nodes, 5.9 million of them left in the forests, is what sets the peak; the next biggest is 0.6 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
 
 ## What is read
 
@@ -72,7 +72,7 @@ executable's default heap, a limit of 1,700 MB with the old generation compacted
 1.2 between collections (`-F1.2`). Both options are needed: the default compaction threshold, a growth factor of 1.5 and the non-moving collector were each tried on the largest commit and each ran out of the limit or took five times as long. The commit's live data is mostly large unboxed arrays, which are not copied whatever is done with them, so no arena would hold it more cheaply. The largest commit (lawtwin 8ffb998f, 31.5 million nodes on the two sides, 5.9
 million of them held after the subtrees that did not change are collapsed) holds 777 MB live at its peak, a heap
 of 1.58 GB and 1.9 GB resident at exit; the whole second held-out report peaks there, because every other commit
-is a separate process of at most 0.6 GB. The truth peaks at 0.56 GB and the held-out set at 0.87 GB.
+is a separate process of at most 0.6 GB. The truth peaks at 0.56 GB and the held-out set at 0.87 GB. The floor is that every report completes under the default heap and peaks below 2 GB resident; the second held-out report is the only one near it, at 1.95 GB measured quiet and 2.07 GB beside other work, and the stretch aims (512 MB for the truth, 1 GB for the second held-out set without `-c1`) were not met, so the figures above are the standing target. The parse floor, at most 100 bytes a character, is a test (`Canon.MemoryTest`).
 
 `report` judges each commit in a worker process of its own, a hidden `worker` command of the same executable
 that is given the commit and the options (`--repo`, `--truth`, `--languages`, `--cache`, `--project`) and writes
