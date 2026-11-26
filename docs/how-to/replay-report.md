@@ -51,6 +51,10 @@ stack run canon-replay -- fmt test/replay/holdout-2.yaml
 
 `--check` writes nothing and fails naming each file that is not in the layout. The test suite runs the check on every file under `test/replay`. ref:DEC-replay-tuning
 
+## Judge an entry
+
+An entry is judged by what the code does, never by its names or comments. Before writing a pair as distinct, compare the executable part with names, comments and layout set aside, and read what the commit says about it: a test renamed to describe what it really proves is the same test, however different the two names read. A layout change is not a change. ref:DEC-replay-negatives
+
 ## What is read
 
 The replay reads every language canon has a grammar for, not only the ones the canon project's
