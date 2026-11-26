@@ -2,475 +2,400 @@
 # tools/determinism-check.sh: the answer must be the same text at -O0, -O1 and -O2.
 # ref:DEC-matcher-determinism
 truths:
-- commit: 23df556fb6fab07d2888399d0cae53183c1ff525
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (93 characters)
-  - commit message mentions move
-  id: 006737beee3d
-  kind: move
-  new:
-    kind: data
-    name: Span
-    path: src/Canon/Span.hs
-    span:
-    - 18
-    - 22
-  note: Span moved from Antlr4/Syntax.hs to Span.hs, text identical.
-  old:
-    kind: data
-    name: Span
-    path: src/Canon/Antlr4/Syntax.hs
-    span:
-    - 84
-    - 88
-  relation: continues
-  repo: canon
-  subject: Add the canonical data model, registry, config, and git provider
-- commit: c3c9e449c39124cdd520636fbd07359bc07be06d
-  confirmed-by: harness-author
-  evidence:
-  - publicPreludeNames (src/LawSpec/PreludeNames.hs) is pulled out of preludeValueName (src/LawSpec/PreludeNames.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the new function: 0%'
-  - preludeValueName now calls publicPreludeNames
-  - new preludeValueName spans lines 55-56
-  id: 075ad6fecfbf
-  kind: extract
-  new:
-    kind: function
-    name: publicPreludeNames
-    path: src/LawSpec/PreludeNames.hs
-    span:
-    - 58
-    - 63
-  note: A where-bound list of names lifted to the top-level publicPreludeNames; preludeValueName still
-    uses it.
-  old:
-    kind: function
-    name: preludeValueName
-    path: src/LawSpec/PreludeNames.hs
-    span:
-    - 55
-    - 62
-  relation: derives
-  repo: lawspec
-  subject: Add read-only authoring discovery and bounded cross-target advisories
-- commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (878 characters)
-  - commit message mentions extract
-  id: 0c5624e5824c
-  kind: move
-  new:
-    kind: function
-    name: canonicalFindings
-    path: src/Canon/Project.hs
-    span:
-    - 134
-    - 148
-  note: canonicalFindings moved from Canon.hs to Canon/Project.hs.
-  old:
-    kind: function
-    name: canonicalFindings
-    path: src/Canon.hs
-    span:
-    - 188
-    - 202
-  relation: continues
-  repo: canon
-  subject: Model any interpretable language through profiles, with nested sample projects
-- commit: 943fa2e609bb92000c12f2b9661552411bc3103e
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (61 characters)
-  id: 18695551ff06
-  kind: move
-  new:
-    kind: instance
-    name: ToJSON-Version
-    path: src/Canon/Version.hs
-    span:
-    - 81
-    - 83
-  note: ToJSON Version instance moved from Decisions.hs to Version.hs.
-  old:
-    kind: instance
-    name: ToJSON-Version
-    path: src/Canon/Decisions.hs
-    span:
-    - 93
-    - 95
-  relation: continues
-  repo: canon
-  subject: Adopt Semantic Versioning 2.0.0
-- commit: d7d5cfe61d75d51971bf7192ef0f443126bb5360
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (874 characters)
-  id: 1b9b24140a0f
-  kind: rename
-  new:
-    kind: section
-    name: "0.3.0 \u2014 22 September 2026"
-    path: CHANGELOG.md
-    span:
-    - 18
-    - 31
-  note: Changelog heading changed from unreleased to the release date; body kept.
-  old:
-    kind: section
-    name: "0.3.0 \u2014 unreleased"
-    path: CHANGELOG.md
-    span:
-    - 9
-    - 22
-  relation: continues
-  repo: ricestax
-  subject: Release 0.3.1 with dedicated ANTLR and CALM examples
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.73 to both modifier (grammars/scala/ScalaParser.g4) and modifier (grammars/scala/canonically_commented/ScalaParser.g4):
-    token Jaccard with each unit''s own name masked, a tie to the precision shown'
-  - localModifier lists abstract, final, sealed, open; the new modifier lists those and accessModifier
-    and override; the candidates are the plain grammar's rule and its identical dialect copy
-  - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have
-    to be chosen between two equally good candidates
-  id: 41282c406ea8
-  kind: negative
-  new:
-    kind: parserRule
-    name: modifier
-    path: grammars/scala/ScalaParser.g4
-    span:
-    - 139
-    - 152
-  note: A subset rule against a superset rule that exists twice; no unique successor.
-  old:
-    kind: parserRule
-    name: localModifier
-    path: grammars/scala/Scala3Parser.g4
-    span:
-    - 760
-    - 770
-  relation: ambiguous
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: 6b0f4b22ac936715817b639b067624274bb433ef
-  confirmed-by: harness-author
-  evidence:
-  - closeDoBlocks (src/Canon/Antlr4/Lex/Haskell.hs) is pulled out of stepCode (src/Canon/Antlr4/Lex/Haskell.hs)
-  - 'share of the helper''s body lines found in the old function: 80%; still in the new function: 20%'
-  - stepCode now calls closeDoBlocks
-  - new stepCode spans lines 235-427
-  id: 428a619dc0b5
-  kind: extract
-  new:
-    kind: function
-    name: closeDoBlocks
-    path: src/Canon/Antlr4/Lex/Haskell.hs
-    span:
-    - 461
-    - 470
-  note: The do-block closing loop of stepCode extracted as closeDoBlocks, called from stepCode.
-  old:
-    kind: function
-    name: stepCode
-    path: src/Canon/Antlr4/Lex/Haskell.hs
-    span:
-    - 185
-    - 360
-  relation: derives
-  repo: canon
-  subject: Parse the Haskell, Clojure, Prolog, ANTLR, Make, and Folio corpora
-- commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.47: token Jaccard of the two units with each unit''s own name masked, the measure the
-    similarity probe uses'
-  - Language holds a name and the file extensions of a language; CommentSyntax holds a language's line
-    and block comment delimiters and string delimiters; both are small records of a language's lexical
-    facts
-  - Language is gone from the new commit and CommentSyntax holds different facts
-  id: 65eab61f7dc8
-  kind: negative
-  new:
-    kind: data
-    name: CommentSyntax
-    path: src/Canon/Profile.hs
-    span:
-    - 39
-    - 45
-  note: Language no longer exists in the new commit (languageExtensions is gone from src); CommentSyntax
-    is a different concept.
-  old:
-    kind: data
-    name: Language
-    path: src/Canon/Walk.hs
-    span:
-    - 15
-    - 19
-  relation: distinct
-  repo: canon
-  subject: Model any interpretable language through profiles, with nested sample projects
-- commit: 0cd3a8c2fbf7678f84b847593e243ab03c18fcca
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (24668 characters)
-  id: 6d8c2684f902
-  kind: rename
-  new:
-    kind: section
-    name: '[0.31.0] - 2026-10-26'
-    path: CHANGELOG.md
-    span:
-    - 9
-    - 383
-  note: Changelog section re-dated, its heading edited and its 374-line body kept.
-  old:
-    kind: section
-    name: '[0.31.0] - 2026-10-25'
-    path: CHANGELOG.md
-    span:
-    - 9
-    - 383
-  relation: continues
-  repo: lawspec
-  subject: Date the 0.31 release and align publication examples
-- commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.71: token Jaccard of the two units with each unit''s own name masked, the measure the
-    similarity probe uses'
-  - INTERPOLATED_STRING lexes an id-prefixed double-quoted string with ${...} blocks; DEDENTED_STRING
-    lexes a triple-quote block delimited by a newline and an aligned closer; both are quoted literals,
-    hence the overlap
-  - INTERPOLATED_STRING is no longer a rule of the lexer, and DEDENTED_STRING lexes a different literal
-  id: 71a65c271639
-  kind: negative
-  new:
-    kind: lexerRule
-    name: DEDENTED_STRING
-    path: grammars/scala/ScalaLexer.g4
-    span:
-    - 118
-    - 122
-  note: The rewrite drops INTERPOLATED_STRING from the lexer; DEDENTED_STRING is a new token for a different
-    literal.
-  old:
-    kind: lexerRule
-    name: INTERPOLATED_STRING
-    path: grammars/scala/ScalaLexer.g4
-    span:
-    - 111
-    - 111
-  relation: distinct
-  repo: canon
-  subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
-- commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (231 characters)
-  id: 82e4ef9ceb38
-  kind: rename
-  new:
-    kind: parserRule
-    name: headerPart
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 356
-    - 360
-  note: Grammar rule renamed headerItem to headerPart with an identical body.
-  old:
-    kind: parserRule
-    name: headerItem
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 204
-    - 208
-  relation: continues
-  repo: canon
-  subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
-- commit: 943fa2e609bb92000c12f2b9661552411bc3103e
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (239 characters)
-  id: 92a798966801
-  kind: rename
-  new:
-    kind: section
-    name: 0.1.0 - 2026-09-12
-    path: CHANGELOG.md
-    span:
-    - 30
-    - 36
-  note: Changelog heading renamed from 0.1.0.0 to 0.1.0 under the semantic-versioning change; body kept.
-  old:
-    kind: section
-    name: 0.1.0.0 - 2026-09-12
-    path: CHANGELOG.md
-    span:
-    - 27
-    - 33
-  relation: continues
-  repo: canon
-  subject: Adopt Semantic Versioning 2.0.0
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (71 characters)
-  id: a210eea3997b
-  kind: move
-  new:
-    kind: parserRule
-    name: docPart
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 423
-    - 428
-  note: docPart rule moved from Scala3Parser.g4 to ScalaParser.g4, identical.
-  old:
-    kind: parserRule
-    name: docPart
-    path: grammars/scala/canonically_commented/Scala3Parser.g4
-    span:
-    - 1051
-    - 1056
-  relation: continues
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (266 characters)
-  id: c427378e9fb7
-  kind: rename
-  new:
-    kind: parserRule
-    name: typePart
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 439
-    - 443
-  note: Grammar rule renamed typeItem to typePart with an identical body.
-  old:
-    kind: parserRule
-    name: typeItem
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 307
-    - 311
-  relation: continues
-  repo: canon
-  subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
-- commit: 23df556fb6fab07d2888399d0cae53183c1ff525
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (93 characters)
-  - commit message mentions move
-  id: dc7f722d606e
-  kind: move
-  new:
-    kind: data
-    name: Position
-    path: src/Canon/Span.hs
-    span:
-    - 12
-    - 16
-  note: Position moved from Antlr4/Syntax.hs to Span.hs, text identical.
-  old:
-    kind: data
-    name: Position
-    path: src/Canon/Antlr4/Syntax.hs
-    span:
-    - 78
-    - 82
-  relation: continues
-  repo: canon
-  subject: Add the canonical data model, registry, config, and git provider
-- commit: 23df556fb6fab07d2888399d0cae53183c1ff525
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (123 characters)
-  - commit message mentions move
-  id: f416bd269559
-  kind: move
-  new:
-    kind: data
-    name: Located
-    path: src/Canon/Span.hs
-    span:
-    - 24
-    - 28
-  note: Located moved from Antlr4/Syntax.hs to Span.hs, text identical.
-  old:
-    kind: data
-    name: Located
-    path: src/Canon/Antlr4/Syntax.hs
-    span:
-    - 90
-    - 94
-  relation: continues
-  repo: canon
-  subject: Add the canonical data model, registry, config, and git provider
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.71 to both InterpolationBlock (grammars/scala/ScalaLexer.g4) and InterpolationBlock
-    (grammars/scala/canonically_commented/ScalaLexer.g4): token Jaccard with each unit''s own name masked,
-    a tie to the precision shown'
-  - StringElement lexes one character or escape of a string; InterpolationBlock lexes a ${...} body; the
-    two candidates are the plain grammar's rule and its identical canonically_commented copy
-  - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have
-    to be chosen between two equally good candidates
-  id: f7a483dc3fb3
-  kind: negative
-  new:
-    kind: fragmentRule
-    name: InterpolationBlock
-    path: grammars/scala/ScalaLexer.g4
-    span:
-    - 166
-    - 166
-  note: The new lexer's rule and its dialect copy tie exactly; the rules are not the same construct.
-  old:
-    kind: fragmentRule
-    name: StringElement
-    path: grammars/scala/Scala3Lexer.g4
-    span:
-    - 337
-    - 341
-  relation: ambiguous
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.50 to both bracketGroup (grammars/scala/ScalaParser.g4) and givenParameters (grammars/scala/ScalaParser.g4):
-    token Jaccard with each unit''s own name masked, a tie to the precision shown'
-  - defTermParamClause is a parenthesised parameter list; bracketGroup and givenParameters are both bracket-or-paren
-    groups of groupItem*, differing only in alternative order
-  - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have
-    to be chosen between two equally good candidates
-  id: f8482e62913a
-  kind: negative
-  new:
-    kind: parserRule
-    name: bracketGroup
-    path: grammars/scala/ScalaParser.g4
-    span:
-    - 354
-    - 357
-  note: A rule from the replaced Scala 3 grammar with two equally good candidates in the new one; no single
-    successor.
-  old:
-    kind: parserRule
-    name: defTermParamClause
-    path: grammars/scala/Scala3Parser.g4
-    span:
-    - 713
-    - 715
-  relation: ambiguous
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
+  - id: 006737beee3d
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 23df556fb6fab07d2888399d0cae53183c1ff525
+    subject: Add the canonical data model, registry, config, and git provider
+    old:
+      kind: data
+      name: Span
+      path: src/Canon/Antlr4/Syntax.hs
+      span: [84, 88]
+    new:
+      kind: data
+      name: Span
+      path: src/Canon/Span.hs
+      span: [18, 22]
+    note: Span moved from Antlr4/Syntax.hs to Span.hs, text identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (93 characters)
+      - commit message mentions move
+    confirmed-by: harness-author
+
+  - id: 075ad6fecfbf
+    kind: extract
+    relation: derives
+    repo: lawspec
+    commit: c3c9e449c39124cdd520636fbd07359bc07be06d
+    subject: Add read-only authoring discovery and bounded cross-target advisories
+    old:
+      kind: function
+      name: preludeValueName
+      path: src/LawSpec/PreludeNames.hs
+      span: [55, 62]
+    new:
+      kind: function
+      name: publicPreludeNames
+      path: src/LawSpec/PreludeNames.hs
+      span: [58, 63]
+    note: A where-bound list of names lifted to the top-level publicPreludeNames; preludeValueName still uses it.
+    evidence:
+      - publicPreludeNames (src/LawSpec/PreludeNames.hs) is pulled out of preludeValueName (src/LawSpec/PreludeNames.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 0%"
+      - preludeValueName now calls publicPreludeNames
+      - new preludeValueName spans lines 55-56
+    confirmed-by: harness-author
+
+  - id: 0c5624e5824c
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
+    subject: Model any interpretable language through profiles, with nested sample projects
+    old:
+      kind: function
+      name: canonicalFindings
+      path: src/Canon.hs
+      span: [188, 202]
+    new:
+      kind: function
+      name: canonicalFindings
+      path: src/Canon/Project.hs
+      span: [134, 148]
+    note: canonicalFindings moved from Canon.hs to Canon/Project.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (878 characters)
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: 18695551ff06
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 943fa2e609bb92000c12f2b9661552411bc3103e
+    subject: Adopt Semantic Versioning 2.0.0
+    old:
+      kind: instance
+      name: ToJSON-Version
+      path: src/Canon/Decisions.hs
+      span: [93, 95]
+    new:
+      kind: instance
+      name: ToJSON-Version
+      path: src/Canon/Version.hs
+      span: [81, 83]
+    note: ToJSON Version instance moved from Decisions.hs to Version.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (61 characters)
+    confirmed-by: harness-author
+
+  - id: 1b9b24140a0f
+    kind: rename
+    relation: continues
+    repo: ricestax
+    commit: d7d5cfe61d75d51971bf7192ef0f443126bb5360
+    subject: Release 0.3.1 with dedicated ANTLR and CALM examples
+    old:
+      kind: section
+      name: 0.3.0 — unreleased
+      path: CHANGELOG.md
+      span: [9, 22]
+    new:
+      kind: section
+      name: 0.3.0 — 22 September 2026
+      path: CHANGELOG.md
+      span: [18, 31]
+    note: Changelog heading changed from unreleased to the release date; body kept.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (874 characters)
+    confirmed-by: harness-author
+
+  - id: 41282c406ea8
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: parserRule
+      name: localModifier
+      path: grammars/scala/Scala3Parser.g4
+      span: [760, 770]
+    new:
+      kind: parserRule
+      name: modifier
+      path: grammars/scala/ScalaParser.g4
+      span: [139, 152]
+    note: A subset rule against a superset rule that exists twice; no unique successor.
+    evidence:
+      - "similarity 0.73 to both modifier (grammars/scala/ScalaParser.g4) and modifier (grammars/scala/canonically_commented/ScalaParser.g4): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - localModifier lists abstract, final, sealed, open; the new modifier lists those and accessModifier and override; the candidates are the plain grammar's rule and its identical dialect copy
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: 428a619dc0b5
+    kind: extract
+    relation: derives
+    repo: canon
+    commit: 6b0f4b22ac936715817b639b067624274bb433ef
+    subject: Parse the Haskell, Clojure, Prolog, ANTLR, Make, and Folio corpora
+    old:
+      kind: function
+      name: stepCode
+      path: src/Canon/Antlr4/Lex/Haskell.hs
+      span: [185, 360]
+    new:
+      kind: function
+      name: closeDoBlocks
+      path: src/Canon/Antlr4/Lex/Haskell.hs
+      span: [461, 470]
+    note: The do-block closing loop of stepCode extracted as closeDoBlocks, called from stepCode.
+    evidence:
+      - closeDoBlocks (src/Canon/Antlr4/Lex/Haskell.hs) is pulled out of stepCode (src/Canon/Antlr4/Lex/Haskell.hs)
+      - "share of the helper's body lines found in the old function: 80%; still in the new function: 20%"
+      - stepCode now calls closeDoBlocks
+      - new stepCode spans lines 235-427
+    confirmed-by: harness-author
+
+  - id: 65eab61f7dc8
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
+    subject: Model any interpretable language through profiles, with nested sample projects
+    old:
+      kind: data
+      name: Language
+      path: src/Canon/Walk.hs
+      span: [15, 19]
+    new:
+      kind: data
+      name: CommentSyntax
+      path: src/Canon/Profile.hs
+      span: [39, 45]
+    note: Language no longer exists in the new commit (languageExtensions is gone from src); CommentSyntax is a different concept.
+    evidence:
+      - "similarity 0.47: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Language holds a name and the file extensions of a language; CommentSyntax holds a language's line and block comment delimiters and string delimiters; both are small records of a language's lexical facts
+      - Language is gone from the new commit and CommentSyntax holds different facts
+    confirmed-by: harness-author
+
+  - id: 6d8c2684f902
+    kind: rename
+    relation: continues
+    repo: lawspec
+    commit: 0cd3a8c2fbf7678f84b847593e243ab03c18fcca
+    subject: Date the 0.31 release and align publication examples
+    old:
+      kind: section
+      name: "[0.31.0] - 2026-10-25"
+      path: CHANGELOG.md
+      span: [9, 383]
+    new:
+      kind: section
+      name: "[0.31.0] - 2026-10-26"
+      path: CHANGELOG.md
+      span: [9, 383]
+    note: Changelog section re-dated, its heading edited and its 374-line body kept.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (24668 characters)
+    confirmed-by: harness-author
+
+  - id: 71a65c271639
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
+    subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
+    old:
+      kind: lexerRule
+      name: INTERPOLATED_STRING
+      path: grammars/scala/ScalaLexer.g4
+      span: [111, 111]
+    new:
+      kind: lexerRule
+      name: DEDENTED_STRING
+      path: grammars/scala/ScalaLexer.g4
+      span: [118, 122]
+    note: The rewrite drops INTERPOLATED_STRING from the lexer; DEDENTED_STRING is a new token for a different literal.
+    evidence:
+      - "similarity 0.71: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - INTERPOLATED_STRING lexes an id-prefixed double-quoted string with ${...} blocks; DEDENTED_STRING lexes a triple-quote block delimited by a newline and an aligned closer; both are quoted literals, hence the overlap
+      - INTERPOLATED_STRING is no longer a rule of the lexer, and DEDENTED_STRING lexes a different literal
+    confirmed-by: harness-author
+
+  - id: 82e4ef9ceb38
+    kind: rename
+    relation: continues
+    repo: canon
+    commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
+    subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
+    old:
+      kind: parserRule
+      name: headerItem
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [204, 208]
+    new:
+      kind: parserRule
+      name: headerPart
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [356, 360]
+    note: Grammar rule renamed headerItem to headerPart with an identical body.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (231 characters)
+    confirmed-by: harness-author
+
+  - id: 92a798966801
+    kind: rename
+    relation: continues
+    repo: canon
+    commit: 943fa2e609bb92000c12f2b9661552411bc3103e
+    subject: Adopt Semantic Versioning 2.0.0
+    old:
+      kind: section
+      name: 0.1.0.0 - 2026-09-12
+      path: CHANGELOG.md
+      span: [27, 33]
+    new:
+      kind: section
+      name: 0.1.0 - 2026-09-12
+      path: CHANGELOG.md
+      span: [30, 36]
+    note: Changelog heading renamed from 0.1.0.0 to 0.1.0 under the semantic-versioning change; body kept.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (239 characters)
+    confirmed-by: harness-author
+
+  - id: a210eea3997b
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: parserRule
+      name: docPart
+      path: grammars/scala/canonically_commented/Scala3Parser.g4
+      span: [1051, 1056]
+    new:
+      kind: parserRule
+      name: docPart
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [423, 428]
+    note: docPart rule moved from Scala3Parser.g4 to ScalaParser.g4, identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (71 characters)
+    confirmed-by: harness-author
+
+  - id: c427378e9fb7
+    kind: rename
+    relation: continues
+    repo: canon
+    commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
+    subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
+    old:
+      kind: parserRule
+      name: typeItem
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [307, 311]
+    new:
+      kind: parserRule
+      name: typePart
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [439, 443]
+    note: Grammar rule renamed typeItem to typePart with an identical body.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (266 characters)
+    confirmed-by: harness-author
+
+  - id: dc7f722d606e
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 23df556fb6fab07d2888399d0cae53183c1ff525
+    subject: Add the canonical data model, registry, config, and git provider
+    old:
+      kind: data
+      name: Position
+      path: src/Canon/Antlr4/Syntax.hs
+      span: [78, 82]
+    new:
+      kind: data
+      name: Position
+      path: src/Canon/Span.hs
+      span: [12, 16]
+    note: Position moved from Antlr4/Syntax.hs to Span.hs, text identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (93 characters)
+      - commit message mentions move
+    confirmed-by: harness-author
+
+  - id: f416bd269559
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 23df556fb6fab07d2888399d0cae53183c1ff525
+    subject: Add the canonical data model, registry, config, and git provider
+    old:
+      kind: data
+      name: Located
+      path: src/Canon/Antlr4/Syntax.hs
+      span: [90, 94]
+    new:
+      kind: data
+      name: Located
+      path: src/Canon/Span.hs
+      span: [24, 28]
+    note: Located moved from Antlr4/Syntax.hs to Span.hs, text identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (123 characters)
+      - commit message mentions move
+    confirmed-by: harness-author
+
+  - id: f7a483dc3fb3
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: fragmentRule
+      name: StringElement
+      path: grammars/scala/Scala3Lexer.g4
+      span: [337, 341]
+    new:
+      kind: fragmentRule
+      name: InterpolationBlock
+      path: grammars/scala/ScalaLexer.g4
+      span: [166, 166]
+    note: The new lexer's rule and its dialect copy tie exactly; the rules are not the same construct.
+    evidence:
+      - "similarity 0.71 to both InterpolationBlock (grammars/scala/ScalaLexer.g4) and InterpolationBlock (grammars/scala/canonically_commented/ScalaLexer.g4): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - StringElement lexes one character or escape of a string; InterpolationBlock lexes a ${...} body; the two candidates are the plain grammar's rule and its identical canonically_commented copy
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: f8482e62913a
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: parserRule
+      name: defTermParamClause
+      path: grammars/scala/Scala3Parser.g4
+      span: [713, 715]
+    new:
+      kind: parserRule
+      name: bracketGroup
+      path: grammars/scala/ScalaParser.g4
+      span: [354, 357]
+    note: A rule from the replaced Scala 3 grammar with two equally good candidates in the new one; no single successor.
+    evidence:
+      - "similarity 0.50 to both bracketGroup (grammars/scala/ScalaParser.g4) and givenParameters (grammars/scala/ScalaParser.g4): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - defTermParamClause is a parenthesised parameter list; bracketGroup and givenParameters are both bracket-or-paren groups of groupItem*, differing only in alternative order
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author

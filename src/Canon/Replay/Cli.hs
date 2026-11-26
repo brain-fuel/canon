@@ -95,7 +95,7 @@ defaultOptions command =
 parseOptions :: [String] -> Either String Options
 parseOptions args = case args of
   (command : rest) | command `elem` ["report", "mine", "promote", "units", "explain", "worker"] -> go (defaultOptions command) rest
-  _ -> Left "usage: canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--check-skipping] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
+  _ -> Left "usage: canon-replay fmt [--check] FILE... | canon-replay (report|mine|promote|units|explain) [--repo NAME=PATH]... [--range REV] [--limit N] [--project DIR] [--cache DIR] [--candidates FILE] [--truth FILE] [--per-kind N] [--timings] [--history] [--sweep] [--check-skipping] [--languages all|configured|NAME,NAME] [--sample N] [--out FILE] [ID=NOTE]..."
   where
     go o [] = Right o {optionRepositories = [(name, fromMaybe path (lookup name given)) | (name, path) <- defaultRepositories, let given = optionRepositories o] ++ [r | r@(name, _) <- optionRepositories o, name `notElem` map fst defaultRepositories]}
     go o (flag : rest) = case (flag, rest) of
@@ -194,6 +194,7 @@ greenAt t e d = greenMatcherAt t e (deltaSkipping d) (deltaOldTrees d) (deltaNew
 
 -- | Runs a command line and returns the exit code, writing the report to standard output.
 runReplay :: [String] -> IO ExitCode
+runReplay ("fmt" : rest) = formatCommand rest
 runReplay args = case parseOptions args of
   Left message -> hPutStrLn stderr message >> pure (ExitFailure 2)
   Right options -> do
@@ -207,6 +208,29 @@ runReplay args = case parseOptions args of
         "explain" -> explainCommand extractor options
         "worker" -> workerCommand extractor options
         _ -> promoteCommand options
+
+-- | Writes each candidates or truth file in the one layout their renderers write
+-- (Canon.Replay.Corpus.formatReplayFile); with --check, writes nothing and fails naming each file
+-- that is not in it. ref:DEC-replay-tuning
+formatCommand :: [String] -> IO ExitCode
+formatCommand args = case args of
+  [] -> usage
+  ["--check"] -> usage
+  ("--check" : files) -> run True files
+  files -> run False files
+  where
+    usage = hPutStrLn stderr "usage: canon-replay fmt [--check] FILE..." >> pure (ExitFailure 2)
+    run check files = do
+      results <- mapM (one check) files
+      pure (if and results then ExitSuccess else ExitFailure 1)
+    one check path = do
+      bytes <- BS.readFile path
+      case formatReplayFile bytes of
+        Left err -> hPutStrLn stderr (path ++ ": " ++ err) >> pure False
+        Right formatted
+          | formatted == bytes -> pure True
+          | check -> hPutStrLn stderr (path ++ ": not in the replay files' layout; run canon-replay fmt " ++ path) >> pure False
+          | otherwise -> BS.writeFile path formatted >> pure True
 
 -- One pass over a repository: each commit's delta is classified by every matcher, and mined for
 -- candidates when asked, and then dropped.

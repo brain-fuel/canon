@@ -41,6 +41,16 @@ stack run canon-replay -- report --truth test/replay/holdout-2.yaml --repo refin
 
 It runs under the default 1,700 MB heap in about ten minutes warm and peaks at 1.95 GB resident when the machine is quiet, which holds the floor of the memory target (every report peaks below 2 GB resident; its one commit of 31.5 million nodes, 5.9 million of them left in the forests, is what sets the peak; the next biggest is 0.6 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
 
+## Edit a truth file
+
+The truth and candidate files have one layout, which `canon-replay mine` and `canon-replay promote` write. After editing one by hand, for example to flip a judgement and set `confirmed-by`, bring it back to the layout:
+
+```
+stack run canon-replay -- fmt test/replay/holdout-2.yaml
+```
+
+`--check` writes nothing and fails naming each file that is not in the layout. The test suite runs the check on every file under `test/replay`. ref:DEC-replay-tuning
+
 ## What is read
 
 The replay reads every language canon has a grammar for, not only the ones the canon project's

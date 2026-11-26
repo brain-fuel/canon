@@ -29,7 +29,10 @@ import Canon.Replay.Report
 import Canon.Scratch (withScratch)
 import qualified Data.Map.Strict as Map
 import qualified Data.Text as T
-import Hedgehog (Property, PropertyT, assert, evalIO, failure, property, withTests, (===))
+import Hedgehog (Property, PropertyT, annotate, assert, evalIO, failure, forAll, property, withTests, (===))
+import qualified Hedgehog.Gen as Gen
+import qualified Hedgehog.Range as Range
+import qualified Data.ByteString as BS
 import System.FilePath ((</>))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testProperty)
@@ -44,6 +47,8 @@ tests =
     , testProperty "the similarity probe pairs a renamed unit only when it leads the margin" probeMargin
     , testProperty "a negative entry is linked only when the matcher links a pair it must not" negativeJudging
     , testProperty "a candidates file and a truth file survive a round trip" fileRoundTrip
+    , testProperty "any text survives the replay files' layout, which formatting leaves as it is" layoutRoundTrip
+    , testProperty "every replay file committed under test/replay is in the layout its renderer writes" committedFilesInLayout
     , testProperty "a unit has one address through the replay's extraction and through canon spit on the same commit" oneAddress
     , testProperty "a synthetic history yields its rename, its extraction, and the outcome of each" syntheticHistory
     , testProperty "a file whose tree is the same on both sides is left out of the forests and the matching is the same as with it" unchangedFilesLeftOut
@@ -107,6 +112,34 @@ fileRoundTrip = withTests 1 $ property $ do
   parseCandidates (renderCandidates [c]) === Right [c]
   let t = Truth c "harness-author" "n"
   parseTruths (renderTruths [t]) === Right [t]
+
+layoutRoundTrip :: Property
+layoutRoundTrip = withTests 300 $ property $ do
+  let awkward =
+        Gen.choice
+          [ Gen.text (Range.linear 0 40) Gen.unicode
+          , Gen.text (Range.linear 0 40) Gen.ascii
+          , T.concat <$> Gen.list (Range.linear 0 6) (Gen.element ["true", "null", "~", "1e5", "007", "0x1F", "-", "- x", ": ", " #", "#", "'", "\"", "\\", "\n", "\t", " ", "a:b", "[x]", "{y}", "&a", "*b", "!t", "|", ">", "%", "@", "`", "\x85", "\x2028", "\xFEFF", "\x7F", "feat: x", "é"])
+          ]
+      genRef = Ref <$> (T.unpack <$> awkward) <*> awkward <*> awkward <*> ((,) <$> Gen.int (Range.linear 0 99999) <*> Gen.int (Range.linear 0 99999))
+      genCandidate = Candidate <$> awkward <*> awkward <*> awkward <*> awkward <*> awkward <*> awkward <*> genRef <*> genRef <*> Gen.list (Range.linear 0 4) awkward
+  cs <- forAll (Gen.list (Range.linear 0 4) genCandidate)
+  ts <- forAll (Gen.list (Range.linear 0 4) (Truth <$> genCandidate <*> awkward <*> awkward))
+  parseCandidates (renderCandidates cs) === Right cs
+  parseTruths (renderTruths ts) === Right ts
+  formatReplayFile (renderCandidates cs) === Right (renderCandidates cs)
+  formatReplayFile (renderTruths ts) === Right (renderTruths ts)
+
+committedFilesInLayout :: Property
+committedFilesInLayout = withTests 1 $ property $ do
+  let files = ["test/replay/" ++ f ++ ".yaml" | f <- ["truth", "holdout", "holdout-2", "determinism", "candidates"]]
+  mapM_
+    ( \path -> do
+        bytes <- evalIO (BS.readFile path)
+        annotate (path ++ " is not in the layout: run canon-replay fmt " ++ path)
+        formatReplayFile bytes === Right bytes
+    )
+    files
 
 before :: String
 before =

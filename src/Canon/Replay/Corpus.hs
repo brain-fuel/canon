@@ -18,10 +18,11 @@ module Canon.Replay.Corpus
   , parseCandidates
   , renderTruths
   , parseTruths
+  , formatReplayFile
   , promote
   ) where
 
-import Canon.Model.Yaml (decodeSorted, encodeSorted)
+import Canon.Model.Yaml (decodeSorted)
 import Canon.Replay.Git (Change (..), CommitInfo (..))
 import Canon.Replay.Match
 import Crypto.Hash.SHA256 (hash)
@@ -30,13 +31,15 @@ import qualified Data.Aeson as Aeson
 import qualified Data.Aeson.Key as Aeson.Key
 import qualified Data.ByteString.Base16 as Base16
 import qualified Data.ByteString as BS
-import Data.Char (isAlphaNum)
+import Data.Char (isAlphaNum, isSpace, ord)
 import Data.List (nub, sortOn)
 import qualified Data.Map.Strict as Map
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import qualified Data.Yaml as Yaml
+import Numeric (showHex)
 import System.FilePath (takeDirectory, takeFileName)
 
 -- | Where a unit sits, enough to find it again in the replayed units of a commit.
@@ -109,9 +112,10 @@ instance ToJSON Truth where
 instance FromJSON Truth where
   parseJSON v = withObject "Truth" (\o -> Truth <$> parseJSON v <*> o .: "confirmed-by" <*> o .:? "note" .!= "") v
 
--- | The candidates file: a list under one key, in the order given.
+-- | The candidates file: a list under one key, in the order given, in the layout of
+-- 'renderEntries'.
 renderCandidates :: [Candidate] -> BS.ByteString
-renderCandidates cs = encodeSorted (object ["candidates" .= cs])
+renderCandidates cs = renderEntries "candidates" (map (\c -> candidateLines c []) cs)
 
 -- | Reads a candidates file.
 parseCandidates :: BS.ByteString -> Either String [Candidate]
@@ -124,9 +128,109 @@ newtype Candidates = Candidates [Candidate]
 instance FromJSON Candidates where
   parseJSON = withObject "file" $ \o -> Candidates <$> o .:? "candidates" .!= []
 
--- | The truth file: the confirmed refactors, in the order given.
+-- | The truth file: the confirmed refactors, in the order given, in the layout of
+-- 'renderEntries'.
 renderTruths :: [Truth] -> BS.ByteString
-renderTruths ts = encodeSorted (object ["truths" .= ts])
+renderTruths ts = renderEntries "truths" (map truthLines ts)
+
+-- | Rewrites a candidates or truth file in the layout its renderer writes, keeping the comment
+-- lines it opens with, so a file edited by hand is brought back to the one form. A file that is
+-- neither is refused. ref:DEC-replay-tuning
+formatReplayFile :: BS.ByteString -> Either String BS.ByteString
+formatReplayFile bytes = do
+  let (header, _) = span (\l -> "#" `T.isPrefixOf` l || T.null (T.strip l)) (T.lines (TE.decodeUtf8 bytes))
+      comments = reverse (dropWhile (T.null . T.strip) (reverse header))
+      prefix = if null comments then "" else TE.encodeUtf8 (T.unlines comments)
+  body <-
+    if hasTopKey "truths:"
+      then renderTruths <$> parseTruths bytes
+      else
+        if hasTopKey "candidates:"
+          then renderCandidates <$> parseCandidates bytes
+          else Left "neither a truths nor a candidates file"
+  pure (prefix <> body)
+  where
+    hasTopKey k = any (k `T.isPrefixOf`) (T.lines (TE.decodeUtf8 bytes))
+
+-- | The layout of the replay's files, written by hand rather than by a YAML library so that it
+-- reads as a list of claims. Each entry opens with what it claims (its id, kind and relation),
+-- then where (repository, commit, subject), the unit before and the unit after, why (the note
+-- and the evidence), and who confirmed it. A span is one line, prose is never wrapped, entries
+-- are separated by a blank line, and a string is quoted only where YAML would read it as
+-- something else. Prettier's YAML printer leaves the output as it is.
+renderEntries :: Text -> [[Text]] -> BS.ByteString
+renderEntries key entries =
+  TE.encodeUtf8 $ case entries of
+    [] -> key <> ": []\n"
+    _ -> key <> ":\n" <> T.intercalate "\n" (map entry entries)
+  where
+    entry ls = T.unlines (zipWith (\i l -> (if i == (0 :: Int) then "  - " else "    ") <> l) [0 ..] ls)
+
+candidateLines :: Candidate -> [Text] -> [Text]
+candidateLines c why =
+  [ "id: " <> scalar (candidateId c)
+  , "kind: " <> scalar (candidateKind c)
+  , "relation: " <> scalar (candidateRelation c)
+  , "repo: " <> scalar (candidateRepo c)
+  , "commit: " <> scalar (candidateCommit c)
+  , "subject: " <> scalar (candidateSubject c)
+  ]
+    ++ refLines "old" (candidateOld c)
+    ++ refLines "new" (candidateNew c)
+    ++ why
+    ++ evidenceLines (candidateEvidence c)
+
+truthLines :: Truth -> [Text]
+truthLines t =
+  candidateLines (truthCandidate t) ["note: " <> scalar (truthNote t)]
+    ++ ["confirmed-by: " <> scalar (truthConfirmedBy t)]
+
+refLines :: Text -> Ref -> [Text]
+refLines label r =
+  [ label <> ":"
+  , "  kind: " <> scalar (refKind r)
+  , "  name: " <> scalar (refName r)
+  , "  path: " <> scalar (T.pack (refPath r))
+  , "  span: [" <> T.pack (show (fst (refSpan r))) <> ", " <> T.pack (show (snd (refSpan r))) <> "]"
+  ]
+
+evidenceLines :: [Text] -> [Text]
+evidenceLines [] = ["evidence: []"]
+evidenceLines es = "evidence:" : map (\e -> "  - " <> scalar e) es
+
+-- | A string as a YAML scalar: plain when YAML reads the plain text back as the same string;
+-- otherwise quoted as Prettier quotes it, in double quotes unless the text holds more double
+-- quotes than single ones and nothing that needs an escape.
+scalar :: Text -> Text
+scalar t
+  | plainReadsBack = t
+  | T.count "\"" t > T.count "'" t && T.all printable t = "'" <> T.replace "'" "''" t <> "'"
+  | otherwise = "\"" <> T.concatMap escape t <> "\""
+  where
+    plainReadsBack =
+      not (T.null t)
+        && not (isSpace (T.head t))
+        && not (isSpace (T.last t))
+        && T.all printable t
+        && T.head t `notElem` ("-?:,[]{}#&*!|>'\"%@`" :: String)
+        && not (": " `T.isInfixOf` t)
+        && not (" #" `T.isInfixOf` t)
+        && not (":" `T.isSuffixOf` t)
+        && either (const False) (== Aeson.object ["k" .= t]) (Yaml.decodeEither' (TE.encodeUtf8 ("k: " <> t)) :: Either Yaml.ParseException Aeson.Value)
+    escape ch = case ch of
+      '"' -> "\\\""
+      '\\' -> "\\\\"
+      '\n' -> "\\n"
+      '\t' -> "\\t"
+      _ | printable ch -> T.singleton ch
+      _ | ord ch < 0x100 -> "\\x" <> T.justifyRight 2 '0' (T.pack (showHex (ord ch) ""))
+      _ | ord ch < 0x10000 -> "\\u" <> T.justifyRight 4 '0' (T.pack (showHex (ord ch) ""))
+      _ -> "\\U" <> T.justifyRight 8 '0' (T.pack (showHex (ord ch) ""))
+    -- What YAML takes as it is inside a scalar on one line: not a control character, a line or
+    -- paragraph separator, or a byte-order mark.
+    printable ch =
+      let c = ord ch
+       in c >= 0x20 && c /= 0x7F && not (c >= 0x80 && c <= 0x9F) && c /= 0x2028 && c /= 0x2029 && c /= 0xFEFF && not (c >= 0xD800 && c <= 0xDFFF) && c /= 0xFFFE && c /= 0xFFFF
 
 -- | Reads a truth file.
 parseTruths :: BS.ByteString -> Either String [Truth]

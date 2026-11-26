@@ -1,2310 +1,1818 @@
 truths:
-- commit: 23df556fb6fab07d2888399d0cae53183c1ff525
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (93
-    characters)
-  - commit message mentions move
-  id: 006737beee3d
-  kind: move
-  new:
-    kind: data
-    name: Span
-    path: src/Canon/Span.hs
-    span:
-    - 18
-    - 22
-  note: Span moved from Antlr4/Syntax.hs to Span.hs, text identical.
-  old:
-    kind: data
-    name: Span
-    path: src/Canon/Antlr4/Syntax.hs
-    span:
-    - 84
-    - 88
-  relation: continues
-  repo: canon
-  subject: Add the canonical data model, registry, config, and git provider
-- commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.55: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Python's function-result table ('typed-python-function') against the Web target's
-    helper table ('typed-web-helper'), which holds [E.Stmt] rather than Doc
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 064d23e8a2ec
-  kind: negative
-  new:
-    kind: function
-    name: helperTable
-    path: src/LawSpec/Typed/Web.hs
-    span:
-    - 820
-    - 821
-  note: Different target, different cache, different value type.
-  old:
-    kind: function
-    name: functionTable
-    path: src/LawSpec/Typed/Python.hs
-    span:
-    - 297
-    - 298
-  relation: distinct
-  repo: lawspec
-  subject: Cache type helpers independently and track hidden native execution dependencies
-- commit: c3c9e449c39124cdd520636fbd07359bc07be06d
-  confirmed-by: harness-author
-  evidence:
-  - publicPreludeNames (src/LawSpec/PreludeNames.hs) is pulled out of preludeValueName
-    (src/LawSpec/PreludeNames.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the
-    new function: 0%'
-  - preludeValueName now calls publicPreludeNames
-  - new preludeValueName spans lines 55-56
-  id: 075ad6fecfbf
-  kind: extract
-  new:
-    kind: function
-    name: publicPreludeNames
-    path: src/LawSpec/PreludeNames.hs
-    span:
-    - 58
-    - 63
-  note: A where-bound list of names lifted to the top-level publicPreludeNames; preludeValueName
-    still uses it.
-  old:
-    kind: function
-    name: preludeValueName
-    path: src/LawSpec/PreludeNames.hs
-    span:
-    - 55
-    - 62
-  relation: derives
-  repo: lawspec
-  subject: Add read-only authoring discovery and bounded cross-target advisories
-- commit: e6c7a81812b1183b83533e95467c22a7cf886182
-  confirmed-by: harness-author
-  evidence:
-  - git diff-tree -M reports the file renamed at similarity 100
-  - commit message mentions extract
-  id: 076db2fabbbd
-  kind: file-move
-  new:
-    kind: file
-    name: Flag.swift
-    path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/Parsable
-      Properties/Flag.swift
-    span:
-    - 0
-    - 0
-  note: Directory ParsableProperties renamed to 'Parsable Properties'; file unchanged.
-  old:
-    kind: file
-    name: Flag.swift
-    path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/ParsableProperties/Flag.swift
-    span:
-    - 0
-    - 0
-  relation: continues
-  repo: canon
-  subject: Percent-encode whitespace in path ids; vendor the Swift sample under its
-    own paths
-- commit: f639753475aee86048afc6f22019b92b3dde56d8
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.62: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the FromJSON instance for DecisionId and the one for VettingKey have the same
-    withText body over different id types and parsers
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 0a24266bcd12
-  kind: negative
-  new:
-    kind: instance
-    name: FromJSON-VettingKey
-    path: src/Canon/Model/Id.hs
-    span:
-    - 128
-    - 130
-  note: Instances of one class for two types, written by copying one and substituting
-    the type.
-  old:
-    kind: instance
-    name: FromJSON-DecisionId
-    path: src/Canon/Model/Id.hs
-    span:
-    - 91
-    - 93
-  relation: distinct
-  repo: canon
-  subject: 'Rule 9: every piece of canonical material is signed off by whoever did
-    it'
-- commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (878
-    characters)
-  - commit message mentions extract
-  id: 0c5624e5824c
-  kind: move
-  new:
-    kind: function
-    name: canonicalFindings
-    path: src/Canon/Project.hs
-    span:
-    - 134
-    - 148
-  note: canonicalFindings moved from Canon.hs to Canon/Project.hs.
-  old:
-    kind: function
-    name: canonicalFindings
-    path: src/Canon.hs
-    span:
-    - 188
-    - 202
-  relation: continues
-  repo: canon
-  subject: Model any interpretable language through profiles, with nested sample projects
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 1.00: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the two definitions of haskellProfile are the same text, a Profile over the same
-    grammar files, in two test modules
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 111841df2182
-  kind: negative
-  new:
-    kind: function
-    name: haskellProfile
-    path: test/Canon/HighlightTest.hs
-    span:
-    - 30
-    - 31
-  note: 'A copy kept in both places (the original stays in GrammarTest): copy-and-keep,
-    not a move.'
-  old:
-    kind: function
-    name: haskellProfile
-    path: test/Canon/Extract/GrammarTest.hs
-    span:
-    - 251
-    - 252
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: 943fa2e609bb92000c12f2b9661552411bc3103e
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (61
-    characters)
-  id: 18695551ff06
-  kind: move
-  new:
-    kind: instance
-    name: ToJSON-Version
-    path: src/Canon/Version.hs
-    span:
-    - 81
-    - 83
-  note: ToJSON Version instance moved from Decisions.hs to Version.hs.
-  old:
-    kind: instance
-    name: ToJSON-Version
-    path: src/Canon/Decisions.hs
-    span:
-    - 93
-    - 95
-  relation: continues
-  repo: canon
-  subject: Adopt Semantic Versioning 2.0.0
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.68: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - parseVerdict and parseDisposition both search [minBound .. maxBound] for the constructor
-    whose text matches; one is over Verdict, the other over Disposition
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 18f8e47da805
-  kind: negative
-  new:
-    kind: function
-    name: parseDisposition
-    path: src/Canon/Config.hs
-    span:
-    - 87
-    - 91
-  note: Enum parsers over two different enumerations, produced by one pattern.
-  old:
-    kind: function
-    name: parseVerdict
-    path: src/Canon/Model/Answer.hs
-    span:
-    - 110
-    - 114
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: d7d5cfe61d75d51971bf7192ef0f443126bb5360
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (874
-    characters)
-  id: 1b9b24140a0f
-  kind: rename
-  new:
-    kind: section
-    name: 0.3.0 — 22 September 2026
-    path: CHANGELOG.md
-    span:
-    - 18
-    - 31
-  note: Changelog heading changed from unreleased to the release date; body kept.
-  old:
-    kind: section
-    name: 0.3.0 — unreleased
-    path: CHANGELOG.md
-    span:
-    - 9
-    - 22
-  relation: continues
-  repo: ricestax
-  subject: Release 0.3.1 with dedicated ANTLR and CALM examples
-- commit: ee9aa6495088edaf40dad07b46d7ce6663dfcb7c
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.72 to both The obligation (docs/explanation/design.md) and The obligation
-    (npm/docs/explanation/design.md): token Jaccard with each unit''s own name masked,
-    a tie to the precision shown'
-  - README's The obligation section is expanded in docs/explanation/design.md and
-    the npm copy is identical to it
-  - the old unit has no unit of its own path, kind and name in the new commit, so
-    a successor would have to be chosen between two equally good candidates
-  id: 25f9decf11bb
-  kind: negative
-  new:
-    kind: section
-    name: The obligation
-    path: docs/explanation/design.md
-    span:
-    - 13
-    - 24
-  note: 'As for The flow: the design page and its npm copy tie.'
-  old:
-    kind: section
-    name: The obligation
-    path: README.md
-    span:
-    - 30
-    - 48
-  relation: ambiguous
-  repo: ricestax
-  subject: Release Rice's Tax 0.3.0 with language profiles and worked examples
-- commit: 483dbb2ebfa41231ea3df31a12762c9b4d2f1ff2
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.52: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - gadt_constr_with_doc documents a GADT constructor; first_field documents a record
-    field; both are 'why = canonicalComment' alternatives with a plain fallback
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 262cb1fa2a17
-  kind: negative
-  new:
-    kind: parserRule
-    name: first_field
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 1162
-    - 1166
-  note: Rules for different declaration forms.
-  old:
-    kind: parserRule
-    name: gadt_constr_with_doc
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 1016
-    - 1020
-  relation: distinct
-  repo: ricestax
-  subject: 'Release Rice''s Tax 0.4.3: built against canon 0.2.3'
-- commit: e720375fa80e0b8fbf2f131a295c81fb19b8a0af
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.57: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - dictorsetmaker parses the items of a dict or set display; type_param parses a
-    PEP 695 type parameter; both are alternatives of names, colons and star expressions,
-    hence the overlap
-  - dictorsetmaker is removed from the plain grammar and type_param is a new rule
-    for a different construct
-  id: 278d177f074a
-  kind: negative
-  new:
-    kind: parserRule
-    name: type_param
-    path: grammars/python/Python3Parser.g4
-    span:
-    - 91
-    - 95
-  note: The rule is removed from the plain grammar; type_param is a new Python 3.12
-    construct.
-  old:
-    kind: parserRule
-    name: dictorsetmaker
-    path: grammars/python/Python3Parser.g4
-    span:
-    - 638
-    - 643
-  relation: distinct
-  repo: canon
-  subject: Parse the Python and Go corpora
-- commit: e6c7a81812b1183b83533e95467c22a7cf886182
-  confirmed-by: harness-author
-  evidence:
-  - git diff-tree -M reports the file renamed at similarity 100
-  - commit message mentions extract
-  id: 2fdf19f0856b
-  kind: file-move
-  new:
-    kind: file
-    name: ArgumentHelp.swift
-    path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/Parsable
-      Properties/ArgumentHelp.swift
-    span:
-    - 0
-    - 0
-  note: Directory ParsableProperties renamed to 'Parsable Properties' (whitespace
-    path-id fix); file unchanged.
-  old:
-    kind: file
-    name: ArgumentHelp.swift
-    path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/ParsableProperties/ArgumentHelp.swift
-    span:
-    - 0
-    - 0
-  relation: continues
-  repo: canon
-  subject: Percent-encode whitespace in path ids; vendor the Swift sample under its
-    own paths
-- commit: c2ba1e3564a01b3f4e57d7227f06f45291ee14ee
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.59: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the Web and Python definition emitters open with the same guard (no definitions
-    gives []) and checkedDefinitionContracts; one emits JavaScript or TypeScript,
-    the other Python
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 33871eee524e
-  kind: negative
-  new:
-    kind: function
-    name: emitPythonDefinitionsWithNativeBridge
-    path: src/LawSpec/PythonDefinitions.hs
-    span:
-    - 53
-    - 357
-  note: Cross-target definition emitters.
-  old:
-    kind: function
-    name: emitWebDefinitions
-    path: src/LawSpec/WebDefinitions.hs
-    span:
-    - 75
-    - 373
-  relation: distinct
-  repo: lawspec
-  subject: Resolve native bridge and Web layout imports before printing
-- commit: e81213fef11729009eec6ca8f565e1c178962d15
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.53: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - lowerSearchProof lowers a search proof to an equation over a derived claim; lowerSearchPropositionCandidates
-    lowers a proposition through a candidate evaluation with a state monad; similar
-    signatures
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 3661ab5e311e
-  kind: negative
-  new:
-    kind: function
-    name: lowerSearchPropositionCandidates
-    path: src/LawSpec/Core/Quantification.hs
-    span:
-    - 179
-    - 259
-  note: The Candidates variant is a sibling of lowerSearchProposition, not of the
-    proof lowerer.
-  old:
-    kind: function
-    name: lowerSearchProof
-    path: src/LawSpec/Core/Quantification.hs
-    span:
-    - 89
-    - 146
-  relation: distinct
-  repo: lawspec
-  subject: Share guarded search bodies and skip invalid candidates before conversion
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.76: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - verdictLines scans a vetting file for the line of each verdict key; revisitLines
-    scans an exemptions file for the line of each entry's revisit; the same go-loop
-    over T.lines
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 369c47bf89b9
-  kind: negative
-  new:
-    kind: function
-    name: revisitLines
-    path: src/Canon/Exemptions.hs
-    span:
-    - 82
-    - 98
-  note: A line scanner copied from the vetting module into the new exemptions module
-    and adapted.
-  old:
-    kind: function
-    name: verdictLines
-    path: src/Canon/Vetting.hs
-    span:
-    - 154
-    - 169
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: d2bd8a8c560956c1a8f6fa0415cf8013432a0d4c
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.65: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Swift's function-result table ('typed-swift-function') against the BEAM target's
-    helper table ('typed-beam-helper'), which stores (Doc, St)
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 373da7daa490
-  kind: negative
-  new:
-    kind: function
-    name: helperTable
-    path: src/LawSpec/Typed/Beam.hs
-    span:
-    - 907
-    - 908
-  note: Different target, different cache, different value type.
-  old:
-    kind: function
-    name: functionTable
-    path: src/LawSpec/Typed/Swift.hs
-    span:
-    - 218
-    - 219
-  relation: distinct
-  repo: lawspec
-  subject: Build Swift codecs structurally and cache independent native type helpers
-- commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.53: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Python's memoFunction memoises a function's emitted doc keyed on its calls and
-    type closure; Haskell's memoHelper memoises one type helper; both follow the same
-    get-before, scope, emit pattern
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 39d464f92c04
-  kind: negative
-  new:
-    kind: function
-    name: memoHelper
-    path: src/LawSpec/Typed/Haskell.hs
-    span:
-    - 801
-    - 814
-  note: Per-target memo wrappers; the Python one continues in Python.
-  old:
-    kind: function
-    name: memoFunction
-    path: src/LawSpec/Typed/Python.hs
-    span:
-    - 301
-    - 320
-  relation: distinct
-  repo: lawspec
-  subject: Cache type helpers independently and track hidden native execution dependencies
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.56: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - renderVettingError and renderExemptionsError each concatenate the path and message
-    of their own error type
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 3b4493108c24
-  kind: negative
-  new:
-    kind: function
-    name: renderExemptionsError
-    path: src/Canon/Exemptions.hs
-    span:
-    - 57
-    - 59
-  note: Error renderers for two sibling modules; one is not the other renamed.
-  old:
-    kind: function
-    name: renderVettingError
-    path: src/Canon/Vetting.hs
-    span:
-    - 85
-    - 87
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.73 to both modifier (grammars/scala/ScalaParser.g4) and modifier
-    (grammars/scala/canonically_commented/ScalaParser.g4): token Jaccard with each
-    unit''s own name masked, a tie to the precision shown'
-  - localModifier lists abstract, final, sealed, open; the new modifier lists those
-    and accessModifier and override; the candidates are the plain grammar's rule and
-    its identical dialect copy
-  - the old unit has no unit of its own path, kind and name in the new commit, so
-    a successor would have to be chosen between two equally good candidates
-  id: 41282c406ea8
-  kind: negative
-  new:
-    kind: parserRule
-    name: modifier
-    path: grammars/scala/ScalaParser.g4
-    span:
-    - 139
-    - 152
-  note: A subset rule against a superset rule that exists twice; no unique successor.
-  old:
-    kind: parserRule
-    name: localModifier
-    path: grammars/scala/Scala3Parser.g4
-    span:
-    - 760
-    - 770
-  relation: ambiguous
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: 6b0f4b22ac936715817b639b067624274bb433ef
-  confirmed-by: harness-author
-  evidence:
-  - closeDoBlocks (src/Canon/Antlr4/Lex/Haskell.hs) is pulled out of stepCode (src/Canon/Antlr4/Lex/Haskell.hs)
-  - 'share of the helper''s body lines found in the old function: 80%; still in the
-    new function: 20%'
-  - stepCode now calls closeDoBlocks
-  - new stepCode spans lines 235-427
-  id: 428a619dc0b5
-  kind: extract
-  new:
-    kind: function
-    name: closeDoBlocks
-    path: src/Canon/Antlr4/Lex/Haskell.hs
-    span:
-    - 461
-    - 470
-  note: The do-block closing loop of stepCode extracted as closeDoBlocks, called from
-    stepCode.
-  old:
-    kind: function
-    name: stepCode
-    path: src/Canon/Antlr4/Lex/Haskell.hs
-    span:
-    - 185
-    - 360
-  relation: derives
-  repo: canon
-  subject: Parse the Haskell, Clojure, Prolog, ANTLR, Make, and Folio corpora
-- commit: 5f51c7d07f66d3b1c67da149e3fc985995930622
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.97: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - emit returns [Artifact]; emitProduct, a near copy, returns Product.JvmProduct
-    and concatenates with mconcat; the long bodies are otherwise the same
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 44b5187e563a
-  kind: negative
-  new:
-    kind: function
-    name: emitProduct
-    path: src/LawSpec/AbilityEmit/Java.hs
-    span:
-    - 55
-    - 251
-  note: A sibling variant for a different output type; the old emit keeps its key.
-  old:
-    kind: function
-    name: emit
-    path: src/LawSpec/AbilityEmit/Java.hs
-    span:
-    - 50
-    - 247
-  relation: distinct
-  repo: lawspec
-  subject: Share checked JVM ABI and register finite Java and Groovy cases
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.50: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - CanonicalGrammar is a record of a grammar's lexer path, parser path and start
-    rule; AlternativePlan is a record of a rule alternative's kind and whether a Why
-    is required; only the data/deriving boilerplate is shared
-  - no CanonicalGrammar, canonicalLexer or canonicalParser remains in the new commit;
-    the new unit is an unrelated record
-  id: 46c61bf6c149
-  kind: negative
-  new:
-    kind: data
-    name: AlternativePlan
-    path: src/Canon/Extract/Grammar.hs
-    span:
-    - 54
-    - 58
-  note: A short record with a deriving clause reads alike to any other short record;
-    canonicalLexer appears nowhere in the new commit.
-  old:
-    kind: data
-    name: CanonicalGrammar
-    path: src/Canon/Config.hs
-    span:
-    - 24
-    - 29
-  relation: distinct
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (702
-    characters)
-  - commit message mentions extract
-  id: 485fa430aaec
-  kind: move
-  new:
-    kind: function
-    name: gitEvidence
-    path: test/Canon/Extract/GrammarTest.hs
-    span:
-    - 121
-    - 138
-  note: gitEvidence test helper moved from Antlr4Test.hs to GrammarTest.hs.
-  old:
-    kind: function
-    name: gitEvidence
-    path: test/Canon/Extract/Antlr4Test.hs
-    span:
-    - 84
-    - 101
-  relation: continues
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (112
-    characters)
-  - commit message mentions extract
-  id: 4cfc6f4f66d2
-  kind: move
-  new:
-    kind: data
-    name: Extraction
-    path: src/Canon/Extract/Grammar.hs
-    span:
-    - 48
-    - 52
-  note: Extraction type moved from Extract/Antlr4.hs to Extract/Grammar.hs.
-  old:
-    kind: data
-    name: Extraction
-    path: src/Canon/Extract/Antlr4.hs
-    span:
-    - 40
-    - 44
-  relation: continues
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: ae9838cb1ac939531be97e2cc35034659588589c
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.31: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - cell makes a fresh IORef of handler state per case; cacheBackend is the global
-    IORef holding the cache backend; both are unsafePerformIO IORefs
-  - cell is no longer defined in the new commit and cacheBackend is an unrelated global
-  id: 5888a05f2095
-  kind: negative
-  new:
-    kind: function
-    name: cacheBackend
-    path: src/LawSpec/Memo.hs
-    span:
-    - 120
-    - 121
-  note: Two unrelated global-reference idioms.
-  old:
-    kind: function
-    name: cell
-    path: src/LawSpec/Discharge.hs
-    span:
-    - 269
-    - 270
-  relation: distinct
-  repo: lawspec
-  subject: Integrate Wasm Platform Kit installation and S1J compiler updates
-- commit: 2b75415f75b73b2c8d8f7341eb278b8ec65c8411
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.84: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - withBuiltinDefaultsFor adds a TestStyle parameter and a testTemplate step to a
-    body that is otherwise the same as withBuiltinDefaults
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 58eb7811d9c6
-  kind: negative
-  new:
-    kind: function
-    name: withBuiltinDefaultsFor
-    path: src/LawSpec/BuiltinDefaults.hs
-    span:
-    - 40
-    - 79
-  note: A variant added beside the original, which keeps its key.
-  old:
-    kind: function
-    name: withBuiltinDefaults
-    path: src/LawSpec/BuiltinDefaults.hs
-    span:
-    - 35
-    - 71
-  relation: distinct
-  repo: lawspec
-  subject: Drive Clojure and builtin JVM runners from checked case plans
-- commit: b213ebfead78ee971bf15cbc25ae2ddbe91c3945
-  confirmed-by: harness-author
-  evidence:
-  - git diff-tree -M reports the file renamed at similarity 100
-  - commit message mentions rename
-  id: 5b498f9cc3f9
-  kind: file-rename
-  new:
-    kind: file
-    name: SmtReceiptSpec.hs.yaml
-    path: canonical_vetting/comment/test/SmtReceiptSpec.hs.yaml
-    span:
-    - 0
-    - 0
-  note: Vetting file renamed with its spec, SmtFrozenSpec to SmtReceiptSpec.
-  old:
-    kind: file
-    name: SmtFrozenSpec.hs.yaml
-    path: canonical_vetting/comment/test/SmtFrozenSpec.hs.yaml
-    span:
-    - 0
-    - 0
-  relation: continues
-  repo: lawspec
-  subject: Key test results, acceptance and receipts on meaning; bump the remote wire
-    name
-- commit: 483dbb2ebfa41231ea3df31a12762c9b4d2f1ff2
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.68: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - first_constr parses the equals sign and the first constructor; first_field parses
-    the first record field; shared documented / plain labelled alternatives
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 648d49d58ce8
-  kind: negative
-  new:
-    kind: parserRule
-    name: first_field
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 1162
-    - 1166
-  note: Grammar rules for the first constructor and the first field, both kept.
-  old:
-    kind: parserRule
-    name: first_constr
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 1056
-    - 1061
-  relation: distinct
-  repo: ricestax
-  subject: 'Release Rice''s Tax 0.4.3: built against canon 0.2.3'
-- commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.47: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Language holds a name and the file extensions of a language; CommentSyntax holds
-    a language's line and block comment delimiters and string delimiters; both are
-    small records of a language's lexical facts
-  - Language is gone from the new commit and CommentSyntax holds different facts
-  id: 65eab61f7dc8
-  kind: negative
-  new:
-    kind: data
-    name: CommentSyntax
-    path: src/Canon/Profile.hs
-    span:
-    - 39
-    - 45
-  note: Language no longer exists in the new commit (languageExtensions is gone from
-    src); CommentSyntax is a different concept.
-  old:
-    kind: data
-    name: Language
-    path: src/Canon/Walk.hs
-    span:
-    - 15
-    - 19
-  relation: distinct
-  repo: canon
-  subject: Model any interpretable language through profiles, with nested sample projects
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.31: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Target pairs a unit id with its chain; AlternativePlan pairs a rule alternative's
-    kind with whether a Why is required; two-field records
-  - Target (targetUnitId, targetChain) is not present in the new commit and AlternativePlan
-    is an unrelated record
-  id: 69390bf62272
-  kind: negative
-  new:
-    kind: data
-    name: AlternativePlan
-    path: src/Canon/Extract/Grammar.hs
-    span:
-    - 54
-    - 58
-  note: Unrelated records; only their shape is alike.
-  old:
-    kind: data
-    name: Target
-    path: src/Canon/Extract/Antlr4.hs
-    span:
-    - 59
-    - 62
-  relation: distinct
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: 29f027d874f654840a245bcd4d644ed0a753bf51
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.89: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - genTerminal draws a terminal for a parser rule (token names from envTokenName);
-    genLexerTerminal draws one for a lexer rule (envLexerRuleName); one Gen.choice
-    shape in two generators
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 6b826a2a37b6
-  kind: negative
-  new:
-    kind: function
-    name: genLexerTerminal
-    path: test/Canon/Antlr4/Gen.hs
-    span:
-    - 355
-    - 360
-  note: Sibling generators for parser and lexer terminals, identical but for the name
-    environment they read.
-  old:
-    kind: function
-    name: genTerminal
-    path: test/Canon/Antlr4/Gen.hs
-    span:
-    - 270
-    - 275
-  relation: distinct
-  repo: canon
-  subject: Add grammar queries, rule graph analyses, and close out the reader milestone
-- commit: 0cd3a8c2fbf7678f84b847593e243ab03c18fcca
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (24668
-    characters)
-  id: 6d8c2684f902
-  kind: rename
-  new:
-    kind: section
-    name: '[0.31.0] - 2026-10-26'
-    path: CHANGELOG.md
-    span:
-    - 9
-    - 383
-  note: Changelog section re-dated, its heading edited and its 374-line body kept.
-  old:
-    kind: section
-    name: '[0.31.0] - 2026-10-25'
-    path: CHANGELOG.md
-    span:
-    - 9
-    - 383
-  relation: continues
-  repo: lawspec
-  subject: Date the 0.31 release and align publication examples
-- commit: e7943b6bcc1110623eca6db0c18d951b4fd5baf6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.58: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - mode STRING lexes a double-quoted string; mode SIGIL_BRACE lexes a ~sigil closed
-    by a brace; the rules inside share a close, interpolation, text, hash layout
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 6ed741bed1f4
-  kind: negative
-  new:
-    kind: lexerMode
-    name: SIGIL_BRACE
-    path: grammars/elixir/ElixirLexer.g4
-    span:
-    - 357
-    - 362
-  note: Lexer modes for different delimiters in one grammar.
-  old:
-    kind: lexerMode
-    name: STRING
-    path: grammars/elixir/ElixirLexer.g4
-    span:
-    - 246
-    - 262
-  relation: distinct
-  repo: canon
-  subject: Fix known Elixir, Gleam, and Erlang limitations and add their dialects
-- commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.71: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - INTERPOLATED_STRING lexes an id-prefixed double-quoted string with ${...} blocks;
-    DEDENTED_STRING lexes a triple-quote block delimited by a newline and an aligned
-    closer; both are quoted literals, hence the overlap
-  - INTERPOLATED_STRING is no longer a rule of the lexer, and DEDENTED_STRING lexes
-    a different literal
-  id: 71a65c271639
-  kind: negative
-  new:
-    kind: lexerRule
-    name: DEDENTED_STRING
-    path: grammars/scala/ScalaLexer.g4
-    span:
-    - 118
-    - 122
-  note: The rewrite drops INTERPOLATED_STRING from the lexer; DEDENTED_STRING is a
-    new token for a different literal.
-  old:
-    kind: lexerRule
-    name: INTERPOLATED_STRING
-    path: grammars/scala/ScalaLexer.g4
-    span:
-    - 111
-    - 111
-  relation: distinct
-  repo: canon
-  subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
-- commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.70: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Go's persistent memo table for function results ('typed-go-function'); Haskell's
-    table for type helpers ('typed-haskell-helper'); the same newPersistentTable line
-    with a different name and size
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 7285464ab6c7
-  kind: negative
-  new:
-    kind: function
-    name: helperTable
-    path: src/LawSpec/Typed/Haskell.hs
-    span:
-    - 797
-    - 798
-  note: Per-target memo tables for different caches.
-  old:
-    kind: function
-    name: functionTable
-    path: src/LawSpec/Typed/Go.hs
-    span:
-    - 370
-    - 371
-  relation: distinct
-  repo: lawspec
-  subject: Cache type helpers independently and track hidden native execution dependencies
-- commit: 7e675a8c2eebcc0519f17807999a923ad7232b60
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.62: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - loadRegistry loads the registry file named by the config and falls back to an
-    empty registry; loadLedger does the same for the decision ledger; one template,
-    two files
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 73795793776e
-  kind: negative
-  new:
-    kind: function
-    name: loadLedger
-    path: src/Canon.hs
-    span:
-    - 194
-    - 200
-  note: Parallel loaders added beside each other when the ledger arrived.
-  old:
-    kind: function
-    name: loadRegistry
-    path: src/Canon.hs
-    span:
-    - 135
-    - 141
-  relation: distinct
-  repo: canon
-  subject: Add the decision ledger and its checks
-- commit: e7943b6bcc1110623eca6db0c18d951b4fd5baf6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.64: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the Gleam property checks /// and //// binding and gleeunit tests; the Erlang
-    property checks EDoc and -doc attributes, -doc false hiding and EUnit; the same
-    profile-binding scaffold per language
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 7ae7a094d6ee
-  kind: negative
-  new:
-    kind: function
-    name: prop_erlangProfileBindsEdocCommentsAndDocAttributesAcrossSpecsAndHidesWhatDocFalseHides
-    path: test/Canon/Extract/ErlangTest.hs
-    span:
-    - 183
-    - 220
-  note: Per-language profile properties.
-  old:
-    kind: function
-    name: prop_gleamProfileBindsItemAndModuleDocCommentsAndRecognisesTests
-    path: test/Canon/Extract/GleamTest.hs
-    span:
-    - 114
-    - 156
-  relation: distinct
-  repo: canon
-  subject: Fix known Elixir, Gleam, and Erlang limitations and add their dialects
-- commit: f4632671240149c518788285b0fbfb67a58dc361
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.55: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the constructor decision is about Haddock above a data constructor (constrs);
-    the field decision is about Haddock before a record field (fielddecls); the same
-    decision template
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 8030c82c9454
-  kind: negative
-  new:
-    kind: ledger
-    name: DEC-haskell-field-haddock
-    path: canonical_decisions.yaml
-    span:
-    - 969
-    - 978
-  note: Two decisions made one patch apart; the earlier one stays.
-  old:
-    kind: ledger
-    name: DEC-haskell-constructor-haddock
-    path: canonical_decisions.yaml
-    span:
-    - 947
-    - 957
-  relation: distinct
-  repo: canon
-  subject: Bind Haskell record field Haddock to its field
-- commit: 8be946c33f60dd7c2f10014e1858f4202db14768
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.61: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - conditionTokens reads C-style preprocessor conditions (defined(X), numbers); swiftConditionTokens
-    reads Swift compilation conditions (os(Linux), canImport(Darwin)); the docs say
-    so and both feed one parser
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 822fdece76c8
-  kind: negative
-  new:
-    kind: function
-    name: swiftConditionTokens
-    path: src/Canon/Preprocessor.hs
-    span:
-    - 239
-    - 266
-  note: Language-specific condition tokenisers that coexist; the C one is unchanged.
-  old:
-    kind: function
-    name: conditionTokens
-    path: src/Canon/Preprocessor.hs
-    span:
-    - 124
-    - 151
-  relation: distinct
-  repo: canon
-  subject: 'Add Swift: canon''s own grammar, statement and #if hook, sample, and dialect'
-- commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (231
-    characters)
-  id: 82e4ef9ceb38
-  kind: rename
-  new:
-    kind: parserRule
-    name: headerPart
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 356
-    - 360
-  note: Grammar rule renamed headerItem to headerPart with an identical body.
-  old:
-    kind: parserRule
-    name: headerItem
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 204
-    - 208
-  relation: continues
-  repo: canon
-  subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
-- commit: e7943b6bcc1110623eca6db0c18d951b4fd5baf6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.92: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the same helper name and near-identical body in the Elixir and Erlang tests; the
-    doc comments name an Elixir project and an Erlang project, and each reads its
-    own sample canon.yaml
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 844c9271bcfa
-  kind: negative
-  new:
-    kind: function
-    name: sampleProfile
-    path: test/Canon/Extract/ErlangTest.hs
-    span:
-    - 42
-    - 54
-  note: Same name in two files for two languages; a matcher keyed on name alone would
-    conflate them.
-  old:
-    kind: function
-    name: sampleProfile
-    path: test/Canon/Extract/ElixirTest.hs
-    span:
-    - 46
-    - 58
-  relation: distinct
-  repo: canon
-  subject: Fix known Elixir, Gleam, and Erlang limitations and add their dialects
-- commit: f7a73dd0741bf17dfc8eef27e1691e2c03ea78b3
-  confirmed-by: harness-author
-  evidence:
-  - candidateSelection (src/LawSpec/Core/Quantification.hs) is pulled out of candidateLoop
-    (src/LawSpec/Core/Quantification.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the
-    new function: 7%'
-  - candidateLoop now calls candidateSelection
-  - new candidateLoop spans lines 296-316
-  id: 87d275b517b0
-  kind: extract
-  new:
-    kind: function
-    name: candidateSelection
-    path: src/LawSpec/Core/Quantification.hs
-    span:
-    - 318
-    - 336
-  note: Selection of one guarded candidate pulled out of candidateLoop, which keeps
-    calling it, and reused by proofCandidates.
-  old:
-    kind: function
-    name: candidateLoop
-    path: src/LawSpec/Core/Quantification.hs
-    span:
-    - 265
-    - 297
-  relation: derives
-  repo: lawspec
-  subject: Share finite proof predicates through checked list quantification
-- commit: 47a7036849bcbe1910ccc2b03c80291ba452810a
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 1.00: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the text of the fragment rule is identical in the plain grammar and in its new
-    canonically_commented dialect copy
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 8bf0ff0e7315
-  kind: negative
-  new:
-    kind: fragmentRule
-    name: UNIDIGIT
-    path: grammars/haskell/canonically_commented/HaskellLexer.g4
-    span:
-    - 380
-    - 417
-  note: 'A deliberate dialect copy: the plain grammar''s rule continues in place and
-    the dialect''s rule is a new unit that merely derives from it.'
-  old:
-    kind: fragmentRule
-    name: UNIDIGIT
-    path: grammars/haskell/HaskellLexer.g4
-    span:
-    - 250
-    - 287
-  relation: distinct
-  repo: canon
-  subject: Add Haskell as a dialect language and comment canon itself
-- commit: b213ebfead78ee971bf15cbc25ae2ddbe91c3945
-  confirmed-by: harness-author
-  evidence:
-  - git diff-tree -M reports the file renamed at similarity 100
-  - commit message mentions rename
-  id: 8d27dc8001a8
-  kind: file-move
-  new:
-    kind: file
-    name: bit-codec.lawspec
-    path: test/fixtures/smt-corpus/bit-codec.lawspec
-    span:
-    - 0
-    - 0
-  note: Fixture directory smt-v1 renamed to smt-corpus; file moved unchanged.
-  old:
-    kind: file
-    name: bit-codec.lawspec
-    path: test/fixtures/smt-v1/bit-codec.lawspec
-    span:
-    - 0
-    - 0
-  relation: continues
-  repo: lawspec
-  subject: Key test results, acceptance and receipts on meaning; bump the remote wire
-    name
-- commit: 7e675a8c2eebcc0519f17807999a923ad7232b60
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.74: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - readConfigFile reads canon.yaml into a Config; readLedgerFile reads the decision
-    ledger into a Ledger; the same Yaml.decodeFileEither line over two files, with
-    different error types
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: 8e9efd324c8b
-  kind: negative
-  new:
-    kind: function
-    name: readLedgerFile
-    path: src/Canon/Decisions.hs
-    span:
-    - 61
-    - 64
-  note: Per-file YAML readers written to one template; the config reader is untouched
-    by the commit that adds the ledger reader.
-  old:
-    kind: function
-    name: readConfigFile
-    path: src/Canon/Config.hs
-    span:
-    - 48
-    - 51
-  relation: distinct
-  repo: canon
-  subject: Add the decision ledger and its checks
-- commit: 943fa2e609bb92000c12f2b9661552411bc3103e
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (239
-    characters)
-  id: 92a798966801
-  kind: rename
-  new:
-    kind: section
-    name: 0.1.0 - 2026-09-12
-    path: CHANGELOG.md
-    span:
-    - 30
-    - 36
-  note: Changelog heading renamed from 0.1.0.0 to 0.1.0 under the semantic-versioning
-    change; body kept.
-  old:
-    kind: section
-    name: 0.1.0.0 - 2026-09-12
-    path: CHANGELOG.md
-    span:
-    - 27
-    - 33
-  relation: continues
-  repo: canon
-  subject: Adopt Semantic Versioning 2.0.0
-- commit: 2456c934955295382e361b1e2f4ef9078493b449
-  confirmed-by: harness-author
-  evidence:
-  - emitToken (src/Canon/Antlr4/Lex/CSharp.hs) is pulled out of onEmit (src/Canon/Antlr4/Lex/CSharp.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the
-    new function: 0%'
-  - onEmit now calls emitToken
-  - new onEmit spans lines 87-90
-  id: 98f08ac3d955
-  kind: extract
-  new:
-    kind: function
-    name: emitToken
-    path: src/Canon/Antlr4/Lex/CSharp.hs
-    span:
-    - 107
-    - 122
-  note: Doc-comment ending split out of onEmit; the old body became emitToken and
-    onEmit now composes endDoc and emitToken.
-  old:
-    kind: function
-    name: onEmit
-    path: src/Canon/Antlr4/Lex/CSharp.hs
-    span:
-    - 86
-    - 101
-  relation: derives
-  repo: canon
-  subject: Parse the Rust, C#, and F# corpora
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (71
-    characters)
-  id: a210eea3997b
-  kind: move
-  new:
-    kind: parserRule
-    name: docPart
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 423
-    - 428
-  note: docPart rule moved from Scala3Parser.g4 to ScalaParser.g4, identical.
-  old:
-    kind: parserRule
-    name: docPart
-    path: grammars/scala/canonically_commented/Scala3Parser.g4
-    span:
-    - 1051
-    - 1056
-  relation: continues
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: 4c028c1b51d6350166db9b0ad5f897948447e43f
-  confirmed-by: harness-author
-  evidence:
-  - runKeyWith (acceptance/Cache.hs) is pulled out of runKey (acceptance/Cache.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the
-    new function: 0%'
-  - runKey now calls runKeyWith
-  - new runKey spans lines 42-45
-  id: a253e5956026
-  kind: signature-change
-  new:
-    kind: function
-    name: runKeyWith
-    path: acceptance/Cache.hs
-    span:
-    - 47
-    - 57
-  note: runKey kept as a wrapper passing environmentNames; its body moved to runKeyWith
-    with an extra parameter (signature change).
-  old:
-    kind: function
-    name: runKey
-    path: acceptance/Cache.hs
-    span:
-    - 42
-    - 54
-  relation: derives
-  repo: lawspec
-  subject: Reuse semantic solver and native results with current artifact validation
-- commit: c2ba1e3564a01b3f4e57d7227f06f45291ee14ee
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.54: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Python's emitBindings and Web's emitBindingsWithSourceRoots both validate the
-    plan (rustCrate, mappings, functions) before emitting adapters, in different target
-    languages
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: a5e347bbeca4
-  kind: negative
-  new:
-    kind: function
-    name: emitBindingsWithSourceRoots
-    path: src/LawSpec/WebNativeBinding.hs
-    span:
-    - 29
-    - 206
-  note: Cross-target binding emitters.
-  old:
-    kind: function
-    name: emitBindings
-    path: src/LawSpec/PythonNativeBinding.hs
-    span:
-    - 20
-    - 197
-  relation: distinct
-  repo: lawspec
-  subject: Resolve native bridge and Web layout imports before printing
-- commit: 5f51c7d07f66d3b1c67da149e3fc985995930622
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.94: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - emitPlanFormatted returns [Artifact]; emitPlanProduct takes a TestStyle and returns
-    a JvmProduct; the guards and target list are the same
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: a85bc9fd2fa9
-  kind: negative
-  new:
-    kind: function
-    name: emitPlanProduct
-    path: src/LawSpec/CoreEmit.hs
-    span:
-    - 361
-    - 399
-  note: A sibling variant for a different output type.
-  old:
-    kind: function
-    name: emitPlanFormatted
-    path: src/LawSpec/CoreEmit.hs
-    span:
-    - 325
-    - 363
-  relation: distinct
-  repo: lawspec
-  subject: Share checked JVM ABI and register finite Java and Groovy cases
-- commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.79: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - 'Go''s function-result table and Go''s type-helper table: the same newPersistentTable
-    line with ''typed-go-function'' and ''typed-go-helper'' and different sizes'
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: a8f330c38cac
-  kind: negative
-  new:
-    kind: function
-    name: helperTable
-    path: src/LawSpec/Typed/Go.hs
-    span:
-    - 976
-    - 977
-  note: Two tables in one module for different caches; both are needed.
-  old:
-    kind: function
-    name: functionTable
-    path: src/LawSpec/Typed/Go.hs
-    span:
-    - 370
-    - 371
-  relation: distinct
-  repo: lawspec
-  subject: Cache type helpers independently and track hidden native execution dependencies
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.83: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - endPosition (the F# lexer layout) and tokenEndPosition (the calm extractor) both
-    compute where a token ends by splitting its text on newlines, with the same case
-    analysis
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: a9dd6cd8b8a9
-  kind: negative
-  new:
-    kind: function
-    name: tokenEndPosition
-    path: src/Canon/Extract/Calm.hs
-    span:
-    - 190
-    - 196
-  note: The same algorithm written twice in two modules for two callers; the F# lexer
-    keeps its own.
-  old:
-    kind: function
-    name: endPosition
-    path: src/Canon/Antlr4/Lex/FSharp.hs
-    span:
-    - 162
-    - 168
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: 483dbb2ebfa41231ea3df31a12762c9b4d2f1ff2
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.73: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - next_constr parses a bar and the constructor after it; next_field parses a comma
-    and the field after it; the alternatives are the same documented / orphan-comment
-    shapes
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: a9e463c638bb
-  kind: negative
-  new:
-    kind: parserRule
-    name: next_field
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 1168
-    - 1173
-  note: Grammar rules for later constructors and later record fields, both kept.
-  old:
-    kind: parserRule
-    name: next_constr
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 1063
-    - 1068
-  relation: distinct
-  repo: ricestax
-  subject: 'Release Rice''s Tax 0.4.3: built against canon 0.2.3'
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.78: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the docPart parser rule is the same alternatives (ref, license, word, punctuation)
-    in the Haskell and the Makefile dialect grammars
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: ac176470160d
-  kind: negative
-  new:
-    kind: parserRule
-    name: docPart
-    path: grammars/make/canonically_commented/MakefileParser.g4
-    span:
-    - 57
-    - 63
-  note: Same name and body in two languages' grammars; the Haskell rule stays in its
-    own file.
-  old:
-    kind: parserRule
-    name: docPart
-    path: grammars/haskell/canonically_commented/HaskellParser.g4
-    span:
-    - 2082
-    - 2088
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: b213ebfead78ee971bf15cbc25ae2ddbe91c3945
-  confirmed-by: harness-author
-  evidence:
-  - git diff-tree -M reports the file renamed at similarity 100
-  - commit message mentions rename
-  id: ad08ebcfbc31
-  kind: file-move
-  new:
-    kind: file
-    name: authorization-snapshots.lawspec
-    path: test/fixtures/smt-corpus/authorization-snapshots.lawspec
-    span:
-    - 0
-    - 0
-  note: Fixture directory smt-v1 renamed to smt-corpus; file moved unchanged.
-  old:
-    kind: file
-    name: authorization-snapshots.lawspec
-    path: test/fixtures/smt-v1/authorization-snapshots.lawspec
-    span:
-    - 0
-    - 0
-  relation: continues
-  repo: lawspec
-  subject: Key test results, acceptance and receipts on meaning; bump the remote wire
-    name
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.57: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - defaultVettingFileName names canonical_vetting.yaml; defaultExemptionsFileName
-    names canonical_exemptions.yaml, a different file the commit introduces
-  - defaultVettingFileName is gone and the vetting file became a directory, defaultVettingDirectory,
-    so the exemptions constant is not its successor
-  id: ae708dac8f12
-  kind: negative
-  new:
-    kind: function
-    name: defaultExemptionsFileName
-    path: src/Canon/Config.hs
-    span:
-    - 63
-    - 65
-  note: The vetting file became a directory (defaultVettingDirectory is exported in
-    the new Config.hs); the exemptions name is a new constant that happens to read
-    alike.
-  old:
-    kind: function
-    name: defaultVettingFileName
-    path: src/Canon/Config.hs
-    span:
-    - 55
-    - 57
-  relation: distinct
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: 923afdd37a9e0514930fef78df5fc055ae1e19ea
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.36: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - Output is a five-field record (chaining words, block, counter, length, flags);
-    CV is a chaining value of eight Word32 fields; both are data over Word32s
-  - Output is gone and its successor is Node (CV, W16, counter, length, flags), not
-    CV
-  id: b61b6c3a6fb3
-  kind: negative
-  new:
-    kind: data
-    name: CV
-    path: src/LawSpec/Blake3.hs
-    span:
-    - 18
-    - 20
-  note: The BLAKE3 rewrite replaces Output with Node, a record of the same five positions;
-    CV is a different type.
-  old:
-    kind: data
-    name: Output
-    path: src/LawSpec/Blake3.hs
-    span:
-    - 19
-    - 19
-  relation: distinct
-  repo: lawspec
-  subject: Port blake3sum's BLAKE3 design to the pure Haskell hash
-- commit: c2ba1e3564a01b3f4e57d7227f06f45291ee14ee
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.55: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the Python ability emitter and the Web one share the unitModule-over-typed shape;
-    the Web one takes extra ts and nativeBridge flags and registers bound handlers
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: b68fb99554c1
-  kind: negative
-  new:
-    kind: function
-    name: emitWithNativeBridge
-    path: src/LawSpec/AbilityEmit/Web.hs
-    span:
-    - 30
-    - 202
-  note: Cross-target emitters; the Python emit is untouched by the commit.
-  old:
-    kind: function
-    name: emit
-    path: src/LawSpec/AbilityEmit/Python.hs
-    span:
-    - 35
-    - 207
-  relation: distinct
-  repo: lawspec
-  subject: Resolve native bridge and Web layout imports before printing
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.36: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - lexerOrphan asserts exactly one OrphanDocComment finding in the lexer; lexerUnits
-    asserts no findings and counts the grammar's children; the same extractOrFail-then-assert
-    shape
-  - lexerOrphan is not in the new GrammarTest and lexerUnits asserts something else
-  id: bda4f08e25a1
-  kind: negative
-  new:
-    kind: function
-    name: lexerUnits
-    path: test/Canon/Extract/GrammarTest.hs
-    span:
-    - 149
-    - 161
-  note: Two properties about the same file asserting different things.
-  old:
-    kind: function
-    name: lexerOrphan
-    path: test/Canon/Extract/Antlr4Test.hs
-    span:
-    - 114
-    - 123
-  relation: distinct
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: 50bc209712c180cfe1e53cc6789a8a6fc99f2fb5
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.70: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - the FromJSON instance parses a decision id from a JSON value; the FromJSONKey
-    instance parses it from an object key; two class instances of one type with a
-    near-identical parse expression
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: bf4bdd31e729
-  kind: negative
-  new:
-    kind: instance
-    name: FromJSONKey-DecisionId
-    path: src/Canon/Model/Id.hs
-    span:
-    - 90
-    - 92
-  note: Instances of two classes for the same type; the matcher must not conflate
-    a type's instances.
-  old:
-    kind: instance
-    name: FromJSON-DecisionId
-    path: src/Canon/Model/Id.hs
-    span:
-    - 78
-    - 80
-  relation: distinct
-  repo: canon
-  subject: Add Java with a canonically commented dialect, three Java samples, and
-    comment vetting
-- commit: 45124b32becf55abc71a214392e76deeecbc35dd
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.51: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - two decision-ledger entries with the same fields for two languages' canonically
-    commented dialects (C# XML doc comments, Groovydoc)
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: c2cca300b700
-  kind: negative
-  new:
-    kind: ledger
-    name: DEC-groovy-dialect
-    path: canonical_decisions.yaml
-    span:
-    - 370
-    - 378
-  note: Ledger entries are written from a template; different decisions.
-  old:
-    kind: ledger
-    name: DEC-csharp-dialect
-    path: canonical_decisions.yaml
-    span:
-    - 343
-    - 351
-  relation: distinct
-  repo: canon
-  subject: 'Add Groovy: Apache Groovy''s grammar, hooks, profile, sample, and dialect'
-- commit: 3dc4a9c0103466f9e1913a29a7ba70574b55391f
-  confirmed-by: harness-author
-  evidence:
-  - lambdaOpening (src/LawSpec/ScalaExpr.hs) is pulled out of lambda (src/LawSpec/ScalaExpr.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the
-    new function: 0%'
-  - lambda now calls lambdaOpening
-  - new lambda spans lines 66-70
-  id: c369dbb8a842
-  kind: extract
-  new:
-    kind: function
-    name: lambdaOpening
-    path: src/LawSpec/ScalaExpr.hs
-    span:
-    - 72
-    - 76
-  note: The parameter header of lambda extracted as lambdaOpening; lambda calls it
-    and lambdaValue reuses it.
-  old:
-    kind: function
-    name: lambda
-    path: src/LawSpec/ScalaExpr.hs
-    span:
-    - 40
-    - 48
-  relation: derives
-  repo: lawspec
-  subject: Preserve structured Scala control-flow bindings and callback blocks
-- commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (266
-    characters)
-  id: c427378e9fb7
-  kind: rename
-  new:
-    kind: parserRule
-    name: typePart
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 439
-    - 443
-  note: Grammar rule renamed typeItem to typePart with an identical body.
-  old:
-    kind: parserRule
-    name: typeItem
-    path: grammars/scala/canonically_commented/ScalaParser.g4
-    span:
-    - 307
-    - 311
-  relation: continues
-  repo: canon
-  subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
-- commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.56 to both ToJSON-Disposition (src/Canon/Config.hs) and ToJSON-Exemptions
-    (src/Canon/Exemptions.hs): token Jaccard with each unit''s own name masked, a
-    tie to the precision shown'
-  - ToJSON-Vetting is a one-line toJSON . entries instance that ended with the vetting
-    rework; ToJSON-Disposition and ToJSON-Exemptions are new one-line instances reading
-    just as alike
-  - the old unit has no unit of its own path, kind and name in the new commit, so
-    a successor would have to be chosen between two equally good candidates
-  id: d536e7909136
-  kind: negative
-  new:
-    kind: instance
-    name: ToJSON-Disposition
-    path: src/Canon/Config.hs
-    span:
-    - 161
-    - 163
-  note: A short instance equally like two new ones; the right answer is to refuse,
-    and the vetting instance has no successor.
-  old:
-    kind: instance
-    name: ToJSON-Vetting
-    path: src/Canon/Vetting.hs
-    span:
-    - 277
-    - 279
-  relation: ambiguous
-  repo: canon
-  subject: Bring the owner's uncommitted work onto canon-parity
-- commit: 6e18b3e6a72e47c58e5d22d64aaa611d4a72fac4
-  confirmed-by: harness-author
-  evidence:
-  - stepEnvironment (dev/Ci.hs) is pulled out of runStep (dev/Ci.hs)
-  - 'share of the helper''s body lines found in the old function: 86%; still in the
-    new function: 0%'
-  - runStep now calls stepEnvironment
-  - new runStep spans lines 602-636
-  id: d9d3a4e3a4f1
-  kind: extract
-  new:
-    kind: function
-    name: stepEnvironment
-    path: dev/Ci.hs
-    span:
-    - 638
-    - 649
-  note: Environment set-up lifted out of runStep into stepEnvironment, which stepKey
-    now shares; runStep keeps calling it.
-  old:
-    kind: function
-    name: runStep
-    path: dev/Ci.hs
-    span:
-    - 603
-    - 643
-  relation: derives
-  repo: lawspec
-  subject: Use the same environment for CI identity probes and execution
-- commit: 23df556fb6fab07d2888399d0cae53183c1ff525
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (93
-    characters)
-  - commit message mentions move
-  id: dc7f722d606e
-  kind: move
-  new:
-    kind: data
-    name: Position
-    path: src/Canon/Span.hs
-    span:
-    - 12
-    - 16
-  note: Position moved from Antlr4/Syntax.hs to Span.hs, text identical.
-  old:
-    kind: data
-    name: Position
-    path: src/Canon/Antlr4/Syntax.hs
-    span:
-    - 78
-    - 82
-  relation: continues
-  repo: canon
-  subject: Add the canonical data model, registry, config, and git provider
-- commit: 4c028c1b51d6350166db9b0ad5f897948447e43f
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.81: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - runKeyWith takes the environment names as a parameter; runKey reads a fixed list;
-    the digest body is the same
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: e1be9a707aee
-  kind: negative
-  new:
-    kind: function
-    name: runKeyWith
-    path: acceptance/Cache.hs
-    span:
-    - 47
-    - 57
-  note: A parameterised variant added beside the original.
-  old:
-    kind: function
-    name: runKey
-    path: acceptance/Cache.hs
-    span:
-    - 42
-    - 54
-  relation: distinct
-  repo: lawspec
-  subject: Reuse semantic solver and native results with current artifact validation
-- commit: 92fa2be715b24e5b75caa438cb6d30c43665fa01
-  confirmed-by: harness-author
-  evidence:
-  - normalizeReference (src/LawSpec/GoNativeBinding.hs) is pulled out of emitBindings
-    (src/LawSpec/GoNativeBinding.hs)
-  - 'share of the helper''s body lines found in the old function: 100%; still in the
-    new function: 0%'
-  - emitBindings now calls normalizeReference
-  - new emitBindings spans lines 158-453
-  id: e4ee092cf5d4
-  kind: extract
-  new:
-    kind: function
-    name: normalizeReference
-    path: src/LawSpec/GoNativeBinding.hs
-    span:
-    - 27
-    - 31
-  note: The local normalize of emitBindings hoisted to top-level normalizeReference
-    (taking the plan); emitBindings keeps using it.
-  old:
-    kind: function
-    name: emitBindings
-    path: src/LawSpec/GoNativeBinding.hs
-    span:
-    - 49
-    - 346
-  relation: derives
-  repo: lawspec
-  subject: Fix regression categories across proofs, native bindings and tooling
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.52: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - readOrFail reads a grammar file and fails the property on a read error; interpreterOrFail
-    loads the profile interpreter and fails on an interpret error; different results,
-    one annotate-and-fail pattern
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: e7d7639054ba
-  kind: negative
-  new:
-    kind: function
-    name: interpreterOrFail
-    path: test/Canon/Extract/GrammarTest.hs
-    span:
-    - 60
-    - 65
-  note: Test helpers in two modules sharing a failure idiom, not a lineage.
-  old:
-    kind: function
-    name: readOrFail
-    path: test/Canon/Antlr4/InterpretTest.hs
-    span:
-    - 115
-    - 120
-  relation: distinct
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: 2494df5680515026a57a8157396f441ed7adccb6
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (348
-    characters)
-  - commit message mentions extract
-  id: ea6d62956fca
-  kind: move
-  new:
-    kind: function
-    name: sampleCommits
-    path: test/Canon/Extract/GrammarTest.hs
-    span:
-    - 51
-    - 58
-  note: sampleCommits test helper moved from Antlr4Test.hs to GrammarTest.hs.
-  old:
-    kind: function
-    name: sampleCommits
-    path: test/Canon/Extract/Antlr4Test.hs
-    span:
-    - 39
-    - 46
-  relation: continues
-  repo: canon
-  subject: Generate the extraction parser from the canonically commented grammar
-- commit: 23df556fb6fab07d2888399d0cae53183c1ff525
-  confirmed-by: harness-author
-  evidence:
-  - text identical once the unit's own name is masked and whitespace collapsed (123
-    characters)
-  - commit message mentions move
-  id: f416bd269559
-  kind: move
-  new:
-    kind: data
-    name: Located
-    path: src/Canon/Span.hs
-    span:
-    - 24
-    - 28
-  note: Located moved from Antlr4/Syntax.hs to Span.hs, text identical.
-  old:
-    kind: data
-    name: Located
-    path: src/Canon/Antlr4/Syntax.hs
-    span:
-    - 90
-    - 94
-  relation: continues
-  repo: canon
-  subject: Add the canonical data model, registry, config, and git provider
-- commit: ee9aa6495088edaf40dad07b46d7ce6663dfcb7c
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.93 to both The flow (docs/explanation/design.md) and The flow (npm/docs/explanation/design.md):
-    token Jaccard with each unit''s own name masked, a tie to the precision shown'
-  - README's The flow section is reworded in docs/explanation/design.md and the npm
-    package ships a byte-identical copy of that page
-  - the old unit has no unit of its own path, kind and name in the new commit, so
-    a successor would have to be chosen between two equally good candidates
-  id: f6011b90ba0e
-  kind: negative
-  new:
-    kind: section
-    name: The flow
-    path: docs/explanation/design.md
-    span:
-    - 55
-    - 71
-  note: 'The README section and two identical design-page sections, one of them a
-    published copy: a tie by construction.'
-  old:
-    kind: section
-    name: The flow
-    path: README.md
-    span:
-    - 89
-    - 105
-  relation: ambiguous
-  repo: ricestax
-  subject: Release Rice's Tax 0.3.0 with language profiles and worked examples
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.71 to both InterpolationBlock (grammars/scala/ScalaLexer.g4) and
-    InterpolationBlock (grammars/scala/canonically_commented/ScalaLexer.g4): token
-    Jaccard with each unit''s own name masked, a tie to the precision shown'
-  - StringElement lexes one character or escape of a string; InterpolationBlock lexes
-    a ${...} body; the two candidates are the plain grammar's rule and its identical
-    canonically_commented copy
-  - the old unit has no unit of its own path, kind and name in the new commit, so
-    a successor would have to be chosen between two equally good candidates
-  id: f7a483dc3fb3
-  kind: negative
-  new:
-    kind: fragmentRule
-    name: InterpolationBlock
-    path: grammars/scala/ScalaLexer.g4
-    span:
-    - 166
-    - 166
-  note: The new lexer's rule and its dialect copy tie exactly; the rules are not the
-    same construct.
-  old:
-    kind: fragmentRule
-    name: StringElement
-    path: grammars/scala/Scala3Lexer.g4
-    span:
-    - 337
-    - 341
-  relation: ambiguous
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.50 to both bracketGroup (grammars/scala/ScalaParser.g4) and givenParameters
-    (grammars/scala/ScalaParser.g4): token Jaccard with each unit''s own name masked,
-    a tie to the precision shown'
-  - defTermParamClause is a parenthesised parameter list; bracketGroup and givenParameters
-    are both bracket-or-paren groups of groupItem*, differing only in alternative
-    order
-  - the old unit has no unit of its own path, kind and name in the new commit, so
-    a successor would have to be chosen between two equally good candidates
-  id: f8482e62913a
-  kind: negative
-  new:
-    kind: parserRule
-    name: bracketGroup
-    path: grammars/scala/ScalaParser.g4
-    span:
-    - 354
-    - 357
-  note: A rule from the replaced Scala 3 grammar with two equally good candidates
-    in the new one; no single successor.
-  old:
-    kind: parserRule
-    name: defTermParamClause
-    path: grammars/scala/Scala3Parser.g4
-    span:
-    - 713
-    - 715
-  relation: ambiguous
-  repo: canon
-  subject: Replace the unlicensed Scala 3 grammar with canon's own
-- commit: 3b0620b88ec0a9da768058b0a5c00fdc72ca2902
-  confirmed-by: harness-author
-  evidence:
-  - 'similarity 0.51: token Jaccard of the two units with each unit''s own name masked,
-    the measure the similarity probe uses'
-  - bind lays out val name = value and breaks the call's arguments; arrow lays out
-    params => body and puts a block after the arrow; both are bestFit layouts of a
-    binder and a value
-  - the old unit still has its own path, kind and name in the new commit, so it continues
-    there and the new unit cannot also be its continuation
-  id: fa8220f3f7bf
-  kind: negative
-  new:
-    kind: function
-    name: arrow
-    path: src/LawSpec/ScalaLayout.hs
-    span:
-    - 24
-    - 29
-  note: Two layout combinators; arrow is a new one.
-  old:
-    kind: function
-    name: bind
-    path: src/LawSpec/ScalaLayout.hs
-    span:
-    - 76
-    - 88
-  relation: distinct
-  repo: lawspec
-  subject: 'Scala: lambdas over blocks are not grouped'
-- commit: 2f22e6e90e5052b60fef7dc5833cc1da2d3aa82e
-  confirmed-by: harness-author
-  evidence:
-  - 'added by hand: the miner paired the wrong helper (exemptFinding) in this commit
-    and missed this one'
-  id: manual-01
-  kind: extract
-  new:
-    kind: function
-    name: surveyProject
-    path: src/Canon/Project.hs
-    span:
-    - 182
-    - 215
-  note: checkProject body moved into surveyProject; checkProject became surveyReport
-    applied to it and kept calling it.
-  old:
-    kind: function
-    name: checkProject
-    path: src/Canon/Project.hs
-    span:
-    - 161
-    - 200
-  relation: derives
-  repo: canon
-  subject: 'Lockstep with the tools built on canon: version 0.2.0'
-- commit: 9d723828aa881a638295cd6f38a54a64371da102
-  confirmed-by: harness-author
-  evidence:
-  - 'added by hand: the miner did not find it'
-  id: manual-02
-  kind: signature-change
-  new:
-    kind: function
-    name: stepBranchesWith
-    path: src/Canon/Preprocessor.hs
-    span:
-    - 75
-    - 100
-  note: stepBranches kept as stepBranchesWith Nothing; the body moved to stepBranchesWith
-    taking a Choice (signature change).
-  old:
-    kind: function
-    name: stepBranches
-    path: src/Canon/Preprocessor.hs
-    span:
-    - 60
-    - 80
-  relation: derives
-  repo: canon
-  subject: Fix known Rust, C#, and F# limitations
+  - id: 006737beee3d
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 23df556fb6fab07d2888399d0cae53183c1ff525
+    subject: Add the canonical data model, registry, config, and git provider
+    old:
+      kind: data
+      name: Span
+      path: src/Canon/Antlr4/Syntax.hs
+      span: [84, 88]
+    new:
+      kind: data
+      name: Span
+      path: src/Canon/Span.hs
+      span: [18, 22]
+    note: Span moved from Antlr4/Syntax.hs to Span.hs, text identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (93 characters)
+      - commit message mentions move
+    confirmed-by: harness-author
+
+  - id: 064d23e8a2ec
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
+    subject: Cache type helpers independently and track hidden native execution dependencies
+    old:
+      kind: function
+      name: functionTable
+      path: src/LawSpec/Typed/Python.hs
+      span: [297, 298]
+    new:
+      kind: function
+      name: helperTable
+      path: src/LawSpec/Typed/Web.hs
+      span: [820, 821]
+    note: Different target, different cache, different value type.
+    evidence:
+      - "similarity 0.55: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Python's function-result table ('typed-python-function') against the Web target's helper table ('typed-web-helper'), which holds [E.Stmt] rather than Doc
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 075ad6fecfbf
+    kind: extract
+    relation: derives
+    repo: lawspec
+    commit: c3c9e449c39124cdd520636fbd07359bc07be06d
+    subject: Add read-only authoring discovery and bounded cross-target advisories
+    old:
+      kind: function
+      name: preludeValueName
+      path: src/LawSpec/PreludeNames.hs
+      span: [55, 62]
+    new:
+      kind: function
+      name: publicPreludeNames
+      path: src/LawSpec/PreludeNames.hs
+      span: [58, 63]
+    note: A where-bound list of names lifted to the top-level publicPreludeNames; preludeValueName still uses it.
+    evidence:
+      - publicPreludeNames (src/LawSpec/PreludeNames.hs) is pulled out of preludeValueName (src/LawSpec/PreludeNames.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 0%"
+      - preludeValueName now calls publicPreludeNames
+      - new preludeValueName spans lines 55-56
+    confirmed-by: harness-author
+
+  - id: 076db2fabbbd
+    kind: file-move
+    relation: continues
+    repo: canon
+    commit: e6c7a81812b1183b83533e95467c22a7cf886182
+    subject: Percent-encode whitespace in path ids; vendor the Swift sample under its own paths
+    old:
+      kind: file
+      name: Flag.swift
+      path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/ParsableProperties/Flag.swift
+      span: [0, 0]
+    new:
+      kind: file
+      name: Flag.swift
+      path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/Parsable Properties/Flag.swift
+      span: [0, 0]
+    note: Directory ParsableProperties renamed to 'Parsable Properties'; file unchanged.
+    evidence:
+      - git diff-tree -M reports the file renamed at similarity 100
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: 0a24266bcd12
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: f639753475aee86048afc6f22019b92b3dde56d8
+    subject: "Rule 9: every piece of canonical material is signed off by whoever did it"
+    old:
+      kind: instance
+      name: FromJSON-DecisionId
+      path: src/Canon/Model/Id.hs
+      span: [91, 93]
+    new:
+      kind: instance
+      name: FromJSON-VettingKey
+      path: src/Canon/Model/Id.hs
+      span: [128, 130]
+    note: Instances of one class for two types, written by copying one and substituting the type.
+    evidence:
+      - "similarity 0.62: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the FromJSON instance for DecisionId and the one for VettingKey have the same withText body over different id types and parsers
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 0c5624e5824c
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
+    subject: Model any interpretable language through profiles, with nested sample projects
+    old:
+      kind: function
+      name: canonicalFindings
+      path: src/Canon.hs
+      span: [188, 202]
+    new:
+      kind: function
+      name: canonicalFindings
+      path: src/Canon/Project.hs
+      span: [134, 148]
+    note: canonicalFindings moved from Canon.hs to Canon/Project.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (878 characters)
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: 111841df2182
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: function
+      name: haskellProfile
+      path: test/Canon/Extract/GrammarTest.hs
+      span: [251, 252]
+    new:
+      kind: function
+      name: haskellProfile
+      path: test/Canon/HighlightTest.hs
+      span: [30, 31]
+    note: "A copy kept in both places (the original stays in GrammarTest): copy-and-keep, not a move."
+    evidence:
+      - "similarity 1.00: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the two definitions of haskellProfile are the same text, a Profile over the same grammar files, in two test modules
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 18695551ff06
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 943fa2e609bb92000c12f2b9661552411bc3103e
+    subject: Adopt Semantic Versioning 2.0.0
+    old:
+      kind: instance
+      name: ToJSON-Version
+      path: src/Canon/Decisions.hs
+      span: [93, 95]
+    new:
+      kind: instance
+      name: ToJSON-Version
+      path: src/Canon/Version.hs
+      span: [81, 83]
+    note: ToJSON Version instance moved from Decisions.hs to Version.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (61 characters)
+    confirmed-by: harness-author
+
+  - id: 18f8e47da805
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: function
+      name: parseVerdict
+      path: src/Canon/Model/Answer.hs
+      span: [110, 114]
+    new:
+      kind: function
+      name: parseDisposition
+      path: src/Canon/Config.hs
+      span: [87, 91]
+    note: Enum parsers over two different enumerations, produced by one pattern.
+    evidence:
+      - "similarity 0.68: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - parseVerdict and parseDisposition both search [minBound .. maxBound] for the constructor whose text matches; one is over Verdict, the other over Disposition
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 1b9b24140a0f
+    kind: rename
+    relation: continues
+    repo: ricestax
+    commit: d7d5cfe61d75d51971bf7192ef0f443126bb5360
+    subject: Release 0.3.1 with dedicated ANTLR and CALM examples
+    old:
+      kind: section
+      name: 0.3.0 — unreleased
+      path: CHANGELOG.md
+      span: [9, 22]
+    new:
+      kind: section
+      name: 0.3.0 — 22 September 2026
+      path: CHANGELOG.md
+      span: [18, 31]
+    note: Changelog heading changed from unreleased to the release date; body kept.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (874 characters)
+    confirmed-by: harness-author
+
+  - id: 25f9decf11bb
+    kind: negative
+    relation: ambiguous
+    repo: ricestax
+    commit: ee9aa6495088edaf40dad07b46d7ce6663dfcb7c
+    subject: Release Rice's Tax 0.3.0 with language profiles and worked examples
+    old:
+      kind: section
+      name: The obligation
+      path: README.md
+      span: [30, 48]
+    new:
+      kind: section
+      name: The obligation
+      path: docs/explanation/design.md
+      span: [13, 24]
+    note: "As for The flow: the design page and its npm copy tie."
+    evidence:
+      - "similarity 0.72 to both The obligation (docs/explanation/design.md) and The obligation (npm/docs/explanation/design.md): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - README's The obligation section is expanded in docs/explanation/design.md and the npm copy is identical to it
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: 262cb1fa2a17
+    kind: negative
+    relation: distinct
+    repo: ricestax
+    commit: 483dbb2ebfa41231ea3df31a12762c9b4d2f1ff2
+    subject: "Release Rice's Tax 0.4.3: built against canon 0.2.3"
+    old:
+      kind: parserRule
+      name: gadt_constr_with_doc
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [1016, 1020]
+    new:
+      kind: parserRule
+      name: first_field
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [1162, 1166]
+    note: Rules for different declaration forms.
+    evidence:
+      - "similarity 0.52: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - gadt_constr_with_doc documents a GADT constructor; first_field documents a record field; both are 'why = canonicalComment' alternatives with a plain fallback
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 278d177f074a
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: e720375fa80e0b8fbf2f131a295c81fb19b8a0af
+    subject: Parse the Python and Go corpora
+    old:
+      kind: parserRule
+      name: dictorsetmaker
+      path: grammars/python/Python3Parser.g4
+      span: [638, 643]
+    new:
+      kind: parserRule
+      name: type_param
+      path: grammars/python/Python3Parser.g4
+      span: [91, 95]
+    note: The rule is removed from the plain grammar; type_param is a new Python 3.12 construct.
+    evidence:
+      - "similarity 0.57: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - dictorsetmaker parses the items of a dict or set display; type_param parses a PEP 695 type parameter; both are alternatives of names, colons and star expressions, hence the overlap
+      - dictorsetmaker is removed from the plain grammar and type_param is a new rule for a different construct
+    confirmed-by: harness-author
+
+  - id: 2fdf19f0856b
+    kind: file-move
+    relation: continues
+    repo: canon
+    commit: e6c7a81812b1183b83533e95467c22a7cf886182
+    subject: Percent-encode whitespace in path ids; vendor the Swift sample under its own paths
+    old:
+      kind: file
+      name: ArgumentHelp.swift
+      path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/ParsableProperties/ArgumentHelp.swift
+      span: [0, 0]
+    new:
+      kind: file
+      name: ArgumentHelp.swift
+      path: lang_samples/swift-argument-parser/source/Sources/ArgumentParser/Parsable Properties/ArgumentHelp.swift
+      span: [0, 0]
+    note: Directory ParsableProperties renamed to 'Parsable Properties' (whitespace path-id fix); file unchanged.
+    evidence:
+      - git diff-tree -M reports the file renamed at similarity 100
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: 33871eee524e
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: c2ba1e3564a01b3f4e57d7227f06f45291ee14ee
+    subject: Resolve native bridge and Web layout imports before printing
+    old:
+      kind: function
+      name: emitWebDefinitions
+      path: src/LawSpec/WebDefinitions.hs
+      span: [75, 373]
+    new:
+      kind: function
+      name: emitPythonDefinitionsWithNativeBridge
+      path: src/LawSpec/PythonDefinitions.hs
+      span: [53, 357]
+    note: Cross-target definition emitters.
+    evidence:
+      - "similarity 0.59: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the Web and Python definition emitters open with the same guard (no definitions gives []) and checkedDefinitionContracts; one emits JavaScript or TypeScript, the other Python
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 3661ab5e311e
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: e81213fef11729009eec6ca8f565e1c178962d15
+    subject: Share guarded search bodies and skip invalid candidates before conversion
+    old:
+      kind: function
+      name: lowerSearchProof
+      path: src/LawSpec/Core/Quantification.hs
+      span: [89, 146]
+    new:
+      kind: function
+      name: lowerSearchPropositionCandidates
+      path: src/LawSpec/Core/Quantification.hs
+      span: [179, 259]
+    note: The Candidates variant is a sibling of lowerSearchProposition, not of the proof lowerer.
+    evidence:
+      - "similarity 0.53: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - lowerSearchProof lowers a search proof to an equation over a derived claim; lowerSearchPropositionCandidates lowers a proposition through a candidate evaluation with a state monad; similar signatures
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 369c47bf89b9
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: function
+      name: verdictLines
+      path: src/Canon/Vetting.hs
+      span: [154, 169]
+    new:
+      kind: function
+      name: revisitLines
+      path: src/Canon/Exemptions.hs
+      span: [82, 98]
+    note: A line scanner copied from the vetting module into the new exemptions module and adapted.
+    evidence:
+      - "similarity 0.76: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - verdictLines scans a vetting file for the line of each verdict key; revisitLines scans an exemptions file for the line of each entry's revisit; the same go-loop over T.lines
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 373da7daa490
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: d2bd8a8c560956c1a8f6fa0415cf8013432a0d4c
+    subject: Build Swift codecs structurally and cache independent native type helpers
+    old:
+      kind: function
+      name: functionTable
+      path: src/LawSpec/Typed/Swift.hs
+      span: [218, 219]
+    new:
+      kind: function
+      name: helperTable
+      path: src/LawSpec/Typed/Beam.hs
+      span: [907, 908]
+    note: Different target, different cache, different value type.
+    evidence:
+      - "similarity 0.65: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Swift's function-result table ('typed-swift-function') against the BEAM target's helper table ('typed-beam-helper'), which stores (Doc, St)
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 39d464f92c04
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
+    subject: Cache type helpers independently and track hidden native execution dependencies
+    old:
+      kind: function
+      name: memoFunction
+      path: src/LawSpec/Typed/Python.hs
+      span: [301, 320]
+    new:
+      kind: function
+      name: memoHelper
+      path: src/LawSpec/Typed/Haskell.hs
+      span: [801, 814]
+    note: Per-target memo wrappers; the Python one continues in Python.
+    evidence:
+      - "similarity 0.53: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Python's memoFunction memoises a function's emitted doc keyed on its calls and type closure; Haskell's memoHelper memoises one type helper; both follow the same get-before, scope, emit pattern
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 3b4493108c24
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: function
+      name: renderVettingError
+      path: src/Canon/Vetting.hs
+      span: [85, 87]
+    new:
+      kind: function
+      name: renderExemptionsError
+      path: src/Canon/Exemptions.hs
+      span: [57, 59]
+    note: Error renderers for two sibling modules; one is not the other renamed.
+    evidence:
+      - "similarity 0.56: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - renderVettingError and renderExemptionsError each concatenate the path and message of their own error type
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 41282c406ea8
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: parserRule
+      name: localModifier
+      path: grammars/scala/Scala3Parser.g4
+      span: [760, 770]
+    new:
+      kind: parserRule
+      name: modifier
+      path: grammars/scala/ScalaParser.g4
+      span: [139, 152]
+    note: A subset rule against a superset rule that exists twice; no unique successor.
+    evidence:
+      - "similarity 0.73 to both modifier (grammars/scala/ScalaParser.g4) and modifier (grammars/scala/canonically_commented/ScalaParser.g4): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - localModifier lists abstract, final, sealed, open; the new modifier lists those and accessModifier and override; the candidates are the plain grammar's rule and its identical dialect copy
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: 428a619dc0b5
+    kind: extract
+    relation: derives
+    repo: canon
+    commit: 6b0f4b22ac936715817b639b067624274bb433ef
+    subject: Parse the Haskell, Clojure, Prolog, ANTLR, Make, and Folio corpora
+    old:
+      kind: function
+      name: stepCode
+      path: src/Canon/Antlr4/Lex/Haskell.hs
+      span: [185, 360]
+    new:
+      kind: function
+      name: closeDoBlocks
+      path: src/Canon/Antlr4/Lex/Haskell.hs
+      span: [461, 470]
+    note: The do-block closing loop of stepCode extracted as closeDoBlocks, called from stepCode.
+    evidence:
+      - closeDoBlocks (src/Canon/Antlr4/Lex/Haskell.hs) is pulled out of stepCode (src/Canon/Antlr4/Lex/Haskell.hs)
+      - "share of the helper's body lines found in the old function: 80%; still in the new function: 20%"
+      - stepCode now calls closeDoBlocks
+      - new stepCode spans lines 235-427
+    confirmed-by: harness-author
+
+  - id: 44b5187e563a
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 5f51c7d07f66d3b1c67da149e3fc985995930622
+    subject: Share checked JVM ABI and register finite Java and Groovy cases
+    old:
+      kind: function
+      name: emit
+      path: src/LawSpec/AbilityEmit/Java.hs
+      span: [50, 247]
+    new:
+      kind: function
+      name: emitProduct
+      path: src/LawSpec/AbilityEmit/Java.hs
+      span: [55, 251]
+    note: A sibling variant for a different output type; the old emit keeps its key.
+    evidence:
+      - "similarity 0.97: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - emit returns [Artifact]; emitProduct, a near copy, returns Product.JvmProduct and concatenates with mconcat; the long bodies are otherwise the same
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 46c61bf6c149
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: data
+      name: CanonicalGrammar
+      path: src/Canon/Config.hs
+      span: [24, 29]
+    new:
+      kind: data
+      name: AlternativePlan
+      path: src/Canon/Extract/Grammar.hs
+      span: [54, 58]
+    note: A short record with a deriving clause reads alike to any other short record; canonicalLexer appears nowhere in the new commit.
+    evidence:
+      - "similarity 0.50: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - CanonicalGrammar is a record of a grammar's lexer path, parser path and start rule; AlternativePlan is a record of a rule alternative's kind and whether a Why is required; only the data/deriving boilerplate is shared
+      - no CanonicalGrammar, canonicalLexer or canonicalParser remains in the new commit; the new unit is an unrelated record
+    confirmed-by: harness-author
+
+  - id: 485fa430aaec
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: function
+      name: gitEvidence
+      path: test/Canon/Extract/Antlr4Test.hs
+      span: [84, 101]
+    new:
+      kind: function
+      name: gitEvidence
+      path: test/Canon/Extract/GrammarTest.hs
+      span: [121, 138]
+    note: gitEvidence test helper moved from Antlr4Test.hs to GrammarTest.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (702 characters)
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: 4cfc6f4f66d2
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: data
+      name: Extraction
+      path: src/Canon/Extract/Antlr4.hs
+      span: [40, 44]
+    new:
+      kind: data
+      name: Extraction
+      path: src/Canon/Extract/Grammar.hs
+      span: [48, 52]
+    note: Extraction type moved from Extract/Antlr4.hs to Extract/Grammar.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (112 characters)
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: 5888a05f2095
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: ae9838cb1ac939531be97e2cc35034659588589c
+    subject: Integrate Wasm Platform Kit installation and S1J compiler updates
+    old:
+      kind: function
+      name: cell
+      path: src/LawSpec/Discharge.hs
+      span: [269, 270]
+    new:
+      kind: function
+      name: cacheBackend
+      path: src/LawSpec/Memo.hs
+      span: [120, 121]
+    note: Two unrelated global-reference idioms.
+    evidence:
+      - "similarity 0.31: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - cell makes a fresh IORef of handler state per case; cacheBackend is the global IORef holding the cache backend; both are unsafePerformIO IORefs
+      - cell is no longer defined in the new commit and cacheBackend is an unrelated global
+    confirmed-by: harness-author
+
+  - id: 58eb7811d9c6
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 2b75415f75b73b2c8d8f7341eb278b8ec65c8411
+    subject: Drive Clojure and builtin JVM runners from checked case plans
+    old:
+      kind: function
+      name: withBuiltinDefaults
+      path: src/LawSpec/BuiltinDefaults.hs
+      span: [35, 71]
+    new:
+      kind: function
+      name: withBuiltinDefaultsFor
+      path: src/LawSpec/BuiltinDefaults.hs
+      span: [40, 79]
+    note: A variant added beside the original, which keeps its key.
+    evidence:
+      - "similarity 0.84: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - withBuiltinDefaultsFor adds a TestStyle parameter and a testTemplate step to a body that is otherwise the same as withBuiltinDefaults
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 5b498f9cc3f9
+    kind: file-rename
+    relation: continues
+    repo: lawspec
+    commit: b213ebfead78ee971bf15cbc25ae2ddbe91c3945
+    subject: Key test results, acceptance and receipts on meaning; bump the remote wire name
+    old:
+      kind: file
+      name: SmtFrozenSpec.hs.yaml
+      path: canonical_vetting/comment/test/SmtFrozenSpec.hs.yaml
+      span: [0, 0]
+    new:
+      kind: file
+      name: SmtReceiptSpec.hs.yaml
+      path: canonical_vetting/comment/test/SmtReceiptSpec.hs.yaml
+      span: [0, 0]
+    note: Vetting file renamed with its spec, SmtFrozenSpec to SmtReceiptSpec.
+    evidence:
+      - git diff-tree -M reports the file renamed at similarity 100
+      - commit message mentions rename
+    confirmed-by: harness-author
+
+  - id: 648d49d58ce8
+    kind: negative
+    relation: distinct
+    repo: ricestax
+    commit: 483dbb2ebfa41231ea3df31a12762c9b4d2f1ff2
+    subject: "Release Rice's Tax 0.4.3: built against canon 0.2.3"
+    old:
+      kind: parserRule
+      name: first_constr
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [1056, 1061]
+    new:
+      kind: parserRule
+      name: first_field
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [1162, 1166]
+    note: Grammar rules for the first constructor and the first field, both kept.
+    evidence:
+      - "similarity 0.68: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - first_constr parses the equals sign and the first constructor; first_field parses the first record field; shared documented / plain labelled alternatives
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 65eab61f7dc8
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 0f9961834fd966caf65df2df1a867b8c323d72fb
+    subject: Model any interpretable language through profiles, with nested sample projects
+    old:
+      kind: data
+      name: Language
+      path: src/Canon/Walk.hs
+      span: [15, 19]
+    new:
+      kind: data
+      name: CommentSyntax
+      path: src/Canon/Profile.hs
+      span: [39, 45]
+    note: Language no longer exists in the new commit (languageExtensions is gone from src); CommentSyntax is a different concept.
+    evidence:
+      - "similarity 0.47: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Language holds a name and the file extensions of a language; CommentSyntax holds a language's line and block comment delimiters and string delimiters; both are small records of a language's lexical facts
+      - Language is gone from the new commit and CommentSyntax holds different facts
+    confirmed-by: harness-author
+
+  - id: 69390bf62272
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: data
+      name: Target
+      path: src/Canon/Extract/Antlr4.hs
+      span: [59, 62]
+    new:
+      kind: data
+      name: AlternativePlan
+      path: src/Canon/Extract/Grammar.hs
+      span: [54, 58]
+    note: Unrelated records; only their shape is alike.
+    evidence:
+      - "similarity 0.31: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Target pairs a unit id with its chain; AlternativePlan pairs a rule alternative's kind with whether a Why is required; two-field records
+      - Target (targetUnitId, targetChain) is not present in the new commit and AlternativePlan is an unrelated record
+    confirmed-by: harness-author
+
+  - id: 6b826a2a37b6
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 29f027d874f654840a245bcd4d644ed0a753bf51
+    subject: Add grammar queries, rule graph analyses, and close out the reader milestone
+    old:
+      kind: function
+      name: genTerminal
+      path: test/Canon/Antlr4/Gen.hs
+      span: [270, 275]
+    new:
+      kind: function
+      name: genLexerTerminal
+      path: test/Canon/Antlr4/Gen.hs
+      span: [355, 360]
+    note: Sibling generators for parser and lexer terminals, identical but for the name environment they read.
+    evidence:
+      - "similarity 0.89: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - genTerminal draws a terminal for a parser rule (token names from envTokenName); genLexerTerminal draws one for a lexer rule (envLexerRuleName); one Gen.choice shape in two generators
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 6d8c2684f902
+    kind: rename
+    relation: continues
+    repo: lawspec
+    commit: 0cd3a8c2fbf7678f84b847593e243ab03c18fcca
+    subject: Date the 0.31 release and align publication examples
+    old:
+      kind: section
+      name: "[0.31.0] - 2026-10-25"
+      path: CHANGELOG.md
+      span: [9, 383]
+    new:
+      kind: section
+      name: "[0.31.0] - 2026-10-26"
+      path: CHANGELOG.md
+      span: [9, 383]
+    note: Changelog section re-dated, its heading edited and its 374-line body kept.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (24668 characters)
+    confirmed-by: harness-author
+
+  - id: 6ed741bed1f4
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: e7943b6bcc1110623eca6db0c18d951b4fd5baf6
+    subject: Fix known Elixir, Gleam, and Erlang limitations and add their dialects
+    old:
+      kind: lexerMode
+      name: STRING
+      path: grammars/elixir/ElixirLexer.g4
+      span: [246, 262]
+    new:
+      kind: lexerMode
+      name: SIGIL_BRACE
+      path: grammars/elixir/ElixirLexer.g4
+      span: [357, 362]
+    note: Lexer modes for different delimiters in one grammar.
+    evidence:
+      - "similarity 0.58: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - mode STRING lexes a double-quoted string; mode SIGIL_BRACE lexes a ~sigil closed by a brace; the rules inside share a close, interpolation, text, hash layout
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 71a65c271639
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
+    subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
+    old:
+      kind: lexerRule
+      name: INTERPOLATED_STRING
+      path: grammars/scala/ScalaLexer.g4
+      span: [111, 111]
+    new:
+      kind: lexerRule
+      name: DEDENTED_STRING
+      path: grammars/scala/ScalaLexer.g4
+      span: [118, 122]
+    note: The rewrite drops INTERPOLATED_STRING from the lexer; DEDENTED_STRING is a new token for a different literal.
+    evidence:
+      - "similarity 0.71: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - INTERPOLATED_STRING lexes an id-prefixed double-quoted string with ${...} blocks; DEDENTED_STRING lexes a triple-quote block delimited by a newline and an aligned closer; both are quoted literals, hence the overlap
+      - INTERPOLATED_STRING is no longer a rule of the lexer, and DEDENTED_STRING lexes a different literal
+    confirmed-by: harness-author
+
+  - id: 7285464ab6c7
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
+    subject: Cache type helpers independently and track hidden native execution dependencies
+    old:
+      kind: function
+      name: functionTable
+      path: src/LawSpec/Typed/Go.hs
+      span: [370, 371]
+    new:
+      kind: function
+      name: helperTable
+      path: src/LawSpec/Typed/Haskell.hs
+      span: [797, 798]
+    note: Per-target memo tables for different caches.
+    evidence:
+      - "similarity 0.70: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Go's persistent memo table for function results ('typed-go-function'); Haskell's table for type helpers ('typed-haskell-helper'); the same newPersistentTable line with a different name and size
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 73795793776e
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 7e675a8c2eebcc0519f17807999a923ad7232b60
+    subject: Add the decision ledger and its checks
+    old:
+      kind: function
+      name: loadRegistry
+      path: src/Canon.hs
+      span: [135, 141]
+    new:
+      kind: function
+      name: loadLedger
+      path: src/Canon.hs
+      span: [194, 200]
+    note: Parallel loaders added beside each other when the ledger arrived.
+    evidence:
+      - "similarity 0.62: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - loadRegistry loads the registry file named by the config and falls back to an empty registry; loadLedger does the same for the decision ledger; one template, two files
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 7ae7a094d6ee
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: e7943b6bcc1110623eca6db0c18d951b4fd5baf6
+    subject: Fix known Elixir, Gleam, and Erlang limitations and add their dialects
+    old:
+      kind: function
+      name: prop_gleamProfileBindsItemAndModuleDocCommentsAndRecognisesTests
+      path: test/Canon/Extract/GleamTest.hs
+      span: [114, 156]
+    new:
+      kind: function
+      name: prop_erlangProfileBindsEdocCommentsAndDocAttributesAcrossSpecsAndHidesWhatDocFalseHides
+      path: test/Canon/Extract/ErlangTest.hs
+      span: [183, 220]
+    note: Per-language profile properties.
+    evidence:
+      - "similarity 0.64: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the Gleam property checks /// and //// binding and gleeunit tests; the Erlang property checks EDoc and -doc attributes, -doc false hiding and EUnit; the same profile-binding scaffold per language
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 8030c82c9454
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: f4632671240149c518788285b0fbfb67a58dc361
+    subject: Bind Haskell record field Haddock to its field
+    old:
+      kind: ledger
+      name: DEC-haskell-constructor-haddock
+      path: canonical_decisions.yaml
+      span: [947, 957]
+    new:
+      kind: ledger
+      name: DEC-haskell-field-haddock
+      path: canonical_decisions.yaml
+      span: [969, 978]
+    note: Two decisions made one patch apart; the earlier one stays.
+    evidence:
+      - "similarity 0.55: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the constructor decision is about Haddock above a data constructor (constrs); the field decision is about Haddock before a record field (fielddecls); the same decision template
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 822fdece76c8
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 8be946c33f60dd7c2f10014e1858f4202db14768
+    subject: "Add Swift: canon's own grammar, statement and #if hook, sample, and dialect"
+    old:
+      kind: function
+      name: conditionTokens
+      path: src/Canon/Preprocessor.hs
+      span: [124, 151]
+    new:
+      kind: function
+      name: swiftConditionTokens
+      path: src/Canon/Preprocessor.hs
+      span: [239, 266]
+    note: Language-specific condition tokenisers that coexist; the C one is unchanged.
+    evidence:
+      - "similarity 0.61: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - conditionTokens reads C-style preprocessor conditions (defined(X), numbers); swiftConditionTokens reads Swift compilation conditions (os(Linux), canImport(Darwin)); the docs say so and both feed one parser
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 82e4ef9ceb38
+    kind: rename
+    relation: continues
+    repo: canon
+    commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
+    subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
+    old:
+      kind: parserRule
+      name: headerItem
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [204, 208]
+    new:
+      kind: parserRule
+      name: headerPart
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [356, 360]
+    note: Grammar rule renamed headerItem to headerPart with an identical body.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (231 characters)
+    confirmed-by: harness-author
+
+  - id: 844c9271bcfa
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: e7943b6bcc1110623eca6db0c18d951b4fd5baf6
+    subject: Fix known Elixir, Gleam, and Erlang limitations and add their dialects
+    old:
+      kind: function
+      name: sampleProfile
+      path: test/Canon/Extract/ElixirTest.hs
+      span: [46, 58]
+    new:
+      kind: function
+      name: sampleProfile
+      path: test/Canon/Extract/ErlangTest.hs
+      span: [42, 54]
+    note: Same name in two files for two languages; a matcher keyed on name alone would conflate them.
+    evidence:
+      - "similarity 0.92: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the same helper name and near-identical body in the Elixir and Erlang tests; the doc comments name an Elixir project and an Erlang project, and each reads its own sample canon.yaml
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 87d275b517b0
+    kind: extract
+    relation: derives
+    repo: lawspec
+    commit: f7a73dd0741bf17dfc8eef27e1691e2c03ea78b3
+    subject: Share finite proof predicates through checked list quantification
+    old:
+      kind: function
+      name: candidateLoop
+      path: src/LawSpec/Core/Quantification.hs
+      span: [265, 297]
+    new:
+      kind: function
+      name: candidateSelection
+      path: src/LawSpec/Core/Quantification.hs
+      span: [318, 336]
+    note: Selection of one guarded candidate pulled out of candidateLoop, which keeps calling it, and reused by proofCandidates.
+    evidence:
+      - candidateSelection (src/LawSpec/Core/Quantification.hs) is pulled out of candidateLoop (src/LawSpec/Core/Quantification.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 7%"
+      - candidateLoop now calls candidateSelection
+      - new candidateLoop spans lines 296-316
+    confirmed-by: harness-author
+
+  - id: 8bf0ff0e7315
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 47a7036849bcbe1910ccc2b03c80291ba452810a
+    subject: Add Haskell as a dialect language and comment canon itself
+    old:
+      kind: fragmentRule
+      name: UNIDIGIT
+      path: grammars/haskell/HaskellLexer.g4
+      span: [250, 287]
+    new:
+      kind: fragmentRule
+      name: UNIDIGIT
+      path: grammars/haskell/canonically_commented/HaskellLexer.g4
+      span: [380, 417]
+    note: "A deliberate dialect copy: the plain grammar's rule continues in place and the dialect's rule is a new unit that merely derives from it."
+    evidence:
+      - "similarity 1.00: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the text of the fragment rule is identical in the plain grammar and in its new canonically_commented dialect copy
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 8d27dc8001a8
+    kind: file-move
+    relation: continues
+    repo: lawspec
+    commit: b213ebfead78ee971bf15cbc25ae2ddbe91c3945
+    subject: Key test results, acceptance and receipts on meaning; bump the remote wire name
+    old:
+      kind: file
+      name: bit-codec.lawspec
+      path: test/fixtures/smt-v1/bit-codec.lawspec
+      span: [0, 0]
+    new:
+      kind: file
+      name: bit-codec.lawspec
+      path: test/fixtures/smt-corpus/bit-codec.lawspec
+      span: [0, 0]
+    note: Fixture directory smt-v1 renamed to smt-corpus; file moved unchanged.
+    evidence:
+      - git diff-tree -M reports the file renamed at similarity 100
+      - commit message mentions rename
+    confirmed-by: harness-author
+
+  - id: 8e9efd324c8b
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 7e675a8c2eebcc0519f17807999a923ad7232b60
+    subject: Add the decision ledger and its checks
+    old:
+      kind: function
+      name: readConfigFile
+      path: src/Canon/Config.hs
+      span: [48, 51]
+    new:
+      kind: function
+      name: readLedgerFile
+      path: src/Canon/Decisions.hs
+      span: [61, 64]
+    note: Per-file YAML readers written to one template; the config reader is untouched by the commit that adds the ledger reader.
+    evidence:
+      - "similarity 0.74: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - readConfigFile reads canon.yaml into a Config; readLedgerFile reads the decision ledger into a Ledger; the same Yaml.decodeFileEither line over two files, with different error types
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: 92a798966801
+    kind: rename
+    relation: continues
+    repo: canon
+    commit: 943fa2e609bb92000c12f2b9661552411bc3103e
+    subject: Adopt Semantic Versioning 2.0.0
+    old:
+      kind: section
+      name: 0.1.0.0 - 2026-09-12
+      path: CHANGELOG.md
+      span: [27, 33]
+    new:
+      kind: section
+      name: 0.1.0 - 2026-09-12
+      path: CHANGELOG.md
+      span: [30, 36]
+    note: Changelog heading renamed from 0.1.0.0 to 0.1.0 under the semantic-versioning change; body kept.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (239 characters)
+    confirmed-by: harness-author
+
+  - id: 98f08ac3d955
+    kind: extract
+    relation: derives
+    repo: canon
+    commit: 2456c934955295382e361b1e2f4ef9078493b449
+    subject: Parse the Rust, C#, and F# corpora
+    old:
+      kind: function
+      name: onEmit
+      path: src/Canon/Antlr4/Lex/CSharp.hs
+      span: [86, 101]
+    new:
+      kind: function
+      name: emitToken
+      path: src/Canon/Antlr4/Lex/CSharp.hs
+      span: [107, 122]
+    note: Doc-comment ending split out of onEmit; the old body became emitToken and onEmit now composes endDoc and emitToken.
+    evidence:
+      - emitToken (src/Canon/Antlr4/Lex/CSharp.hs) is pulled out of onEmit (src/Canon/Antlr4/Lex/CSharp.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 0%"
+      - onEmit now calls emitToken
+      - new onEmit spans lines 87-90
+    confirmed-by: harness-author
+
+  - id: a210eea3997b
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: parserRule
+      name: docPart
+      path: grammars/scala/canonically_commented/Scala3Parser.g4
+      span: [1051, 1056]
+    new:
+      kind: parserRule
+      name: docPart
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [423, 428]
+    note: docPart rule moved from Scala3Parser.g4 to ScalaParser.g4, identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (71 characters)
+    confirmed-by: harness-author
+
+  - id: a253e5956026
+    kind: signature-change
+    relation: derives
+    repo: lawspec
+    commit: 4c028c1b51d6350166db9b0ad5f897948447e43f
+    subject: Reuse semantic solver and native results with current artifact validation
+    old:
+      kind: function
+      name: runKey
+      path: acceptance/Cache.hs
+      span: [42, 54]
+    new:
+      kind: function
+      name: runKeyWith
+      path: acceptance/Cache.hs
+      span: [47, 57]
+    note: runKey kept as a wrapper passing environmentNames; its body moved to runKeyWith with an extra parameter (signature change).
+    evidence:
+      - runKeyWith (acceptance/Cache.hs) is pulled out of runKey (acceptance/Cache.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 0%"
+      - runKey now calls runKeyWith
+      - new runKey spans lines 42-45
+    confirmed-by: harness-author
+
+  - id: a5e347bbeca4
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: c2ba1e3564a01b3f4e57d7227f06f45291ee14ee
+    subject: Resolve native bridge and Web layout imports before printing
+    old:
+      kind: function
+      name: emitBindings
+      path: src/LawSpec/PythonNativeBinding.hs
+      span: [20, 197]
+    new:
+      kind: function
+      name: emitBindingsWithSourceRoots
+      path: src/LawSpec/WebNativeBinding.hs
+      span: [29, 206]
+    note: Cross-target binding emitters.
+    evidence:
+      - "similarity 0.54: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Python's emitBindings and Web's emitBindingsWithSourceRoots both validate the plan (rustCrate, mappings, functions) before emitting adapters, in different target languages
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: a85bc9fd2fa9
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 5f51c7d07f66d3b1c67da149e3fc985995930622
+    subject: Share checked JVM ABI and register finite Java and Groovy cases
+    old:
+      kind: function
+      name: emitPlanFormatted
+      path: src/LawSpec/CoreEmit.hs
+      span: [325, 363]
+    new:
+      kind: function
+      name: emitPlanProduct
+      path: src/LawSpec/CoreEmit.hs
+      span: [361, 399]
+    note: A sibling variant for a different output type.
+    evidence:
+      - "similarity 0.94: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - emitPlanFormatted returns [Artifact]; emitPlanProduct takes a TestStyle and returns a JvmProduct; the guards and target list are the same
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: a8f330c38cac
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 5d1bbc16a342ed975fdbae2257d1ea2109caca45
+    subject: Cache type helpers independently and track hidden native execution dependencies
+    old:
+      kind: function
+      name: functionTable
+      path: src/LawSpec/Typed/Go.hs
+      span: [370, 371]
+    new:
+      kind: function
+      name: helperTable
+      path: src/LawSpec/Typed/Go.hs
+      span: [976, 977]
+    note: Two tables in one module for different caches; both are needed.
+    evidence:
+      - "similarity 0.79: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - "Go's function-result table and Go's type-helper table: the same newPersistentTable line with 'typed-go-function' and 'typed-go-helper' and different sizes"
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: a9dd6cd8b8a9
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: function
+      name: endPosition
+      path: src/Canon/Antlr4/Lex/FSharp.hs
+      span: [162, 168]
+    new:
+      kind: function
+      name: tokenEndPosition
+      path: src/Canon/Extract/Calm.hs
+      span: [190, 196]
+    note: The same algorithm written twice in two modules for two callers; the F# lexer keeps its own.
+    evidence:
+      - "similarity 0.83: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - endPosition (the F# lexer layout) and tokenEndPosition (the calm extractor) both compute where a token ends by splitting its text on newlines, with the same case analysis
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: a9e463c638bb
+    kind: negative
+    relation: distinct
+    repo: ricestax
+    commit: 483dbb2ebfa41231ea3df31a12762c9b4d2f1ff2
+    subject: "Release Rice's Tax 0.4.3: built against canon 0.2.3"
+    old:
+      kind: parserRule
+      name: next_constr
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [1063, 1068]
+    new:
+      kind: parserRule
+      name: next_field
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [1168, 1173]
+    note: Grammar rules for later constructors and later record fields, both kept.
+    evidence:
+      - "similarity 0.73: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - next_constr parses a bar and the constructor after it; next_field parses a comma and the field after it; the alternatives are the same documented / orphan-comment shapes
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: ac176470160d
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: parserRule
+      name: docPart
+      path: grammars/haskell/canonically_commented/HaskellParser.g4
+      span: [2082, 2088]
+    new:
+      kind: parserRule
+      name: docPart
+      path: grammars/make/canonically_commented/MakefileParser.g4
+      span: [57, 63]
+    note: Same name and body in two languages' grammars; the Haskell rule stays in its own file.
+    evidence:
+      - "similarity 0.78: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the docPart parser rule is the same alternatives (ref, license, word, punctuation) in the Haskell and the Makefile dialect grammars
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: ad08ebcfbc31
+    kind: file-move
+    relation: continues
+    repo: lawspec
+    commit: b213ebfead78ee971bf15cbc25ae2ddbe91c3945
+    subject: Key test results, acceptance and receipts on meaning; bump the remote wire name
+    old:
+      kind: file
+      name: authorization-snapshots.lawspec
+      path: test/fixtures/smt-v1/authorization-snapshots.lawspec
+      span: [0, 0]
+    new:
+      kind: file
+      name: authorization-snapshots.lawspec
+      path: test/fixtures/smt-corpus/authorization-snapshots.lawspec
+      span: [0, 0]
+    note: Fixture directory smt-v1 renamed to smt-corpus; file moved unchanged.
+    evidence:
+      - git diff-tree -M reports the file renamed at similarity 100
+      - commit message mentions rename
+    confirmed-by: harness-author
+
+  - id: ae708dac8f12
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: function
+      name: defaultVettingFileName
+      path: src/Canon/Config.hs
+      span: [55, 57]
+    new:
+      kind: function
+      name: defaultExemptionsFileName
+      path: src/Canon/Config.hs
+      span: [63, 65]
+    note: The vetting file became a directory (defaultVettingDirectory is exported in the new Config.hs); the exemptions name is a new constant that happens to read alike.
+    evidence:
+      - "similarity 0.57: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - defaultVettingFileName names canonical_vetting.yaml; defaultExemptionsFileName names canonical_exemptions.yaml, a different file the commit introduces
+      - defaultVettingFileName is gone and the vetting file became a directory, defaultVettingDirectory, so the exemptions constant is not its successor
+    confirmed-by: harness-author
+
+  - id: b61b6c3a6fb3
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 923afdd37a9e0514930fef78df5fc055ae1e19ea
+    subject: Port blake3sum's BLAKE3 design to the pure Haskell hash
+    old:
+      kind: data
+      name: Output
+      path: src/LawSpec/Blake3.hs
+      span: [19, 19]
+    new:
+      kind: data
+      name: CV
+      path: src/LawSpec/Blake3.hs
+      span: [18, 20]
+    note: The BLAKE3 rewrite replaces Output with Node, a record of the same five positions; CV is a different type.
+    evidence:
+      - "similarity 0.36: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - Output is a five-field record (chaining words, block, counter, length, flags); CV is a chaining value of eight Word32 fields; both are data over Word32s
+      - Output is gone and its successor is Node (CV, W16, counter, length, flags), not CV
+    confirmed-by: harness-author
+
+  - id: b68fb99554c1
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: c2ba1e3564a01b3f4e57d7227f06f45291ee14ee
+    subject: Resolve native bridge and Web layout imports before printing
+    old:
+      kind: function
+      name: emit
+      path: src/LawSpec/AbilityEmit/Python.hs
+      span: [35, 207]
+    new:
+      kind: function
+      name: emitWithNativeBridge
+      path: src/LawSpec/AbilityEmit/Web.hs
+      span: [30, 202]
+    note: Cross-target emitters; the Python emit is untouched by the commit.
+    evidence:
+      - "similarity 0.55: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the Python ability emitter and the Web one share the unitModule-over-typed shape; the Web one takes extra ts and nativeBridge flags and registers bound handlers
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: bda4f08e25a1
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: function
+      name: lexerOrphan
+      path: test/Canon/Extract/Antlr4Test.hs
+      span: [114, 123]
+    new:
+      kind: function
+      name: lexerUnits
+      path: test/Canon/Extract/GrammarTest.hs
+      span: [149, 161]
+    note: Two properties about the same file asserting different things.
+    evidence:
+      - "similarity 0.36: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - lexerOrphan asserts exactly one OrphanDocComment finding in the lexer; lexerUnits asserts no findings and counts the grammar's children; the same extractOrFail-then-assert shape
+      - lexerOrphan is not in the new GrammarTest and lexerUnits asserts something else
+    confirmed-by: harness-author
+
+  - id: bf4bdd31e729
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 50bc209712c180cfe1e53cc6789a8a6fc99f2fb5
+    subject: Add Java with a canonically commented dialect, three Java samples, and comment vetting
+    old:
+      kind: instance
+      name: FromJSON-DecisionId
+      path: src/Canon/Model/Id.hs
+      span: [78, 80]
+    new:
+      kind: instance
+      name: FromJSONKey-DecisionId
+      path: src/Canon/Model/Id.hs
+      span: [90, 92]
+    note: Instances of two classes for the same type; the matcher must not conflate a type's instances.
+    evidence:
+      - "similarity 0.70: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - the FromJSON instance parses a decision id from a JSON value; the FromJSONKey instance parses it from an object key; two class instances of one type with a near-identical parse expression
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: c2cca300b700
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 45124b32becf55abc71a214392e76deeecbc35dd
+    subject: "Add Groovy: Apache Groovy's grammar, hooks, profile, sample, and dialect"
+    old:
+      kind: ledger
+      name: DEC-csharp-dialect
+      path: canonical_decisions.yaml
+      span: [343, 351]
+    new:
+      kind: ledger
+      name: DEC-groovy-dialect
+      path: canonical_decisions.yaml
+      span: [370, 378]
+    note: Ledger entries are written from a template; different decisions.
+    evidence:
+      - "similarity 0.51: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - two decision-ledger entries with the same fields for two languages' canonically commented dialects (C# XML doc comments, Groovydoc)
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: c369dbb8a842
+    kind: extract
+    relation: derives
+    repo: lawspec
+    commit: 3dc4a9c0103466f9e1913a29a7ba70574b55391f
+    subject: Preserve structured Scala control-flow bindings and callback blocks
+    old:
+      kind: function
+      name: lambda
+      path: src/LawSpec/ScalaExpr.hs
+      span: [40, 48]
+    new:
+      kind: function
+      name: lambdaOpening
+      path: src/LawSpec/ScalaExpr.hs
+      span: [72, 76]
+    note: The parameter header of lambda extracted as lambdaOpening; lambda calls it and lambdaValue reuses it.
+    evidence:
+      - lambdaOpening (src/LawSpec/ScalaExpr.hs) is pulled out of lambda (src/LawSpec/ScalaExpr.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 0%"
+      - lambda now calls lambdaOpening
+      - new lambda spans lines 66-70
+    confirmed-by: harness-author
+
+  - id: c427378e9fb7
+    kind: rename
+    relation: continues
+    repo: canon
+    commit: e6a26a8cc602f70efbbd8a82b716ca3f9fa020c5
+    subject: Follow the Scala 3 reference and compiler; parse the Scala corpus
+    old:
+      kind: parserRule
+      name: typeItem
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [307, 311]
+    new:
+      kind: parserRule
+      name: typePart
+      path: grammars/scala/canonically_commented/ScalaParser.g4
+      span: [439, 443]
+    note: Grammar rule renamed typeItem to typePart with an identical body.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (266 characters)
+    confirmed-by: harness-author
+
+  - id: d536e7909136
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: fb101e77b652c555e096d8b03d677d802bbbb5ac
+    subject: Bring the owner's uncommitted work onto canon-parity
+    old:
+      kind: instance
+      name: ToJSON-Vetting
+      path: src/Canon/Vetting.hs
+      span: [277, 279]
+    new:
+      kind: instance
+      name: ToJSON-Disposition
+      path: src/Canon/Config.hs
+      span: [161, 163]
+    note: A short instance equally like two new ones; the right answer is to refuse, and the vetting instance has no successor.
+    evidence:
+      - "similarity 0.56 to both ToJSON-Disposition (src/Canon/Config.hs) and ToJSON-Exemptions (src/Canon/Exemptions.hs): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - ToJSON-Vetting is a one-line toJSON . entries instance that ended with the vetting rework; ToJSON-Disposition and ToJSON-Exemptions are new one-line instances reading just as alike
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: d9d3a4e3a4f1
+    kind: extract
+    relation: derives
+    repo: lawspec
+    commit: 6e18b3e6a72e47c58e5d22d64aaa611d4a72fac4
+    subject: Use the same environment for CI identity probes and execution
+    old:
+      kind: function
+      name: runStep
+      path: dev/Ci.hs
+      span: [603, 643]
+    new:
+      kind: function
+      name: stepEnvironment
+      path: dev/Ci.hs
+      span: [638, 649]
+    note: Environment set-up lifted out of runStep into stepEnvironment, which stepKey now shares; runStep keeps calling it.
+    evidence:
+      - stepEnvironment (dev/Ci.hs) is pulled out of runStep (dev/Ci.hs)
+      - "share of the helper's body lines found in the old function: 86%; still in the new function: 0%"
+      - runStep now calls stepEnvironment
+      - new runStep spans lines 602-636
+    confirmed-by: harness-author
+
+  - id: dc7f722d606e
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 23df556fb6fab07d2888399d0cae53183c1ff525
+    subject: Add the canonical data model, registry, config, and git provider
+    old:
+      kind: data
+      name: Position
+      path: src/Canon/Antlr4/Syntax.hs
+      span: [78, 82]
+    new:
+      kind: data
+      name: Position
+      path: src/Canon/Span.hs
+      span: [12, 16]
+    note: Position moved from Antlr4/Syntax.hs to Span.hs, text identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (93 characters)
+      - commit message mentions move
+    confirmed-by: harness-author
+
+  - id: e1be9a707aee
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 4c028c1b51d6350166db9b0ad5f897948447e43f
+    subject: Reuse semantic solver and native results with current artifact validation
+    old:
+      kind: function
+      name: runKey
+      path: acceptance/Cache.hs
+      span: [42, 54]
+    new:
+      kind: function
+      name: runKeyWith
+      path: acceptance/Cache.hs
+      span: [47, 57]
+    note: A parameterised variant added beside the original.
+    evidence:
+      - "similarity 0.81: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - runKeyWith takes the environment names as a parameter; runKey reads a fixed list; the digest body is the same
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: e4ee092cf5d4
+    kind: extract
+    relation: derives
+    repo: lawspec
+    commit: 92fa2be715b24e5b75caa438cb6d30c43665fa01
+    subject: Fix regression categories across proofs, native bindings and tooling
+    old:
+      kind: function
+      name: emitBindings
+      path: src/LawSpec/GoNativeBinding.hs
+      span: [49, 346]
+    new:
+      kind: function
+      name: normalizeReference
+      path: src/LawSpec/GoNativeBinding.hs
+      span: [27, 31]
+    note: The local normalize of emitBindings hoisted to top-level normalizeReference (taking the plan); emitBindings keeps using it.
+    evidence:
+      - normalizeReference (src/LawSpec/GoNativeBinding.hs) is pulled out of emitBindings (src/LawSpec/GoNativeBinding.hs)
+      - "share of the helper's body lines found in the old function: 100%; still in the new function: 0%"
+      - emitBindings now calls normalizeReference
+      - new emitBindings spans lines 158-453
+    confirmed-by: harness-author
+
+  - id: e7d7639054ba
+    kind: negative
+    relation: distinct
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: function
+      name: readOrFail
+      path: test/Canon/Antlr4/InterpretTest.hs
+      span: [115, 120]
+    new:
+      kind: function
+      name: interpreterOrFail
+      path: test/Canon/Extract/GrammarTest.hs
+      span: [60, 65]
+    note: Test helpers in two modules sharing a failure idiom, not a lineage.
+    evidence:
+      - "similarity 0.52: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - readOrFail reads a grammar file and fails the property on a read error; interpreterOrFail loads the profile interpreter and fails on an interpret error; different results, one annotate-and-fail pattern
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: ea6d62956fca
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 2494df5680515026a57a8157396f441ed7adccb6
+    subject: Generate the extraction parser from the canonically commented grammar
+    old:
+      kind: function
+      name: sampleCommits
+      path: test/Canon/Extract/Antlr4Test.hs
+      span: [39, 46]
+    new:
+      kind: function
+      name: sampleCommits
+      path: test/Canon/Extract/GrammarTest.hs
+      span: [51, 58]
+    note: sampleCommits test helper moved from Antlr4Test.hs to GrammarTest.hs.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (348 characters)
+      - commit message mentions extract
+    confirmed-by: harness-author
+
+  - id: f416bd269559
+    kind: move
+    relation: continues
+    repo: canon
+    commit: 23df556fb6fab07d2888399d0cae53183c1ff525
+    subject: Add the canonical data model, registry, config, and git provider
+    old:
+      kind: data
+      name: Located
+      path: src/Canon/Antlr4/Syntax.hs
+      span: [90, 94]
+    new:
+      kind: data
+      name: Located
+      path: src/Canon/Span.hs
+      span: [24, 28]
+    note: Located moved from Antlr4/Syntax.hs to Span.hs, text identical.
+    evidence:
+      - text identical once the unit's own name is masked and whitespace collapsed (123 characters)
+      - commit message mentions move
+    confirmed-by: harness-author
+
+  - id: f6011b90ba0e
+    kind: negative
+    relation: ambiguous
+    repo: ricestax
+    commit: ee9aa6495088edaf40dad07b46d7ce6663dfcb7c
+    subject: Release Rice's Tax 0.3.0 with language profiles and worked examples
+    old:
+      kind: section
+      name: The flow
+      path: README.md
+      span: [89, 105]
+    new:
+      kind: section
+      name: The flow
+      path: docs/explanation/design.md
+      span: [55, 71]
+    note: "The README section and two identical design-page sections, one of them a published copy: a tie by construction."
+    evidence:
+      - "similarity 0.93 to both The flow (docs/explanation/design.md) and The flow (npm/docs/explanation/design.md): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - README's The flow section is reworded in docs/explanation/design.md and the npm package ships a byte-identical copy of that page
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: f7a483dc3fb3
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: fragmentRule
+      name: StringElement
+      path: grammars/scala/Scala3Lexer.g4
+      span: [337, 341]
+    new:
+      kind: fragmentRule
+      name: InterpolationBlock
+      path: grammars/scala/ScalaLexer.g4
+      span: [166, 166]
+    note: The new lexer's rule and its dialect copy tie exactly; the rules are not the same construct.
+    evidence:
+      - "similarity 0.71 to both InterpolationBlock (grammars/scala/ScalaLexer.g4) and InterpolationBlock (grammars/scala/canonically_commented/ScalaLexer.g4): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - StringElement lexes one character or escape of a string; InterpolationBlock lexes a ${...} body; the two candidates are the plain grammar's rule and its identical canonically_commented copy
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: f8482e62913a
+    kind: negative
+    relation: ambiguous
+    repo: canon
+    commit: 441d80e71d72b67426283da1e9f2fe602d4090ba
+    subject: Replace the unlicensed Scala 3 grammar with canon's own
+    old:
+      kind: parserRule
+      name: defTermParamClause
+      path: grammars/scala/Scala3Parser.g4
+      span: [713, 715]
+    new:
+      kind: parserRule
+      name: bracketGroup
+      path: grammars/scala/ScalaParser.g4
+      span: [354, 357]
+    note: A rule from the replaced Scala 3 grammar with two equally good candidates in the new one; no single successor.
+    evidence:
+      - "similarity 0.50 to both bracketGroup (grammars/scala/ScalaParser.g4) and givenParameters (grammars/scala/ScalaParser.g4): token Jaccard with each unit's own name masked, a tie to the precision shown"
+      - defTermParamClause is a parenthesised parameter list; bracketGroup and givenParameters are both bracket-or-paren groups of groupItem*, differing only in alternative order
+      - the old unit has no unit of its own path, kind and name in the new commit, so a successor would have to be chosen between two equally good candidates
+    confirmed-by: harness-author
+
+  - id: fa8220f3f7bf
+    kind: negative
+    relation: distinct
+    repo: lawspec
+    commit: 3b0620b88ec0a9da768058b0a5c00fdc72ca2902
+    subject: "Scala: lambdas over blocks are not grouped"
+    old:
+      kind: function
+      name: bind
+      path: src/LawSpec/ScalaLayout.hs
+      span: [76, 88]
+    new:
+      kind: function
+      name: arrow
+      path: src/LawSpec/ScalaLayout.hs
+      span: [24, 29]
+    note: Two layout combinators; arrow is a new one.
+    evidence:
+      - "similarity 0.51: token Jaccard of the two units with each unit's own name masked, the measure the similarity probe uses"
+      - bind lays out val name = value and breaks the call's arguments; arrow lays out params => body and puts a block after the arrow; both are bestFit layouts of a binder and a value
+      - the old unit still has its own path, kind and name in the new commit, so it continues there and the new unit cannot also be its continuation
+    confirmed-by: harness-author
+
+  - id: manual-01
+    kind: extract
+    relation: derives
+    repo: canon
+    commit: 2f22e6e90e5052b60fef7dc5833cc1da2d3aa82e
+    subject: "Lockstep with the tools built on canon: version 0.2.0"
+    old:
+      kind: function
+      name: checkProject
+      path: src/Canon/Project.hs
+      span: [161, 200]
+    new:
+      kind: function
+      name: surveyProject
+      path: src/Canon/Project.hs
+      span: [182, 215]
+    note: checkProject body moved into surveyProject; checkProject became surveyReport applied to it and kept calling it.
+    evidence:
+      - "added by hand: the miner paired the wrong helper (exemptFinding) in this commit and missed this one"
+    confirmed-by: harness-author
+
+  - id: manual-02
+    kind: signature-change
+    relation: derives
+    repo: canon
+    commit: 9d723828aa881a638295cd6f38a54a64371da102
+    subject: Fix known Rust, C#, and F# limitations
+    old:
+      kind: function
+      name: stepBranches
+      path: src/Canon/Preprocessor.hs
+      span: [60, 80]
+    new:
+      kind: function
+      name: stepBranchesWith
+      path: src/Canon/Preprocessor.hs
+      span: [75, 100]
+    note: stepBranches kept as stepBranchesWith Nothing; the body moved to stepBranchesWith taking a Choice (signature change).
+    evidence:
+      - "added by hand: the miner did not find it"
+    confirmed-by: harness-author
