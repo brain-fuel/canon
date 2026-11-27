@@ -198,8 +198,8 @@ truths:
     confirmed-by: harness-author
 
   - id: a3eaf208dafc
-    kind: negative
-    relation: ambiguous
+    kind: rename
+    relation: continues
     repo: refine
     commit: db4931447712a766eeb1e1aad16156b4089d21c6
     subject: Validate directional OpenAPI contracts and inspect Java artifact evidence
@@ -213,11 +213,12 @@ truths:
       name: TestWithDerivedOpenAPIOperationsDoesNotScanDirectionalExampleLookalikes
       path: native/openapi_operation_derivation_gp_test.go
       span: [252, 262]
-    note: "The table test was split: its example-lookalike case stayed in this file as a new test and the rejecting cases went to openapi_direction_gp_test.go; no single new test continues it."
+    note: "Owner review: the example-lookalike case is the surviving third of the table test, in the same file and place with the same setup and assertion; the two rejection cases were deleted because the commit added direction-aware validation, not moved, so nothing else continues it."
     evidence:
       - the old test body was removed and only one of its three table rows survives in the new test of the same file; other candidates are in openapi_direction_gp_test.go
       - read both units at bebb866b and db493144
-    confirmed-by: harness-author
+      - "mined as a negative (ambiguous): The table test was split: its example-lookalike case stayed in this file as a new test and the rejecting cases went to openapi_direction_gp_test.go; no single new test continues it."
+    confirmed-by: owner
 
   - id: c1f27472bb25
     kind: negative
@@ -415,7 +416,7 @@ truths:
     evidence:
       - file renamed and the class name prefixed Legacy; lines 5-69 both sides
       - read both units at 9a699c3d and da7e00d9
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: ed49609b083e
     kind: rename-move
@@ -503,7 +504,7 @@ truths:
     evidence:
       - the _graph.Elements call, version check and zip body moved from Words to Elements
       - read both units at 9da8a6c5 and a103b11c
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: 0839318b30d8
     kind: rename
@@ -1097,7 +1098,7 @@ truths:
     evidence:
       - text identical but for spacing
       - read both units at d59637f0 and 98c5cf79
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: e0b72586fc1f
     kind: extract
@@ -1119,7 +1120,7 @@ truths:
     evidence:
       - 76% shared tokens; lawspecFiles is still defined in bin/lawspec.mjs
       - read both units at d59637f0 and 98c5cf79
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: da8983c352e8
     kind: rename
@@ -1339,7 +1340,7 @@ truths:
     evidence:
       - "88% shared tokens; the signature gained timeout: Duration"
       - read both units at 5e028eeb and e393e0a2
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: e35c44ccfc9a
     kind: negative
@@ -1625,7 +1626,7 @@ truths:
     evidence:
       - "read the bodies: both clear an atom twice and assert the Changed event count is zero"
       - read both units at 302ecc28 and 90b3722f
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: a7a41c485307
     kind: rename
@@ -1691,7 +1692,7 @@ truths:
     evidence:
       - the diff renames the struct and the enum arm catechism-link to proof-text
       - read both units at 9da8a6c5 and a103b11c
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: 861d03965ea5
     kind: rename
@@ -2373,7 +2374,7 @@ truths:
     evidence:
       - same variants, 83% shared tokens
       - read both units at 98a8dce2 and 3b81c4c6
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: 1e63c364a93e
     kind: rename-move
@@ -2417,11 +2418,11 @@ truths:
     evidence:
       - the old test is gone and two new tests of this file score 66% and 79% against it
       - read both units at 0dc8442e and 29a5f2ab
-    confirmed-by: harness-author
+    confirmed-by: owner
 
   - id: c93f6d837914
-    kind: negative
-    relation: distinct
+    kind: rename
+    relation: continues
     repo: your-word-is-truth-interactive-atlas
     commit: 45160faa7e22413e9230a876c323c1b02a255d61
     subject: "fix(client): fix round 1 -- CompositionSplit consolidation, compiled composition contract, arrangement no-copy scan (S-1/S-2/S-3, Adjudication F)"
@@ -2435,8 +2436,9 @@ truths:
       name: EnterSplit_ProducesTheR2WorkedExample
       path: client.Tests/State/ViewArrangementTests.cs
       span: [249, 262]
-    note: A cold-start migration test was deleted and an EnterSplit worked-example test added; the arrange steps look alike at 82% but the tests check different behaviour.
+    note: 'Owner review: same setup, dispatch and assertion; only the name and comment changed; the commit itself calls it a rename ("the second is renamed below to what it actually proves").'
     evidence:
       - the old test name is gone and the new one is named for EnterSplit, not the cold start
       - read both units at 48b078c2 and 45160faa
-    confirmed-by: harness-author
+      - "mined as a negative (distinct): A cold-start migration test was deleted and an EnterSplit worked-example test added; the arrange steps look alike at 82% but the tests check different behaviour."
+    confirmed-by: owner

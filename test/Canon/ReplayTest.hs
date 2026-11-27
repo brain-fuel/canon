@@ -112,6 +112,10 @@ fileRoundTrip = withTests 1 $ property $ do
   parseCandidates (renderCandidates [c]) === Right [c]
   let t = Truth c "harness-author" "n"
   parseTruths (renderTruths [t]) === Right [t]
+  -- A file another YAML tool wrote, with every key and string quoted, is still recognised and
+  -- brought back to the layout.
+  let quoted = "\"truths\":\n- \"id\": \"abc\"\n  \"repo\": \"r\"\n  \"commit\": \"deadbeef\"\n  \"subject\": \"s\"\n  \"kind\": \"extract\"\n  \"relation\": \"derives\"\n  \"old\": {\"path\": \"a.hs\", \"kind\": \"function\", \"name\": \"f\", \"span\": [3, 9]}\n  \"new\": {\"path\": \"a.hs\", \"kind\": \"function\", \"name\": \"g\", \"span\": [3, 9]}\n  \"evidence\": [\"e\"]\n  \"confirmed-by\": \"harness-author\"\n  \"note\": \"n\"\n"
+  formatReplayFile quoted === Right (renderTruths [t])
 
 layoutRoundTrip :: Property
 layoutRoundTrip = withTests 300 $ property $ do

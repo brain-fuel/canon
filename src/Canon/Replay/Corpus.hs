@@ -29,6 +29,7 @@ import Crypto.Hash.SHA256 (hash)
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.!=), (.:), (.:?), (.=))
 import qualified Data.Aeson as Aeson
 import qualified Data.Aeson.Key as Aeson.Key
+import qualified Data.Aeson.KeyMap as KeyMap
 import qualified Data.ByteString.Base16 as Base16
 import qualified Data.ByteString as BS
 import Data.Char (isAlphaNum, isSpace, ord)
@@ -150,7 +151,10 @@ formatReplayFile bytes = do
           else Left "neither a truths nor a candidates file"
   pure (prefix <> body)
   where
-    hasTopKey k = any (k `T.isPrefixOf`) (T.lines (TE.decodeUtf8 bytes))
+    topKeys = case Yaml.decodeEither' bytes :: Either Yaml.ParseException Aeson.Value of
+      Right (Aeson.Object o) -> map Aeson.Key.toText (KeyMap.keys o)
+      _ -> []
+    hasTopKey k = T.dropEnd 1 k `elem` topKeys
 
 -- | The layout of the replay's files, written by hand rather than by a YAML library so that it
 -- reads as a list of claims. Each entry opens with what it claims (its id, kind and relation),
