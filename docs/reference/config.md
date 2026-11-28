@@ -59,12 +59,28 @@ The names a project chooses, a language, a kind, a verdict word, are keywords or
 
 A profile names its grammar by `:grammar`, or by `:lexer` and `:parser`, and its `:start` rule. Its other keys are `:extensions`, `:files`, `:units`, `:comments`, `:signatures`, `:embeds` and `:highlight`, each in kebab case, so the YAML `blockOpen` is `:block-open`, `firstToken` is `:first-token` and `mergeClauses` is `:merge-clauses`. The profiles of `lang_samples` are the examples. ref:DEC-canon-edn-config
 
-Two keys are placeholders for later work. They are read and their shape is checked, and nothing uses them yet:
+Two keys declare what a format does with values and which siblings a formatter may reorder. They are read and checked, and `canon describe --fidelity` prints them; nothing reorders yet. canon ships a default table for each grammar it ships (`defaults/fidelity.edn`), and the table of a profile in `canon.edn` is merged over the default of the grammar the profile names. ref:DEC-fidelity-tables
 
-- `:fidelity`, a map from the name of a kind of value to `:round-trip`, `:refused`, or `{:changed "rule"}`;
-- `:reorderable`, a vector of the names of the sets of siblings a formatter may reorder.
+- `:fidelity`, a map from the name of a kind of value to what the format does with a value of that kind: `:round-trip`, `:refused`, or `{:changed "rule"}`, the rule a sentence that says what changes. The core kinds are `:text`, `:prose`, `:comment`, `:code-block`, `:link`, `:number`, `:list`, `:map` and `:unit`, and a format may add kinds of its own by name, as `:cabal-range`. A keyword that is not a core kind but is close to one, such as `:code_block`, is an error that says which it may mean; a kind of the format's own that is spelled like a core kind is written as a string, `"prse"`. A project's outcome for a kind replaces the default's, and a kind it adds is added.
+- `:reorderable`, a vector of the grammar rules whose children are sets of siblings a formatter may reorder, such as `"topdecls"` for the top-level declarations of a Haskell module. Each must be a parser rule of the profile's grammar, and `canon describe --fidelity` reports one that is not, at its line and column. A project's rules are added to the default's.
 
-`:ledger-order` at the top is a placeholder in the same way. ref:DEC-canon-edn-config
+```edn
+:haskell
+{
+  :extensions [".hs"]
+  :lexer "grammars/haskell/canonically_commented/HaskellLexer.g4"
+  :parser "grammars/haskell/canonically_commented/HaskellParser.g4"
+  :start "module"
+  :fidelity
+  {
+    :link :refused
+    :cabal-range {:changed "a range is written as text"}
+  }
+  :reorderable ["imports"]
+}
+```
+
+`canon describe --fidelity <language>` prints the table of a language of the project, or of a grammar canon ships, with the source of each line, `default` or `project`. `--json` and `--edn` print the same table as data. It fails when a reorderable rule is not in the grammar. `:ledger-order` at the top is still a placeholder. ref:DEC-fidelity-tables
 
 ## Layout
 

@@ -10,7 +10,8 @@ import Canon.Config.Read (parseConfig, readConfigFile)
 import Canon.Migrate
 import Canon.Model.Gen (genProfile)
 import Canon.Model.Yaml (encodeSorted)
-import Canon.Profile (FidelityRule (..), Profile (..))
+import Canon.Fidelity (CoreKind (..), Outcome (..), Reorderable (..), ValueKind (..))
+import Canon.Profile (Profile (..))
 import Canon.Project (Project (..), ProjectError (..), loadProject)
 import Canon.Scratch (withScratch)
 import Data.Aeson (object, (.=))
@@ -173,12 +174,12 @@ prop_thePlaceholdersAreReadAndTheirShapeIsChecked = withTests 1 . property $ do
   case located (language ":fidelity {:text :round-trip :prose {:changed \"wrapped\"} :link :refused} :reorderable [:imports \"fields\"]") of
     Right config -> case Map.lookup "x" (configLanguages config) of
       Just profile -> do
-        profileFidelity profile === Map.fromList [("text", RoundTrip), ("prose", Changed "wrapped"), ("link", Refused)]
-        profileReorderable profile === ["imports", "fields"]
+        profileFidelity profile === Map.fromList [(Core KindText, RoundTrip), (Core KindProse, Changed "wrapped"), (Core KindLink, Refused)]
+        profileReorderable profile === [Reorderable "imports", Reorderable "fields"]
       Nothing -> failure
     Left e -> annotate (T.unpack e) >> failure
   fmap configLedgerOrder (located "{:ledger-order :recency}") === Right LedgerRecency
   fmap configLedgerOrder (located "{}") === Right LedgerFanIn
   located "{:ledger-order :newest}" === Left "canon.edn:1:16: unknown ledger order :newest; the orders are :fan-in and :recency"
-  located (language ":fidelity {:text :maybe}") === Left "canon.edn:1:78: expected :round-trip, :refused, or {:changed \"rule\"}, found :maybe"
+  located (language ":fidelity {:text :maybe}") === Left "canon.edn:1:78: unknown outcome :maybe; the outcomes are :round-trip, :refused, and {:changed \"rule\"}"
   located (language ":reorderable 3") === Left "canon.edn:1:74: expected a vector, found an integer"

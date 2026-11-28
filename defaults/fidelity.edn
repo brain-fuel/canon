@@ -1,0 +1,745 @@
+{
+  :antlr4
+  {
+    :lexer "grammars/antlr4/canonically_commented/ANTLRv4Lexer.g4"
+    :parser "grammars/antlr4/canonically_commented/ANTLRv4Parser.g4"
+    :fidelity
+    {
+      :text {:changed "a string is a single-quoted literal with ANTLR's escapes"}
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block :refused
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :refused
+      :list {:changed "only a list of names, as in tokens and channels"}
+      :map :refused
+      :unit {:changed "a rule is a unit, and the comment above it is its Why"}
+    }
+  }
+  :clojure
+  {
+    :grammar "grammars/clojure/canonically_commented/Clojure.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+    }
+  }
+  :csharp
+  {
+    :lexer "grammars/csharp/canonically_commented/CSharpLexer.g4"
+    :parser "grammars/csharp/canonically_commented/CSharpParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :edn
+  {
+    :lexer "grammars/edn/canonically_commented/EDNLexer.g4"
+    :parser "grammars/edn/canonically_commented/EDNParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose :round-trip
+      :comment :round-trip
+      :code-block :refused
+      :link
+      {
+        :changed "written as a string holding a ref: citation, which the registry resolves to its target"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+      :keyword :round-trip
+      :tagged-element
+      {
+        :changed "a tag is kept and its element is not interpreted, so a reader that knows the tag may read it as another value"
+      }
+    }
+    :reorderable ["mapForm"]
+  }
+  :elixir
+  {
+    :lexer "grammars/elixir/canonically_commented/ElixirLexer.g4"
+    :parser "grammars/elixir/canonically_commented/ElixirParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block :round-trip
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+    }
+  }
+  :erlang
+  {
+    :lexer "grammars/erlang/canonically_commented/ErlangLexer.g4"
+    :parser "grammars/erlang/canonically_commented/ErlangParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+    }
+  }
+  :folio
+  {
+    :lexer "grammars/folio/canonically_commented/FolioLexer.g4"
+    :parser "grammars/folio/canonically_commented/FolioParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose :round-trip
+      :comment {:changed "written as an HTML comment, which most renderers hide"}
+      :code-block :round-trip
+      :link :round-trip
+      :number {:changed "written as text, which the page does not read as a number"}
+      :list :round-trip
+      :map {:changed "only the front matter holds a map"}
+      :unit
+      {
+        :changed "the page and each section with prose are units, and a value that is neither is not"
+      }
+      :front-matter :round-trip
+    }
+  }
+  :fsharp
+  {
+    :lexer "grammars/fsharp/canonically_commented/FSharpLexer.g4"
+    :parser "grammars/fsharp/canonically_commented/FSharpParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :gleam
+  {
+    :lexer "grammars/gleam/canonically_commented/GleamLexer.g4"
+    :parser "grammars/gleam/canonically_commented/GleamParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block :round-trip
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :golang
+  {
+    :lexer "grammars/golang/canonically_commented/GoLexer.g4"
+    :parser "grammars/golang/canonically_commented/GoParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :groovy
+  {
+    :lexer "grammars/groovy/canonically_commented/GroovyLexer.g4"
+    :parser "grammars/groovy/canonically_commented/GroovyParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+    }
+  }
+  :haskell
+  {
+    :lexer "grammars/haskell/canonically_commented/HaskellLexer.g4"
+    :parser "grammars/haskell/canonically_commented/HaskellParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+    :reorderable ["topdecls"]
+  }
+  :hcl
+  {
+    :lexer "grammars/hcl/canonically_commented/HCLLexer.g4"
+    :parser "grammars/hcl/canonically_commented/HCLParser.g4"
+    :fidelity
+    {
+      :text
+      {
+        :changed "a string is written as a quoted template, and a ${ or %{ in it is escaped as $${ or %%{"
+      }
+      :prose
+      {
+        :changed "carried as comment lines, which keep their breaks and have no markup"
+      }
+      :comment :round-trip
+      :code-block :refused
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+      :expression
+      {
+        :changed "an expression is kept as text and not evaluated, so a reference reads back as the text that named it"
+      }
+    }
+  }
+  :java
+  {
+    :lexer "grammars/java/canonically_commented/JavaLexer.g4"
+    :parser "grammars/java/canonically_commented/JavaParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :javascript
+  {
+    :lexer "grammars/javascript/canonically_commented/JavaScriptLexer.g4"
+    :parser "grammars/javascript/canonically_commented/JavaScriptParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "a number is an IEEE double, so an integer beyond 2^53 loses digits unless it is written as a bigint"
+      }
+      :list :round-trip
+      :map
+      {
+        :changed "a key is always text, and a key that spells an integer is listed before the others"
+      }
+      :unit :round-trip
+    }
+  }
+  :kotlin
+  {
+    :lexer "grammars/kotlin/canonically_commented/KotlinLexer.g4"
+    :parser "grammars/kotlin/canonically_commented/KotlinParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block :round-trip
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :make
+  {
+    :lexer "grammars/make/canonically_commented/MakefileLexer.g4"
+    :parser "grammars/make/canonically_commented/MakefileParser.g4"
+    :fidelity
+    {
+      :text
+      {
+        :changed "a value is raw text to the end of its line: a line break is a backslash continuation, and the whitespace around a value is dropped"
+      }
+      :prose {:changed "carried as # comment lines above a rule"}
+      :comment :round-trip
+      :code-block :refused
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as text, which make reads back as a word and not as a number"
+      }
+      :list
+      {
+        :changed "written as words separated by spaces, so an element that holds whitespace cannot be written"
+      }
+      :map :refused
+      :unit
+      {
+        :changed "a rule, or a variable assignment, is a unit, and the comment above it is its Why"
+      }
+      :variable-reference {:changed "$(name) is kept as text and is expanded only by make"}
+    }
+  }
+  :opaque
+  {
+    :fidelity
+    {
+      :text :round-trip
+      :prose :refused
+      :comment :refused
+      :code-block :refused
+      :link :refused
+      :number :refused
+      :list :refused
+      :map :refused
+      :unit :refused
+    }
+  }
+  :prolog
+  {
+    :lexer "grammars/prolog/canonically_commented/PrologLexer.g4"
+    :parser "grammars/prolog/canonically_commented/PrologParser.g4"
+    :fidelity
+    {
+      :text
+      {
+        :changed "a string is an atom or a string object by the system's double_quotes flag"
+      }
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map
+      {
+        :changed "written as a list of Key-Value pairs, or as a dict where the system has them"
+      }
+      :unit :round-trip
+    }
+  }
+  :python
+  {
+    :lexer "grammars/python/canonically_commented/Python3Lexer.g4"
+    :parser "grammars/python/canonically_commented/Python3Parser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number :round-trip
+      :list :round-trip
+      :map :round-trip
+      :unit :round-trip
+    }
+  }
+  :rust
+  {
+    :lexer "grammars/rust/canonically_commented/RustLexer.g4"
+    :parser "grammars/rust/canonically_commented/RustParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block :round-trip
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :scala
+  {
+    :lexer "grammars/scala/canonically_commented/ScalaLexer.g4"
+    :parser "grammars/scala/canonically_commented/ScalaParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :swift
+  {
+    :lexer "grammars/swift/canonically_commented/SwiftLexer.g4"
+    :parser "grammars/swift/canonically_commented/SwiftParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block :round-trip
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "written as the widest literal the language has, so an integer beyond 64 bits or a decimal beyond a double is not kept"
+      }
+      :list
+      {
+        :changed "written as a typed collection, whose elements must share one type"
+      }
+      :map
+      {
+        :changed "written through the library constructor of the language, with one type for the keys and one for the values"
+      }
+      :unit :round-trip
+    }
+  }
+  :typescript
+  {
+    :lexer "grammars/typescript/canonically_commented/TypeScriptLexer.g4"
+    :parser "grammars/typescript/canonically_commented/TypeScriptParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
+      }
+      :comment :round-trip
+      :code-block
+      {
+        :changed "kept in the doc comment's markup, which has no language tag, so the tag is dropped"
+      }
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
+      }
+      :number
+      {
+        :changed "a number is an IEEE double, so an integer beyond 2^53 loses digits unless it is written as a bigint"
+      }
+      :list :round-trip
+      :map
+      {
+        :changed "a key is always text, and a key that spells an integer is listed before the others"
+      }
+      :unit :round-trip
+    }
+  }
+  :yaml
+  {
+    :lexer "grammars/yaml/canonically_commented/YAMLLexer.g4"
+    :parser "grammars/yaml/canonically_commented/YAMLParser.g4"
+    :fidelity
+    {
+      :text :round-trip
+      :prose
+      {
+        :changed "written as a literal block scalar (|), which keeps line breaks; trailing spaces on a line are dropped"
+      }
+      :comment :round-trip
+      :code-block :refused
+      :link
+      {
+        :changed "written as a ref: citation in a comment, which the registry resolves to its target; the format has no link of its own"
+      }
+      :number
+      {
+        :changed "an integer is written in decimal, and NaN and the infinities are written .nan and .inf"
+      }
+      :list :round-trip
+      :map :round-trip
+      :unit
+      {
+        :changed "a map entry whose comment above it is its Why; canon reads only the sections of a Pulumi program as units"
+      }
+      :anchor
+      {
+        :changed "an anchor and its aliases are written out in full when a codec expands them, and the alias is not restored"
+      }
+    }
+    :reorderable ["blockMapping"]
+  }
+}

@@ -5,13 +5,11 @@
 module Canon.Profile.Edn
   ( decodeProfile
   , profileKeys
-  , decodeFidelity
-  , decodeReorderable
-  , fidelityKeys
   ) where
 
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Edn.Decode
+import Canon.Fidelity (decodeFidelity, decodeReorderable)
 import Canon.Edn.Value (Loc (..), Shape (..), Value (..))
 import Canon.Profile
 import Data.Map.Strict (Map)
@@ -143,26 +141,3 @@ decodeDocStyle loc = do
   banner <- required r "banner" string
   markup <- optional r "markup" string
   pure (DocStyle open continue blank banner (fromMaybe "plain" markup))
-
--- | The keys a fidelity rule written as a map has.
-fidelityKeys :: [Text]
-fidelityKeys = ["changed"]
-
--- | The fidelity table of a language, which later work gives its meaning: for each kind of value, by
--- name, whether the format keeps it as it is (:round-trip), changes it by a rule written as a string
--- ({:changed "rule"}), or refuses it (:refused). Only its shape is checked here.
-decodeFidelity :: Loc -> Either DecodeError (Map Text FidelityRule)
-decodeFidelity loc = Map.fromList <$> named rule loc
-  where
-    rule l = case locShape l of
-      LAtom (EKeyword "round-trip") -> Right RoundTrip
-      LAtom (EKeyword "refused") -> Right Refused
-      LMap _ -> do
-        r <- record fidelityKeys l
-        Changed <$> required r "changed" string
-      _ -> failAt l ("expected :round-trip, :refused, or {:changed \"rule\"}, found " <> describe l)
-
--- | The sets of siblings a language lets a formatter reorder, by name; the meaning of a name is for
--- later work, and here each is a keyword or a string.
-decodeReorderable :: Loc -> Either DecodeError [Text]
-decodeReorderable = sequenceOf name
