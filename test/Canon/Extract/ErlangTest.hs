@@ -8,6 +8,7 @@ import Canon.Antlr4.Lex (renderLexError)
 import Canon.Antlr4.Parse (treeRuleNodes)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..), hiddenChannelName, isEofToken)
+import Canon.IR.Classify (Classified (..), classifyBytes)
 import Canon.Config.Read (readConfigFile)
 import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
@@ -45,7 +46,7 @@ tests =
     , testProperty "the Erlang grammar and dialect read native records, calls of calls, and the other syntax of OTP 29" prop_theErlangGrammarAndDialectReadNativeRecordsCallsOfCallsAndTheOtherSyntaxOfOtp29
     , testProperty "an Erlang macro is not expanded inside itself and ??Arg expands to a string" prop_anErlangMacroIsNotExpandedInsideItselfAndStringifiedArgumentsExpandToAString
     , testProperty "an EDoc comment between Erlang clauses is an orphan that hides neither the function nor the file" prop_anEdocCommentBetweenErlangClausesIsAnOrphanThatHidesNeitherTheFunctionNorTheFile
-    , testProperty "an Erlang file in Latin-1 is read as Latin-1" prop_anErlangFileInLatin1IsReadAsLatin1
+    , testProperty "an Erlang file in Latin-1 is binary" prop_anErlangFileInLatin1IsBinary
     , testProperty "an untyped Erlang record is a unit of its own in the dialect, whatever follows it" prop_anUntypedErlangRecordIsAUnitOfItsOwnInTheDialectWhateverFollowsIt
     ]
 
@@ -472,16 +473,14 @@ prop_anEdocCommentBetweenErlangClausesIsAnOrphanThatHidesNeitherTheFunctionNorTh
     === [("f/1", Required), ("g/0", Required)]
   sort [positionLine (spanStart sp) | OrphanDocComment _ sp <- findings] === [7, 12]
 
--- | Erlang reads a file that declares coding: latin-1 as Latin-1, and OTP's edoc and eunit tests hold
--- such files, so canon must read a file that is not UTF-8 as Latin-1 rather than fail to decode it.
--- ref:REQ-erlang-support ref:DEC-source-encoding
-prop_anErlangFileInLatin1IsReadAsLatin1 :: Property
-prop_anErlangFileInLatin1IsReadAsLatin1 = withTests 1 $ property $ do
-  text <- evalIO $ withScratch "latin1" $ \root -> do
-    let path = root </> "latin.erl"
-    BS.writeFile path (BS.pack (map (fromIntegral . fromEnum) "%% -*- coding: latin-1 -*-\n-module(latin).\nf() -> \"\229\".\n"))
-    readSourceFile path
-  T.isInfixOf "\"\229\"" text === True
+-- | A file that is not UTF-8 is binary, whatever it declares: canon does not guess Latin-1, so an
+-- Erlang file with coding: latin-1 and such a byte is left out of the walk and has no tree.
+-- ref:REQ-erlang-support ref:DEC-opaque-files
+prop_anErlangFileInLatin1IsBinary :: Property
+prop_anErlangFileInLatin1IsBinary = withTests 1 $ property $ do
+  let bytes = BS.pack (map (fromIntegral . fromEnum) "%% -*- coding: latin-1 -*-\n-module(latin).\nf() -> \"\229\".\n")
+  classifyBytes bytes === Binary
+  classifyBytes (BS.pack (map (fromIntegral . fromEnum) "-module(plain).\n")) === Textual "-module(plain).\n"
 
 -- | An untyped record, -record(r, {a, b})., reads as an ordinary attribute too, which a unit below
 -- takes as one of its markers, so the dialect lost such a record as a unit, and its EDoc comment to

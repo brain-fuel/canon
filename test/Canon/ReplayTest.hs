@@ -451,7 +451,7 @@ oneAddress = withTests 1 $ property $ do
               (Just (lang, prof), Just (Right interpreter)) -> either (const Nothing) (Just . builtGreen) (greenOfText interpreter lang prof "B.hs" "B.hs" (T.pack moduleB))
               _ -> Nothing
             hashes g = [(G.unitName u, hashHex (semanticHash h)) | (u, h) <- units g]
-        pure (fmap (hashes . snd) (either (const Nothing) Just spat), fmap hashes (viaReplay revision), fmap hashes (viaReplay extractor), profile /= Nothing)
+        pure ((either (const Nothing) id spat >>= Just . hashes), fmap hashes (viaReplay revision), fmap hashes (viaReplay extractor), profile /= Nothing)
       _ -> pure (Nothing, Nothing, Nothing, False)
   case found of
     (Just spit, Just replayed, Just plain, True) -> do

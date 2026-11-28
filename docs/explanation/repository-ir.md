@@ -33,8 +33,7 @@ Its green tree, printed by `canon spit --view ir` (abridged; the Haskell grammar
 
 ```clojure
 #canon/ir
-{:version 1
- :encoding :utf-8
+{:version 2
  :root
  #canon/node
  {:kind "module"
@@ -78,6 +77,8 @@ The shape is fixed, and the encoding is `DEC-ir-edn-encoding`:
 - A branch is `#canon/node` with `:kind`, `:labels` (the grammar labels, when there are any), `:unit` (on a unit), the hashes and `:children`. A leaf is `#canon/leaf` with `:type`, `:text`, `:role` and its `:trivia`. Trivia is `#canon/trivia` with `:kind` (`:whitespace` or `:skipped`, the latter being a comment the lexer skipped) and `:text`. There is no separate token tag: a leaf is the token.
 - The hashes are printed on the root and on every unit, not on every branch, which would make the text a hundred times the source. The reader recomputes them all and refuses a document where one differs.
 - The text is canonical: fixed key order, fixed indentation, one spelling for every string. `canon slurp --view ir` reads it back and prints the file. Nothing is ever written into the repository; the view is output only.
+
+**Files with no language and files that are not text** (DEC-opaque-files). A tracked file no language profile reads is one **opaque** node, `#canon/node {:kind "#canon/opaque" …}`, holding one `#canon/leaf` of type `"#canon/text"` with the file's whole text and no unit inside. It prints back exactly, its presentation hash is the BLAKE3 of its bytes, and its semantic hash is the same equivalence under a different digest, since nothing in such a file is known to be trivia. A file is **binary**, and has no tree at all, when a NUL byte is in its first 8 KB or its bytes are not valid UTF-8, so a Latin-1 file is binary and canon never guesses an encoding; `Canon.IR.Classify.classifyBytes` is the one place that says so. The replay maps opaque files by presentation hash alone: unchanged bytes at another path are the same file continued, changed bytes end the file and begin a new one.
 
 A green node has no position and no parent. Equal subtrees are equal values whether or not they share storage, and the semantic, shape and presentation hashes say whether two subtrees are the same, the same up to a rename, or the same bytes. The red layer (positions, parents, file path) is computed on demand.
 

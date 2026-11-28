@@ -24,8 +24,10 @@ module Canon.IR.Green
   , Unit (..)
   , Hash (..)
   , Role (..)
-  , Encoding (..)
-  , encodeText
+  , opaqueKind
+  , opaqueTokenType
+  , opaqueGreen
+  , isOpaque
   , node
   , leaf
   , errorNode
@@ -46,7 +48,7 @@ module Canon.IR.Green
   , ownName
   ) where
 
-import Canon.IR.Tree (Encoding (..), Hash (..), Role (..), SomeTree (..), Tree, Trivia (..), TriviaKind (..), Unit (..), View (..), commentLabels, encodeText, fromView, hashHex, nameText, root, toView)
+import Canon.IR.Tree (Hash (..), Role (..), SomeTree (..), Tree, Trivia (..), TriviaKind (..), Unit (..), View (..), commentLabels, fromView, hashHex, nameText, root, toView)
 import qualified Canon.IR.Tree as T
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
@@ -156,3 +158,25 @@ leaves (Green t n) = [Green t m | m <- T.tokens t n]
 -- text is the unit's name with its qualifier, arity and ordinal dropped.
 ownName :: Green -> Maybe (Text, Text)
 ownName (Green t n) = T.ownName t n
+
+-- | The kind of the node that holds a file no language profile reads: the file's text as one token
+-- below it, with no unit inside. ref:DEC-opaque-files
+opaqueKind :: Text
+opaqueKind = "#canon/opaque"
+
+-- | The type of the one token an opaque file holds.
+opaqueTokenType :: Text
+opaqueTokenType = "#canon/text"
+
+-- | The tree of an opaque file: a node of kind "#canon/opaque" with one token holding the whole text.
+-- The token has the role of a directive, which the semantic form keeps whatever its text is, even
+-- whitespace alone, so nothing in an opaque file is taken for trivia and its semantic hash tells
+-- every pair of different texts apart; rendering gives the text back exactly. ref:DEC-opaque-files
+opaqueGreen :: Text -> Green
+opaqueGreen text = node [] opaqueKind Nothing [leaf [] opaqueTokenType text [] Directive]
+
+-- | Whether a tree is an opaque file's.
+isOpaque :: Green -> Bool
+isOpaque g = case greenBody g of
+  Node kind Nothing [_] -> kind == opaqueKind
+  _ -> False

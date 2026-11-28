@@ -58,9 +58,6 @@ decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/fun
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/readSourceFile:
   digest: sha256:f2cabcfda9d81a61
   verdict: pending
-decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/readSourceFileEncoded:
-  digest: sha256:0c6b165135534be2
-  verdict: pending
 decision/haskell/src/Canon/Antlr4/Interpret.hs/module/Canon.Antlr4.Interpret/function/renderInterpretError:
   digest: sha256:3614c1ca38f40ae0
   verdict: pending

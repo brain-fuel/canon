@@ -21,6 +21,7 @@ module Canon.Replay.Extract
   , ledgerUnits
   , sectionUnits
   , replayExtractVersion
+  , opaquePath
   ) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), InterpretError, interpretText, renderInterpretError)
@@ -237,6 +238,11 @@ supportedPath extractor path = kept && (isJust (profileForPath (configLanguages 
   where
     kept = not (any (`isPathPrefixOf` path) (extractorNested extractor))
     isPathPrefixOf directory file = (directory ++ "/") `isPrefixOf` file
+
+-- | Whether a path is an opaque file to the replay: no profile owns it and it is not a ledger, and it
+-- lies in no nested project. ref:DEC-opaque-files
+opaquePath :: Extractor -> FilePath -> Bool
+opaquePath extractor path = not (isJust (profileForPath (configLanguages (extractorConfig extractor)) path) || isLedger path) && not (any (`isPrefixOf` path) [d ++ "/" | d <- extractorNested extractor])
 
 isLedger :: FilePath -> Bool
 isLedger path = "canonical_" `isPrefixOf` takeFileName path && ".yaml" `isSuffixOf` path

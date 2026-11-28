@@ -4,24 +4,16 @@
 -- hostile text and on every file the corpus parses. ref:DEC-ir-edn-encoding
 module Canon.IR.EdnTest (tests) where
 
-import Canon.Antlr4.Interpret (readSourceFileEncoded)
-import Canon.Config (Config (..))
-import Canon.IR.Build (Built (..))
 import Canon.IR.Edn
 import Canon.IR.Green
-import Canon.IR.GreenTest (corpusProjects)
-import Canon.IR.Load (greenOfText)
-import Canon.Profile (profileForPath)
-import Canon.Project (Project (..), loadProject, projectFiles, projectInterpreters)
-import Canon.Walk (Walked (..), findSupportedFiles)
+import Canon.IR.Build (Built (..))
+import Canon.IR.Classify (Classified (..), classifyBytes)
+import Canon.IR.GreenTest (Entry (..), corpusEntry, corpusPaths, corpusProjects)
+import Canon.Project (loadProject, projectInterpreters)
 import Control.Monad (foldM)
 import qualified Data.ByteString as B
 import qualified Data.ByteString as BS
-import Data.List (nub)
-import qualified Data.Map.Strict as Map
-import System.Directory (getTemporaryDirectory, removeFile)
-import System.FilePath (makeRelative, normalise)
-import System.IO (hClose, openBinaryTempFile)
+import qualified Data.Text.Encoding as TE
 import Control.Exception (evaluate)
 import Data.Either (isLeft)
 import Data.Text (Text)
@@ -41,8 +33,8 @@ tests =
     , testProperty "printing a tree read from canonical text gives the text back" prop_printingATreeReadFromCanonicalTextGivesTheTextBack
     , testProperty "the file bytes and every hash survive the round trip" prop_theFileBytesAndEveryHashSurviveTheRoundTrip
     , testProperty "a tampered hash, an unknown key and a truncated document are refused" prop_aTamperedHashAnUnknownKeyAndATruncatedDocumentAreRefused
-    , testProperty "a Latin-1 file keeps its bytes through the view" prop_aLatin1FileKeepsItsBytes
-    , testProperty "every file the corpus parses round-trips through EDN" prop_everyFileTheCorpusParsesRoundTripsThroughEdn
+    , testProperty "an opaque file round-trips through the view and a file that is not UTF-8 has no tree" prop_anOpaqueFileRoundTripsThroughTheView
+    , testProperty "every tracked file the corpus holds round-trips through EDN" prop_everyFileTheCorpusParsesRoundTripsThroughEdn
     ]
 
 -- | Text that stresses the escaping: quotes, backslashes, control characters, separators, the byte
@@ -71,22 +63,19 @@ genGreen = Gen.recursive Gen.choice [genLeaf] [genNode, genError]
 prop_readingWhatThePrinterWroteGivesTheTreeBack :: Property
 prop_readingWhatThePrinterWroteGivesTheTreeBack = property $ do
   g <- forAll genGreen
-  encoding <- forAll (Gen.element [Utf8])
-  fmap snd (readIr (printIr encoding g)) === Right g
+  readIr (printIr g) === Right g
 
 prop_printingATreeReadFromCanonicalTextGivesTheTextBack :: Property
 prop_printingATreeReadFromCanonicalTextGivesTheTextBack = property $ do
   g <- forAll genGreen
-  encoding <- forAll (Gen.element [Utf8])
-  let text = printIr encoding g
-  fmap (uncurry printIr) (readIr text) === Right text
-  readValue text === Right (irValue encoding g)
+  let text = printIr g
+  fmap printIr (readIr text) === Right text
+  readValue text === Right (irValue g)
 
 prop_theFileBytesAndEveryHashSurviveTheRoundTrip :: Property
 prop_theFileBytesAndEveryHashSurviveTheRoundTrip = property $ do
   g <- forAll genGreen
-  encoding <- forAll (Gen.element [Utf8])
-  case fmap snd (readIr (printIr encoding g)) of
+  case readIr (printIr g) of
     Left err -> annotate (T.unpack err) >> assert False
     Right back -> do
       render back === render g
@@ -101,7 +90,7 @@ prop_theFileBytesAndEveryHashSurviveTheRoundTrip = property $ do
 prop_aTamperedHashAnUnknownKeyAndATruncatedDocumentAreRefused :: Property
 prop_aTamperedHashAnUnknownKeyAndATruncatedDocumentAreRefused = withTests 50 . property $ do
   g <- forAll (node [] "k" Nothing <$> Gen.list (Range.linear 1 3) genGreen)
-  let text = printIr Utf8 g
+  let text = printIr g
       zero = T.replicate 64 "0"
       (before, after) = T.breakOn ":sem #blake3 \"" text
       tampered = before <> ":sem #blake3 \"" <> zero <> T.drop (T.length ":sem #blake3 \"" + 64) after
@@ -123,62 +112,53 @@ prop_everyFileTheCorpusParsesRoundTripsThroughEdn = withTests 1 . property $ do
   failures === []
   assert (files > 100)
 
--- | The laws on every file of one project that parses, one file at a time, as the failures found and
--- the number of files checked. The bytes compared are the file's own, through its encoding.
+-- | The laws on every tracked file of one project, one file at a time, as the failures found and the
+-- number of files checked. The bytes compared are the file's own. A binary file has no tree and is
+-- not counted; a file left out for any other reason is a failure. ref:DEC-opaque-files
 checkProject :: FilePath -> IO ([String], Int)
 checkProject dir = do
   loaded <- loadProject dir
   case loaded of
-    Left _ -> pure ([], 0)
+    Left err -> pure ([dir ++ ": the project does not load: " ++ show err], 0)
     Right project -> do
       interpreters <- projectInterpreters project
-      walked <- projectFiles project Nothing
-      grammars <- if dir == "." then findSupportedFiles [] "grammars" else pure []
-      let config = projectConfig project
-          step (failures, count) path = case profileForPath (configLanguages config) path of
-            Just (lang, profile) | Just (Right interpreter) <- Map.lookup lang interpreters -> do
-              bytes <- BS.readFile path
-              (encoding, source) <- readSourceFileEncoded path
-              case greenOfText interpreter lang profile (makeRelative (normalise dir) (normalise path)) path source of
-                Left _ -> pure (failures, count)
-                Right built -> do
-                  found <- evaluate (force' (check path bytes encoding (builtGreen built)))
-                  pure (found ++ failures, count + 1)
-            _ -> pure (failures, count)
-      foldM step ([], 0) (nub (walkedFiles walked ++ grammars))
+      paths <- corpusPaths dir project
+      let step (failures, count) path = do
+            entry <- corpusEntry dir project interpreters path
+            case entry of
+              BinaryFile _ -> pure (failures, count)
+              LeftOut p why -> pure ((p ++ ": left out: " ++ T.unpack why) : failures, count)
+              Parsed p _ built -> checked p (builtGreen built)
+              OpaqueFile p source -> checked p (opaqueGreen source)
+            where
+              checked p g = do
+                bytes <- BS.readFile path
+                found <- evaluate (force' (check p bytes g))
+                pure (found ++ failures, count + 1)
+      foldM step ([], 0) paths
   where
     force' xs = length xs `seq` xs
-    check path bytes encoding g = case readIr text of
+    check path bytes g = case readIr text of
       Left err -> [path ++ ": " ++ T.unpack err]
-      Right (encoding', back) ->
-        [path ++ ": encoding differs" | encoding' /= encoding]
-          ++ [path ++ ": tree differs" | back /= g]
-          ++ [path ++ ": text not canonical" | printIr encoding' back /= text]
-          ++ [path ++ ": bytes differ" | encodeText encoding' (render back) /= bytes]
+      Right back ->
+        [path ++ ": tree differs" | back /= g]
+          ++ [path ++ ": text not canonical" | printIr back /= text]
+          ++ [path ++ ": bytes differ" | TE.encodeUtf8 (render back) /= bytes]
           ++ [path ++ ": hashes differ" | (presentationHash back, semanticHash back) /= (presentationHash g, semanticHash g)]
       where
-        text = printIr encoding g
+        text = printIr g
 
--- | A file that is not UTF-8 is read as Latin-1, the encoding is recorded in the document, and the
--- bytes come back unchanged from the read-back tree, where UTF-8 would have changed them.
-prop_aLatin1FileKeepsItsBytes :: Property
-prop_aLatin1FileKeepsItsBytes = withTests 1 . property $ do
-  let bytes = B.pack (map (fromIntegral . fromEnum) ("-- caf" :: String) ++ [0xe9, 0x0a, 0x78, 0x20, 0x3d, 0x20, 0x31, 0x0a])
-  tmp <- evalIO getTemporaryDirectory
-  (path, handle) <- evalIO (openBinaryTempFile tmp "latin1.hs")
-  evalIO (B.hPut handle bytes >> hClose handle)
-  (encoding, source) <- evalIO (readSourceFileEncoded path)
-  evalIO (removeFile path)
-  encoding === Latin1
-  loaded <- evalIO (loadProject ".")
-  project <- either (const failure) pure loaded
-  interpreters <- evalIO (projectInterpreters project)
-  (lang, profile) <- maybe failure pure (profileForPath (configLanguages (projectConfig project)) "x.hs")
-  interpreter <- case Map.lookup lang interpreters of
-    Just (Right i) -> pure i
-    _ -> failure
-  g <- either (const failure) (pure . builtGreen) (greenOfText interpreter lang profile "x.hs" "x.hs" source)
-  let text = printIr encoding g
-  assert (":encoding :latin-1" `T.isInfixOf` text)
-  fmap (\(en, back) -> (en, encodeText en (render back))) (readIr text) === Right (Latin1, bytes)
-  assert (encodeText Utf8 (render g) /= bytes)
+-- | An opaque file is one node whose render is the text and whose view reads back to the same tree,
+-- and a file that is not UTF-8, or has a NUL byte, is binary and has no tree. The EDN document
+-- holds no encoding. ref:DEC-opaque-files
+prop_anOpaqueFileRoundTripsThroughTheView :: Property
+prop_anOpaqueFileRoundTripsThroughTheView = property $ do
+  text <- forAll genText
+  let g = opaqueGreen text
+      shown = printIr g
+  assert (isOpaque g)
+  render g === text
+  readIr shown === Right g
+  assert (not (":encoding" `T.isInfixOf` shown))
+  classifyBytes (TE.encodeUtf8 text) === (if T.any (== '\0') text then Binary else Textual text)
+  classifyBytes (B.pack [0x63, 0x61, 0x66, 0xe9, 0x0a]) === Binary

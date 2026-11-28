@@ -7,6 +7,8 @@ module Canon.Project
   , loadProject
   , loadProjectWith
   , projectFiles
+  , projectBinaryFiles
+  , renderSkippedBinary
   , checkProject
   , findingFails
   , Survey (..)
@@ -63,8 +65,9 @@ import Canon.Model.Yaml (encodeSorted)
 import Canon.Extract.Folio (blockDefinitionFindings, duplicateIdFindings, frontMatterFindings, pageExtraction, relocate)
 import Canon.Folio (Block (..), Document (..), scanDocument)
 import Canon.IR.Build (Built (..))
-import Canon.IR.Green (Encoding, Green)
-import Canon.IR.Load (greenOfFile)
+import Canon.IR.Green (Green)
+import Canon.IR.Classify (Classified (..), classifyBytes)
+import Canon.IR.Load (greenOfFile, opaqueOfFile)
 import Canon.Tangle (Tangled (..), assemble)
 import Canon.Profile
 import Canon.Signature (linkSignatures)
@@ -194,7 +197,23 @@ loadOptional path isDefault empty reader wrap = do
 -- | The files a check visits, honouring git's ignores and canon's own patterns, and stopping at
 -- nested projects. ref:DEC-honour-gitignore
 projectFiles :: Project -> Maybe FilePath -> IO Walked
-projectFiles project target = do
+projectFiles project target = fst <$> projectWalk project target
+
+-- | The files a language profile owns that are binary, so left out of the walk, each with the name of
+-- the profile's language, for the line that says each was skipped. A grammar file has no profile
+-- and so is reported as antlr. ref:DEC-opaque-files
+projectBinaryFiles :: Project -> Maybe FilePath -> IO [(FilePath, Text)]
+projectBinaryFiles project target = do
+  (_, binary) <- projectWalk project target
+  pure [(f, maybe "antlr" fst (profileForPath (configLanguages (projectConfig project)) f)) | f <- binary]
+
+-- | The line that says a file was skipped as binary, for check and fmt, which exit as if the file
+-- were not there. ref:DEC-opaque-files
+renderSkippedBinary :: (FilePath, Text) -> Text
+renderSkippedBinary (path, lang) = T.concat ["info: ", T.pack path, ": skipped as binary (not UTF-8 / NUL in first 8 KB); its language profile ", lang, " does not apply"]
+
+projectWalk :: Project -> Maybe FilePath -> IO (Walked, [FilePath])
+projectWalk project target = do
   let config = projectConfig project
       patterns = defaultIgnorePatterns ++ parseIgnorePatterns (configIgnore config)
       supported entry = takeExtension entry == grammarExtension || any (`profileOwns` entry) (Map.elems (configLanguages config))
@@ -203,8 +222,8 @@ projectFiles project target = do
   if isDirectory
     then do
       gitIgnored <- maybe (gitIgnoredPaths root) pure (projectIgnored project)
-      walkProjectExcluding gitIgnored patterns supported configFileName root
-    else pure (Walked [root] [])
+      walkProjectExcluding gitIgnored patterns supported configFileName root >>= splitBinary
+    else splitBinary (Walked [root] [])
 
 -- | Checks a project, with project-wide findings decided after every file has been seen.
 checkProject :: Project -> Maybe FilePath -> IO [Finding]
@@ -541,23 +560,26 @@ extractFile project path = do
         Right interpreter -> either (Left . renderGrammarExtractError) Right <$> extractWithProfile (projectGit project) config lang profile interpreter (idPathOf project path) path
 
 -- | Reads a file through the profile that owns it and builds its lossless tree, for the spit
--- subcommand, returning the tree with the encoding the file was read in. A Folio page is read by its page
--- grammar, as the tree does not tangle. ref:DEC-lossless-green-tree
-greenOfProjectFile :: Project -> FilePath -> IO (Either Text (Encoding, Green))
+-- subcommand. A file no profile owns is one opaque node holding its text, and a binary file has no
+-- tree, which is none here: a caller leaves it out on purpose. A Folio page is read by its page
+-- grammar, as the tree does not tangle. ref:DEC-lossless-green-tree ref:DEC-opaque-files
+greenOfProjectFile :: Project -> FilePath -> IO (Either Text (Maybe Green))
 greenOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
-  Nothing -> pure (Left (T.pack path <> ": no language profile matches this path"))
+  Nothing -> Right <$> opaqueOfFile path
   Just (lang, profile) -> do
     loaded <- loadProjectInterpreter project profile
     case loaded of
       Left err -> pure (Left (renderInterpretError err))
-      Right interpreter -> fmap (fmap (\(encoding, _, built) -> (encoding, builtGreen built))) (greenOfFile interpreter lang profile (idPathOf project path) path)
+      Right interpreter -> fmap (fmap (fmap (builtGreen . snd))) (greenOfFile interpreter lang profile (idPathOf project path) path)
 
 -- | The syntax errors of a file as the grammar of the profile that owns it reads it, each as a line
 -- with the file, the line and column of the token the parse failed at, and the tokens it expected
--- there; none when the file parses. A Folio page is not read here. ref:DEC-resilient-recovery
+-- there; none when the file parses. A Folio page is not read here, and a file no profile owns is
+-- opaque and a binary file is left out, so neither has errors. ref:DEC-resilient-recovery
+-- ref:DEC-opaque-files
 syntaxErrorsOfProjectFile :: Project -> FilePath -> IO (Either Text [Text])
 syntaxErrorsOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
-  Nothing -> pure (Left (T.pack path <> ": no language profile matches this path"))
+  Nothing -> pure (Right [])
   Just (lang, profile)
     | lang == "folio" || not (Map.null (profileEmbeds profile)) -> pure (Right [])
     | otherwise -> do
@@ -565,10 +587,12 @@ syntaxErrorsOfProjectFile project path = case profileForPath (configLanguages (p
         case loaded of
           Left err -> pure (Left (renderInterpretError err))
           Right interpreter -> do
-            (_, source) <- readSourceFileEncoded path
-            pure $ case interpretTextResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source of
-              Left err -> Left (renderInterpretError err)
-              Right (_, _, errors) -> Right (map (renderSyntaxError path) errors)
+            bytes <- LBS.toStrict <$> LBS.readFile path
+            pure $ case classifyBytes bytes of
+              Binary -> Right []
+              Textual source -> case interpretTextResilient Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source of
+                Left err -> Left (renderInterpretError err)
+                Right (_, _, errors) -> Right (map (renderSyntaxError path) errors)
 
 -- | One file through the cache. Its key is what reaches its model: the file's bytes and path, its
 -- grammar, and the history its blame reads, which is whether the side's commit holds the file and

@@ -10,9 +10,6 @@ decision/haskell/test/Canon/Extract/ErlangTest.hs/module/Canon.Extract.ErlangTes
 decision/haskell/test/Canon/Extract/ErlangTest.hs/module/Canon.Extract.ErlangTest/function/prop_anErlangDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan:
   digest: sha256:21b42f252b908e38
   verdict: pending
-decision/haskell/test/Canon/Extract/ErlangTest.hs/module/Canon.Extract.ErlangTest/function/prop_anErlangFileInLatin1IsReadAsLatin1:
-  digest: sha256:ae7abc54dcb869e6
-  verdict: pending
 decision/haskell/test/Canon/Extract/ErlangTest.hs/module/Canon.Extract.ErlangTest/function/prop_anErlangMacroIsNotExpandedInsideItselfAndStringifiedArgumentsExpandToAString:
   digest: sha256:b1f71cf9e9a85a42
   verdict: pending

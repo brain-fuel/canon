@@ -10,7 +10,6 @@ import Canon.Antlr4.Interpret (readSourceFile)
 import Canon.Config (Config (..))
 import Canon.IR.Build (Built (..))
 import Canon.IR.Edn (printIr)
-import Canon.IR.Green (Encoding (..))
 import Canon.IR.Load (greenOfText)
 import Canon.Match.Replay (rawOfUnits)
 import Canon.Match.Tree (Address (..), branchRaw, maskOwnNames, rawOfGreen, rawUnits)
@@ -390,7 +389,7 @@ prop_addresses = withTests 1 $ property $ do
   built <- either (const failure) pure (greenOfText interpreter lang profile path path source)
   let green = builtGreen built
       (raw, _) = rawOfGreen 0 green
-      printed = printIr Utf8 green
+      printed = printIr green
       addresses = [(name, h) | (_, _, name, Semantic h) <- rawUnits (maskOwnNames raw)]
   assert (not (null addresses))
   -- Every unit's address is a :sem of the printed view.

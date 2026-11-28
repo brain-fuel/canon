@@ -1,9 +1,6 @@
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree:
   digest: sha256:ff5b183a87122c84
   verdict: pending
-decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/data/Encoding:
-  digest: sha256:1a5036ee151a47b0
-  verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/data/NodeId:
   digest: sha256:1f2c2153da968fa9
   verdict: pending
@@ -39,9 +36,6 @@ decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/digest:
   verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/encode:
   digest: sha256:1594b4c66a46cf76
-  verdict: pending
-decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/encodeText:
-  digest: sha256:7a96687ea8d6c612
   verdict: pending
 decision/haskell/src/Canon/IR/Tree.hs/module/Canon.IR.Tree/function/errorMessage:
   digest: sha256:864872d2599312ff
