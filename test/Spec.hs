@@ -14,6 +14,7 @@ import qualified Canon.Antlr4.RoundTripTest
 import qualified Canon.Antlr4.VendoredTest
 import qualified Canon.AttachTest
 import qualified Canon.Blake3Test
+import qualified Canon.Edn.ValueTest
 import qualified Canon.IR.EdnTest
 import qualified Canon.IR.GreenTest
 import qualified Canon.IR.TreeTest
@@ -118,6 +119,7 @@ suite =
             , Canon.IR.GreenTest.tests
             , Canon.Extract.OracleTest.tests
             , Canon.IR.EdnTest.tests
+            , Canon.Edn.ValueTest.tests
             , Canon.IR.TreeTest.tests
             ]
         ]

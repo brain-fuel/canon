@@ -5,6 +5,7 @@ module Canon.Antlr4.Interpret
   , InterpretError (..)
   , loadInterpreter
   , loadCombinedInterpreter
+  , interpreterFromSources
   , interpretFile
   , readSourceFile
   , readSourceFileEncoded
@@ -33,7 +34,7 @@ import qualified Canon.Antlr4.Grammar as G4
 import Canon.Antlr4.Predicate (predicateHookFor)
 import Canon.Antlr4.Pratt (Assoc, PrattTable (..), grammarWithFixities, prattDeclarations, prattTablesOf)
 import Canon.Antlr4.Resilient (SyntaxError, parseResilient)
-import Canon.Antlr4.Read (ReadError (..), readGrammarFile, readResultGrammar, renderReadError)
+import Canon.Antlr4.Read (ReadError (..), readGrammar, readGrammarFile, readResultGrammar, renderReadError)
 import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
 import Canon.Antlr4.Syntax
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
@@ -108,6 +109,21 @@ loadInterpreter lexerPath parserPath = do
     lexerGrammar <- lexerResult
     parserGrammar <- parserResult
     build lexerPath lexerGrammar parserGrammar
+
+-- | Builds an interpreter from the text of a lexer and a parser grammar, each with the path it is
+-- named by in messages. A grammar built in, as canon's EDN grammar is, has no file to load and
+-- imports no other.
+interpreterFromSources :: (FilePath, Text) -> (FilePath, Text) -> Either InterpretError Interpreter
+interpreterFromSources (lexerPath, lexerText) (parserPath, parserText) = do
+  lexerGrammar <- readOne lexerPath lexerText
+  parserGrammar <- readOne parserPath parserText
+  build lexerPath lexerGrammar parserGrammar
+  where
+    readOne path source = do
+      read' <- either (Left . InterpretReadError) Right (readGrammar path source)
+      tables <- either (\(line, message) -> Left (InterpretReadError (ReadParseError path (G4.ParseError (Position line 1) [] message)))) Right (prattDeclarations source)
+      let parsed = readResultGrammar read'
+      pure parsed {grammarPrequel = grammarPrequel parsed ++ tables}
 
 -- | Loads a combined grammar, whose lexer rules and parser rules share one file.
 loadCombinedInterpreter :: FilePath -> IO (Either InterpretError Interpreter)

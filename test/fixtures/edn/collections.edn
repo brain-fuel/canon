@@ -1,0 +1,15 @@
+; lists, vectors, maps, sets, commas, and discards
+{:list (1 2 3)
+ :vector [1, 2, 3]
+ :empty-list ()
+ :empty-vector []
+ :empty-map {}
+ :empty-set #{}
+ :set #{:a :b :c}
+ :nested {:a [1 ; a comment inside a vector
+         {:b #{2}}] "key" (nil)}
+ [1 2] :vector-key
+ {:k 1} :map-key
+ #{1} :set-key
+ :discarded [1 #_2 3 #_ #_ 4 5 6]
+ #_:dropped :kept :value #_ {:a 1}}

@@ -22,6 +22,7 @@ ignore:
   - grammars/swift/canonically_commented/
   - "!grammars/folio/*.g4"
   - "!grammars/make/canonically_commented/*.g4"
+  - test/fixtures/edn/
   - "*.md"
   - "!docs/**/*.md"
 languages:
@@ -52,6 +53,12 @@ languages:
     lexer: grammars/antlr4/canonically_commented/ANTLRv4Lexer.g4
     parser: grammars/antlr4/canonically_commented/ANTLRv4Parser.g4
     start: grammarSpec
+  edn:
+    extensions: [.edn]
+    lexer: grammars/edn/canonically_commented/EDNLexer.g4
+    parser: grammars/edn/canonically_commented/EDNParser.g4
+    start: ednFile
 parity:
   current: [python, javascript, typescript, go, java, kotlin, rust, haskell, erlang, elixir, gleam, scala, groovy, clojure, fsharp, csharp, swift, prolog, hcl, yaml, antlr4, make]
   planned: [folio]
+  internal: [edn]
