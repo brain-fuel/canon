@@ -4,7 +4,7 @@
 canon under canon's MIT license (Copyright (c) 2026 brain-fuel) from the
 [EDN specification](https://github.com/edn-format/edn). [antlr/grammars-v4](https://github.com/antlr/grammars-v4)
 has no EDN grammar, so no line is marked as changed. `canonically_commented/` holds the dialect canon
-reads `.edn` files with, declared in canon's own `canon.yaml` as the language `edn`. The decision is
+reads `.edn` files with, declared in canon's own `canon.edn` as the language `edn`. The decision is
 recorded as `DEC-edn-grammar` in canon's `canonical_decisions.yaml`.
 
 ## What it reads
@@ -52,22 +52,26 @@ a matter of layout. Every comment is tokenized in a `DocLine` mode as the yaml a
   this.
 - A map below the top, and a file that is not a map, have no units.
 
-A project that wants units from the plain grammar declares them in its `canon.yaml`:
+A project that wants units from the plain grammar declares them in its `canon.edn`:
 
-```yaml
-languages:
-  edn:
-    extensions: [.edn]
-    lexer: grammars/edn/EDNLexer.g4
-    parser: grammars/edn/EDNParser.g4
-    start: ednFile
-    units:
-      - rule: keywordEntry
-        kind: entry
-        name: {token: KEYWORD_NAME, index: 1}
-      - rule: scalarEntry
-        kind: entry
-        name: {token: STRING, index: 1}
+```edn
+{
+  :languages {
+    :edn {
+      :extensions [".edn"]
+      :lexer "grammars/edn/EDNLexer.g4"
+      :parser "grammars/edn/EDNParser.g4"
+      :start "ednFile"
+      :units [
+        {
+          :rule "keywordEntry"
+          :kind "entry"
+          :name {:token "KEYWORD_NAME" :index 1}
+        }
+      ]
+    }
+  }
+}
 ```
 
 ## Precedent

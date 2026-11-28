@@ -6,7 +6,8 @@ module Canon.Extract.PrologTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -58,11 +59,11 @@ sampleFiles =
   , "test_marelle.pl"
   ]
 
--- | The profile as the sample's canon.yaml declares it, with its grammar path made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar path made relative to the
 -- repository root, so the test reads the profile a Prolog project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "prolog" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -75,7 +76,7 @@ sampleProfile = do
 -- | The canonically commented dialect of the Prolog grammar, with no units of a profile and no
 -- comment syntax, so every unit and every Why comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".pl"] (SplitGrammarFiles "grammars/prolog/canonically_commented/PrologLexer.g4" "grammars/prolog/canonically_commented/PrologParser.g4") (Name "p_text") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".pl"] (SplitGrammarFiles "grammars/prolog/canonically_commented/PrologLexer.g4" "grammars/prolog/canonically_commented/PrologParser.g4") (Name "p_text") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | An extraction of one text through a profile.
 extractThrough :: Profile -> FilePath -> Text -> PropertyT IO Extraction

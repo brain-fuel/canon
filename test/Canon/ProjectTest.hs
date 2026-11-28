@@ -53,8 +53,8 @@ tests =
     , testProperty "a cache entry is shared by every side, with each side's paths" cacheSharedAcrossSides
     , testProperty "a requirement cited by a test in any file of the project is tested" requirementAcrossFiles
     , testProperty "ledger and registry entries are pending sign-off once a vetting file exists" materialPending
-    , testProperty "a canon.yaml naming another canon version fails the check, and naming this one does not" prop_aCanonYamlNamingAnotherCanonVersionFailsTheCheck
-    , testProperty "a canon.yaml naming any patch of this canon's minor passes the lockstep, and another minor fails it" prop_aCanonYamlNamingAnyPatchOfThisMinorPassesTheLockstep
+    , testProperty "a canon.edn naming another canon version fails the check, and naming this one does not" prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck
+    , testProperty "a canon.edn naming any patch of this canon's minor passes the lockstep, and another minor fails it" prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep
     , testProperty "every row the check counts as pending is a material of the survey that ingest records under the same key and digest" prop_everyPendingRowIsASurveyMaterialIngestRecords
     ]
 
@@ -92,7 +92,7 @@ profileExtraction = withTests 1 $ property $ do
   case interpreter of
     Left err -> annotate (show err) >> failure
     Right loaded -> do
-      let profile = Profile [".tiny"] (CombinedGrammarFile "Tiny.g4") (Name "file_") [UnitRule (Name "definition") "function" (NameFromToken (Name "NAME") 1) True Nothing False] (CommentSyntax (Just "#") Nothing Nothing ["\""] [] [] [] [] Nothing False []) Map.empty Map.empty Map.empty []
+      let profile = Profile [".tiny"] (CombinedGrammarFile "Tiny.g4") (Name "file_") [UnitRule (Name "definition") "function" (NameFromToken (Name "NAME") 1) True Nothing False] (CommentSyntax (Just "#") Nothing Nothing ["\""] [] [] [] [] Nothing False []) Map.empty Map.empty Map.empty [] Map.empty []
           source = "# tiny module license:MIT\n\n# why alpha ref:REQ-1\ndef alpha() { def inner() {} }\n\ndef beta() {}\ndef beta() {}\n"
       result <- evalIO (extractWithProfileText (staticGitProvider []) defaultConfig "tiny" profile loaded "src/x.tiny" "src/x.tiny" source)
       case result of
@@ -127,9 +127,9 @@ nestedProjects :: Property
 nestedProjects = withTests 1 $ property $ do
   found <- evalIO $ withScratch "nested" $ \root -> do
     mapM_ (\d -> createDirectoryIfMissing True (root </> d)) ["a", "inner/src", "inner/source/deep"]
-    writeFile (root </> "canon.yaml") "ignore: []\n"
+    writeFile (root </> "canon.edn") "{:ignore []}\n"
     writeFile (root </> "a/x.g4") "grammar X;\n"
-    writeFile (root </> "inner/canon.yaml") "root: source\n"
+    writeFile (root </> "inner/canon.edn") "{:root \"source\"}\n"
     writeFile (root </> "inner/src/y.g4") "grammar Y;\n"
     writeFile (root </> "inner/source/deep/z.g4") "grammar Z;\n"
     outer <- loadProject root
@@ -148,7 +148,7 @@ gitIgnoreHonoured :: Property
 gitIgnoreHonoured = withTests 1 $ property $ do
   found <- evalIO $ withScratch "gitignore" $ \root -> do
     mapM_ (\d -> createDirectoryIfMissing True (root </> d)) ["generated", "src/out", "src/kept"]
-    writeFile (root </> "canon.yaml") "ignore: []\n"
+    writeFile (root </> "canon.edn") "{:ignore []}\n"
     writeFile (root </> ".gitignore") "generated/\n*.gen.g4\n"
     writeFile (root </> "src/.gitignore") "out/\n"
     mapM_
@@ -205,7 +205,7 @@ requirementAcrossFiles = withTests 1 $ property $ do
   let grammar name = here </> "grammars/java/canonically_commented" </> name
   found <- evalIO $ withScratch "requirement" $ \root -> do
     createDirectoryIfMissing True (root </> "src/test")
-    writeFile (root </> "canon.yaml") (unlines ["languages:", "  java:", "    extensions: [.java]", "    lexer: " ++ grammar "JavaLexer.g4", "    parser: " ++ grammar "JavaParser.g4", "    start: compilationUnit"])
+    writeFile (root </> "canon.edn") ("{:languages {:java {:extensions [\".java\"] :lexer \"" ++ grammar "JavaLexer.g4" ++ "\" :parser \"" ++ grammar "JavaParser.g4" ++ "\" :start \"compilationUnit\"}}}\n")
     writeFile (root </> "canonical_refs.yaml") (unlines ["REQ-1:", "  kind: requirement", "  title: one", "  locator: here", "REQ-2:", "  kind: requirement", "  title: two", "  locator: here"])
     writeFile (root </> "src/test/A.java") (unlines ["package p;", "public class A {", "  /** Verifies one. ref:REQ-1 */", "  @Test void a() {}", "}"])
     writeFile (root </> "src/test/B.java") (unlines ["package p;", "public class B {", "  /** Verifies nothing in particular. */", "  @Test void b() {}", "}"])
@@ -219,7 +219,7 @@ requirementAcrossFiles = withTests 1 $ property $ do
 materialPending :: Property
 materialPending = withTests 1 $ property $ do
   found <- evalIO $ withScratch "material" $ \root -> do
-    writeFile (root </> "canon.yaml") "version: 0.1.0\n"
+    writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
     writeFile (root </> "canonical_refs.yaml") (unlines ["paper-1:", "  kind: paper", "  title: A paper", "  locator: here"])
     writeFile (root </> "canonical_decisions.yaml") (unlines ["DEC-x:", "  status: decided", "  question: Why?", "  answer: Because.", "  opened: 0.1.0", "  decided: 0.1.0"])
     before <- either (const []) id <$> (loadProject root >>= either (const (pure (Right []))) (\p -> Right <$> checkProject p Nothing))
@@ -243,16 +243,16 @@ materialPending = withTests 1 $ property $ do
 -- | Ids and digests are only comparable within one canon version, so a project that names the
 -- version its rows were written with fails the check under any other, and passes the lockstep
 -- under its own or when it names none. ref:REQ-human-vetting ref:DEC-canon-lockstep
-prop_aCanonYamlNamingAnotherCanonVersionFailsTheCheck :: Property
-prop_aCanonYamlNamingAnotherCanonVersionFailsTheCheck = withTests 1 $ property $ do
+prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck :: Property
+prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck = withTests 1 $ property $ do
   found <- evalIO $ withScratch "lockstep" $ \root -> do
     let checkWith yaml = do
-          writeFile (root </> "canon.yaml") yaml
+          writeFile (root </> "canon.edn") yaml
           loaded <- loadProject root
           either (const (pure [])) (\p -> checkProject p Nothing) loaded
-    other <- checkWith "version: 0.1.0\ncanon: 0.0.1\n"
-    same <- checkWith ("version: 0.1.0\ncanon: " ++ canonVersion ++ "\n")
-    none <- checkWith "version: 0.1.0\n"
+    other <- checkWith "{:version \"0.1.0\" :canon \"0.0.1\"}\n"
+    same <- checkWith ("{:version \"0.1.0\" :canon \"" ++ canonVersion ++ "\"}\n")
+    none <- checkWith "{:version \"0.1.0\"}\n"
     pure (other, same, none)
   let (other, same, none) = found
       mismatches fs = [(d, r) | CanonVersionMismatch d r <- fs]
@@ -265,8 +265,8 @@ prop_aCanonYamlNamingAnotherCanonVersionFailsTheCheck = withTests 1 $ property $
 -- running canon's minor, earlier or later, or the line as major.minor.x, passes the lockstep, while a
 -- project naming another minor or major fails it. ref:REQ-human-vetting ref:DEC-canon-lockstep
 -- ref:DEC-canon-patch-compatibility
-prop_aCanonYamlNamingAnyPatchOfThisMinorPassesTheLockstep :: Property
-prop_aCanonYamlNamingAnyPatchOfThisMinorPassesTheLockstep = withTests 1 $ property $ do
+prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep :: Property
+prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep = withTests 1 $ property $ do
   running <- maybe failure pure (parseVersion (T.pack canonVersion))
   let render major minor patch = T.intercalate "." (map (T.pack . show) [major, minor, patch])
       sameMinor = [render (versionMajor running) (versionMinor running) p | p <- [0, versionPatch running, versionPatch running + 1, 41]]
@@ -274,7 +274,7 @@ prop_aCanonYamlNamingAnyPatchOfThisMinorPassesTheLockstep = withTests 1 $ proper
       otherMinors = [render (versionMajor running) (versionMinor running + 1) 0, render (versionMajor running + 1) (versionMinor running) (versionPatch running), "0.0.1", "not a version"]
   found <- evalIO $ withScratch "patch" $ \root -> do
     let mismatchesWith named = do
-          writeFile (root </> "canon.yaml") ("version: 0.1.0\ncanon: " ++ T.unpack named ++ "\n")
+          writeFile (root </> "canon.edn") ("{:version \"0.1.0\" :canon \"" ++ T.unpack named ++ "\"}\n")
           loaded <- loadProject root
           fs <- either (const (pure [])) (\p -> checkProject p Nothing) loaded
           pure [d | CanonVersionMismatch d _ <- fs]
@@ -296,7 +296,7 @@ prop_everyPendingRowIsASurveyMaterialIngestRecords = withTests 1 $ property $ do
   let grammar name = here </> "grammars/java/canonically_commented" </> name
   found <- evalIO $ withScratch "survey" $ \root -> do
     createDirectoryIfMissing True (root </> "src")
-    writeFile (root </> "canon.yaml") (unlines ["version: 0.1.0", "languages:", "  java:", "    extensions: [.java]", "    lexer: " ++ grammar "JavaLexer.g4", "    parser: " ++ grammar "JavaParser.g4", "    start: compilationUnit"])
+    writeFile (root </> "canon.edn") ("{:version \"0.1.0\" :languages {:java {:extensions [\".java\"] :lexer \"" ++ grammar "JavaLexer.g4" ++ "\" :parser \"" ++ grammar "JavaParser.g4" ++ "\" :start \"compilationUnit\"}}}\n")
     writeFile (root </> "canonical_refs.yaml") (unlines ["paper-1:", "  kind: paper", "  title: A paper", "  locator: here"])
     writeFile (root </> "canonical_decisions.yaml") (unlines ["DEC-x:", "  status: decided", "  question: Why?", "  answer: Because.", "  opened: 0.1.0", "  decided: 0.1.0", "  refs: [paper-1]"])
     writeFile (root </> "src/A.java") (unlines ["package p;", "/** A holds one thing. ref:DEC-x */", "public class A {", "  /** The thing, for callers. ref:paper-1 */", "  public int a() { return 1; }", "}"])

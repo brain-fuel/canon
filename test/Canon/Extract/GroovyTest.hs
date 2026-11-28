@@ -8,7 +8,8 @@ import Canon.Antlr4.Lex (renderLexError)
 import Canon.Antlr4.Parse (ParseTree, treeRuleNodes)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -67,11 +68,11 @@ interpreterOrFail = do
   loaded <- evalIO (loadInterpreter "grammars/groovy/GroovyLexer.g4" "grammars/groovy/GroovyParser.g4")
   either (\e -> annotate (T.unpack (renderInterpretError e)) >> failure) pure loaded
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a Groovy project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "groovy" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -276,7 +277,7 @@ prop_theGroovyProfileBindsGroovydocAboveAnnotationsRequiresItOnPublicDeclaration
 -- | The canonically commented dialect of the Groovy grammar, with no units of a profile, so every unit
 -- comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".groovy"] (SplitGrammarFiles "grammars/groovy/canonically_commented/GroovyLexer.g4" "grammars/groovy/canonically_commented/GroovyParser.g4") (Name "compilationUnit") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".groovy"] (SplitGrammarFiles "grammars/groovy/canonically_commented/GroovyLexer.g4" "grammars/groovy/canonically_commented/GroovyParser.g4") (Name "compilationUnit") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | An extraction through the Groovy dialect.
 extractDialect :: FilePath -> Text -> PropertyT IO Extraction

@@ -422,7 +422,7 @@ materialFindings version vetting assessments ledger registry = concatMap check (
                         | otherwise -> [MaterialDeferred k (renderVersion revisit)]
                     Word word -> [VerdictUnknown k word]
 
--- | Rows of the kinds canon.yaml declares, which another tool raises and keeps fresh: canon
+-- | Rows of the kinds canon.edn declares, which another tool raises and keeps fresh: canon
 -- counts a row whose word is open as pending, records the signer of the rest, and reports a kind
 -- or a word the declaration does not know. ref:DEC-vetting-kinds
 kindFindings :: Map Text (Map Text Disposition) -> Vetting -> Map VettingKey (Answer Assessment ev) -> [Finding]

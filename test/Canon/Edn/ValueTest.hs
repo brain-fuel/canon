@@ -50,7 +50,7 @@ tests =
     , testProperty "sorting asks for sorted keys and keeps the value" prop_sortingAsksForSortedKeysAndKeepsTheValue
     , testProperty "the corpus reads as the values it holds" prop_theCorpusReadsAsTheValuesItHolds
     , testProperty "a ledger's entries are units named by their keys, without the colon" prop_aLedgersEntriesAreUnitsNamedByTheirKeysWithoutTheColon
-    , testProperty "canon.yaml declares edn and the profile owns .edn files" prop_canonYamlDeclaresEdnAndTheProfileOwnsEdnFiles
+    , testProperty "canon.edn declares edn and the profile owns .edn files" prop_canonEdnDeclaresEdnAndTheProfileOwnsEdnFiles
     , testProperty "only a comment on its own lines directly above an entry of the top map is its Why, and any other is a note" prop_onlyACommentDirectlyAboveAnEntryOfTheTopMapIsItsWhy
     , testProperty "the :answer of an entry is its Why for now, and a comment above wins" prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins
     , testProperty "an entry with a string, symbol, or number key is no unit" prop_anEntryWithANonKeywordKeyIsNoUnit
@@ -226,8 +226,8 @@ prop_aLedgersEntriesAreUnitsNamedByTheirKeysWithoutTheColon = withTests 1 . prop
   list <- orFail (ednGreen "[{:a 1}]")
   map (unitName . fst) (units (builtGreen list)) === []
 
-prop_canonYamlDeclaresEdnAndTheProfileOwnsEdnFiles :: Property
-prop_canonYamlDeclaresEdnAndTheProfileOwnsEdnFiles = withTests 1 . property $ do
+prop_canonEdnDeclaresEdnAndTheProfileOwnsEdnFiles :: Property
+prop_canonEdnDeclaresEdnAndTheProfileOwnsEdnFiles = withTests 1 . property $ do
   loaded <- evalIO (loadProject ".")
   project <- either (\e -> annotate (show e) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "edn" (configLanguages (projectConfig project)))

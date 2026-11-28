@@ -2,6 +2,7 @@
 module Canon.RegistryTest (tests) where
 
 import Canon.Config
+import Canon.Config.Read (readConfigFile)
 import Canon.Model.Gen (genConfig, genRegistry)
 import Canon.Model.Id (ReferenceKey (..))
 import Canon.Model.Yaml (decodeSorted, encodeSorted)

@@ -56,7 +56,7 @@ repositories =
   , testProperty "a diff between two commits reads only those commits" betweenCommits
   , testProperty "a staged check sees what is staged and not the edit on top of it" stagedOnly
   , testProperty "an unstaged check sees the edit and not what is already staged" unstagedOnly
-  , testProperty "a changed canon.yaml reports the findings it causes, and a version bump none" configChanged
+  , testProperty "a changed canon.edn reports the findings it causes, and a version bump none" configChanged
   , testProperty "a cached model carries the releases and described version git gives now" releasesStamped
   , testProperty "a scoped check finds the same with a cold cache, one the working tree filled, and a warm one" sharedCacheChangesNothing
   ]
@@ -68,8 +68,8 @@ setUp root = do
   let grammar name = here </> "grammars/java/canonically_commented" </> name
   createDirectoryIfMissing True (root </> "src")
   writeFile
-    (root </> "canon.yaml")
-    (unlines ["version: 0.1.0", "languages:", "  java:", "    extensions: [.java]", "    lexer: " ++ grammar "JavaLexer.g4", "    parser: " ++ grammar "JavaParser.g4", "    start: compilationUnit"])
+    (root </> "canon.edn")
+    ("{:version \"0.1.0\" :languages {:java {:extensions [\".java\"] :lexer \"" ++ grammar "JavaLexer.g4" ++ "\" :parser \"" ++ grammar "JavaParser.g4" ++ "\" :start \"compilationUnit\"}}}\n")
   _ <- git root ["init", "--quiet", "--initial-branch=main"]
   pure ()
 
@@ -262,12 +262,14 @@ configChanged = withTests 1 $ property $ do
     ingest root
     commitAll root "vetting"
     -- A release bumps the version and nothing else, so it causes no finding.
-    config <- readFile (root </> "canon.yaml")
-    length config `seq` writeFile (root </> "canon.yaml") (unlines (map (\l -> if l == "version: 0.1.0" then "version: 0.2.0" else l) (lines config)))
+    config <- readFile (root </> "canon.edn")
+    length config `seq` writeFile (root </> "canon.edn") (replaceText "{:version \"0.1.0\"" "{:version \"0.2.0\"" config)
     full <- check root
     bumped <- scoped root (SpecRevision "HEAD") SpecWorkTree
     -- Ignoring a file resolves its findings and orphans its verdicts, which it caused.
-    appendFile (root </> "canon.yaml") "ignore: [src/B.java]\n"
+    do
+      withIgnore <- readFile (root </> "canon.edn")
+      length withIgnore `seq` writeFile (root </> "canon.edn") (replaceText "{:version" "{:ignore [\"src/B.java\"] :version" withIgnore)
     ignored <- scoped root (SpecRevision "HEAD") SpecWorkTree
     pure (full, bumped, ignored)
   case found of
@@ -411,8 +413,8 @@ sharedCacheChangesNothing = withTests 4 $ property $ do
     _ <- git root ["tag", "v0.1.0"]
     mapM_ (applyEdit root) later
     when bump $ do
-      config <- readFile (root </> "canon.yaml")
-      length config `seq` writeFile (root </> "canon.yaml") (unlines (map (\l -> if l == "version: 0.1.0" then "version: 0.2.0" else l) (lines config)))
+      config <- readFile (root </> "canon.edn")
+      length config `seq` writeFile (root </> "canon.edn") (replaceText "{:version \"0.1.0\"" "{:version \"0.2.0\"" config)
     commitAll root "later"
     mapM_ (applyEdit root) edited
     let cache = root </> ".canon-cache"
@@ -430,3 +432,9 @@ sharedCacheChangesNothing = withTests 4 $ property $ do
   assert (either (const False) (const True) cold)
   filled === cold
   warm === cold
+
+-- | The text with the first occurrence of one piece of it replaced by another.
+replaceText :: String -> String -> String -> String
+replaceText from to text = case T.breakOn (T.pack from) (T.pack text) of
+  (before, rest) | not (T.null rest) -> T.unpack (before <> T.pack to <> T.drop (length from) rest)
+  _ -> text

@@ -10,6 +10,7 @@ module Canon.Edn.Print
   , defaultPrintOptions
   , printEdn
   , printEdnWith
+  , printMapWithComments
   ) where
 
 import Canon.Edn.Value (Value (..))
@@ -38,6 +39,17 @@ printEdn = printEdnWith defaultPrintOptions
 -- | The canonical text of a value.
 printEdnWith :: PrintOptions -> Value -> Text
 printEdnWith options value = render options 0 value <> "\n"
+
+-- | The canonical text of a map whose entries may carry comment lines, each written as a comment
+-- above its entry, as the dialect of canon's EDN grammar reads the comment above an entry of the map
+-- at the top of a file as that entry's Why. A map with no comments prints as printEdn prints it.
+printMapWithComments :: [([Text], Value, Value)] -> Text
+printMapWithComments entries
+  | null entries = "{}\n"
+  | otherwise = T.concat ["{\n", T.concat (map entry entries), "}\n"]
+  where
+    options = defaultPrintOptions
+    entry (comments, k, v) = T.concat ([T.stripEnd ("  ;; " <> c) <> "\n" | c <- comments] ++ ["  ", render options 2 k, " ", render options 2 v, "\n"])
 
 -- The text of a value whose first line starts where the caller is; every later line starts with its
 -- own indentation, so the caller does not indent it again. The indent is that of the line the value

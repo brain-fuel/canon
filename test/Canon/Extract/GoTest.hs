@@ -6,7 +6,8 @@ module Canon.Extract.GoTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -46,11 +47,11 @@ tests =
 sampleDir :: FilePath
 sampleDir = "lang_samples/go-uuid"
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a Go project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "go" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -63,7 +64,7 @@ sampleProfile = do
 -- | The canonically commented dialect of the Go grammar, with no units of a profile, so every unit
 -- comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".go"] (SplitGrammarFiles "grammars/golang/canonically_commented/GoLexer.g4" "grammars/golang/canonically_commented/GoParser.g4") (Name "sourceFile") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".go"] (SplitGrammarFiles "grammars/golang/canonically_commented/GoLexer.g4" "grammars/golang/canonically_commented/GoParser.g4") (Name "sourceFile") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | An extraction of one source text through a profile.
 extractWith :: Profile -> FilePath -> Text -> PropertyT IO Extraction

@@ -78,7 +78,7 @@ data Extractor = Extractor
   }
 
 -- | Which languages a replay reads. Every language canon has a grammar for, with the languages the
--- project's own canon.yaml configures kept as configured (Folio's embeds are the project's), is
+-- project's own canon.edn configures kept as configured (Folio's embeds are the project's), is
 -- the default, because the repositories replayed hold code in languages the canon project does not
 -- list. Only the configured ones, or a named few, restrict it. ref:DEC-replay-languages
 data Languages
@@ -94,20 +94,23 @@ parseLanguages v = case v of
   "configured" -> ConfiguredLanguages
   _ -> OnlyLanguages (filter (not . T.null) (map T.strip (T.splitOn "," (T.pack v))))
 
--- | The same extractor, skipping the directories given, which are nested projects. canon.yaml's ignore
+-- | The same extractor, skipping the directories given, which are nested projects. canon.edn's ignore
 -- list scopes which comments the check vets, not what a unit is, and lineage covers every tracked file,
 -- so the replay reads every file a grammar or the Folio and ledger readers can read, except what lies
 -- in a nested project, which answers for itself, as it does for the check. ref:DEC-replay-languages
 withNestedProjects :: [FilePath] -> Extractor -> Extractor
 withNestedProjects directories extractor = extractor {extractorNested = directories}
 
--- | The directories of a repository, at its head, that hold a canon.yaml of their own below the root,
--- the nested projects. A repository that cannot be listed has none. ref:DEC-replay-languages
+-- | The directories of a repository, at its head, that hold a canon.edn of their own below the root,
+-- the nested projects. The replay reads the history of other repositories, which may still hold the
+-- canon.yaml canon read before 0.4.0, so a directory with either name is a nested project here, and
+-- only here: the check itself reads canon.edn alone. A repository that cannot be listed has none.
+-- ref:DEC-replay-languages ref:DEC-canon-edn-config
 nestedProjects :: FilePath -> IO [FilePath]
 nestedProjects repository = do
   listed <- runGit repository ["ls-tree", "-r", "--name-only", "HEAD"]
   pure $ case listed of
-    Right out -> [takeDirectory f | l <- T.lines out, let f = T.unpack l, takeFileName f == "canon.yaml", takeDirectory f /= "."]
+    Right out -> [takeDirectory f | l <- T.lines out, let f = T.unpack l, takeFileName f `elem` ["canon.edn", "canon.yaml"], takeDirectory f /= "."]
     Left _ -> []
 
 
@@ -163,14 +166,14 @@ fixityKey extractor path = case profileForPath (configLanguages (extractorConfig
   Just (lang, _) | Just (Right interpreter) <- Map.lookup lang (extractorInterpreters extractor) -> renderFixities (interpreterFixities interpreter path)
   _ -> ""
 
--- | Loads the grammars of a project directory, whose canon.yaml says which languages a replay
+-- | Loads the grammars of a project directory, whose canon.edn says which languages a replay
 -- reads, whatever repository is replayed: a history is read with today's grammars so that every
 -- revision is read the same way. The cache directory, when given, holds the extractions.
 loadExtractor :: FilePath -> Maybe FilePath -> IO (Either Text Extractor)
 loadExtractor = loadExtractorWith ConfiguredLanguages
 
 -- | The same with the languages chosen: all of those canon has a grammar for (the table in
--- tools/replay-languages.yaml under the project directory, added to what its canon.yaml
+-- tools/replay-languages.yaml under the project directory, added to what its canon.edn
 -- configures), only the configured ones, or a named few. ref:DEC-replay-languages
 loadExtractorWith :: Languages -> FilePath -> Maybe FilePath -> IO (Either Text Extractor)
 loadExtractorWith selection directory cache = do

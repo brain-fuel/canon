@@ -6,7 +6,8 @@ module Canon.Extract.GleamTest (tests) where
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
 import Canon.Antlr4.Parse (treeRuleNodes)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -47,11 +48,11 @@ interpreterOrFail = do
   loaded <- evalIO (loadInterpreter "grammars/gleam/GleamLexer.g4" "grammars/gleam/GleamParser.g4")
   either (\e -> annotate (T.unpack (renderInterpretError e)) >> failure) pure loaded
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a Gleam project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "gleam" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -224,10 +225,10 @@ prop_gleamProfileReadsPre10SyntaxAndHidesInternalItems = withTests 1 $ property 
 
 -- | The Gleam dialect, under grammars/gleam/canonically_commented, as a project names it.
 dialectProfile :: Profile
-dialectProfile = Profile [".gleam"] (SplitGrammarFiles "grammars/gleam/canonically_commented/GleamLexer.g4" "grammars/gleam/canonically_commented/GleamParser.g4") (Name "module") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".gleam"] (SplitGrammarFiles "grammars/gleam/canonically_commented/GleamLexer.g4" "grammars/gleam/canonically_commented/GleamParser.g4") (Name "module") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | A canonically commented grammar must say in grammar form what the Gleam profile says in
--- canon.yaml, and say it as the Gleam compiler does: every /// line since the previous item documents
+-- canon.edn, and say it as the Gleam compiler does: every /// line since the previous item documents
 -- the item below its attributes, blank lines and plain comments included, every //// comment joins
 -- the documentation of the module, @internal hides an item, a /// before an import documents nothing,
 -- and the stdlib sample parses whole. ref:REQ-gleam-support ref:DEC-gleam-dialect ref:DEC-hidden-label

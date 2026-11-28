@@ -58,9 +58,9 @@ An entry is judged by what the code does, never by its names or comments. Before
 ## What is read
 
 The replay reads every language canon has a grammar for, not only the ones the canon project's
-`canon.yaml` configures: the table is `tools/replay-languages.yaml`, and the languages `canon.yaml`
+`canon.edn` configures: the table is `tools/replay-languages.yaml`, and the languages `canon.edn`
 does list keep their own profiles. `--languages configured` restricts it to those, and
-`--languages rust,go,python` to the ones named. Every tracked file that a grammar, the Folio reader or the ledger reader can read is replayed: `canon.yaml`'s `ignore` list scopes which comments the check vets, not what a unit is, so it is not applied. Only a nested project, a directory below the root with a `canon.yaml` of its own, is skipped, as the check skips it.
+`--languages rust,go,python` to the ones named. Every tracked file that a grammar, the Folio reader or the ledger reader can read is replayed: `canon.edn`'s `ignore` list scopes which comments the check vets, not what a unit is, so it is not applied. Only a nested project, a directory below the root with a `canon.edn` of its own, is skipped, as the check skips it. The replay also reads the history of repositories that have not moved to `canon.edn`, so for the commits it replays a directory with a `canon.yaml` of its own is a nested project too; the check itself reads `canon.edn` alone (DEC-canon-edn-config).
 
 Two other commands help to see what was read and why a matcher answered as it did:
 

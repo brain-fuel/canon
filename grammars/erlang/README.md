@@ -71,7 +71,7 @@ a file that declares `coding: latin-1` (`DEC-source-encoding`).
 
 ## Profile
 
-The Erlang profile in `lang_samples/erlang-recon/canon.yaml` scans `%`
+The Erlang profile in `lang_samples/erlang-recon/canon.edn` scans `%`
 comments, names `-doc` as a doc attribute and `-moduledoc` as an inner one,
 and makes functions, callbacks, types, and records units. A `-doc` binds to
 the function below it across blank lines, and `-moduledoc` to the file. Its

@@ -28,6 +28,7 @@ import Canon.Model.Finding (Finding (..), Severity (..), findingKey, findingPend
 import Canon.Model.Yaml (encodeModel)
 import Canon.Project
 import Canon.Folio (Block (..), Document (..))
+import Canon.Migrate (Migration (..), migrateDirectory, renderMigration)
 import Canon.Registry (Reference (..), Registry (..))
 import Canon.IR.Edn (printIr, readIr)
 import Canon.Lineage (LineageCommand, parseLineage)
@@ -75,6 +76,7 @@ data Command
   | CommandLineage LineageCommand
   | CommandNameRefactor Text Text
   | CommandFmt Bool [FilePath]
+  | CommandMigrate Bool FilePath
   | CommandUsage
   deriving (Eq, Show)
 
@@ -112,6 +114,7 @@ parseCommand arguments = case arguments of
   ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
   ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
+  ("migrate" : rest) | all (== "--check") (filter isFlag rest), length (filter (not . isFlag) rest) <= 1 -> CommandMigrate ("--check" `elem` rest) (case filter (not . isFlag) rest of { [dir] -> dir; _ -> "." })
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
@@ -147,7 +150,7 @@ usage =
     , "Usage:"
     , "  canon version"
     , "  canon model <file>                                    emit the canonical model of a file as YAML"
-    , "  canon check [<path>]                                  report the findings on what changed since the last release (the newest tag matching canon.yaml's releases, v* by default, that HEAD holds), and fail if any is failing"
+    , "  canon check [<path>]                                  report the findings on what changed since the last release (the newest tag matching canon.edn's releases, v* by default, that HEAD holds), and fail if any is failing"
     , "  canon check --all [<file or directory>]               report the findings of every supported file under the directory or the current one"
     , "  canon check --base <side> [--head <side>] [<path>]   report the findings on what changed from one side to the other; a side is a revision, :release (the default --base), :index or :worktree (the default --head)"
     , "  canon check --staged | --unstaged [<path>]            the same from HEAD to the index, or from the index to the working tree"
@@ -168,6 +171,7 @@ usage =
     , "  canon merge <old-unit>... into <new-unit>             assert that the first old unit continues as the new one and the rest end into it"
     , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
     , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
+    , "  canon migrate [--check] [<directory>]                 convert the directory's canon.edn to canon.edn, which canon 0.4.0 reads instead, and remove canon.edn once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
 
@@ -243,6 +247,12 @@ runCommand command = case command of
     let problems = concat [either pure id r | r <- results]
     mapM_ (TIO.hPutStrLn stderr) problems
     pure (if null problems then ExitSuccess else ExitFailure 1)
+  CommandMigrate check directory -> do
+    migration <- migrateDirectory check directory
+    case migration of
+      Failed {} -> report (renderMigration check migration) >> pure (ExitFailure 1)
+      NothingToMigrate -> TIO.putStrLn (renderMigration check migration) >> pure ExitSuccess
+      _ -> TIO.putStrLn (renderMigration check migration) >> pure (if check then ExitFailure 1 else ExitSuccess)
   CommandSlurp path -> do
     bytes <- BS.readFile path
     case TE.decodeUtf8' bytes of
@@ -394,7 +404,7 @@ reportFindings project findings = do
     then pure ()
     else
       if optedOut
-        then TIO.putStrLn (T.concat ["info: ", T.pack (show pending), " pieces of canonical material pending sign-off; canon.yaml opts out of the sign-off tax, so they do not fail the check (canon vet lists them)"])
+        then TIO.putStrLn (T.concat ["info: ", T.pack (show pending), " pieces of canonical material pending sign-off; canon.edn opts out of the sign-off tax, so they do not fail the check (canon vet lists them)"])
         else TIO.putStrLn (T.concat ["report invalid: ", T.pack (show pending), " pieces of canonical material pending sign-off"])
   pure (if any (findingFails (projectConfig project)) findings then ExitFailure 1 else ExitSuccess)
 

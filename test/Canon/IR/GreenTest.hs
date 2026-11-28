@@ -55,7 +55,7 @@ tests =
 corpusProjects :: IO [FilePath]
 corpusProjects = do
   samples <- sort <$> listDirectory "lang_samples"
-  withConfig <- filterM (\d -> doesFileExist (d </> "canon.yaml")) ["lang_samples" </> s | s <- samples]
+  withConfig <- filterM (\d -> doesFileExist (d </> "canon.edn")) ["lang_samples" </> s | s <- samples]
   pure ("." : withConfig)
 
 -- | A file the corpus read: its path, the text it was read as, and its tree or the reason it was not

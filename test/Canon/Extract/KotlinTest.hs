@@ -5,7 +5,8 @@ module Canon.Extract.KotlinTest (tests) where
 
 import Canon.Antlr4.Interpret (interpretText, loadInterpreter, renderInterpretError)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -59,11 +60,11 @@ sampleFiles = sort . map (makeRelative root) <$> go root
       nested <- concat <$> mapM go dirs
       pure ([e | e <- entries, e `notElem` dirs, ".kt" `isSuffixOf` e] ++ nested)
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a Kotlin project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "kotlin" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -76,7 +77,7 @@ sampleProfile = do
 -- | The canonically commented dialect of the Kotlin grammar, with no units of a profile, so every
 -- unit comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".kt"] (SplitGrammarFiles "grammars/kotlin/canonically_commented/KotlinLexer.g4" "grammars/kotlin/canonically_commented/KotlinParser.g4") (Name "kotlinFile") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".kt"] (SplitGrammarFiles "grammars/kotlin/canonically_commented/KotlinLexer.g4" "grammars/kotlin/canonically_commented/KotlinParser.g4") (Name "kotlinFile") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | Extracts every file of the sample through a profile, failing on the first that does not parse.
 extractSample :: Profile -> PropertyT IO [(FilePath, Extraction)]

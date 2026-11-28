@@ -40,14 +40,8 @@ decision/haskell/src/Canon/Config.hs/module/Canon.Config/function/defaultVetting
 decision/haskell/src/Canon/Config.hs/module/Canon.Config/function/dispositionText:
   digest: sha256:972e2034d5078138
   verdict: pending
-decision/haskell/src/Canon/Config.hs/module/Canon.Config/function/loadConfig:
-  digest: sha256:4580a8cf2d568bb9
-  verdict: pending
 decision/haskell/src/Canon/Config.hs/module/Canon.Config/function/parseDisposition:
   digest: sha256:11b0280d19014db3
-  verdict: pending
-decision/haskell/src/Canon/Config.hs/module/Canon.Config/function/readConfigFile:
-  digest: sha256:3847740608962e0d
   verdict: pending
 decision/haskell/src/Canon/Config.hs/module/Canon.Config/function/renderConfigError:
   digest: sha256:4dbfc3bd2df64297

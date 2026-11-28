@@ -8,7 +8,8 @@ import Canon.Antlr4.Lex (renderLexError)
 import Canon.Antlr4.Parse (treeRuleNodes)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..), hiddenChannelName, isEofToken)
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -51,11 +52,11 @@ tests =
 sampleDir :: FilePath
 sampleDir = "lang_samples/erlang-recon"
 
--- | The profile as the sample's canon.yaml declares it, with its grammar path made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar path made relative to the
 -- repository root, so the test reads the profile an Erlang project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "erlang" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -239,7 +240,7 @@ prop_erlangProfileBindsEdocCommentsAndDocAttributesAcrossSpecsAndHidesWhatDocFal
 
 -- | The Erlang dialect, under grammars/erlang/canonically_commented, as a project names it.
 dialectProfile :: Profile
-dialectProfile = Profile [".erl", ".hrl"] (SplitGrammarFiles "grammars/erlang/canonically_commented/ErlangLexer.g4" "grammars/erlang/canonically_commented/ErlangParser.g4") (Name "forms") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".erl", ".hrl"] (SplitGrammarFiles "grammars/erlang/canonically_commented/ErlangLexer.g4" "grammars/erlang/canonically_commented/ErlangParser.g4") (Name "forms") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | A canonically commented grammar must say in grammar form what Erlang means by documentation: an
 -- EDoc comment or an OTP 27 -doc string documents the next function, type, record, or callback

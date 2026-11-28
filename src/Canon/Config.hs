@@ -1,5 +1,7 @@
--- | canon.yaml is the one configuration file of a project, so its shape and defaults are defined
--- here alone.
+-- | canon.edn is the one configuration file of a project, so its shape and defaults are defined
+-- here alone. It is EDN read with canon's own grammar: its keys are keywords in kebab case, and a
+-- mistake in it is reported at the line and column of the value at fault. The YAML instances at the
+-- end read the canon.yaml of before canon 0.4.0, for canon migrate alone. ref:DEC-canon-edn-config
 module Canon.Config
   ( Config (..)
   , Runtime (..)
@@ -11,16 +13,18 @@ module Canon.Config
   , defaultRunsFileName
   , dispositionText
   , parseDisposition
+  , LedgerOrder (..)
+  , ledgerOrderText
   , ConfigError (..)
   , defaultConfig
   , defaultReleases
   , builtinKinds
   , configFileName
+  , legacyConfigFileName
+  , readLegacyConfigFile
   , defaultRegistryFileName
   , defaultDecisionsFileName
   , defaultVettingDirectory
-  , readConfigFile
-  , loadConfig
   , renderConfigError
   ) where
 
@@ -32,7 +36,6 @@ import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Yaml as Yaml
-import System.Directory (doesFileExist)
 
 -- | The configuration: version, the registry and ledger files, the vetting directory, ignore
 -- patterns, root, language profiles, the kinds of vetting rows other tools raise, and the canon
@@ -53,12 +56,25 @@ data Config = Config
   , configCanon :: Maybe Text
   , configTaxes :: Taxes
   , configReleases :: Text
+  , configLedgerOrder :: LedgerOrder
+  , configParity :: Map Text [Text]
   }
   deriving (Eq, Show)
 
+-- | The order a ledger is written in: most cited first, or open first and then newest decided. Only
+-- the shape is read so far; the formatter that uses it is a later branch. ref:DEC-canon-edn-config
+data LedgerOrder = LedgerFanIn | LedgerRecency
+  deriving (Eq, Ord, Show, Enum, Bounded)
+
+-- | The text of a ledger order as written in canon.edn.
+ledgerOrderText :: LedgerOrder -> Text
+ledgerOrderText o = case o of
+  LedgerFanIn -> "fan-in"
+  LedgerRecency -> "recency"
+
 -- | Whether a project pays each tax: whether material still owed a human verdict fails the
 -- check. A project opts out to adopt canon before its backlog is vetted; the opt-out is a line
--- of canon.yaml, so git records who made it and when, and deleting the line opts back in.
+-- of canon.edn, so git records who made it and when, and deleting the line opts back in.
 -- ref:DEC-tax-opt-out
 newtype Taxes = Taxes {taxSignOff :: Tax}
   deriving (Eq, Show)
@@ -67,13 +83,13 @@ newtype Taxes = Taxes {taxSignOff :: Tax}
 data Tax = TaxPaid | TaxOptedOut
   deriving (Eq, Ord, Show, Enum, Bounded)
 
--- | Every tax is paid unless canon.yaml opts out of it.
+-- | Every tax is paid unless canon.edn opts out of it.
 defaultTaxes :: Taxes
 defaultTaxes = Taxes TaxPaid
 
 -- | The test and mutation runtime whose artefacts the tax tools read: its name, where its
 -- artefacts are, the package directory whose sources its report names, and the tests directory
--- whose sources the page shows. canon carries it because canon.yaml is every tool's file.
+-- whose sources the page shows. canon carries it because canon.edn is every tool's file.
 -- ref:DEC-canon-is-the-format
 data Runtime = Runtime
   { runtimeName :: Text
@@ -100,7 +116,7 @@ defaultRunsFileName = "canonical_runs.yaml"
 data Disposition = DispositionOpen | DispositionClosed | DispositionWork | DispositionDeferred
   deriving (Eq, Ord, Show, Enum, Bounded)
 
--- | The text of a disposition as written in canon.yaml.
+-- | The text of a disposition as written in canon.edn.
 dispositionText :: Disposition -> Text
 dispositionText d = case d of
   DispositionOpen -> "open"
@@ -114,13 +130,29 @@ parseDisposition t = case [d | d <- [minBound .. maxBound], dispositionText d ==
   (d : _) -> Just d
   [] -> Nothing
 
--- | An unreadable configuration is an error, not a default.
-data ConfigError = ConfigUnreadable FilePath Text
+-- | An unreadable configuration is an error, not a default. The text of an unreadable one starts
+-- with the line and column of what is wrong. A directory with only the canon.yaml of before canon
+-- 0.4.0 is an error that names the command that converts it.
+data ConfigError
+  = ConfigUnreadable FilePath Text
+  | ConfigLegacy FilePath
   deriving (Eq, Show)
 
 -- | The fixed name of the configuration file.
 configFileName :: FilePath
-configFileName = "canon.yaml"
+configFileName = "canon.edn"
+
+-- | Reads a canon.yaml, as canon read it before 0.4.0. Only canon migrate and the reading of an
+-- earlier revision of a repository, which a check since the last release compares with, use it; a
+-- project's own configuration is canon.edn alone. ref:DEC-canon-edn-config
+readLegacyConfigFile :: FilePath -> IO (Either ConfigError Config)
+readLegacyConfigFile path = do
+  result <- Yaml.decodeFileEither path
+  pure (either (Left . ConfigUnreadable path . T.pack . ("1:1: " ++) . Yaml.prettyPrintParseException) Right result)
+
+-- | The name of the configuration file before canon 0.4.0, which canon no longer reads.
+legacyConfigFileName :: FilePath
+legacyConfigFileName = "canon.yaml"
 
 -- | The default registry file name, used when the configuration names none.
 defaultRegistryFileName :: FilePath
@@ -134,9 +166,9 @@ defaultDecisionsFileName = "canonical_decisions.yaml"
 defaultVettingDirectory :: FilePath
 defaultVettingDirectory = "canonical_vetting"
 
--- | The configuration of a directory without canon.yaml.
+-- | The configuration of a directory without canon.edn.
 defaultConfig :: Config
-defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases
+defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases LedgerFanIn Map.empty
 
 -- | The tags a project's releases carry, as a git glob: a check with no --base is scoped to what
 -- changed since the newest one HEAD holds. ref:DEC-check-since-release
@@ -149,24 +181,13 @@ defaultReleases = "v*"
 builtinKinds :: Map Text (Map Text Disposition)
 builtinKinds = Map.singleton "name" (Map.fromList [("pending", DispositionOpen), ("good", DispositionClosed), ("bad", DispositionWork), ("deferred", DispositionDeferred)])
 
--- | Reads and validates a configuration file.
-readConfigFile :: FilePath -> IO (Either ConfigError Config)
-readConfigFile path = do
-  result <- Yaml.decodeFileEither path
-  pure (either (Left . ConfigUnreadable path . T.pack . Yaml.prettyPrintParseException) Right result)
-
--- | Loads the configuration of the current directory, defaulting when the file is absent.
-loadConfig :: IO (Either ConfigError Config)
-loadConfig = do
-  present <- doesFileExist configFileName
-  if present then readConfigFile configFileName else pure (Right defaultConfig)
-
 -- | Renders a configuration error with its path.
 renderConfigError :: ConfigError -> Text
-renderConfigError (ConfigUnreadable path message) = T.concat [T.pack path, ": ", message]
+renderConfigError (ConfigUnreadable path message) = T.concat [T.pack path, ":", message]
+renderConfigError (ConfigLegacy path) = T.concat [T.pack path, " is no longer read: canon 0.4.0 reads canon.edn. Run `canon migrate` in its directory to convert it"]
 
 instance ToJSON Config where
-  toJSON (Config version registry decisions vetting ignore root languages kinds exemptions runs runtime canon taxes releases) =
+  toJSON (Config version registry decisions vetting ignore root languages kinds exemptions runs runtime canon taxes releases _ parity) =
     object
       [ "canon" .= canon
       , "decisions" .= decisions
@@ -175,6 +196,7 @@ instance ToJSON Config where
       , "ignore" .= ignore
       , "kinds" .= kinds
       , "languages" .= languages
+      , "parity" .= parity
       , "registry" .= registry
       , "releases" .= releases
       , "root" .= root
@@ -228,4 +250,6 @@ instance FromJSON Config where
       <*> o .:? "canon"
       <*> (fromMaybe defaultTaxes <$> o .:? "taxes")
       <*> (fromMaybe defaultReleases <$> o .:? "releases")
+      <*> pure LedgerFanIn
+      <*> (fromMaybe Map.empty <$> o .:? "parity")
 

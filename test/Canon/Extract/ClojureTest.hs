@@ -8,7 +8,8 @@ import Canon.Antlr4.Interpret (Interpreter (..), loadCombinedInterpreter, render
 import Canon.Antlr4.Lex (renderLexError)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -57,11 +58,11 @@ sampleFiles = sort . map (makeRelative root) <$> go root
       nested <- concat <$> mapM go dirs
       pure ([e | e <- entries, e `notElem` dirs, any (`isSuffixOf` e) [".clj", ".cljc", ".cljs"]] ++ nested)
 
--- | The profile as the sample's canon.yaml declares it, with its grammar path made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar path made relative to the
 -- repository root, so the test reads the profile a Clojure project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "clojure" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -74,7 +75,7 @@ sampleProfile = do
 -- | The canonically commented dialect of the Clojure grammar, with no units of a profile, so every
 -- unit comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".clj"] (CombinedGrammarFile "grammars/clojure/canonically_commented/Clojure.g4") (Name "file_") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".clj"] (CombinedGrammarFile "grammars/clojure/canonically_commented/Clojure.g4") (Name "file_") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | Extracts every file of the sample through a profile, failing on the first that does not parse.
 extractSample :: Profile -> PropertyT IO [(FilePath, Extraction)]

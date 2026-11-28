@@ -1,0 +1,12 @@
+{
+  :version "0.1.0"
+  :root "source"
+  :languages {
+    :haskell {
+      :extensions [".hs"]
+      :lexer "../../grammars/haskell/canonically_commented/HaskellLexer.g4"
+      :parser "../../grammars/haskell/canonically_commented/HaskellParser.g4"
+      :start "module"
+    }
+  }
+}

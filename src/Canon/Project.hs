@@ -35,6 +35,7 @@ import Canon.Antlr4.Interpret
 import Canon.Antlr4.Resilient (renderSyntaxError)
 import Canon.Cache
 import Canon.Config
+import Canon.Config.Read (readConfigFile)
 import Canon.Decisions
 import Canon.Exemptions
 import Canon.Version (canonVersion, patchCompatible, renderVersion)
@@ -131,8 +132,20 @@ loadProject = loadProjectWith WorkTreeSide Nothing
 loadProjectWith :: GitSide -> Maybe (Set.Set [Text]) -> FilePath -> IO (Either ProjectError Project)
 loadProjectWith side ignored directory = do
   let configPath = directory </> configFileName
+      legacyPath = directory </> legacyConfigFileName
   present <- doesFileExist configPath
-  configResult <- if present then readConfigFile configPath else pure (Right defaultConfig)
+  legacy <- doesFileExist legacyPath
+  -- A revision from before canon 0.4.0, which a check since the last release compares with, holds a
+  -- canon.yaml, which is read as it was written; the working tree must hold canon.edn.
+  -- ref:DEC-canon-edn-config
+  let earlier = side /= WorkTreeSide
+  configResult <-
+    if present
+      then readConfigFile configPath
+      else
+        if legacy
+          then if earlier then readLegacyConfigFile legacyPath else pure (Left (ConfigLegacy legacyPath))
+          else pure (Right defaultConfig)
   case configResult of
     Left err -> pure (Left (ProjectConfigError err))
     Right config -> do
@@ -259,13 +272,13 @@ distinct = go Set.empty
       | otherwise = f : go (Set.insert f seen) rest
 
 -- | What the check reports of a survey: every finding as exemptions leave it, each exemption past
--- its revisit, and a canon version other than the one canon.yaml names. ref:DEC-canon-lockstep
+-- its revisit, and a canon version other than the one canon.edn names. ref:DEC-canon-lockstep
 surveyReport :: Project -> Survey -> [Finding]
 surveyReport project survey = map snd (surveyFindings survey) ++ exemptionFindings (configVersion config) (projectExemptions project) ++ lockstepFindings config
   where
     config = projectConfig project
 
--- | A project whose canon.yaml names a canon version of another minor than this one was written with
+-- | A project whose canon.edn names a canon version of another minor than this one was written with
 -- other ids and digests, so reading it with this canon would show every row as changed or vanished;
 -- any patch of this minor, or the line written as major.minor.x, reads alike.
 -- ref:DEC-canon-lockstep ref:DEC-canon-patch-compatibility
@@ -323,7 +336,7 @@ resolveProfile project profile =
         SplitGrammarFiles lexer parser -> SplitGrammarFiles (resolvePath project lexer) (resolvePath project parser)
     }
 
--- | What a profile contributes to a cache key: the profile as canon.yaml writes it, and the
+-- | What a profile contributes to a cache key: the profile as its YAML encoding writes it, and the
 -- grammar sources it resolves to. The resolved paths are left out, since a snapshot resolves a
 -- project's own grammar under its own root and its entries are shared. ref:DEC-extraction-cache
 profileBytes :: Project -> Profile -> IO LBS.ByteString
@@ -353,7 +366,7 @@ grammarFingerprint :: Project -> IO LBS.ByteString
 grammarFingerprint project = LBS.concat <$> mapM (\(_, profile) -> profileBytes project profile) (Map.toList (configLanguages (projectConfig project)))
 
 -- | What every cache key of a project holds: the canon that read it. Nothing project- or
--- repository-wide is in it: the version canon.yaml names, the described version, and the
+-- repository-wide is in it: the version canon.edn names, the described version, and the
 -- releases are stamped on after the cache, so a release, a commit, or a tag elsewhere leaves an
 -- entry valid, and every side of the repository shares it. ref:DEC-extraction-cache
 -- ref:DEC-repository-facts
@@ -373,7 +386,7 @@ withFacts project = do
 
 -- | A file's extraction under a key, and its model as the side stands now: extracted without the
 -- repository-wide answers, cached, and stamped with them and with the project's version, which a
--- release changes in canon.yaml without changing the file. ref:DEC-extraction-cache
+-- release changes in canon.edn without changing the file. ref:DEC-extraction-cache
 throughCache :: Project -> Maybe Facts -> CacheKey -> (GitProvider -> IO (Either Text Extraction)) -> IO (Either Text Extraction)
 throughCache project facts key extract = do
   cached <- lookupCached (projectDirectory project) (projectCache project) key
@@ -657,7 +670,7 @@ tangleProject project = tangleWith project Nothing (\_ profile -> loadProjectInt
 -- and builds each grammar once; the pages are scanned at once.
 tangleWith :: Project -> Maybe Walked -> (Text -> Profile -> IO (Either InterpretError Interpreter)) -> [FilePath] -> IO (Either Text ([Document], [Tangled], [Finding]))
 tangleWith project known interpreterFor only = case folioProfiles project of
-  [] -> pure (Left "no language in canon.yaml embeds another, so there is nothing to tangle")
+  [] -> pure (Left "no language in canon.edn embeds another, so there is nothing to tangle")
   profiles -> do
     walked <- maybe (projectFiles project Nothing) pure known
     let wanted = map (idPathOf project) only

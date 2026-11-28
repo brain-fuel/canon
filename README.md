@@ -25,7 +25,7 @@ itself.
    versions follow [Semantic Versioning 2.0.0](https://semver.org/spec/v2.0.0.html):
    major, minor, and patch numbers, with optional pre-release and build
    metadata. Cabal accepts only the numeric part, so `package.yaml` carries
-   the numbers and any pre-release label lives in `canon.yaml`.
+   the numbers and any pre-release label lives in `canon.edn`.
    It is listed under `extra-source-files` so Hackage renders it.
 2. **One `README.md` per project, at its root, and one `docs/` tree in the
    Folio.** Apart from `CHANGELOG.md` where rule 1 applies, the only markdown
@@ -51,8 +51,8 @@ itself.
    is not written down in canonical form, or in `to_be_removed/` pending a
    canonical place, it cannot be trusted. Tool memory, chat history, and
    recollection do not count.
-5. **`canon.yaml` and `canonical_refs.yaml` live at the project root.**
-   `canon.yaml` is canon's configuration: the project version, the paths of
+5. **`canon.edn` and `canonical_refs.yaml` live at the project root.**
+   `canon.edn` is canon's configuration: the project version, the paths of
    the registry, the ledger, and the vetting directory, the languages, and
    the kinds of vetting rows other tools raise. `canonical_refs.yaml` is the reference registry, the single
    canonical source for every article, paper, ticket, requirement, package,
@@ -287,19 +287,23 @@ counts until a human has read it. The flow is:
 
    Other tools raise other kinds of material, such as the surviving mutants
    that Rice's Tax asks a person to judge. A project declares each such kind
-   in `canon.yaml` with its verdict words and what each does:
+   in `canon.edn` with its verdict words and what each does:
 
-   ```yaml
-   kinds:
-     mutant:
-       unreviewed: open
-       logical-equivalency: closed
-       inadequate-testing: work
-       unnecessary-code: work
-       needs-research: deferred
+   ```edn
+   {
+     :kinds {
+       :mutant {
+         :unreviewed :open
+         :logical-equivalency :closed
+         :inadequate-testing :work
+         :unnecessary-code :work
+         :needs-research :deferred
+       }
+     }
+   }
    ```
 
-   `canon.yaml` may also carry a `runtime` section, which canon does not
+   `canon.edn` may also carry a `runtime` section, which canon does not
    read, naming the test and mutation runtime whose artefacts the tax tools
    consume, and the `command` that produces them, so that every tool's
    parameters live in one file.
@@ -312,7 +316,7 @@ counts until a human has read it. The flow is:
    digests fresh, and retiring the ones whose material is gone belong to the
    tool that owns the kind.
 
-   `canon.yaml` may also name, under `canon`, the canon version the
+   `canon.edn` may also name, under `canon`, the canon version the
    project's vetting files were written with. Ids and digests are only
    comparable within one canon version, so `canon check` fails when the
    version it names is not the running canon's, and a tool built on canon,
@@ -342,9 +346,12 @@ counts until a human has read it. The flow is:
    pending.
 5. A project may opt out of the sign-off tax while it vets a backlog:
 
-   ```yaml
-   taxes:
-     sign-off: opted-out
+   ```edn
+   {
+     :taxes {
+       :sign-off :opted-out
+     }
+   }
    ```
 
    Pending and stale material then no longer fails `canon check`. The check
@@ -426,7 +433,7 @@ to the ambiguity it depends on.
 ## Languages and sample projects
 
 Any language with a grammar `canon` can interpret becomes a language `canon`
-models. A project's `canon.yaml` declares one under `languages`, keyed by
+models. A project's `canon.edn` declares one under `languages`, keyed by
 name, with the file `extensions` it owns or the `files` it owns by name
 pattern, such as `Pulumi.*.yaml`, which win over any profile's extensions,
 the `grammar` file or the `lexer`
@@ -504,7 +511,7 @@ description with a repeated id, a dangling reference, an unknown node type,
 or a schema other than CALM 1.2 is refused. Rice's Tax ships the JSON grammar;
 canon ships none, since no language it targets is JSON.
 
-A directory containing its own `canon.yaml` is a nested project. The walk
+A directory containing its own `canon.edn` is a nested project. The walk
 stops there: `canon check` in the enclosing project does not look inside it,
 and `canon files` lists it as a nested project. Checking it is a separate
 run from its own directory, with its own configuration, registry, ledger,
@@ -526,12 +533,12 @@ every function without a canonical comment is a finding, and every file the
 upstream grammar cannot parse is one too. Run `git submodule update --init`
 after cloning to fetch them.
 
-The root `canon.yaml` pins the languages LawSpec targets under `parity`:
+The root `canon.edn` pins the languages LawSpec targets under `parity`:
 `current` for the targets LawSpec emits today and `planned` for those it is
 to emit, among them the languages canon itself is written and documented in.
 `canon` does not read the section; the `parity` group of the test suite holds
 the repository to it. Every listed language has a grammar under `grammars/`,
-a profile in the root `canon.yaml` or in a sample's, a `canonically_commented/`
+a profile in the root `canon.edn` or in a sample's, a `canonically_commented/`
 dialect, and a sample: a project under `lang_samples/`, or canon itself for the
 languages its own sources are written in. Every grammar directory belongs to a
 listed language. A language whose missing pieces another branch delivers names
@@ -566,40 +573,158 @@ repository holds.
 
 The Rust sample is scopeguard 1.2.0, one source file, vendored under
 `source/` with its MIT and Apache-2.0 licenses instead of a submodule. Its
-`canon.yaml` holds the Rust profile a Rust project can copy, with the
+`canon.edn` holds the Rust profile a Rust project can copy, with the
 `lexer` and `parser` paths pointing at wherever the Rust grammar lives:
 
-```yaml
-languages:
-  rust:
-    extensions: [.rs]
-    lexer: ../../grammars/rust/RustLexer.g4
-    parser: ../../grammars/rust/RustParser.g4
-    start: crate
-    comments:
-      line: "//"
-      blockOpen: "/*"
-      blockClose: "*/"
-      outerDoc: ["///", "/**"]
-      innerDoc: ["//!", "/*!"]
-      strings: ["\""]
-    units:
-      - {rule: function_, kind: function, name: {rule: identifier}, required: false}
-      - {rule: structStruct, kind: struct, name: {rule: identifier}, required: false}
-      - {rule: tupleStruct, kind: struct, name: {rule: identifier}, required: false}
-      - {rule: enumeration, kind: enum, name: {rule: identifier}, required: false}
-      - {rule: union_, kind: union, name: {rule: identifier}, required: false}
-      - {rule: trait_, kind: trait, name: {rule: identifier}, required: false}
-      - {rule: macroRulesDefinition, kind: macro, name: {rule: identifier}, required: false}
-      - {rule: typeAlias, kind: type, name: {rule: identifier}, required: false}
-      - {rule: constantItem, kind: const, name: {rule: identifier}, required: false}
-      - {rule: staticItem, kind: static, name: {rule: identifier}, required: false}
-      - {rule: inherentImpl, kind: impl, name: {rule: type_}, required: false}
-      - {rule: traitImpl, kind: impl, name: {rule: traitImplTarget}, required: false}
-      - {rule: module, kind: module, name: {rule: identifier}, required: false}
-      - {rule: enumItem, kind: variant, name: {rule: identifier}, required: false}
-      - {rule: structField, kind: field, name: {rule: identifier}, required: false}
-      - {rule: tupleField, kind: field, name: {ordinal: true}, required: false}
+```edn
+{
+  :languages {
+    :rust {
+      :extensions [".rs"]
+      :lexer "../../grammars/rust/RustLexer.g4"
+      :parser "../../grammars/rust/RustParser.g4"
+      :start "crate"
+      :comments {
+        :line "//"
+        :block-open "/*"
+        :block-close "*/"
+        :outer-doc ["///" "/**"]
+        :inner-doc ["//!" "/*!"]
+        :strings ["\""]
+      }
+      :units [
+        {
+          :rule "function_"
+          :kind "function"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "structStruct"
+          :kind "struct"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "tupleStruct"
+          :kind "struct"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "enumeration"
+          :kind "enum"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "union_"
+          :kind "union"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "trait_"
+          :kind "trait"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "macroRulesDefinition"
+          :kind "macro"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "typeAlias"
+          :kind "type"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "constantItem"
+          :kind "const"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "staticItem"
+          :kind "static"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "inherentImpl"
+          :kind "impl"
+          :name {
+            :rule "type_"
+          }
+          :required false
+        }
+        {
+          :rule "traitImpl"
+          :kind "impl"
+          :name {
+            :rule "traitImplTarget"
+          }
+          :required false
+        }
+        {
+          :rule "module"
+          :kind "module"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "enumItem"
+          :kind "variant"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "structField"
+          :kind "field"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "tupleField"
+          :kind "field"
+          :name {
+            :ordinal true
+          }
+          :required false
+        }
+      ]
+    }
+  }
+}
 ```
 
 No Rust unit requires a comment by its rule. The grammar labels a bare `pub`
@@ -612,44 +737,191 @@ by its self type. A tuple field is named by its position.
 
 The C# sample is Ardalis.GuardClauses, its library sources (without the
 vendored JetBrains annotations) and one xUnit test file, vendored under
-`source/` with its MIT license. Its `canon.yaml` holds the C# profile a C#
+`source/` with its MIT license. Its `canon.edn` holds the C# profile a C#
 project can copy:
 
-```yaml
-languages:
-  csharp:
-    extensions: [.cs]
-    lexer: ../../grammars/csharp/CSharpLexer.g4
-    parser: ../../grammars/csharp/CSharpParser.g4
-    start: compilation_unit
-    comments:
-      line: "//"
-      blockOpen: "/*"
-      blockClose: "*/"
-      outerDoc: ["///", "/**"]
-      directives: ["#"]
-      strings: ["\""]
-    units:
-      - {rule: namespace_declaration, kind: namespace, name: {rule: qualified_identifier}, required: false}
-      - {rule: file_scoped_namespace_declaration, kind: namespace, name: {rule: qualified_identifier}, required: false}
-      - {rule: class_definition, kind: class, name: {rule: identifier}, required: false}
-      - {rule: struct_definition, kind: struct, name: {rule: identifier}, required: false}
-      - {rule: interface_definition, kind: interface, name: {rule: identifier}, required: false}
-      - {rule: enum_definition, kind: enum, name: {rule: identifier}, required: false}
-      - {rule: record_definition, kind: record, name: {rule: identifier}, required: false}
-      - {rule: delegate_definition, kind: delegate, name: {rule: identifier}, required: false}
-      - {rule: method_declaration, kind: method, name: {rule: method_member_name}, required: false}
-      - {rule: constructor_declaration, kind: constructor, name: {rule: identifier}, required: false}
-      - {rule: destructor_definition, kind: destructor, name: {rule: identifier}, required: false}
-      - {rule: property_declaration, kind: property, name: {rule: member_name}, required: false}
-      - {rule: indexer_declaration, kind: indexer, name: {token: THIS, index: 1}, required: false}
-      - {rule: event_declaration, kind: event, name: {rule: member_name}, required: false}
-      - {rule: operator_declaration, kind: operator, name: {rule: overloadable_operator}, required: false}
-      - {rule: conversion_operator_declaration, kind: operator, name: {rule: type_}, required: false}
-      - {rule: field_declaration, kind: field, name: {rule: identifier}, required: false}
-      - {rule: constant_declaration, kind: constant, name: {rule: identifier}, required: false}
-      - {rule: enum_member_declaration, kind: member, name: {rule: identifier}, required: false}
-      - {rule: extension_declaration, kind: extension, name: {rule: type_}, required: false}
+```edn
+{
+  :languages {
+    :csharp {
+      :extensions [".cs"]
+      :lexer "../../grammars/csharp/CSharpLexer.g4"
+      :parser "../../grammars/csharp/CSharpParser.g4"
+      :start "compilation_unit"
+      :comments {
+        :line "//"
+        :block-open "/*"
+        :block-close "*/"
+        :outer-doc ["///" "/**"]
+        :directives ["#"]
+        :strings ["\""]
+      }
+      :units [
+        {
+          :rule "namespace_declaration"
+          :kind "namespace"
+          :name {
+            :rule "qualified_identifier"
+          }
+          :required false
+        }
+        {
+          :rule "file_scoped_namespace_declaration"
+          :kind "namespace"
+          :name {
+            :rule "qualified_identifier"
+          }
+          :required false
+        }
+        {
+          :rule "class_definition"
+          :kind "class"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "struct_definition"
+          :kind "struct"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "interface_definition"
+          :kind "interface"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "enum_definition"
+          :kind "enum"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "record_definition"
+          :kind "record"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "delegate_definition"
+          :kind "delegate"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "method_declaration"
+          :kind "method"
+          :name {
+            :rule "method_member_name"
+          }
+          :required false
+        }
+        {
+          :rule "constructor_declaration"
+          :kind "constructor"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "destructor_definition"
+          :kind "destructor"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "property_declaration"
+          :kind "property"
+          :name {
+            :rule "member_name"
+          }
+          :required false
+        }
+        {
+          :rule "indexer_declaration"
+          :kind "indexer"
+          :name {
+            :token "THIS"
+            :index 1
+          }
+          :required false
+        }
+        {
+          :rule "event_declaration"
+          :kind "event"
+          :name {
+            :rule "member_name"
+          }
+          :required false
+        }
+        {
+          :rule "operator_declaration"
+          :kind "operator"
+          :name {
+            :rule "overloadable_operator"
+          }
+          :required false
+        }
+        {
+          :rule "conversion_operator_declaration"
+          :kind "operator"
+          :name {
+            :rule "type_"
+          }
+          :required false
+        }
+        {
+          :rule "field_declaration"
+          :kind "field"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "constant_declaration"
+          :kind "constant"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "enum_member_declaration"
+          :kind "member"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "extension_declaration"
+          :kind "extension"
+          :name {
+            :rule "type_"
+          }
+          :required false
+        }
+      ]
+    }
+  }
+}
 ```
 
 No C# unit requires a comment by its rule; the grammar labels `public`,
@@ -661,54 +933,266 @@ it is, so the grammar labels their bodies `inherited`; a member marked
 requires one.
 
 The F# sample is Giraffe.ViewEngine, its two source files and its xUnit test
-file, vendored under `source/` with its Apache-2.0 license. Its `canon.yaml`
+file, vendored under `source/` with its Apache-2.0 license. Its `canon.edn`
 holds the F# profile an F# project can copy:
 
-```yaml
-languages:
-  fsharp:
-    extensions: [.fs, .fsi, .fsx]
-    lexer: ../../grammars/fsharp/FSharpLexer.g4
-    parser: ../../grammars/fsharp/FSharpParser.g4
-    start: file
-    comments:
-      line: "//"
-      blockOpen: "(*"
-      blockClose: "*)"
-      outerDoc: ["///"]
-      directives: ["#"]
-      strings: ["\""]
-    signatures: {.fsi: .fs}
-    units:
-      - {rule: namespaceDeclaration, kind: namespace, name: {rule: longIdentifier}, required: false}
-      - {rule: topModule, kind: module, name: {rule: longIdentifier}, required: false}
-      - {rule: nestedModule, kind: module, name: {rule: identifier}, required: false}
-      - {rule: functionDefinition, kind: function, name: {rule: bindingName}, required: true}
-      - {rule: andFunctionDefinition, kind: function, name: {rule: bindingName}, required: true}
-      - {rule: valueDefinition, kind: value, name: {rule: bindingName}, required: false}
-      - {rule: andValueDefinition, kind: value, name: {rule: bindingName}, required: false}
-      - {rule: localFunctionDefinition, kind: function, name: {rule: bindingName}, required: false}
-      - {rule: localValueDefinition, kind: value, name: {rule: bindingName}, required: false}
-      - {rule: localAndFunctionDefinition, kind: function, name: {rule: bindingName}, required: false}
-      - {rule: localAndValueDefinition, kind: value, name: {rule: bindingName}, required: false}
-      - {rule: recordType, kind: record, name: {rule: typeName}, required: true}
-      - {rule: unionType, kind: union, name: {rule: typeName}, required: true}
-      - {rule: enumType, kind: enum, name: {rule: typeName}, required: true}
-      - {rule: classType, kind: class, name: {rule: typeName}, required: true}
-      - {rule: interfaceType, kind: interface, name: {rule: typeName}, required: true}
-      - {rule: delegateType, kind: delegate, name: {rule: typeName}, required: true}
-      - {rule: exceptionDefinition, kind: exception, name: {rule: identifier}, required: true}
-      - {rule: abbreviationType, kind: abbreviation, name: {rule: typeName}, required: false}
-      - {rule: typeExtension, kind: extension, name: {rule: typeName}, required: false}
-      - {rule: abstractType, kind: type, name: {rule: typeName}, required: false}
-      - {rule: memberDefinition, kind: member, name: {rule: memberName}, required: true}
-      - {rule: abstractMemberDefinition, kind: member, name: {rule: memberName}, required: true}
-      - {rule: constructorDefinition, kind: constructor, name: {token: NEW, index: 1}, required: false}
-      - {rule: valDeclaration, kind: val, name: {rule: bindingName}, required: false}
-      - {rule: recordField, kind: field, name: {rule: identifier}, required: false}
-      - {rule: unionCase, kind: case, name: {rule: identifier}, required: false}
-      - {rule: unionCaseOf, kind: case, name: {rule: identifier}, required: false}
-      - {rule: enumCase, kind: case, name: {rule: identifier}, required: false}
+```edn
+{
+  :languages {
+    :fsharp {
+      :extensions [".fs" ".fsi" ".fsx"]
+      :lexer "../../grammars/fsharp/FSharpLexer.g4"
+      :parser "../../grammars/fsharp/FSharpParser.g4"
+      :start "file"
+      :comments {
+        :line "//"
+        :block-open "(*"
+        :block-close "*)"
+        :outer-doc ["///"]
+        :directives ["#"]
+        :strings ["\""]
+      }
+      :signatures {
+        ".fsi" ".fs"
+      }
+      :units [
+        {
+          :rule "namespaceDeclaration"
+          :kind "namespace"
+          :name {
+            :rule "longIdentifier"
+          }
+          :required false
+        }
+        {
+          :rule "topModule"
+          :kind "module"
+          :name {
+            :rule "longIdentifier"
+          }
+          :required false
+        }
+        {
+          :rule "nestedModule"
+          :kind "module"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "functionDefinition"
+          :kind "function"
+          :name {
+            :rule "bindingName"
+          }
+          :required true
+        }
+        {
+          :rule "andFunctionDefinition"
+          :kind "function"
+          :name {
+            :rule "bindingName"
+          }
+          :required true
+        }
+        {
+          :rule "valueDefinition"
+          :kind "value"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "andValueDefinition"
+          :kind "value"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "localFunctionDefinition"
+          :kind "function"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "localValueDefinition"
+          :kind "value"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "localAndFunctionDefinition"
+          :kind "function"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "localAndValueDefinition"
+          :kind "value"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "recordType"
+          :kind "record"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "unionType"
+          :kind "union"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "enumType"
+          :kind "enum"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "classType"
+          :kind "class"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "interfaceType"
+          :kind "interface"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "delegateType"
+          :kind "delegate"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "exceptionDefinition"
+          :kind "exception"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "abbreviationType"
+          :kind "abbreviation"
+          :name {
+            :rule "typeName"
+          }
+          :required false
+        }
+        {
+          :rule "typeExtension"
+          :kind "extension"
+          :name {
+            :rule "typeName"
+          }
+          :required false
+        }
+        {
+          :rule "abstractType"
+          :kind "type"
+          :name {
+            :rule "typeName"
+          }
+          :required false
+        }
+        {
+          :rule "memberDefinition"
+          :kind "member"
+          :name {
+            :rule "memberName"
+          }
+          :required true
+        }
+        {
+          :rule "abstractMemberDefinition"
+          :kind "member"
+          :name {
+            :rule "memberName"
+          }
+          :required true
+        }
+        {
+          :rule "constructorDefinition"
+          :kind "constructor"
+          :name {
+            :token "NEW"
+            :index 1
+          }
+          :required false
+        }
+        {
+          :rule "valDeclaration"
+          :kind "val"
+          :name {
+            :rule "bindingName"
+          }
+          :required false
+        }
+        {
+          :rule "recordField"
+          :kind "field"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "unionCase"
+          :kind "case"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "unionCaseOf"
+          :kind "case"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+        {
+          :rule "enumCase"
+          :kind "case"
+          :name {
+            :rule "identifier"
+          }
+          :required false
+        }
+      ]
+    }
+  }
+}
 ```
 
 F# declarations are public unless they say otherwise, so functions, types,
@@ -723,40 +1207,173 @@ The Elixir sample is Jason 1.4.5's formatter and its tests, vendored under
 `source/` with Jason's Apache-2.0 license. Elixir documents with attributes,
 not comments: `@doc` and `@typedoc` document the definition below them and
 its other attributes, such as `@spec`, and `@moduledoc` documents the module
-around it, while a `#` comment documents nothing. Its `canon.yaml` holds the
+around it, while a `#` comment documents nothing. Its `canon.edn` holds the
 Elixir profile:
 
-```yaml
-languages:
-  elixir:
-    extensions: [.ex, .exs]
-    lexer: ../../grammars/elixir/ElixirLexer.g4
-    parser: ../../grammars/elixir/ElixirParser.g4
-    start: file
-    comments:
-      line: "#"
-      outerDoc: ["@doc", "@typedoc"]
-      innerDoc: ["@moduledoc"]
-      docAttributes: ["@moduledoc", "@doc", "@typedoc"]
-      strings: ["\"\"\"", "'''", "\"", "'"]
-      interpolation: ["#{", "}"]
-    units:
-      - {rule: moduleDefinition, kind: module, name: {rule: moduleName}, required: true}
-      - {rule: protocolDefinition, kind: protocol, name: {rule: moduleName}, required: true}
-      - {rule: implementationDefinition, kind: impl, name: {rule: moduleName}, required: false}
-      - {rule: publicFunction, kind: function, name: {rule: definitionName}, required: true, mergeClauses: true}
-      - {rule: privateFunction, kind: function, name: {rule: definitionName}, required: false, mergeClauses: true}
-      - {rule: publicMacro, kind: macro, name: {rule: definitionName}, required: true, mergeClauses: true}
-      - {rule: privateMacro, kind: macro, name: {rule: definitionName}, required: false, mergeClauses: true}
-      - {rule: publicGuard, kind: guard, name: {rule: definitionName}, required: true, mergeClauses: true}
-      - {rule: privateGuard, kind: guard, name: {rule: definitionName}, required: false, mergeClauses: true}
-      - {rule: delegateDefinition, kind: function, name: {rule: definitionName}, required: true, mergeClauses: true}
-      - {rule: callbackDefinition, kind: callback, name: {rule: definitionName}, required: true, mergeClauses: true}
-      - {rule: typeDefinition, kind: type, name: {rule: definitionName}, required: false}
-      - {rule: structDefinition, kind: struct, name: {token: DEFSTRUCT}, required: false}
-      - {rule: exceptionDefinition, kind: exception, name: {token: DEFEXCEPTION}, required: false}
-      - {rule: namedBlock, kind: test, name: {rule: blockName}, firstToken: {token: TEST_MACRO, oneOf: [test, property]}}
-      - {rule: namedBlock, kind: describe, name: {rule: blockName}, required: false, firstToken: {token: TEST_MACRO, oneOf: [describe]}}
+```edn
+{
+  :languages {
+    :elixir {
+      :extensions [".ex" ".exs"]
+      :lexer "../../grammars/elixir/ElixirLexer.g4"
+      :parser "../../grammars/elixir/ElixirParser.g4"
+      :start "file"
+      :comments {
+        :line "#"
+        :outer-doc ["@doc" "@typedoc"]
+        :inner-doc ["@moduledoc"]
+        :doc-attributes ["@moduledoc" "@doc" "@typedoc"]
+        :strings ["\"\"\"" "'''" "\"" "'"]
+        :interpolation ["#{" "}"]
+      }
+      :units [
+        {
+          :rule "moduleDefinition"
+          :kind "module"
+          :name {
+            :rule "moduleName"
+          }
+          :required true
+        }
+        {
+          :rule "protocolDefinition"
+          :kind "protocol"
+          :name {
+            :rule "moduleName"
+          }
+          :required true
+        }
+        {
+          :rule "implementationDefinition"
+          :kind "impl"
+          :name {
+            :rule "moduleName"
+          }
+          :required false
+        }
+        {
+          :rule "publicFunction"
+          :kind "function"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+          :merge-clauses true
+        }
+        {
+          :rule "privateFunction"
+          :kind "function"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+          :merge-clauses true
+        }
+        {
+          :rule "publicMacro"
+          :kind "macro"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+          :merge-clauses true
+        }
+        {
+          :rule "privateMacro"
+          :kind "macro"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+          :merge-clauses true
+        }
+        {
+          :rule "publicGuard"
+          :kind "guard"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+          :merge-clauses true
+        }
+        {
+          :rule "privateGuard"
+          :kind "guard"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+          :merge-clauses true
+        }
+        {
+          :rule "delegateDefinition"
+          :kind "function"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+          :merge-clauses true
+        }
+        {
+          :rule "callbackDefinition"
+          :kind "callback"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+          :merge-clauses true
+        }
+        {
+          :rule "typeDefinition"
+          :kind "type"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+        }
+        {
+          :rule "structDefinition"
+          :kind "struct"
+          :name {
+            :token "DEFSTRUCT"
+          }
+          :required false
+        }
+        {
+          :rule "exceptionDefinition"
+          :kind "exception"
+          :name {
+            :token "DEFEXCEPTION"
+          }
+          :required false
+        }
+        {
+          :rule "namedBlock"
+          :kind "test"
+          :name {
+            :rule "blockName"
+          }
+          :first-token {
+            :token "TEST_MACRO"
+            :one-of ["test" "property"]
+          }
+        }
+        {
+          :rule "namedBlock"
+          :kind "describe"
+          :name {
+            :rule "blockName"
+          }
+          :required false
+          :first-token {
+            :token "TEST_MACRO"
+            :one-of ["describe"]
+          }
+        }
+      ]
+    }
+  }
+}
 ```
 
 Private definitions are told apart by their keyword, so `def` requires a
@@ -770,30 +1387,92 @@ warning.
 The Gleam sample is the standard library's `order` and `bytes_tree` modules
 and `order`'s tests, vendored under `source/` with the library's Apache-2.0
 licence. `///` documents the item below its attributes and `////` documents
-the module. Its `canon.yaml` holds the Gleam profile:
+the module. Its `canon.edn` holds the Gleam profile:
 
-```yaml
-languages:
-  gleam:
-    extensions: [.gleam]
-    lexer: ../../grammars/gleam/GleamLexer.g4
-    parser: ../../grammars/gleam/GleamParser.g4
-    start: module
-    comments:
-      line: "//"
-      outerDoc: ["///"]
-      innerDoc: ["////"]
-      joinAcrossBlankLines: true
-      strings: ["\""]
-    units:
-      - {rule: publicFunction, kind: function, name: {rule: definitionName}, required: true}
-      - {rule: privateFunction, kind: function, name: {rule: definitionName}, required: false}
-      - {rule: publicType, kind: type, name: {rule: typeName}, required: true}
-      - {rule: privateType, kind: type, name: {rule: typeName}, required: false}
-      - {rule: constructor, kind: constructor, name: {rule: constructorName}, required: false}
-      - {rule: publicConstant, kind: const, name: {rule: definitionName}, required: true}
-      - {rule: privateConstant, kind: const, name: {rule: definitionName}, required: false}
-      - {rule: field, kind: field, name: {rule: fieldName}, required: false}
+```edn
+{
+  :languages {
+    :gleam {
+      :extensions [".gleam"]
+      :lexer "../../grammars/gleam/GleamLexer.g4"
+      :parser "../../grammars/gleam/GleamParser.g4"
+      :start "module"
+      :comments {
+        :line "//"
+        :outer-doc ["///"]
+        :inner-doc ["////"]
+        :join-across-blank-lines true
+        :strings ["\""]
+      }
+      :units [
+        {
+          :rule "publicFunction"
+          :kind "function"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "privateFunction"
+          :kind "function"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+        }
+        {
+          :rule "publicType"
+          :kind "type"
+          :name {
+            :rule "typeName"
+          }
+          :required true
+        }
+        {
+          :rule "privateType"
+          :kind "type"
+          :name {
+            :rule "typeName"
+          }
+          :required false
+        }
+        {
+          :rule "constructor"
+          :kind "constructor"
+          :name {
+            :rule "constructorName"
+          }
+          :required false
+        }
+        {
+          :rule "publicConstant"
+          :kind "const"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "privateConstant"
+          :kind "const"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+        }
+        {
+          :rule "field"
+          :kind "field"
+          :name {
+            :rule "fieldName"
+          }
+          :required false
+        }
+      ]
+    }
+  }
+}
 ```
 
 `@internal` hides an item, so it needs no comment. Gleam written before 1.0,
@@ -801,26 +1480,68 @@ with `external fn` and `if erlang { ... }` groups, parses too. With
 `joinAcrossBlankLines`, `///` lines stand together across blank lines, as
 the Gleam compiler joins them.
 
-The Erlang sample is recon, a git submodule. Its `canon.yaml` holds the Erlang
+The Erlang sample is recon, a git submodule. Its `canon.edn` holds the Erlang
 profile:
 
-```yaml
-languages:
-  erlang:
-    extensions: [.erl, .hrl, .escript]
-    grammar: ../../grammars/erlang/Erlang.g4
-    start: forms
-    comments:
-      line: "%"
-      innerDoc: ["-moduledoc"]
-      docAttributes: ["-moduledoc", "-doc"]
-      hiddenTags: ["@private", "@hidden"]
-      strings: ["\"\"\"\"", "\"\"\"", "\""]
-    units:
-      - {rule: functionDefinition, kind: function, name: {rule: definedName}, required: true}
-      - {rule: typeAttribute, kind: type, name: {rule: definedName}, required: false, firstToken: {token: TokAtom, oneOf: [type, opaque, nominal]}}
-      - {rule: recordAttribute, kind: record, name: {rule: definedName}, required: false, firstToken: {token: TokAtom, oneOf: [record]}}
-      - {rule: callbackAttribute, kind: callback, name: {rule: specFun}, required: true}
+```edn
+{
+  :languages {
+    :erlang {
+      :extensions [".erl" ".hrl" ".escript"]
+      :grammar "../../grammars/erlang/Erlang.g4"
+      :start "forms"
+      :comments {
+        :line "%"
+        :inner-doc ["-moduledoc"]
+        :doc-attributes ["-moduledoc" "-doc"]
+        :hidden-tags ["@private" "@hidden"]
+        :strings ["\"\"\"\"" "\"\"\"" "\""]
+      }
+      :units [
+        {
+          :rule "functionDefinition"
+          :kind "function"
+          :name {
+            :rule "definedName"
+          }
+          :required true
+        }
+        {
+          :rule "typeAttribute"
+          :kind "type"
+          :name {
+            :rule "definedName"
+          }
+          :required false
+          :first-token {
+            :token "TokAtom"
+            :one-of ["type" "opaque" "nominal"]
+          }
+        }
+        {
+          :rule "recordAttribute"
+          :kind "record"
+          :name {
+            :rule "definedName"
+          }
+          :required false
+          :first-token {
+            :token "TokAtom"
+            :one-of ["record"]
+          }
+        }
+        {
+          :rule "callbackAttribute"
+          :kind "callback"
+          :name {
+            :rule "specFun"
+          }
+          :required true
+        }
+      ]
+    }
+  }
+}
 ```
 
 Every `%` comment directly above a unit is its Why, so an EDoc comment above a
@@ -859,32 +1580,108 @@ comment.
 The Groovy sample is spock-genesis 0.6.0, six of its sources and two of its
 Spock specifications, vendored under `source/` with its MIT license. Groovy
 documents a declaration with a `/**` Groovydoc comment above its annotations.
-Its `canon.yaml` holds the Groovy profile a Groovy project can copy:
+Its `canon.edn` holds the Groovy profile a Groovy project can copy:
 
-```yaml
-languages:
-  groovy:
-    extensions: [.groovy, .gvy, .gy, .gsh]
-    lexer: ../../grammars/groovy/GroovyLexer.g4
-    parser: ../../grammars/groovy/GroovyParser.g4
-    start: compilationUnit
-    comments:
-      line: "//"
-      blockOpen: "/*"
-      blockClose: "*/"
-      outerDoc: ["/**"]
-      strings: ["\"\"\"", "'''", "\"", "'"]
-    units:
-      - {rule: normalClassDeclaration, kind: class, name: {rule: identifier}, required: true}
-      - {rule: interfaceDeclaration, kind: interface, name: {rule: identifier}, required: true}
-      - {rule: traitDeclaration, kind: trait, name: {rule: identifier}, required: true}
-      - {rule: enumDeclaration, kind: enum, name: {rule: identifier}, required: true}
-      - {rule: annotationTypeDeclaration, kind: annotation, name: {rule: identifier}, required: true}
-      - {rule: recordDeclaration, kind: record, name: {rule: identifier}, required: true}
-      - {rule: enumConstant, kind: constant, name: {rule: identifier}, required: true}
-      - {rule: constructorDeclaration, kind: constructor, name: {rule: methodName}, required: true}
-      - {rule: methodDeclaration, kind: method, name: {rule: methodName}, required: true}
-      - {rule: fieldDeclaration, kind: field, name: {rule: variableDeclaratorId}, required: true}
+```edn
+{
+  :languages {
+    :groovy {
+      :extensions [".groovy" ".gvy" ".gy" ".gsh"]
+      :lexer "../../grammars/groovy/GroovyLexer.g4"
+      :parser "../../grammars/groovy/GroovyParser.g4"
+      :start "compilationUnit"
+      :comments {
+        :line "//"
+        :block-open "/*"
+        :block-close "*/"
+        :outer-doc ["/**"]
+        :strings ["\"\"\"" "'''" "\"" "'"]
+      }
+      :units [
+        {
+          :rule "normalClassDeclaration"
+          :kind "class"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "interfaceDeclaration"
+          :kind "interface"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "traitDeclaration"
+          :kind "trait"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "enumDeclaration"
+          :kind "enum"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "annotationTypeDeclaration"
+          :kind "annotation"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "recordDeclaration"
+          :kind "record"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "enumConstant"
+          :kind "constant"
+          :name {
+            :rule "identifier"
+          }
+          :required true
+        }
+        {
+          :rule "constructorDeclaration"
+          :kind "constructor"
+          :name {
+            :rule "methodName"
+          }
+          :required true
+        }
+        {
+          :rule "methodDeclaration"
+          :kind "method"
+          :name {
+            :rule "methodName"
+          }
+          :required true
+        }
+        {
+          :rule "fieldDeclaration"
+          :kind "field"
+          :name {
+            :rule "variableDeclaratorId"
+          }
+          :required true
+        }
+      ]
+    }
+  }
+}
 ```
 
 Groovy declarations are public unless they say otherwise, so every unit
@@ -898,38 +1695,150 @@ constructor by its class.
 The Scala sample is Iron 3.3.2, its constraint core, its `any` and `char`
 constraints, and two of its utest suites, vendored under `source/` with its
 Apache-2.0 license. Scaladoc documents a definition with a `/**` comment above
-its annotations and modifiers. Its `canon.yaml` holds the Scala profile a
+its annotations and modifiers. Its `canon.edn` holds the Scala profile a
 Scala project can copy:
 
-```yaml
-languages:
-  scala:
-    extensions: [.scala, .sc]
-    lexer: ../../grammars/scala/ScalaLexer.g4
-    parser: ../../grammars/scala/ScalaParser.g4
-    start: compilationUnit
-    comments:
-      line: "//"
-      blockOpen: "/*"
-      blockClose: "*/"
-      outerDoc: ["/**"]
-      strings: ["\"\"\"", "\""]
-    units:
-      - {rule: packageObject, kind: object, name: {rule: definitionName}, required: true}
-      - {rule: objectDefinition, kind: object, name: {rule: definitionName}, required: true}
-      - {rule: classDefinition, kind: class, name: {rule: definitionName}, required: true}
-      - {rule: caseClassDefinition, kind: case_class, name: {rule: definitionName}, required: true}
-      - {rule: traitDefinition, kind: trait, name: {rule: definitionName}, required: true}
-      - {rule: enumDefinition, kind: enum, name: {rule: definitionName}, required: true}
-      - {rule: enumCase, kind: case, name: {rule: definitionName}, required: false}
-      - {rule: defDefinition, kind: def, name: {rule: definitionName}, required: true}
-      - {rule: defDefinition, kind: def, name: {token: THIS, index: 1}, required: true}
-      - {rule: valDefinition, kind: val, name: {rule: definitionName}, required: true}
-      - {rule: varDefinition, kind: var, name: {rule: definitionName}, required: true}
-      - {rule: givenDefinition, kind: given, name: {rule: givenName}, required: true}
-      - {rule: givenDefinition, kind: given, name: {rule: givenType}, required: true}
-      - {rule: extension, kind: extension, name: {rule: paramType}, required: false}
-      - {rule: typeDefinition, kind: type, name: {rule: definitionName}, required: true}
+```edn
+{
+  :languages {
+    :scala {
+      :extensions [".scala" ".sc"]
+      :lexer "../../grammars/scala/ScalaLexer.g4"
+      :parser "../../grammars/scala/ScalaParser.g4"
+      :start "compilationUnit"
+      :comments {
+        :line "//"
+        :block-open "/*"
+        :block-close "*/"
+        :outer-doc ["/**"]
+        :strings ["\"\"\"" "\""]
+      }
+      :units [
+        {
+          :rule "packageObject"
+          :kind "object"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "objectDefinition"
+          :kind "object"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "classDefinition"
+          :kind "class"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "caseClassDefinition"
+          :kind "case_class"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "traitDefinition"
+          :kind "trait"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "enumDefinition"
+          :kind "enum"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "enumCase"
+          :kind "case"
+          :name {
+            :rule "definitionName"
+          }
+          :required false
+        }
+        {
+          :rule "defDefinition"
+          :kind "def"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "defDefinition"
+          :kind "def"
+          :name {
+            :token "THIS"
+            :index 1
+          }
+          :required true
+        }
+        {
+          :rule "valDefinition"
+          :kind "val"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "varDefinition"
+          :kind "var"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+        {
+          :rule "givenDefinition"
+          :kind "given"
+          :name {
+            :rule "givenName"
+          }
+          :required true
+        }
+        {
+          :rule "givenDefinition"
+          :kind "given"
+          :name {
+            :rule "givenType"
+          }
+          :required true
+        }
+        {
+          :rule "extension"
+          :kind "extension"
+          :name {
+            :rule "paramType"
+          }
+          :required false
+        }
+        {
+          :rule "typeDefinition"
+          :kind "type"
+          :name {
+            :rule "definitionName"
+          }
+          :required true
+        }
+      ]
+    }
+  }
+}
 ```
 
 Scala definitions are public unless they say otherwise, so every definition
@@ -956,43 +1865,178 @@ public API sources, two of its utilities, and two of its Swift Testing suites,
 vendored under `source/` with its Apache-2.0 license and its Runtime Library
 Exception, under its own paths, whose `Parsable Properties` and `Parsable Types`
 directories hold a space, which a unit id writes as `%20`. DocC documents a declaration with a `///` or `/**` comment above
-its attributes and modifiers. Its `canon.yaml` holds the Swift profile a Swift
+its attributes and modifiers. Its `canon.edn` holds the Swift profile a Swift
 package can copy:
 
-```yaml
-languages:
-  swift:
-    extensions: [.swift]
-    lexer: ../../grammars/swift/SwiftLexer.g4
-    parser: ../../grammars/swift/SwiftParser.g4
-    start: topLevel
-    comments:
-      line: "//"
-      blockOpen: "/*"
-      blockClose: "*/"
-      outerDoc: ["///", "/**"]
-      directives: ["#"]
-      strings: ["\"\"\"", "\""]
-      interpolation: ["\\(", ")"]
-    units:
-      - {rule: structDeclaration, kind: struct, name: {rule: declarationName}, required: false}
-      - {rule: classDeclaration, kind: class, name: {rule: declarationName}, required: false}
-      - {rule: actorDeclaration, kind: actor, name: {rule: declarationName}, required: false}
-      - {rule: enumDeclaration, kind: enum, name: {rule: declarationName}, required: false}
-      - {rule: enumCaseDeclaration, kind: case, name: {rule: declarationName}, required: false}
-      - {rule: protocolDeclaration, kind: protocol, name: {rule: declarationName}, required: false}
-      - {rule: extensionDeclaration, kind: extension, name: {rule: extendedType}, required: false}
-      - {rule: functionDeclaration, kind: func, name: {rule: functionName}, required: false}
-      - {rule: initializerDeclaration, kind: init, name: {token: INIT, index: 1}, required: false}
-      - {rule: deinitializerDeclaration, kind: deinit, name: {token: DEINIT, index: 1}, required: false}
-      - {rule: subscriptDeclaration, kind: subscript, name: {token: SUBSCRIPT, index: 1}, required: false}
-      - {rule: variableDeclaration, kind: var, name: {rule: variableName}, required: false}
-      - {rule: constantDeclaration, kind: let, name: {rule: variableName}, required: false}
-      - {rule: typealiasDeclaration, kind: typealias, name: {rule: declarationName}, required: false}
-      - {rule: associatedtypeDeclaration, kind: associatedtype, name: {rule: declarationName}, required: false}
-      - {rule: macroDeclaration, kind: macro, name: {rule: declarationName}, required: false}
-      - {rule: operatorDeclaration, kind: operator, name: {rule: operatorName}, required: false}
-      - {rule: precedenceGroupDeclaration, kind: precedencegroup, name: {rule: declarationName}, required: false}
+```edn
+{
+  :languages {
+    :swift {
+      :extensions [".swift"]
+      :lexer "../../grammars/swift/SwiftLexer.g4"
+      :parser "../../grammars/swift/SwiftParser.g4"
+      :start "topLevel"
+      :comments {
+        :line "//"
+        :block-open "/*"
+        :block-close "*/"
+        :outer-doc ["///" "/**"]
+        :directives ["#"]
+        :strings ["\"\"\"" "\""]
+        :interpolation ["\\(" ")"]
+      }
+      :units [
+        {
+          :rule "structDeclaration"
+          :kind "struct"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "classDeclaration"
+          :kind "class"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "actorDeclaration"
+          :kind "actor"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "enumDeclaration"
+          :kind "enum"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "enumCaseDeclaration"
+          :kind "case"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "protocolDeclaration"
+          :kind "protocol"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "extensionDeclaration"
+          :kind "extension"
+          :name {
+            :rule "extendedType"
+          }
+          :required false
+        }
+        {
+          :rule "functionDeclaration"
+          :kind "func"
+          :name {
+            :rule "functionName"
+          }
+          :required false
+        }
+        {
+          :rule "initializerDeclaration"
+          :kind "init"
+          :name {
+            :token "INIT"
+            :index 1
+          }
+          :required false
+        }
+        {
+          :rule "deinitializerDeclaration"
+          :kind "deinit"
+          :name {
+            :token "DEINIT"
+            :index 1
+          }
+          :required false
+        }
+        {
+          :rule "subscriptDeclaration"
+          :kind "subscript"
+          :name {
+            :token "SUBSCRIPT"
+            :index 1
+          }
+          :required false
+        }
+        {
+          :rule "variableDeclaration"
+          :kind "var"
+          :name {
+            :rule "variableName"
+          }
+          :required false
+        }
+        {
+          :rule "constantDeclaration"
+          :kind "let"
+          :name {
+            :rule "variableName"
+          }
+          :required false
+        }
+        {
+          :rule "typealiasDeclaration"
+          :kind "typealias"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "associatedtypeDeclaration"
+          :kind "associatedtype"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "macroDeclaration"
+          :kind "macro"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+        {
+          :rule "operatorDeclaration"
+          :kind "operator"
+          :name {
+            :rule "operatorName"
+          }
+          :required false
+        }
+        {
+          :rule "precedenceGroupDeclaration"
+          :kind "precedencegroup"
+          :name {
+            :rule "declarationName"
+          }
+          :required false
+        }
+      ]
+    }
+  }
+}
 ```
 
 A Swift declaration is internal unless it says otherwise, and internal is the
@@ -1027,17 +2071,21 @@ of the most used Swift projects recorded in `grammars/swift/README.md`.
 The HCL sample is terraform-aws-key-pair 3.0.1, its root module, complete
 example, and wrappers, vendored under `source/` with its Apache-2.0 license.
 It is checked through the HCL dialect, which needs no `units` or `comments`,
-since the grammar carries them. Its `canon.yaml` holds the profile a
+since the grammar carries them. Its `canon.edn` holds the profile a
 Terraform project can copy:
 
-```yaml
-languages:
-  hcl:
-    extensions: [.tf, .tfvars, .hcl]
-    files: ["*.tf.json", "*.tfvars.json"]
-    lexer: ../../grammars/hcl/canonically_commented/HCLLexer.g4
-    parser: ../../grammars/hcl/canonically_commented/HCLParser.g4
-    start: configFile
+```edn
+{
+  :languages {
+    :hcl {
+      :extensions [".tf" ".tfvars" ".hcl"]
+      :files ["*.tf.json" "*.tfvars.json"]
+      :lexer "../../grammars/hcl/canonically_commented/HCLLexer.g4"
+      :parser "../../grammars/hcl/canonically_commented/HCLParser.g4"
+      :start "configFile"
+    }
+  }
+}
 ```
 
 Each top-level block is a unit named as Terraform addresses it, such as
@@ -1055,13 +2103,24 @@ examples, vendored under `source/` with the repository's Apache-2.0 license.
 A Pulumi program is YAML, but not every YAML file is a Pulumi program, so the
 profile owns its files by name:
 
-```yaml
-languages:
-  pulumi:
-    files: [Pulumi.yaml, Pulumi.yml, "Pulumi.*.yaml", "Pulumi.*.yml", Main.yaml, Main.yml]
-    lexer: ../../grammars/yaml/canonically_commented/YAMLLexer.g4
-    parser: ../../grammars/yaml/canonically_commented/YAMLParser.g4
-    start: yamlFile
+```edn
+{
+  :languages {
+    :pulumi {
+      :files [
+        "Pulumi.yaml"
+        "Pulumi.yml"
+        "Pulumi.*.yaml"
+        "Pulumi.*.yml"
+        "Main.yaml"
+        "Main.yml"
+      ]
+      :lexer "../../grammars/yaml/canonically_commented/YAMLLexer.g4"
+      :parser "../../grammars/yaml/canonically_commented/YAMLParser.g4"
+      :start "yamlFile"
+    }
+  }
+}
 ```
 
 Each entry of a program's `resources`, `variables`, `outputs`, and `config`,
@@ -1233,7 +2292,7 @@ make's own tests (`grammars/make/README.md`).
 ## The Folio
 
 The Folio is the literate form: Markdown with front matter, citations, and
-fenced blocks that tangle. A project declares it in `canon.yaml` as a language
+fenced blocks that tangle. A project declares it in `canon.edn` as a language
 whose profile has `embeds`, one per language its blocks are written in, each
 naming the profile that parses the blocks, the comment syntax a block must not
 carry, the width a tangled line may have, and how a generated comment and
@@ -1264,17 +2323,17 @@ heading is followed by prose is a unit of kind `section` named by its title,
 its Why all of its prose, before and after its fenced blocks, and its How the
 blocks; and a `---` line below the top of a page is a thematic break, as in
 Markdown. A thematic break inside a section's prose stays in the Why's text. The root
-`canon.yaml` keeps reading `docs/` through the plain grammar, whose line tokens
+`canon.edn` keeps reading `docs/` through the plain grammar, whose line tokens
 the page extraction, the tangler, and the site read (`DEC-folio-dialect`).
 
-Haskell is checked through its dialect in this repository's own `canon.yaml`,
+Haskell is checked through its dialect in this repository's own `canon.edn`,
 so `canon check` at the root checks canon itself: `src`, `app`, `test`, and
 the four grammars that carry canonical comments. Every one of canon's own
 comments is recorded as pending under `canonical_vetting/` until a human
 vets it.
 
 ANTLR grammar files are the first language `canon` models, through the
-`antlr4` profile in this repository's `canon.yaml`, which names the
+`antlr4` profile in this repository's `canon.edn`, which names the
 canonically commented meta-grammar. Each grammar definition is a unit, each
 rule is a child unit, and each lexer mode groups its rules. Every parser rule
 and every non-fragment lexer rule requires a canonical comment.
@@ -1285,7 +2344,7 @@ and every non-fragment lexer rule requires a canonical comment.
 canon/
 ├── README.md              # this file
 ├── CHANGELOG.md           # release history; required for Hackage-publishable projects
-├── canon.yaml             # canon configuration
+├── canon.edn             # canon configuration
 ├── canonical_refs.yaml    # the reference registry
 ├── canonical_decisions.yaml  # the decision ledger
 ├── LICENSE
@@ -1313,7 +2372,7 @@ canon/
 │   ├── Canon/Project.hs   # a project: its config, registry, ledger, files, and checks
 │   ├── Canon/Cache.hs     # content-addressed cache of extractions under .canon-cache/
 │   ├── Canon/Git/Fill.hs  # Who and When from one git blame per file
-│   ├── Canon/Profile.hs   # language profiles declared in canon.yaml
+│   ├── Canon/Profile.hs   # language profiles declared in canon.edn
 │   ├── Canon/CommentScan.hs  # comments by a profile's syntax
 │   ├── Canon/Preprocessor.hs  # the builds a file is read under and the #if branches each reads, for C#, F#, and Swift
 │   ├── Canon/Signature.hs # ties a signature file's comments to its implementation, for F#
@@ -1325,7 +2384,7 @@ canon/
 │   ├── Canon/Weave.hs     # renders the pages to a static site
 │   ├── Canon/Highlight.hs # colours code by the language's own lexer
 │   ├── Canon/Testing.hs   # the built-in table of test markers and name patterns per language
-│   ├── Canon/Config.hs    # canon.yaml
+│   ├── Canon/Config.hs    # canon.edn
 │   ├── Canon/Attach.hs    # binds a comment to the unit directly below it
 │   ├── Canon/CanonicalComment.hs  # comment body normalisation and key extraction
 │   └── Canon/Antlr4/      # reads .g4 grammars into a queryable representation
@@ -1348,7 +2407,7 @@ canon/
 │   └── Canon/Antlr4/      # hedgehog generators and properties per module
 ├── lang_samples/          # nested sample projects in other languages, sources as submodules
 │   └── <sample>/
-│       ├── canon.yaml     # root: source, plus the language profile
+│       ├── canon.edn     # root: source, plus the language profile
 │       ├── canonical_refs.yaml
 │       ├── canonical_decisions.yaml
 │       └── source/        # the upstream project, a git submodule
@@ -1673,7 +2732,7 @@ the test suite reads it through the dialect too (`DEC-prolog-dialect`).
 
 `grammars/folio/canonically_commented/` holds a dialect of the Folio grammar
 whose every rule carries a canonical comment, as the plain grammar's do, so the
-root `canon.yaml` checks it; the root profile still reads `docs/` through the
+root `canon.edn` checks it; the root profile still reads `docs/` through the
 plain grammar (`DEC-folio-dialect`).
 
 `grammars/hcl/` holds an HCL grammar written for canon from the HCL native
@@ -1748,7 +2807,7 @@ and any extraction findings to standard error, using the language profile
 that owns the file's extension and the project's vetting verdicts. `canon check` prints the
 findings on what changed since the last release, one per line, and exits with status 1 if any
 fails; `canon check --all` prints every finding of the project. Both read
-`canon.yaml` from the current directory when it exists. Who and When come from
+`canon.edn` from the current directory when it exists. Who and When come from
 `git` on the path; without a repository the model is still emitted, with those
 answers empty and one finding saying so. `canon parse` interprets a lexer and
 parser grammar pair, or one combined grammar, and prints the parse tree of a
@@ -1766,7 +2825,7 @@ the sources for each mutant. So is every path git ignores and does not
 track: canon asks git, so nested `.gitignore` files, `.git/info/exclude` and
 your global excludes count as they do for git, and a file tracked despite a
 pattern is still checked. Outside a repository only canon's own patterns
-apply. `canon.yaml` adds patterns under `ignore`
+apply. `canon.edn` adds patterns under `ignore`
 in gitignore syntax: a bare name matches at any depth, a pattern containing a
 slash is anchored at the project root, a trailing slash matches directories
 only, `*` stays within one path segment, `**` spans segments, `?` and `[...]`
@@ -1783,7 +2842,7 @@ an author: a unit takes Who and When from its committed lines alone, and the
 file is reported once with the count of uncommitted lines.
 
 `canon check` reports the findings on what changed since the last release:
-the newest tag that HEAD holds and that matches `releases` in `canon.yaml`,
+the newest tag that HEAD holds and that matches `releases` in `canon.edn`,
 `v*` by default. A project releases incrementally, and what it released was
 checked when it was, so this is the check CI and release preparation run.
 With no such tag the check fails and says to pass `--base` or `--all`; it
@@ -1814,7 +2873,7 @@ the next check against it, the newest few per repository. A finding is kept when
 added or renamed, touches a changed line or a unit holding one, or is about
 material whose text or verdict changed; and a finding the earlier side did
 not have is kept wherever it lies, which covers a verdict a deleted file
-leaves orphaned and whatever a change to `canon.yaml`, the registry, or the
+leaves orphaned and whatever a change to `canon.edn`, the registry, or the
 ledger causes elsewhere. A release's version bump reports nothing by itself. The last line says how
 many findings were left outside the diff, and the exit code follows the kept
 findings alone.
@@ -1832,7 +2891,7 @@ walk and by git, and can be deleted at any time. On LawSpec, about 2,400
 files, a warm `canon check --all` takes about 6 seconds where 0.2.6 took
 over 2 minutes, and starts 8 git processes rather than about 5,800.
 
-`canon.yaml` names the registry under `registry` and the decision ledger
+`canon.edn` names the registry under `registry` and the decision ledger
 under `decisions`, both defaulting to the files at the project root. It may
 name canonical dialect grammars under `canonical`, keyed by
 language, each with a `lexer`, a `parser`, and a `start` rule. `canon check`

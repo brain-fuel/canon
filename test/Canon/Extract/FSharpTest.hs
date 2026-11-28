@@ -8,7 +8,8 @@ import Canon.Antlr4.Lex (renderLexError)
 import Canon.Antlr4.Parse (ParseTree, treeRuleNodes)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -57,11 +58,11 @@ interpreterOrFail = do
   loaded <- evalIO (loadInterpreter "grammars/fsharp/FSharpLexer.g4" "grammars/fsharp/FSharpParser.g4")
   either (\e -> annotate (T.unpack (renderInterpretError e)) >> failure) pure loaded
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile an F# project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "fsharp" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -410,7 +411,7 @@ prop_aSignatureFileCarriesTheCommentsOfItsImplementation = withTests 1 $ propert
 -- | The canonically commented dialect of the F# grammar, with no units of a profile, so every unit
 -- comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".fs"] (SplitGrammarFiles "grammars/fsharp/canonically_commented/FSharpLexer.g4" "grammars/fsharp/canonically_commented/FSharpParser.g4") (Name "file") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".fs"] (SplitGrammarFiles "grammars/fsharp/canonically_commented/FSharpLexer.g4" "grammars/fsharp/canonically_commented/FSharpParser.g4") (Name "file") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | An extraction through the F# dialect.
 extractDialect :: FilePath -> Text -> PropertyT IO Extraction

@@ -5,23 +5,40 @@ title: Tangle a project's pages into its sources
 ---
 # Tangle a project's pages into its sources
 
-Declare the Folio in `canon.yaml` as a language whose profile embeds the languages its blocks are
+Declare the Folio in `canon.edn` as a language whose profile embeds the languages its blocks are
 written in. The embedding names the profile that parses the blocks, the comment syntax a block must
 not carry, the width a tangled line may have, and how a generated comment is spelled:
 
-```yaml
-languages:
-  folio:
-    extensions: [.md]
-    lexer: grammars/folio/FolioLexer.g4
-    parser: grammars/folio/FolioParser.g4
-    start: document
-    embeds:
-      haskell:
-        language: haskell
-        comments: {line: "--", blockOpen: "{-", blockClose: "-}", strings: ["\""]}
-        width: 98
-        doc: {open: "-- | ", continue: "-- ", blank: "--", banner: "-- ", markup: haddock}
+```edn
+{
+  :languages {
+    :folio {
+      :extensions [".md"]
+      :lexer "grammars/folio/FolioLexer.g4"
+      :parser "grammars/folio/FolioParser.g4"
+      :start "document"
+      :embeds {
+        :haskell {
+          :language "haskell"
+          :comments {
+            :line "--"
+            :block-open "{-"
+            :block-close "-}"
+            :strings ["\""]
+          }
+          :width 98
+          :doc {
+            :open "-- | "
+            :continue "-- "
+            :blank "--"
+            :banner "-- "
+            :markup "haddock"
+          }
+        }
+      }
+    }
+  }
+}
 ```
 
 Then write every tangled source, or only check that the tree is current:
