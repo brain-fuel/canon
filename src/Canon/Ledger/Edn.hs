@@ -15,11 +15,14 @@ module Canon.Ledger.Edn
   , versionValue
   , wordAt
   , wordValue
+  , LedgerCitation (..)
+  , ledgerCitations
   , ledgerExtension
   , legacyExtension
   ) where
 
 import Canon.Edn.Decode
+import Canon.CanonicalComment (referenceTokens)
 import Canon.Edn.Value (Loc (..), Problem (..), Shape (..), Value (..), readEdnLocated)
 import Canon.Model.Id (ReferenceKey (..), keywordReferenceKey, referenceKeyword)
 import Canon.Version (Version, parseVersion, renderVersion)
@@ -93,3 +96,56 @@ wordValue :: Text -> Value
 wordValue w
   | not (T.null w) && T.all (\c -> c `elem` ("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_" :: String)) w && not (T.head w `elem` ("0123456789-" :: String)) = EKeyword w
   | otherwise = EStr w
+
+-- | A citation in the prose of a ledger: the key a string value of the ledger cites after ref:,
+-- and the line, the column and the length of what was written, which are those of the citation in
+-- the file.
+data LedgerCitation = LedgerCitation
+  { citationLine :: Int
+  , citationColumn :: Int
+  , citationWidth :: Int
+  , citationKey :: ReferenceKey
+  }
+  deriving (Eq, Show)
+
+-- | The citations in every string value of a ledger text, in the order written: an answer, a
+-- question, a reason, any string of an entry, at any depth, with the line and column of each in
+-- the file. A string is a literal that may span lines, so a citation on a later line has the column
+-- the line gives it; one after an escaped quote or backslash on its line is placed after the
+-- escape, as written. Keys that are keywords are not prose and are not read. ref:dec/edn-ledgers
+ledgerCitations :: Text -> Either Text [LedgerCitation]
+ledgerCitations text = do
+  top <- case readEdnLocated text of
+    Left (Problem line column message) -> Left (unreadable (DecodeError line column message))
+    Right values -> Right values
+  pure (concatMap (citationsIn False) top)
+  where
+    citationsIn isKey loc = case locShape loc of
+      LAtom (EStr s) | not isKey -> inString loc s
+      LAtom _ -> []
+      LList vs -> concatMap (citationsIn False) vs
+      LVector vs -> concatMap (citationsIn False) vs
+      LSet vs -> concatMap (citationsIn False) vs
+      LMap entries -> concat [citationsIn True k ++ citationsIn False v | (k, v) <- entries]
+      LTagged _ v -> citationsIn False v
+    inString loc s =
+      [ LedgerCitation line column (T.length token) key
+      | (offset, token) <- tokensWith s
+      , key <- take 1 (referenceTokens token)
+      , let before = T.take offset s
+            newlines = T.count "\n" before
+            lineText = snd (T.breakOnEnd "\n" before)
+            escapes = T.length (T.filter (`elem` ("\"\\" :: String)) lineText)
+            line = locLine loc + newlines
+            column = if newlines == 0 then locColumn loc + 1 + T.length lineText + escapes else 1 + T.length lineText + escapes
+      ]
+    -- Each token that begins with ref: at a word start, with where it starts in the string.
+    tokensWith s = go 0 s
+      where
+        go _ t | T.null t = []
+        go base t =
+          let (spaces, rest) = T.span isSpaceChar t
+              start = base + T.length spaces
+              (word, after) = T.break isSpaceChar rest
+           in [(start, word) | "ref:" `T.isPrefixOf` word] ++ go (start + T.length word) after
+    isSpaceChar c = c `elem` (" \t\n\r" :: String)

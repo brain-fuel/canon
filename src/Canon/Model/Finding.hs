@@ -21,6 +21,7 @@ import qualified Data.Text as T
 -- | The findings, one constructor each.
 data Finding
   = UnresolvedReference DecisionId Where ReferenceKey
+  | UnresolvedLedgerReference FilePath Span ReferenceKey (Maybe ReferenceKey)
   | DanglingDecision DecisionId Where UnitId
   | MissingCanonicalComment UnitId Where
   | OrphanDocComment FilePath Span
@@ -94,6 +95,8 @@ renderFinding :: Finding -> Text
 renderFinding f = case f of
   UnresolvedReference d w k ->
     at (wherePath w) (whereSpan w) (T.concat ["unresolved reference ", referenceKeyText k, " in ", renderDecisionId d])
+  UnresolvedLedgerReference path sp k near ->
+    at path sp (T.concat ["unresolved reference ", referenceKeyText k, " in the prose of a ledger", maybe "" (\n -> "; did you mean " <> referenceKeyText n <> "?") near])
   DanglingDecision d w u ->
     at (wherePath w) (whereSpan w) (T.concat [renderDecisionId d, " refers to missing unit ", renderUnitId u])
   MissingCanonicalComment u w ->
@@ -164,6 +167,7 @@ renderFinding f = case f of
 instance ToJSON Finding where
   toJSON f = case f of
     UnresolvedReference d w k -> object ["decision" .= d, "key" .= k, "kind" .= ("unresolvedReference" :: Text), "where" .= w]
+    UnresolvedLedgerReference path sp k near -> object ["kind" .= ("unresolvedLedgerReference" :: Text), "key" .= k, "near" .= near, "path" .= path, "span" .= sp]
     DanglingDecision d w u -> object ["decision" .= d, "kind" .= ("danglingDecision" :: Text), "unit" .= u, "where" .= w]
     MissingCanonicalComment u w -> object ["kind" .= ("missingCanonicalComment" :: Text), "unit" .= u, "where" .= w]
     OrphanDocComment path sp -> object ["kind" .= ("orphanDocComment" :: Text), "path" .= path, "span" .= sp]
@@ -220,6 +224,7 @@ instance FromJSON Finding where
       "unresolvedReference" -> UnresolvedReference <$> o .: "decision" <*> o .: "where" <*> o .: "key"
       "danglingDecision" -> DanglingDecision <$> o .: "decision" <*> o .: "where" <*> o .: "unit"
       "missingCanonicalComment" -> MissingCanonicalComment <$> o .: "unit" <*> o .: "where"
+      "unresolvedLedgerReference" -> UnresolvedLedgerReference <$> o .: "path" <*> o .: "span" <*> o .: "key" <*> o .:? "near"
       "orphanDocComment" -> OrphanDocComment <$> o .: "path" <*> o .: "span"
       "gitUnavailable" -> GitUnavailable <$> o .: "path" <*> o .: "error"
       "uncommittedFile" -> UncommittedFile <$> o .: "path"
@@ -312,6 +317,7 @@ findingLocation f = case f of
   DanglingDecision _ w _ -> at w
   MissingCanonicalComment _ w -> at w
   OrphanDocComment path sp -> Just (path, Just (spanLines sp))
+  UnresolvedLedgerReference path sp _ _ -> Just (path, Just (spanLines sp))
   GitUnavailable path _ -> file path
   UncommittedFile path -> file path
   UncommittedLines path _ -> file path
