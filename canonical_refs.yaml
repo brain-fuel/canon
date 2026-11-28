@@ -14,6 +14,10 @@ grammars-v4:
   kind: article
   title: The ANTLR grammars-v4 repository
   locator: https://github.com/antlr/grammars-v4
+stardust-reference:
+  kind: documentation
+  title: Stardust reference, Formats and conversion (the fidelity table by value kind and format)
+  locator: https://www.stardustdb.com/reference/formats
 canon-provisional-syntax:
   kind: discussion
   title: Provisional canonical comment syntax for ANTLR grammar files

@@ -16,6 +16,7 @@ module Canon.Edn.Decode
   , named
   , Record
   , recordLoc
+  , fieldLoc
   , record
   , optional
   , required
@@ -147,6 +148,10 @@ record known loc = case locShape loc of
       Just near -> ["; did you mean :", near, "?"]
       Nothing -> ["; the keys here are ", T.intercalate ", " [":" <> k | k <- sort known]]
     nearest key = nearestOf key known
+
+-- | Where a field of a record is written, when it is.
+fieldLoc :: Record -> Text -> Maybe Loc
+fieldLoc r key = snd <$> Map.lookup key (recordFields r)
 
 -- | A field the record may leave out, or write as nil.
 optional :: Record -> Text -> (Loc -> Either DecodeError a) -> Either DecodeError (Maybe a)

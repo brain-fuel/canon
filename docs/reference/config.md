@@ -59,28 +59,19 @@ The names a project chooses, a language, a kind, a verdict word, are keywords or
 
 A profile names its grammar by `:grammar`, or by `:lexer` and `:parser`, and its `:start` rule. Its other keys are `:extensions`, `:files`, `:units`, `:comments`, `:signatures`, `:embeds` and `:highlight`, each in kebab case, so the YAML `blockOpen` is `:block-open`, `firstToken` is `:first-token` and `mergeClauses` is `:merge-clauses`. The profiles of `lang_samples` are the examples. ref:DEC-canon-edn-config
 
-Two keys declare what a format does with values and which siblings a formatter may reorder. They are read and checked, and `canon describe --fidelity` prints them; nothing reorders yet. canon ships a default table for each grammar it ships (`defaults/fidelity.edn`), and the table of a profile in `canon.edn` is merged over the default of the grammar the profile names. ref:DEC-fidelity-tables
+Two keys declare what a format does with values and which siblings a formatter may reorder. They are read and checked, and `canon describe --fidelity` prints them; nothing reorders yet (the shape of a set is that of [the reorderable sets](../explanation/repository-ir.md#11-codecs-and-fidelity-decided-owner-2026-11-27)). canon ships a default table for each grammar it ships (`defaults/fidelity.edn`), and the table of a profile in `canon.edn` is merged over the default of the grammar the profile names. ref:DEC-fidelity-tables
 
 - `:fidelity`, a map from the name of a kind of value to what the format does with a value of that kind: `:round-trip`, `:refused`, or `{:changed "rule"}`, the rule a sentence that says what changes. The core kinds are `:text`, `:prose`, `:comment`, `:code-block`, `:link`, `:number`, `:list`, `:map` and `:unit`, and a format may add kinds of its own by name, as `:cabal-range`. A keyword that is not a core kind but is close to one, such as `:code_block`, is an error that says which it may mean; a kind of the format's own that is spelled like a core kind is written as a string, `"prse"`. A project's outcome for a kind replaces the default's, and a kind it adds is added.
-- `:reorderable`, a vector of the grammar rules whose children are sets of siblings a formatter may reorder, such as `"topdecls"` for the top-level declarations of a Haskell module. Each must be a parser rule of the profile's grammar, and `canon describe --fidelity` reports one that is not, at its line and column. A project's rules are added to the default's.
+- `:reorderable`, the sets of siblings a formatter may reorder. A set names the grammar rule whose nodes' children are the set, and canon ships the sets of each grammar in the default table. It is written as a vector of sets or as a map from the name of a set to what is done with it:
 
-```edn
-:haskell
-{
-  :extensions [".hs"]
-  :lexer "grammars/haskell/canonically_commented/HaskellLexer.g4"
-  :parser "grammars/haskell/canonically_commented/HaskellParser.g4"
-  :start "module"
-  :fidelity
-  {
-    :link :refused
-    :cabal-range {:changed "a range is written as text"}
-  }
-  :reorderable ["imports"]
-}
-```
+  ```edn
+  :reorderable ["impdecls" {:rule "classBody" :movable [["classBodyDeclaration" "methodDeclaration"]] :why "methods do not depend on their order"}]
+  :reorderable {:topdecls false :imports true :members {:rule "classBody" :fixed ["block"]}}
+  ```
 
-`canon describe --fidelity <language>` prints the table of a language of the project, or of a grammar canon ships, with the source of each line, `default` or `project`. `--json` and `--edn` print the same table as data. It fails when a reorderable rule is not in the grammar. `:ledger-order` at the top is still a placeholder. ref:DEC-fidelity-tables
+  In the vector form an item is a rule name (every child of the rule is the set) or a map. In the map form `false` switches off the default set of that name, `true` declares every child of the rule of that name, and a map describes the set, its `:rule` the name of the key unless it says another. The keys of a map are `:rule` (the grammar rule of the parent), `:name` (vector form only; the set's name for switching it off, its rule by default), `:within` (a rule the parent must itself be a child of, for a rule used at two levels), `:movable` or `:fixed` (not both: the children that move, or every child but these; each is a rule name or a vector of rule names that goes from the child down, `["classBodyDeclaration" "memberDeclaration" "methodDeclaration"]`), `:clauses true` (children that define one name, the clauses of a function, are one unit that stays together and in order) and `:why`. A child that does not move keeps its place, and the children on each side of it are reordered only among those on their own side. A set of the name of a default replaces it, a new name adds one, and `false` removes one; a name written twice, a `:movable` with a `:fixed` and an unknown key are errors at their place. Every rule must be a parser rule of the profile's grammar and each rule of a path a rule the one before it refers to. `canon describe --fidelity` and `canon check` report one that is not, at its line and column in `canon.edn`, and fail, and `canon check` reads the grammars of a language only when its profile writes `:reorderable`. A default set that names a rule the project's grammar lacks, as another dialect of a grammar may, does not apply to it and `describe` says so.
+
+`canon describe --fidelity <language>` prints the table of a language of the project, or of a grammar canon ships, with the source of each line, `default` or `project`. `--json` and `--edn` print the same table as data. It fails when a reorderable set is wrong against the grammar. `:ledger-order` at the top is still a placeholder. ref:DEC-fidelity-tables
 
 ## Layout
 
