@@ -22,7 +22,6 @@ ignore:
   - grammars/swift/canonically_commented/
   - "!grammars/folio/*.g4"
   - "!grammars/make/canonically_commented/*.g4"
-  - test/fixtures/edn/
   - "*.md"
   - "!docs/**/*.md"
 languages:

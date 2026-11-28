@@ -749,11 +749,11 @@ unitsFromEventsOver language profile plans exportsDeclared idPath path source ev
       'r' -> '\r'
       _ -> c
     -- A why element is a comment unless the grammar reads documentation as data, which it labels
-    -- with a rule of its own such as an HCL template or a YAML scalar. Documentation written as data
+    -- with a rule of its own such as an HCL template, a YAML scalar, or an EDN ledger's answer. Documentation written as data
     -- that a comment above the unit outranks is still the unit's data, not a misplaced comment, so
     -- it is no orphan. ref:DEC-hcl-grammar
     isComment n = case view n of
-      ViewRule (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar"]
+      ViewRule (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar", "answerString"]
       ViewLabeled _ inner -> isComment inner
       _ -> True
     keys label prefix n = dedupe [ReferenceKey (maybe t id (T.stripPrefix prefix t)) | t <- labeledTokens label n]

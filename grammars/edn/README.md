@@ -31,17 +31,26 @@ can stand between. That lets the dialect name a unit by a keyword's name without
 
 ## The dialect
 
-EDN does not nest by indentation, so neither grammar needs a lexer hook. In the dialect every
-comment is tokenized in a `DocLine` mode as the yaml and HCL dialects' are, and the comment directly
-above an entry of a map at the top of a file is the entry's Why.
+EDN does not nest by indentation, so neither grammar needs a layout hook, but the dialect's lexer has a
+small one, `EDNLexerBase`, because EDN has no line breaks in its tokens and which comment is a Why is
+a matter of layout. Every comment is tokenized in a `DocLine` mode as the yaml and HCL dialects' are.
 
-- Each entry of a top-level map is a unit of kind `entry`, named by its key: a keyword's name with
-  its namespace and without the colon (`:dec/lossless-green-tree` is `dec/lossless-green-tree`),
-  or any other scalar key as written, a string key without its quotes. A key that is a collection or
-  a tagged element names no unit. The value is the unit's How.
+- Each entry of a top-level map whose key is a keyword is a unit of kind `entry`, named by the
+  keyword's name with its namespace and without the colon (`:dec/lossless-green-tree` is
+  `dec/lossless-green-tree`, `:languages` is `languages`). The value is the unit's How. An entry with
+  any other key, a string, a symbol, a number, a collection or a tagged element, is no unit.
+- Only a comment on its own lines directly above an entry of the top map is that entry's Why. The hook
+  hides every other comment, so it is a note and canon check does not report it: a comment after a
+  value on its line, a comment inside a nested collection, a comment outside the top map or parted from
+  the next entry by a blank line, and a comment with nothing below it in the map. Hidden comments stay
+  in the tree.
+- A comment above an entry that is no unit is an orphan, since it reads as a Why that documents
+  nothing.
+- For now, and to be revisited as necessary, when the value of an entry is a map with an `:answer`
+  field holding a string, that string is the unit's Why too, as the prose of a ledger entry; a comment
+  above the entry wins over it. The name `answer` has a token of its own in the keyword-name mode for
+  this.
 - A map below the top, and a file that is not a map, have no units.
-- A comment anywhere else, including one after a value on its line, binds to what follows or is
-  read as an orphan, as the `strayComment` option says (`DEC-stray-comments`).
 
 A project that wants units from the plain grammar declares them in its `canon.yaml`:
 

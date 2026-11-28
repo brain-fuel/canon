@@ -16,6 +16,12 @@ module Canon.Edn.Value
   , readEdnValues
   , readEdnValueWith
   , readEdnValuesWith
+    -- * Located values
+  , Loc (..)
+  , Shape (..)
+  , forget
+  , readEdnLocated
+  , readEdnLocatedWith
     -- * Decoding
   , asKeyword
   , asString
@@ -30,6 +36,7 @@ module Canon.Edn.Value
   ) where
 
 import Canon.Antlr4.Interpret (Interpreter)
+import qualified Data.Vector.Unboxed as V
 import Canon.Edn.Grammar (ednInterpreter, ednProfile)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Green (Body (..), Green, Trivia (..), greenBody)
@@ -86,9 +93,49 @@ readEdnValue text = readEdnValues text >>= single
 
 -- | Every top-level value of a text, in order, as a stream of EDN is.
 readEdnValues :: Text -> Either Problem [Value]
-readEdnValues text = case ednInterpreter of
+readEdnValues = fmap (map forget) . readEdnLocated
+
+-- | A value with the line and column where it starts, both counted from one, so a decoder can say
+-- where what it read is wrong. A collection starts at its opening bracket and a keyword at its
+-- colon.
+data Loc = Loc
+  { locLine :: !Int
+  , locColumn :: !Int
+  , locShape :: Shape
+  }
+  deriving (Eq, Show)
+
+-- | What a located value is: a scalar as the plain value, or a collection of located values.
+data Shape
+  = LAtom Value
+  | LList [Loc]
+  | LVector [Loc]
+  | LSet [Loc]
+  | LMap [(Loc, Loc)]
+  | LTagged Text Loc
+  deriving (Eq, Show)
+
+-- | The value without its places.
+forget :: Loc -> Value
+forget (Loc _ _ shape) = case shape of
+  LAtom v -> v
+  LList vs -> EList (map forget vs)
+  LVector vs -> EVector (map forget vs)
+  LSet vs -> ESet (map forget vs)
+  LMap ps -> EMap [(forget k, forget v) | (k, v) <- ps]
+  LTagged tag v -> ETagged tag (forget v)
+
+-- | Every top-level value of a text, in order, with where each starts.
+readEdnLocated :: Text -> Either Problem [Loc]
+readEdnLocated text = case ednInterpreter of
   Left message -> Left (Problem 1 1 message)
-  Right interpreter -> readEdnValuesWith interpreter ednProfile text
+  Right interpreter -> readEdnLocatedWith interpreter ednProfile text
+
+-- | The same, read with the grammar and profile a project declares.
+readEdnLocatedWith :: Interpreter -> Profile -> Text -> Either Problem [Loc]
+readEdnLocatedWith interpreter profile text = case greenOfText interpreter "edn" profile "<edn>" "<edn>" text of
+  Left message -> Left (Problem 1 1 message)
+  Right built -> foldTree text (builtGreen built)
 
 -- | The one value of a text, read with the grammar and profile a project declares for edn.
 readEdnValueWith :: Interpreter -> Profile -> Text -> Either Problem Value
@@ -99,9 +146,7 @@ readEdnValueWith interpreter profile text = readEdnValuesWith interpreter profil
 
 -- | Every top-level value of a text, read with the grammar and profile a project declares.
 readEdnValuesWith :: Interpreter -> Profile -> Text -> Either Problem [Value]
-readEdnValuesWith interpreter profile text = case greenOfText interpreter "edn" profile "<edn>" "<edn>" text of
-  Left message -> Left (Problem 1 1 message)
-  Right built -> foldTree text (builtGreen built)
+readEdnValuesWith interpreter profile text = map forget <$> readEdnLocatedWith interpreter profile text
 
 -- A node of the tree with where it starts, as a character offset, so a problem is reported where
 -- the text is. The offset of a leaf is past its trivia, which is the text that precedes it.
@@ -139,62 +184,90 @@ firstToken nodes = case [at | n <- nodes, Just at <- [startOf n]] of
       Branch _ _ kids -> firstToken kids
       Failure at _ -> Just at
 
-foldTree :: Text -> Green -> Either Problem [Value]
-foldTree source green = sequenceOf source [fst (annotate 0 green)]
+foldTree :: Text -> Green -> Either Problem [Loc]
+foldTree source green = sequenceOf (positions source) source [fst (annotate 0 green)]
 
--- The line and column of an offset in the source.
-failAt :: Text -> Int -> Text -> Either Problem a
-failAt source offset message = Left (Problem (1 + T.count "\n" before) (1 + T.length (snd (T.breakOnEnd "\n" before))) message)
+-- The line and column of every offset of a text, from a table of where its lines start.
+positions :: Text -> Int -> (Int, Int)
+positions source = \offset ->
+  let line = search 0 (V.length starts - 1) offset
+   in (line + 1, 1 + offset - starts V.! line)
   where
-    before = T.take offset source
+    starts = V.fromList (0 : [i + 1 | (i, c) <- zip [0 ..] (T.unpack source), c == '\n'])
+    -- the last line that starts at or before the offset
+    search low high offset
+      | low >= high = low
+      | otherwise =
+          let middle = (low + high + 1) `div` 2
+           in if starts V.! middle <= offset then search middle high offset else search low (middle - 1) offset
+
+-- The place of an offset as a located value's.
+locate :: (Int -> (Int, Int)) -> Int -> Shape -> Loc
+locate at offset shape = let (line, column) = at offset in Loc line column shape
+
+-- The line and column of an offset in the source, as a problem.
+failAt :: Text -> Int -> Text -> Either Problem a
+failAt source offset message = Left (Problem line column message)
+  where
+    (line, column) = positions source offset
+
+-- Where a node starts, past the trivia before it, or where it would if it were empty.
+startOf' :: Node -> Int
+startOf' n = case n of
+  Token _ at _ -> at
+  Branch _ at kids -> maybe at id (firstToken kids)
+  Failure at _ -> at
 
 -- The values a run of sibling nodes stand for, in order. A keyword is a colon and its name, which
 -- are siblings wherever the keyword stands, so they are read together.
-sequenceOf :: Text -> [Node] -> Either Problem [Value]
-sequenceOf source nodes = case nodes of
-  (Token "COLON" _ _ : Token "KEYWORD_NAME" _ name : rest) -> (EKeyword name :) <$> sequenceOf source rest
-  (Token "COLON" at _ : _) -> failAt source at "a keyword needs a name after its colon"
-  (n : rest) -> (++) <$> valuesOf source n <*> sequenceOf source rest
+sequenceOf :: (Int -> (Int, Int)) -> Text -> [Node] -> Either Problem [Loc]
+sequenceOf at source nodes = case nodes of
+  (Token "COLON" start _ : Token ty _ name : rest) | ty `elem` ["KEYWORD_NAME", "ANSWER_NAME"] -> (locate at start (LAtom (EKeyword name)) :) <$> sequenceOf at source rest
+  (Token "COLON" start _ : Branch "keywordName" _ [Token _ _ name] : rest) -> (locate at start (LAtom (EKeyword name)) :) <$> sequenceOf at source rest
+  (Token "COLON" start _ : _) -> failAt source start "a keyword needs a name after its colon"
+  (n : rest) -> (++) <$> valuesOf at source n <*> sequenceOf at source rest
   [] -> Right []
 
 -- The values a node stands for: a discarded form and a comment stand for none, a collection for
 -- one, and a node that only groups, as a form or an entry does, for those of its children.
-valuesOf :: Text -> Node -> Either Problem [Value]
-valuesOf source node = case node of
-  Failure at message -> failAt source at (stripPosition message)
-  Token ty at text
+valuesOf :: (Int -> (Int, Int)) -> Text -> Node -> Either Problem [Loc]
+valuesOf at source node = case node of
+  Failure start message -> failAt source start (stripPosition message)
+  Token ty start text
     | T.null text || ty `elem` punctuation -> Right []
-    | otherwise -> (: []) <$> atom source ty at text
-  Branch kind at kids -> case kind of
+    | otherwise -> (\v -> [locate at start (LAtom v)]) <$> atom source ty start text
+  Branch kind _ kids -> case kind of
     "discard" -> Right []
     "canonicalComment" -> Right []
     "docPart" -> Right []
-    "listForm" -> (\vs -> [EList vs]) <$> sequenceOf source kids
-    "vectorForm" -> (\vs -> [EVector vs]) <$> sequenceOf source kids
-    "setForm" -> sequenceOf source kids >>= \vs -> if length (nub vs) /= length vs then failAt source at "a set holds an element twice" else Right [ESet vs]
-    "mapForm" -> pairs at kids
-    "topMap" -> pairs at kids
+    "listForm" -> (\vs -> [locate at here (LList vs)]) <$> sequenceOf at source kids
+    "vectorForm" -> (\vs -> [locate at here (LVector vs)]) <$> sequenceOf at source kids
+    "setForm" -> sequenceOf at source kids >>= \vs -> if length (nub (map forget vs)) /= length vs then failAt source here "a set holds an element twice" else Right [locate at here (LSet vs)]
+    "mapForm" -> pairs here kids
+    "topMap" -> pairs here kids
+    "answerMap" -> pairs here kids
     "tagged" -> case kids of
-      (Token _ _ tag : rest) -> sequenceOf source rest >>= \vs -> case vs of
-        [v] -> Right [ETagged (T.drop 1 tag) v]
-        _ -> failAt source at "a tag applies to one value"
-      _ -> failAt source at "a tag applies to one value"
-    _ -> sequenceOf source kids
+      (Token _ _ tag : rest) -> sequenceOf at source rest >>= \vs -> case vs of
+        [v] -> Right [locate at here (LTagged (T.drop 1 tag) v)]
+        _ -> failAt source here "a tag applies to one value"
+      _ -> failAt source here "a tag applies to one value"
+    _ -> sequenceOf at source kids
   where
-    pairs at kids = do
-      vs <- sequenceOf source kids
+    here = startOf' node
+    pairs start kids = do
+      vs <- sequenceOf at source kids
       case toPairs vs of
-        Nothing -> failAt source at "a map needs a value for every key"
+        Nothing -> failAt source start "a map needs a value for every key"
         Just ps
-          | length (nub (map fst ps)) /= length ps -> failAt source at "a map holds a key twice"
-          | otherwise -> Right [EMap ps]
+          | length (nub (map (forget . fst) ps)) /= length ps -> failAt source start "a map holds a key twice"
+          | otherwise -> Right [locate at start (LMap ps)]
     toPairs vs = case vs of
       [] -> Just []
       (k : v : rest) -> ((k, v) :) <$> toPairs rest
       _ -> Nothing
 
 punctuation :: [Text]
-punctuation = ["LBRACE", "RBRACE", "LBRACK", "RBRACK", "LPAREN", "RPAREN", "SET_OPEN", "DISCARD", "EOF"]
+punctuation = ["LBRACE", "RBRACE", "LBRACK", "RBRACK", "LPAREN", "RPAREN", "SET_OPEN", "DISCARD", "EOF", "DOC_OPEN", "DOC_WORD", "DOC_PUNCT", "DOC_REF", "DOC_LICENSE"]
 
 -- The value of a literal token.
 atom :: Text -> Text -> Int -> Text -> Either Problem Value

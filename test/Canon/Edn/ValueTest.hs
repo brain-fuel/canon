@@ -5,8 +5,12 @@
 module Canon.Edn.ValueTest (tests) where
 
 import Canon.Antlr4.Interpret (loadInterpreter, renderInterpretError)
-import Canon.Config (Config (..))
-import Canon.Edn.Grammar (ednGreen, ednProfile)
+import Canon.Config (Config (..), defaultConfig)
+import Canon.Edn.Grammar (ednGreen, ednInterpreter, ednProfile)
+import Canon.Extract.Grammar (Extraction (..), extractWithProfileText, renderGrammarExtractError)
+import Canon.Git.Provider (staticGitProvider)
+import Canon.Model
+import Canon.Model.Finding (Finding)
 import Canon.Edn.Print
 import Canon.Edn.Value
 import Canon.IR.Build (Built (..))
@@ -18,6 +22,7 @@ import Control.Exception (evaluate)
 import Control.Monad (forM)
 import Data.Char (isDigit)
 import Data.Either (isLeft, isRight)
+import Data.Foldable (toList)
 import Data.List (nub, sort)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
@@ -46,6 +51,9 @@ tests =
     , testProperty "the corpus reads as the values it holds" prop_theCorpusReadsAsTheValuesItHolds
     , testProperty "a ledger's entries are units named by their keys, without the colon" prop_aLedgersEntriesAreUnitsNamedByTheirKeysWithoutTheColon
     , testProperty "canon.yaml declares edn and the profile owns .edn files" prop_canonYamlDeclaresEdnAndTheProfileOwnsEdnFiles
+    , testProperty "only a comment on its own lines directly above an entry of the top map is its Why, and any other is a note" prop_onlyACommentDirectlyAboveAnEntryOfTheTopMapIsItsWhy
+    , testProperty "the :answer of an entry is its Why for now, and a comment above wins" prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins
+    , testProperty "an entry with a string, symbol, or number key is no unit" prop_anEntryWithANonKeywordKeyIsNoUnit
     , testProperty "malformed EDN is a located error and a tree with an error node" prop_malformedEdnIsALocatedErrorAndATreeWithAnErrorNode
     , testProperty "no text makes the reader crash and every tree it gives prints back" prop_noTextMakesTheReaderCrashAndEveryTreeItGivesPrintsBack
     , testProperty "the decoders read what they are given and say what they found otherwise" prop_theDecodersReadWhatTheyAreGivenAndSayWhatTheyFoundOtherwise
@@ -210,7 +218,7 @@ prop_aLedgersEntriesAreUnitsNamedByTheirKeysWithoutTheColon = withTests 1 . prop
   built <- orFail (ednGreen source)
   let found = [(unitKind u, unitName u) | (u, _) <- units (builtGreen built)]
   annotate (show found)
-  map snd found === ["dec/lossless-green-tree", "dec/edn-grammar", "plain-key-without-comment", "string-key", "sym-key", "42"]
+  map snd found === ["dec/lossless-green-tree", "dec/edn-grammar", "plain-key-without-comment"]
   assert (all ((== "entry") . fst) found)
   -- A map below the top is no unit, and neither is a file that is not a map.
   nested <- orFail (ednGreen "{:a {:b 1 :c 2}}")
@@ -226,6 +234,65 @@ prop_canonYamlDeclaresEdnAndTheProfileOwnsEdnFiles = withTests 1 . property $ do
   profileExtensions profile === [".edn"]
   profileExtensions profile === profileExtensions ednProfile
   profileStart profile === profileStart ednProfile
+
+-- The Whys and the findings of a text read as an EDN file of the dialect.
+extractedEdn :: Text -> PropertyT IO ([(Text, Text)], [Finding])
+extractedEdn source = do
+  interpreter <- either (\e -> annotate (T.unpack e) >> failure) pure ednInterpreter
+  result <- evalIO (extractWithProfileText (staticGitProvider []) defaultConfig "edn" ednProfile interpreter "t.edn" "t.edn" source)
+  extraction <- either (\e -> annotate (T.unpack (renderGrammarExtractError e)) >> failure) pure result
+  let whys = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- modelDecisions (extractionModel extraction), u <- toList (decisionUnits d)]
+  pure (whys, extractionFindings extraction)
+
+prop_onlyACommentDirectlyAboveAnEntryOfTheTopMapIsItsWhy :: Property
+prop_onlyACommentDirectlyAboveAnEntryOfTheTopMapIsItsWhy = withTests 1 . property $ do
+  (whys, findings) <- extractedEdn $ T.unlines
+    [ ";; a note on the file"
+    , "{"
+    , "  ;; the Why of a"
+    , "  ;; over two lines"
+    , "  :a 1 ; a note on the value, not the Why of b"
+    , "  :b 2"
+    , "  :c [1 ; a note in a collection"
+    , "    ;; and another on its own line"
+    , "    2]"
+    , ""
+    , "  ;; a note, parted from d by a blank line"
+    , ""
+    , "  :d 4"
+    , "  ;; a note, with nothing below it in the map"
+    , "}"
+    ]
+  annotate (show whys)
+  [(T.takeWhileEnd (/= '/') u, why) | (u, why) <- whys] === [("a", "the Why of a\nover two lines")]
+  annotate (show findings)
+  findings === []
+  -- A note outside the top map is a note too.
+  (_, outside) <- extractedEdn ";; one\n{:a 1}\n;; two\n"
+  outside === []
+
+prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins :: Property
+prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins = withTests 1 . property $ do
+  (whys, findings) <- extractedEdn $ T.unlines
+    [ "{"
+    , "  :dec/x {:status :decided :answer \"Because of ref:REQ-x,\n  and more.\"}"
+    , "  ;; the comment wins"
+    , "  :dec/y {:answer \"Not the Why.\"}"
+    , "  :dec/z {:answer nil}"
+    , "  :dec/w {:nested {:answer \"Not an entry's own.\"}}"
+    , "}"
+    ]
+  annotate (show (whys, findings))
+  [(T.takeWhileEnd (/= '/') u, why) | (u, why) <- whys] === [("x", "Because of ref:REQ-x,\nand more."), ("y", "the comment wins")]
+  findings === []
+
+prop_anEntryWithANonKeywordKeyIsNoUnit :: Property
+prop_anEntryWithANonKeywordKeyIsNoUnit = withTests 1 . property $ do
+  built <- orFail (ednGreen "{:kw 1 \"str\" 2 sym 3 4 5 [1] 6 nil 7}")
+  map (unitName . fst) (units (builtGreen built)) === ["kw"]
+  -- A comment above an entry that is no unit documents nothing, and is reported.
+  (_, findings) <- extractedEdn "{\n  ;; above a string key\n  \"str\" 1\n}\n"
+  length findings === 1
 
 prop_malformedEdnIsALocatedErrorAndATreeWithAnErrorNode :: Property
 prop_malformedEdnIsALocatedErrorAndATreeWithAnErrorNode = withTests 1 . property $ do
