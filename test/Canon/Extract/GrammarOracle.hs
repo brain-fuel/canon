@@ -490,7 +490,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- that a comment above the unit outranks is still the unit's data, not a misplaced comment, so
     -- it is no orphan. ref:DEC-hcl-grammar
     isComment n = case n of
-      RuleNode (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar"]
+      RuleNode (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar", "answerString"]
       Labeled _ inner -> isComment inner
       _ -> True
     keys label prefix n = dedupe [ReferenceKey (normalizeKey (maybe t id (T.stripPrefix prefix t))) | t <- labeledTokens label n]
