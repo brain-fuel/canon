@@ -1,13 +1,16 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :elixir {
+  :languages
+  {
+    :elixir
+    {
       :extensions [".ex" ".exs"]
       :lexer "../../grammars/elixir/ElixirLexer.g4"
       :parser "../../grammars/elixir/ElixirParser.g4"
       :start "file"
-      :comments {
+      :comments
+      {
         :line "#"
         :outer-doc ["@doc" "@typedoc"]
         :inner-doc ["@moduledoc"]
@@ -15,134 +18,106 @@
         :strings ["\"\"\"" "'''" "\"" "'"]
         :interpolation ["#{" "}"]
       }
-      :units [
+      :units
+      [
         {
           :rule "moduleDefinition"
           :kind "module"
-          :name {
-            :rule "moduleName"
-          }
+          :name {:rule "moduleName"}
           :required true
         }
         {
           :rule "protocolDefinition"
           :kind "protocol"
-          :name {
-            :rule "moduleName"
-          }
+          :name {:rule "moduleName"}
           :required true
         }
         {
           :rule "implementationDefinition"
           :kind "impl"
-          :name {
-            :rule "moduleName"
-          }
+          :name {:rule "moduleName"}
           :required false
         }
         {
           :rule "publicFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "privateFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
           :merge-clauses true
         }
         {
           :rule "publicMacro"
           :kind "macro"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "privateMacro"
           :kind "macro"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
           :merge-clauses true
         }
         {
           :rule "publicGuard"
           :kind "guard"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "privateGuard"
           :kind "guard"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
           :merge-clauses true
         }
         {
           :rule "delegateDefinition"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "callbackDefinition"
           :kind "callback"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "typeDefinition"
           :kind "type"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "structDefinition"
           :kind "struct"
-          :name {
-            :token "DEFSTRUCT"
-          }
+          :name {:token "DEFSTRUCT"}
           :required false
         }
         {
           :rule "exceptionDefinition"
           :kind "exception"
-          :name {
-            :token "DEFEXCEPTION"
-          }
+          :name {:token "DEFEXCEPTION"}
           :required false
         }
         {
           :rule "namedBlock"
           :kind "test"
-          :name {
-            :rule "blockName"
-          }
-          :first-token {
+          :name {:rule "blockName"}
+          :first-token
+          {
             :token "TEST_MACRO"
             :one-of ["test" "property"]
           }
@@ -150,11 +125,10 @@
         {
           :rule "namedBlock"
           :kind "describe"
-          :name {
-            :rule "blockName"
-          }
+          :name {:rule "blockName"}
           :required false
-          :first-token {
+          :first-token
+          {
             :token "TEST_MACRO"
             :one-of ["describe"]
           }

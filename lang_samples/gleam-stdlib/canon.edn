@@ -1,82 +1,70 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :gleam {
+  :languages
+  {
+    :gleam
+    {
       :extensions [".gleam"]
       :lexer "../../grammars/gleam/GleamLexer.g4"
       :parser "../../grammars/gleam/GleamParser.g4"
       :start "module"
-      :comments {
+      :comments
+      {
         :line "//"
         :outer-doc ["///"]
         :inner-doc ["////"]
         :join-across-blank-lines true
         :strings ["\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "publicFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "privateFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "publicType"
           :kind "type"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "privateType"
           :kind "type"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required false
         }
         {
           :rule "constructor"
           :kind "constructor"
-          :name {
-            :rule "constructorName"
-          }
+          :name {:rule "constructorName"}
           :required false
         }
         {
           :rule "publicConstant"
           :kind "const"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "privateConstant"
           :kind "const"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "field"
           :kind "field"
-          :name {
-            :rule "fieldName"
-          }
+          :name {:rule "fieldName"}
           :required false
         }
       ]

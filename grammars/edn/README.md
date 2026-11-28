@@ -56,13 +56,16 @@ A project that wants units from the plain grammar declares them in its `canon.ed
 
 ```edn
 {
-  :languages {
-    :edn {
+  :languages
+  {
+    :edn
+    {
       :extensions [".edn"]
       :lexer "grammars/edn/EDNLexer.g4"
       :parser "grammars/edn/EDNParser.g4"
       :start "ednFile"
-      :units [
+      :units
+      [
         {
           :rule "keywordEntry"
           :kind "entry"
@@ -73,6 +76,10 @@ A project that wants units from the plain grammar declares them in its `canon.ed
   }
 }
 ```
+
+## Layout
+
+`Canon.Edn.Print` writes the Allman layout with short collections inline (owner decision, 2026-11-28): a collection of scalars that fits in 72 characters is on its key's line, and any other collection has its key on its own line, its opening brace or bracket on the next line at the key's indent, its entries two spaces in, and its closer on its own line at the key's indent. The top map's braces are on their own lines.
 
 ## Precedent
 

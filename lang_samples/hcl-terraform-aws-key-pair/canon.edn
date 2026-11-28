@@ -3,8 +3,10 @@
   :registry "canonical_refs.yaml"
   :decisions "canonical_decisions.yaml"
   :root "source"
-  :languages {
-    :hcl {
+  :languages
+  {
+    :hcl
+    {
       :extensions [".tf" ".tfvars" ".hcl"]
       :files ["*.tf.json" "*.tfvars.json"]
       :lexer "../../grammars/hcl/canonically_commented/HCLLexer.g4"

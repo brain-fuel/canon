@@ -47,6 +47,7 @@ tests =
     , testProperty "reading what the printer wrote gives the value back" prop_readingWhatThePrinterWroteGivesTheValueBack
     , testProperty "the printer is stable: printing what it printed prints the same text" prop_thePrinterIsStable
     , testProperty "a string with line breaks, quotes, and backslashes is a literal string that reads back as written" prop_aStringWithLineBreaksIsALiteralStringThatReadsBackAsWritten
+    , testProperty "short flat collections are inline and the rest are Allman blocks, as the owner's example shows" prop_shortCollectionsAreInlineAndTheRestAreAllman
     , testProperty "sorting asks for sorted keys and keeps the value" prop_sortingAsksForSortedKeysAndKeepsTheValue
     , testProperty "the corpus reads as the values it holds" prop_theCorpusReadsAsTheValuesItHolds
     , testProperty "a ledger's entries are units named by their keys, without the colon" prop_aLedgersEntriesAreUnitsNamedByTheirKeysWithoutTheColon
@@ -151,6 +152,27 @@ prop_aStringWithLineBreaksIsALiteralStringThatReadsBackAsWritten = property $ do
   v <- valueOrFail (readEdnValue literal)
   v === EMap [(EKeyword "answer", EStr "first line\n\nsecond line, indented\n  \"quoted\" and a backslash \\.")]
   printEdn v === "{\n  :answer \"first line\n\nsecond line, indented\n  \\\"quoted\\\" and a backslash \\\\.\"\n}\n"
+
+prop_shortCollectionsAreInlineAndTheRestAreAllman :: Property
+prop_shortCollectionsAreInlineAndTheRestAreAllman = withTests 1 . property $ do
+  let example =
+        EMap
+          [ (EKeyword "version", EStr "0.4.0")
+          , (EKeyword "ignore", EVector [EStr "grammars/*/*.g4", EStr "*.md"])
+          , (EKeyword "kinds", EMap [(EKeyword "mutant", EMap [(EKeyword "unreviewed", EKeyword "open"), (EKeyword "logical-equivalency", EKeyword "closed")])])
+          , (EKeyword "taxes", EMap [(EKeyword "sign-off", EKeyword "opted-out")])
+          ]
+      golden = "{\n  :version \"0.4.0\"\n  :ignore [\"grammars/*/*.g4\" \"*.md\"]\n  :kinds\n  {\n    :mutant {:unreviewed :open :logical-equivalency :closed}\n  }\n  :taxes {:sign-off :opted-out}\n}\n"
+  printEdn example === golden
+  valueOrFail (readEdnValue golden) >>= (=== example)
+  -- A vector too long for a line has one item to a line inside Allman brackets, under its key.
+  let long = EVector [EStr (T.replicate 12 "x" <> T.pack (show n)) | n <- [1 .. 8 :: Int]]
+      printed = printEdn (EMap [(EKeyword "items", long)])
+  T.lines printed !! 1 === "  :items"
+  T.lines printed !! 2 === "  ["
+  length (T.lines printed) === 13
+  valueOrFail (readEdnValue printed) >>= (=== EMap [(EKeyword "items", long)])
+  printEdn (EVector [EInt 1, EInt 2]) === "[1 2]\n"
 
 prop_sortingAsksForSortedKeysAndKeepsTheValue :: Property
 prop_sortingAsksForSortedKeysAndKeepsTheValue = property $ do

@@ -3,9 +3,12 @@
   :registry "canonical_refs.yaml"
   :decisions "canonical_decisions.yaml"
   :root "source"
-  :languages {
-    :pulumi {
-      :files [
+  :languages
+  {
+    :pulumi
+    {
+      :files
+      [
         "Pulumi.yaml"
         "Pulumi.yml"
         "Pulumi.*.yaml"

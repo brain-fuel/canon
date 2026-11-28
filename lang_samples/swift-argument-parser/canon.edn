@@ -1,13 +1,16 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :swift {
+  :languages
+  {
+    :swift
+    {
       :extensions [".swift"]
       :lexer "../../grammars/swift/SwiftLexer.g4"
       :parser "../../grammars/swift/SwiftParser.g4"
       :start "topLevel"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
@@ -16,152 +19,114 @@
         :strings ["\"\"\"" "\""]
         :interpolation ["\\(" ")"]
       }
-      :units [
+      :units
+      [
         {
           :rule "structDeclaration"
           :kind "struct"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "classDeclaration"
           :kind "class"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "actorDeclaration"
           :kind "actor"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "enumDeclaration"
           :kind "enum"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "enumCaseDeclaration"
           :kind "case"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "protocolDeclaration"
           :kind "protocol"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "extensionDeclaration"
           :kind "extension"
-          :name {
-            :rule "extendedType"
-          }
+          :name {:rule "extendedType"}
           :required false
         }
         {
           :rule "functionDeclaration"
           :kind "func"
-          :name {
-            :rule "functionName"
-          }
+          :name {:rule "functionName"}
           :required false
         }
         {
           :rule "initializerDeclaration"
           :kind "init"
-          :name {
-            :token "INIT"
-            :index 1
-          }
+          :name {:token "INIT" :index 1}
           :required false
         }
         {
           :rule "deinitializerDeclaration"
           :kind "deinit"
-          :name {
-            :token "DEINIT"
-            :index 1
-          }
+          :name {:token "DEINIT" :index 1}
           :required false
         }
         {
           :rule "subscriptDeclaration"
           :kind "subscript"
-          :name {
-            :token "SUBSCRIPT"
-            :index 1
-          }
+          :name {:token "SUBSCRIPT" :index 1}
           :required false
         }
         {
           :rule "variableDeclaration"
           :kind "var"
-          :name {
-            :rule "variableName"
-          }
+          :name {:rule "variableName"}
           :required false
         }
         {
           :rule "constantDeclaration"
           :kind "let"
-          :name {
-            :rule "variableName"
-          }
+          :name {:rule "variableName"}
           :required false
         }
         {
           :rule "typealiasDeclaration"
           :kind "typealias"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "associatedtypeDeclaration"
           :kind "associatedtype"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "macroDeclaration"
           :kind "macro"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "operatorDeclaration"
           :kind "operator"
-          :name {
-            :rule "operatorName"
-          }
+          :name {:rule "operatorName"}
           :required false
         }
         {
           :rule "precedenceGroupDeclaration"
           :kind "precedencegroup"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
       ]

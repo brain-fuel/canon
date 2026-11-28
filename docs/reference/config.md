@@ -16,8 +16,10 @@ The file is one map. Its keys are keywords in kebab case, and a key the schema d
   :version "0.3.0"
   :registry "canonical_refs.yaml"
   :ignore ["*.md" "!docs/**/*.md"]
-  :languages {
-    :haskell {
+  :languages
+  {
+    :haskell
+    {
       :extensions [".hs"]
       :lexer "grammars/haskell/canonically_commented/HaskellLexer.g4"
       :parser "grammars/haskell/canonically_commented/HaskellParser.g4"
@@ -63,6 +65,10 @@ Two keys are placeholders for later work. They are read and their shape is check
 - `:reorderable`, a vector of the names of the sets of siblings a formatter may reorder.
 
 `:ledger-order` at the top is a placeholder in the same way. ref:DEC-canon-edn-config
+
+## Layout
+
+The files canon writes use one layout, the Allman layout of the owner's brace preference with short collections inline. A collection of scalars that fits in 72 characters is on its key's line. Any other collection has its key on a line of its own, its opening brace or bracket on the next line at the key's indent, its entries two spaces in, one to a line, and its closer on a line of its own at the key's indent. The top map's braces are on their own lines, and a multi-line string stays literal. ref:DEC-edn-grammar
 
 ## Moving from canon.yaml
 

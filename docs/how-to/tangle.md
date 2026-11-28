@@ -11,23 +11,29 @@ not carry, the width a tangled line may have, and how a generated comment is spe
 
 ```edn
 {
-  :languages {
-    :folio {
+  :languages
+  {
+    :folio
+    {
       :extensions [".md"]
       :lexer "grammars/folio/FolioLexer.g4"
       :parser "grammars/folio/FolioParser.g4"
       :start "document"
-      :embeds {
-        :haskell {
+      :embeds
+      {
+        :haskell
+        {
           :language "haskell"
-          :comments {
+          :comments
+          {
             :line "--"
             :block-open "{-"
             :block-close "-}"
             :strings ["\""]
           }
           :width 98
-          :doc {
+          :doc
+          {
             :open "-- | "
             :continue "-- "
             :blank "--"

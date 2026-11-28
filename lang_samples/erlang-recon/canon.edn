@@ -1,35 +1,36 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :erlang {
+  :languages
+  {
+    :erlang
+    {
       :extensions [".erl" ".hrl" ".escript"]
       :grammar "../../grammars/erlang/Erlang.g4"
       :start "forms"
-      :comments {
+      :comments
+      {
         :line "%"
         :inner-doc ["-moduledoc"]
         :doc-attributes ["-moduledoc" "-doc"]
         :hidden-tags ["@private" "@hidden"]
         :strings ["\"\"\"\"" "\"\"\"" "\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "functionDefinition"
           :kind "function"
-          :name {
-            :rule "definedName"
-          }
+          :name {:rule "definedName"}
           :required true
         }
         {
           :rule "typeAttribute"
           :kind "type"
-          :name {
-            :rule "definedName"
-          }
+          :name {:rule "definedName"}
           :required false
-          :first-token {
+          :first-token
+          {
             :token "TokAtom"
             :one-of ["type" "opaque" "nominal"]
           }
@@ -37,11 +38,10 @@
         {
           :rule "recordAttribute"
           :kind "record"
-          :name {
-            :rule "definedName"
-          }
+          :name {:rule "definedName"}
           :required false
-          :first-token {
+          :first-token
+          {
             :token "TokAtom"
             :one-of ["record"]
           }
@@ -49,9 +49,7 @@
         {
           :rule "callbackAttribute"
           :kind "callback"
-          :name {
-            :rule "specFun"
-          }
+          :name {:rule "specFun"}
           :required true
         }
       ]

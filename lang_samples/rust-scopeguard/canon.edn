@@ -1,13 +1,16 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :rust {
+  :languages
+  {
+    :rust
+    {
       :extensions [".rs"]
       :lexer "../../grammars/rust/RustLexer.g4"
       :parser "../../grammars/rust/RustParser.g4"
       :start "crate"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
@@ -15,133 +18,102 @@
         :inner-doc ["//!" "/*!"]
         :strings ["\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "function_"
           :kind "function"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "structStruct"
           :kind "struct"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "tupleStruct"
           :kind "struct"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enumeration"
           :kind "enum"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "union_"
           :kind "union"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "trait_"
           :kind "trait"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "macroRulesDefinition"
           :kind "macro"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "typeAlias"
           :kind "type"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "constantItem"
           :kind "const"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "staticItem"
           :kind "static"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "inherentImpl"
           :kind "impl"
-          :name {
-            :rule "type_"
-          }
+          :name {:rule "type_"}
           :required false
         }
         {
           :rule "traitImpl"
           :kind "impl"
-          :name {
-            :rule "traitImplTarget"
-          }
+          :name {:rule "traitImplTarget"}
           :required false
         }
         {
           :rule "module"
           :kind "module"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enumItem"
           :kind "variant"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "structField"
           :kind "field"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "tupleField"
           :kind "field"
-          :name {
-            :ordinal true
-          }
+          :name {:ordinal true}
           :required false
         }
       ]

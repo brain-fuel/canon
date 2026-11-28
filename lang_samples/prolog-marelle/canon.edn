@@ -1,32 +1,32 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :prolog {
+  :languages
+  {
+    :prolog
+    {
       :extensions [".pl"]
       :grammar "../../grammars/prolog/prolog.g4"
       :start "p_text"
-      :comments {
+      :comments
+      {
         :line "%"
         :block-open "/*"
         :block-close "*/"
         :strings ["\"" "'"]
       }
-      :units [
+      :units
+      [
         {
           :rule "clause"
           :kind "clause"
-          :name {
-            :rule "atom"
-          }
+          :name {:rule "atom"}
           :required true
         }
         {
           :rule "directive"
           :kind "directive"
-          :name {
-            :rule "atom"
-          }
+          :name {:rule "atom"}
           :required false
         }
       ]

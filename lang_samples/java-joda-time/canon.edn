@@ -3,8 +3,10 @@
   :registry "canonical_refs.yaml"
   :decisions "canonical_decisions.yaml"
   :root "source"
-  :languages {
-    :java {
+  :languages
+  {
+    :java
+    {
       :extensions [".java"]
       :lexer "../../grammars/java/canonically_commented/JavaLexer.g4"
       :parser "../../grammars/java/canonically_commented/JavaParser.g4"

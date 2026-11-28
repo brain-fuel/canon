@@ -1,27 +1,30 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :clojure {
+  :languages
+  {
+    :clojure
+    {
       :extensions [".clj" ".cljc" ".cljs"]
       :grammar "../../grammars/clojure/Clojure.g4"
       :start "file_"
-      :comments {
+      :comments
+      {
         :line ";"
         :strings ["\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "list_"
           :kind "definition"
-          :name {
-            :token "SYMBOL"
-            :index 2
-          }
+          :name {:token "SYMBOL" :index 2}
           :required true
-          :first-token {
+          :first-token
+          {
             :token "SYMBOL"
-            :one-of [
+            :one-of
+            [
               "defn"
               "defn-"
               "defmacro"
@@ -38,12 +41,10 @@
         {
           :rule "list_"
           :kind "deftest"
-          :name {
-            :token "SYMBOL"
-            :index 2
-          }
+          :name {:token "SYMBOL" :index 2}
           :required true
-          :first-token {
+          :first-token
+          {
             :token "SYMBOL"
             :one-of ["deftest"]
           }

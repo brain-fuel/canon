@@ -291,8 +291,10 @@ counts until a human has read it. The flow is:
 
    ```edn
    {
-     :kinds {
-       :mutant {
+     :kinds
+     {
+       :mutant
+       {
          :unreviewed :open
          :logical-equivalency :closed
          :inadequate-testing :work
@@ -348,9 +350,7 @@ counts until a human has read it. The flow is:
 
    ```edn
    {
-     :taxes {
-       :sign-off :opted-out
-     }
+     :taxes {:sign-off :opted-out}
    }
    ```
 
@@ -578,13 +578,16 @@ The Rust sample is scopeguard 1.2.0, one source file, vendored under
 
 ```edn
 {
-  :languages {
-    :rust {
+  :languages
+  {
+    :rust
+    {
       :extensions [".rs"]
       :lexer "../../grammars/rust/RustLexer.g4"
       :parser "../../grammars/rust/RustParser.g4"
       :start "crate"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
@@ -592,133 +595,102 @@ The Rust sample is scopeguard 1.2.0, one source file, vendored under
         :inner-doc ["//!" "/*!"]
         :strings ["\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "function_"
           :kind "function"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "structStruct"
           :kind "struct"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "tupleStruct"
           :kind "struct"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enumeration"
           :kind "enum"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "union_"
           :kind "union"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "trait_"
           :kind "trait"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "macroRulesDefinition"
           :kind "macro"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "typeAlias"
           :kind "type"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "constantItem"
           :kind "const"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "staticItem"
           :kind "static"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "inherentImpl"
           :kind "impl"
-          :name {
-            :rule "type_"
-          }
+          :name {:rule "type_"}
           :required false
         }
         {
           :rule "traitImpl"
           :kind "impl"
-          :name {
-            :rule "traitImplTarget"
-          }
+          :name {:rule "traitImplTarget"}
           :required false
         }
         {
           :rule "module"
           :kind "module"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enumItem"
           :kind "variant"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "structField"
           :kind "field"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "tupleField"
           :kind "field"
-          :name {
-            :ordinal true
-          }
+          :name {:ordinal true}
           :required false
         }
       ]
@@ -742,13 +714,16 @@ project can copy:
 
 ```edn
 {
-  :languages {
-    :csharp {
+  :languages
+  {
+    :csharp
+    {
       :extensions [".cs"]
       :lexer "../../grammars/csharp/CSharpLexer.g4"
       :parser "../../grammars/csharp/CSharpParser.g4"
       :start "compilation_unit"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
@@ -756,166 +731,126 @@ project can copy:
         :directives ["#"]
         :strings ["\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "namespace_declaration"
           :kind "namespace"
-          :name {
-            :rule "qualified_identifier"
-          }
+          :name {:rule "qualified_identifier"}
           :required false
         }
         {
           :rule "file_scoped_namespace_declaration"
           :kind "namespace"
-          :name {
-            :rule "qualified_identifier"
-          }
+          :name {:rule "qualified_identifier"}
           :required false
         }
         {
           :rule "class_definition"
           :kind "class"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "struct_definition"
           :kind "struct"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "interface_definition"
           :kind "interface"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enum_definition"
           :kind "enum"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "record_definition"
           :kind "record"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "delegate_definition"
           :kind "delegate"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "method_declaration"
           :kind "method"
-          :name {
-            :rule "method_member_name"
-          }
+          :name {:rule "method_member_name"}
           :required false
         }
         {
           :rule "constructor_declaration"
           :kind "constructor"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "destructor_definition"
           :kind "destructor"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "property_declaration"
           :kind "property"
-          :name {
-            :rule "member_name"
-          }
+          :name {:rule "member_name"}
           :required false
         }
         {
           :rule "indexer_declaration"
           :kind "indexer"
-          :name {
-            :token "THIS"
-            :index 1
-          }
+          :name {:token "THIS" :index 1}
           :required false
         }
         {
           :rule "event_declaration"
           :kind "event"
-          :name {
-            :rule "member_name"
-          }
+          :name {:rule "member_name"}
           :required false
         }
         {
           :rule "operator_declaration"
           :kind "operator"
-          :name {
-            :rule "overloadable_operator"
-          }
+          :name {:rule "overloadable_operator"}
           :required false
         }
         {
           :rule "conversion_operator_declaration"
           :kind "operator"
-          :name {
-            :rule "type_"
-          }
+          :name {:rule "type_"}
           :required false
         }
         {
           :rule "field_declaration"
           :kind "field"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "constant_declaration"
           :kind "constant"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enum_member_declaration"
           :kind "member"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "extension_declaration"
           :kind "extension"
-          :name {
-            :rule "type_"
-          }
+          :name {:rule "type_"}
           :required false
         }
       ]
@@ -938,13 +873,16 @@ holds the F# profile an F# project can copy:
 
 ```edn
 {
-  :languages {
-    :fsharp {
+  :languages
+  {
+    :fsharp
+    {
       :extensions [".fs" ".fsi" ".fsx"]
       :lexer "../../grammars/fsharp/FSharpLexer.g4"
       :parser "../../grammars/fsharp/FSharpParser.g4"
       :start "file"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "(*"
         :block-close "*)"
@@ -952,241 +890,181 @@ holds the F# profile an F# project can copy:
         :directives ["#"]
         :strings ["\""]
       }
-      :signatures {
-        ".fsi" ".fs"
-      }
-      :units [
+      :signatures {".fsi" ".fs"}
+      :units
+      [
         {
           :rule "namespaceDeclaration"
           :kind "namespace"
-          :name {
-            :rule "longIdentifier"
-          }
+          :name {:rule "longIdentifier"}
           :required false
         }
         {
           :rule "topModule"
           :kind "module"
-          :name {
-            :rule "longIdentifier"
-          }
+          :name {:rule "longIdentifier"}
           :required false
         }
         {
           :rule "nestedModule"
           :kind "module"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "functionDefinition"
           :kind "function"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required true
         }
         {
           :rule "andFunctionDefinition"
           :kind "function"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required true
         }
         {
           :rule "valueDefinition"
           :kind "value"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "andValueDefinition"
           :kind "value"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "localFunctionDefinition"
           :kind "function"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "localValueDefinition"
           :kind "value"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "localAndFunctionDefinition"
           :kind "function"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "localAndValueDefinition"
           :kind "value"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "recordType"
           :kind "record"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "unionType"
           :kind "union"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "enumType"
           :kind "enum"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "classType"
           :kind "class"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "interfaceType"
           :kind "interface"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "delegateType"
           :kind "delegate"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "exceptionDefinition"
           :kind "exception"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "abbreviationType"
           :kind "abbreviation"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required false
         }
         {
           :rule "typeExtension"
           :kind "extension"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required false
         }
         {
           :rule "abstractType"
           :kind "type"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required false
         }
         {
           :rule "memberDefinition"
           :kind "member"
-          :name {
-            :rule "memberName"
-          }
+          :name {:rule "memberName"}
           :required true
         }
         {
           :rule "abstractMemberDefinition"
           :kind "member"
-          :name {
-            :rule "memberName"
-          }
+          :name {:rule "memberName"}
           :required true
         }
         {
           :rule "constructorDefinition"
           :kind "constructor"
-          :name {
-            :token "NEW"
-            :index 1
-          }
+          :name {:token "NEW" :index 1}
           :required false
         }
         {
           :rule "valDeclaration"
           :kind "val"
-          :name {
-            :rule "bindingName"
-          }
+          :name {:rule "bindingName"}
           :required false
         }
         {
           :rule "recordField"
           :kind "field"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "unionCase"
           :kind "case"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "unionCaseOf"
           :kind "case"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
         {
           :rule "enumCase"
           :kind "case"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required false
         }
       ]
@@ -1212,13 +1090,16 @@ Elixir profile:
 
 ```edn
 {
-  :languages {
-    :elixir {
+  :languages
+  {
+    :elixir
+    {
       :extensions [".ex" ".exs"]
       :lexer "../../grammars/elixir/ElixirLexer.g4"
       :parser "../../grammars/elixir/ElixirParser.g4"
       :start "file"
-      :comments {
+      :comments
+      {
         :line "#"
         :outer-doc ["@doc" "@typedoc"]
         :inner-doc ["@moduledoc"]
@@ -1226,134 +1107,106 @@ Elixir profile:
         :strings ["\"\"\"" "'''" "\"" "'"]
         :interpolation ["#{" "}"]
       }
-      :units [
+      :units
+      [
         {
           :rule "moduleDefinition"
           :kind "module"
-          :name {
-            :rule "moduleName"
-          }
+          :name {:rule "moduleName"}
           :required true
         }
         {
           :rule "protocolDefinition"
           :kind "protocol"
-          :name {
-            :rule "moduleName"
-          }
+          :name {:rule "moduleName"}
           :required true
         }
         {
           :rule "implementationDefinition"
           :kind "impl"
-          :name {
-            :rule "moduleName"
-          }
+          :name {:rule "moduleName"}
           :required false
         }
         {
           :rule "publicFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "privateFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
           :merge-clauses true
         }
         {
           :rule "publicMacro"
           :kind "macro"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "privateMacro"
           :kind "macro"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
           :merge-clauses true
         }
         {
           :rule "publicGuard"
           :kind "guard"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "privateGuard"
           :kind "guard"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
           :merge-clauses true
         }
         {
           :rule "delegateDefinition"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "callbackDefinition"
           :kind "callback"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
           :merge-clauses true
         }
         {
           :rule "typeDefinition"
           :kind "type"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "structDefinition"
           :kind "struct"
-          :name {
-            :token "DEFSTRUCT"
-          }
+          :name {:token "DEFSTRUCT"}
           :required false
         }
         {
           :rule "exceptionDefinition"
           :kind "exception"
-          :name {
-            :token "DEFEXCEPTION"
-          }
+          :name {:token "DEFEXCEPTION"}
           :required false
         }
         {
           :rule "namedBlock"
           :kind "test"
-          :name {
-            :rule "blockName"
-          }
-          :first-token {
+          :name {:rule "blockName"}
+          :first-token
+          {
             :token "TEST_MACRO"
             :one-of ["test" "property"]
           }
@@ -1361,11 +1214,10 @@ Elixir profile:
         {
           :rule "namedBlock"
           :kind "describe"
-          :name {
-            :rule "blockName"
-          }
+          :name {:rule "blockName"}
           :required false
-          :first-token {
+          :first-token
+          {
             :token "TEST_MACRO"
             :one-of ["describe"]
           }
@@ -1391,82 +1243,70 @@ the module. Its `canon.edn` holds the Gleam profile:
 
 ```edn
 {
-  :languages {
-    :gleam {
+  :languages
+  {
+    :gleam
+    {
       :extensions [".gleam"]
       :lexer "../../grammars/gleam/GleamLexer.g4"
       :parser "../../grammars/gleam/GleamParser.g4"
       :start "module"
-      :comments {
+      :comments
+      {
         :line "//"
         :outer-doc ["///"]
         :inner-doc ["////"]
         :join-across-blank-lines true
         :strings ["\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "publicFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "privateFunction"
           :kind "function"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "publicType"
           :kind "type"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required true
         }
         {
           :rule "privateType"
           :kind "type"
-          :name {
-            :rule "typeName"
-          }
+          :name {:rule "typeName"}
           :required false
         }
         {
           :rule "constructor"
           :kind "constructor"
-          :name {
-            :rule "constructorName"
-          }
+          :name {:rule "constructorName"}
           :required false
         }
         {
           :rule "publicConstant"
           :kind "const"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "privateConstant"
           :kind "const"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "field"
           :kind "field"
-          :name {
-            :rule "fieldName"
-          }
+          :name {:rule "fieldName"}
           :required false
         }
       ]
@@ -1485,35 +1325,36 @@ profile:
 
 ```edn
 {
-  :languages {
-    :erlang {
+  :languages
+  {
+    :erlang
+    {
       :extensions [".erl" ".hrl" ".escript"]
       :grammar "../../grammars/erlang/Erlang.g4"
       :start "forms"
-      :comments {
+      :comments
+      {
         :line "%"
         :inner-doc ["-moduledoc"]
         :doc-attributes ["-moduledoc" "-doc"]
         :hidden-tags ["@private" "@hidden"]
         :strings ["\"\"\"\"" "\"\"\"" "\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "functionDefinition"
           :kind "function"
-          :name {
-            :rule "definedName"
-          }
+          :name {:rule "definedName"}
           :required true
         }
         {
           :rule "typeAttribute"
           :kind "type"
-          :name {
-            :rule "definedName"
-          }
+          :name {:rule "definedName"}
           :required false
-          :first-token {
+          :first-token
+          {
             :token "TokAtom"
             :one-of ["type" "opaque" "nominal"]
           }
@@ -1521,11 +1362,10 @@ profile:
         {
           :rule "recordAttribute"
           :kind "record"
-          :name {
-            :rule "definedName"
-          }
+          :name {:rule "definedName"}
           :required false
-          :first-token {
+          :first-token
+          {
             :token "TokAtom"
             :one-of ["record"]
           }
@@ -1533,9 +1373,7 @@ profile:
         {
           :rule "callbackAttribute"
           :kind "callback"
-          :name {
-            :rule "specFun"
-          }
+          :name {:rule "specFun"}
           :required true
         }
       ]
@@ -1584,98 +1422,82 @@ Its `canon.edn` holds the Groovy profile a Groovy project can copy:
 
 ```edn
 {
-  :languages {
-    :groovy {
+  :languages
+  {
+    :groovy
+    {
       :extensions [".groovy" ".gvy" ".gy" ".gsh"]
       :lexer "../../grammars/groovy/GroovyLexer.g4"
       :parser "../../grammars/groovy/GroovyParser.g4"
       :start "compilationUnit"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
         :outer-doc ["/**"]
         :strings ["\"\"\"" "'''" "\"" "'"]
       }
-      :units [
+      :units
+      [
         {
           :rule "normalClassDeclaration"
           :kind "class"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "interfaceDeclaration"
           :kind "interface"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "traitDeclaration"
           :kind "trait"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "enumDeclaration"
           :kind "enum"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "annotationTypeDeclaration"
           :kind "annotation"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "recordDeclaration"
           :kind "record"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "enumConstant"
           :kind "constant"
-          :name {
-            :rule "identifier"
-          }
+          :name {:rule "identifier"}
           :required true
         }
         {
           :rule "constructorDeclaration"
           :kind "constructor"
-          :name {
-            :rule "methodName"
-          }
+          :name {:rule "methodName"}
           :required true
         }
         {
           :rule "methodDeclaration"
           :kind "method"
-          :name {
-            :rule "methodName"
-          }
+          :name {:rule "methodName"}
           :required true
         }
         {
           :rule "fieldDeclaration"
           :kind "field"
-          :name {
-            :rule "variableDeclaratorId"
-          }
+          :name {:rule "variableDeclaratorId"}
           :required true
         }
       ]
@@ -1700,139 +1522,112 @@ Scala project can copy:
 
 ```edn
 {
-  :languages {
-    :scala {
+  :languages
+  {
+    :scala
+    {
       :extensions [".scala" ".sc"]
       :lexer "../../grammars/scala/ScalaLexer.g4"
       :parser "../../grammars/scala/ScalaParser.g4"
       :start "compilationUnit"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
         :outer-doc ["/**"]
         :strings ["\"\"\"" "\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "packageObject"
           :kind "object"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "objectDefinition"
           :kind "object"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "classDefinition"
           :kind "class"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "caseClassDefinition"
           :kind "case_class"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "traitDefinition"
           :kind "trait"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "enumDefinition"
           :kind "enum"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "enumCase"
           :kind "case"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "defDefinition"
           :kind "def"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "defDefinition"
           :kind "def"
-          :name {
-            :token "THIS"
-            :index 1
-          }
+          :name {:token "THIS" :index 1}
           :required true
         }
         {
           :rule "valDefinition"
           :kind "val"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "varDefinition"
           :kind "var"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "givenDefinition"
           :kind "given"
-          :name {
-            :rule "givenName"
-          }
+          :name {:rule "givenName"}
           :required true
         }
         {
           :rule "givenDefinition"
           :kind "given"
-          :name {
-            :rule "givenType"
-          }
+          :name {:rule "givenType"}
           :required true
         }
         {
           :rule "extension"
           :kind "extension"
-          :name {
-            :rule "paramType"
-          }
+          :name {:rule "paramType"}
           :required false
         }
         {
           :rule "typeDefinition"
           :kind "type"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
       ]
@@ -1870,13 +1665,16 @@ package can copy:
 
 ```edn
 {
-  :languages {
-    :swift {
+  :languages
+  {
+    :swift
+    {
       :extensions [".swift"]
       :lexer "../../grammars/swift/SwiftLexer.g4"
       :parser "../../grammars/swift/SwiftParser.g4"
       :start "topLevel"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
@@ -1885,152 +1683,114 @@ package can copy:
         :strings ["\"\"\"" "\""]
         :interpolation ["\\(" ")"]
       }
-      :units [
+      :units
+      [
         {
           :rule "structDeclaration"
           :kind "struct"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "classDeclaration"
           :kind "class"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "actorDeclaration"
           :kind "actor"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "enumDeclaration"
           :kind "enum"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "enumCaseDeclaration"
           :kind "case"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "protocolDeclaration"
           :kind "protocol"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "extensionDeclaration"
           :kind "extension"
-          :name {
-            :rule "extendedType"
-          }
+          :name {:rule "extendedType"}
           :required false
         }
         {
           :rule "functionDeclaration"
           :kind "func"
-          :name {
-            :rule "functionName"
-          }
+          :name {:rule "functionName"}
           :required false
         }
         {
           :rule "initializerDeclaration"
           :kind "init"
-          :name {
-            :token "INIT"
-            :index 1
-          }
+          :name {:token "INIT" :index 1}
           :required false
         }
         {
           :rule "deinitializerDeclaration"
           :kind "deinit"
-          :name {
-            :token "DEINIT"
-            :index 1
-          }
+          :name {:token "DEINIT" :index 1}
           :required false
         }
         {
           :rule "subscriptDeclaration"
           :kind "subscript"
-          :name {
-            :token "SUBSCRIPT"
-            :index 1
-          }
+          :name {:token "SUBSCRIPT" :index 1}
           :required false
         }
         {
           :rule "variableDeclaration"
           :kind "var"
-          :name {
-            :rule "variableName"
-          }
+          :name {:rule "variableName"}
           :required false
         }
         {
           :rule "constantDeclaration"
           :kind "let"
-          :name {
-            :rule "variableName"
-          }
+          :name {:rule "variableName"}
           :required false
         }
         {
           :rule "typealiasDeclaration"
           :kind "typealias"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "associatedtypeDeclaration"
           :kind "associatedtype"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "macroDeclaration"
           :kind "macro"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
         {
           :rule "operatorDeclaration"
           :kind "operator"
-          :name {
-            :rule "operatorName"
-          }
+          :name {:rule "operatorName"}
           :required false
         }
         {
           :rule "precedenceGroupDeclaration"
           :kind "precedencegroup"
-          :name {
-            :rule "declarationName"
-          }
+          :name {:rule "declarationName"}
           :required false
         }
       ]
@@ -2076,8 +1836,10 @@ Terraform project can copy:
 
 ```edn
 {
-  :languages {
-    :hcl {
+  :languages
+  {
+    :hcl
+    {
       :extensions [".tf" ".tfvars" ".hcl"]
       :files ["*.tf.json" "*.tfvars.json"]
       :lexer "../../grammars/hcl/canonically_commented/HCLLexer.g4"
@@ -2105,9 +1867,12 @@ profile owns its files by name:
 
 ```edn
 {
-  :languages {
-    :pulumi {
-      :files [
+  :languages
+  {
+    :pulumi
+    {
+      :files
+      [
         "Pulumi.yaml"
         "Pulumi.yml"
         "Pulumi.*.yaml"

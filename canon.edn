@@ -3,7 +3,8 @@
   :registry "canonical_refs.yaml"
   :decisions "canonical_decisions.yaml"
   :exemptions "canonical_exemptions.yaml"
-  :ignore [
+  :ignore
+  [
     "grammars/*/*.g4"
     "!grammars/antlr4/*.g4"
     "!grammars/java/*.g4"
@@ -26,23 +27,29 @@
     "*.md"
     "!docs/**/*.md"
   ]
-  :languages {
-    :folio {
+  :languages
+  {
+    :folio
+    {
       :extensions [".md"]
       :lexer "grammars/folio/FolioLexer.g4"
       :parser "grammars/folio/FolioParser.g4"
       :start "document"
-      :embeds {
-        :haskell {
+      :embeds
+      {
+        :haskell
+        {
           :language "haskell"
-          :comments {
+          :comments
+          {
             :line "--"
             :block-open "{-"
             :block-close "-}"
             :strings ["\""]
           }
           :width 98
-          :doc {
+          :doc
+          {
             :open "-- | "
             :continue "-- "
             :blank "--"
@@ -52,18 +59,21 @@
         }
       }
     }
-    :haskell {
+    :haskell
+    {
       :extensions [".hs"]
       :lexer "grammars/haskell/canonically_commented/HaskellLexer.g4"
       :parser "grammars/haskell/canonically_commented/HaskellParser.g4"
       :start "module"
     }
-    :make {
+    :make
+    {
       :extensions ["Makefile"]
       :lexer "grammars/make/canonically_commented/MakefileLexer.g4"
       :parser "grammars/make/canonically_commented/MakefileParser.g4"
       :start "makefile"
-      :highlight {
+      :highlight
+      {
         :meta ["IFEQ" "IFDEF" "ELSE" "INCLUDE" "DEFINE" "ENDEF"]
         :comment ["HELP"]
         :string ["VALUE"]
@@ -71,21 +81,25 @@
         :plain ["NAME"]
       }
     }
-    :antlr4 {
+    :antlr4
+    {
       :extensions [".g4"]
       :lexer "grammars/antlr4/canonically_commented/ANTLRv4Lexer.g4"
       :parser "grammars/antlr4/canonically_commented/ANTLRv4Parser.g4"
       :start "grammarSpec"
     }
-    :edn {
+    :edn
+    {
       :extensions [".edn"]
       :lexer "grammars/edn/canonically_commented/EDNLexer.g4"
       :parser "grammars/edn/canonically_commented/EDNParser.g4"
       :start "ednFile"
     }
   }
-  :parity {
-    :current [
+  :parity
+  {
+    :current
+    [
       "python"
       "javascript"
       "typescript"

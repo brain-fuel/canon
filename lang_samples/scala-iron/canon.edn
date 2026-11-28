@@ -1,139 +1,112 @@
 {
   :version "0.1.0"
   :root "source"
-  :languages {
-    :scala {
+  :languages
+  {
+    :scala
+    {
       :extensions [".scala" ".sc"]
       :lexer "../../grammars/scala/ScalaLexer.g4"
       :parser "../../grammars/scala/ScalaParser.g4"
       :start "compilationUnit"
-      :comments {
+      :comments
+      {
         :line "//"
         :block-open "/*"
         :block-close "*/"
         :outer-doc ["/**"]
         :strings ["\"\"\"" "\""]
       }
-      :units [
+      :units
+      [
         {
           :rule "packageObject"
           :kind "object"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "objectDefinition"
           :kind "object"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "classDefinition"
           :kind "class"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "caseClassDefinition"
           :kind "case_class"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "traitDefinition"
           :kind "trait"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "enumDefinition"
           :kind "enum"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "enumCase"
           :kind "case"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required false
         }
         {
           :rule "defDefinition"
           :kind "def"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "defDefinition"
           :kind "def"
-          :name {
-            :token "THIS"
-            :index 1
-          }
+          :name {:token "THIS" :index 1}
           :required true
         }
         {
           :rule "valDefinition"
           :kind "val"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "varDefinition"
           :kind "var"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
         {
           :rule "givenDefinition"
           :kind "given"
-          :name {
-            :rule "givenName"
-          }
+          :name {:rule "givenName"}
           :required true
         }
         {
           :rule "givenDefinition"
           :kind "given"
-          :name {
-            :rule "givenType"
-          }
+          :name {:rule "givenType"}
           :required true
         }
         {
           :rule "extension"
           :kind "extension"
-          :name {
-            :rule "paramType"
-          }
+          :name {:rule "paramType"}
           :required false
         }
         {
           :rule "typeDefinition"
           :kind "type"
-          :name {
-            :rule "definitionName"
-          }
+          :name {:rule "definitionName"}
           :required true
         }
       ]
