@@ -8,7 +8,8 @@ import Canon.Antlr4.Lex (renderLexError)
 import Canon.Antlr4.Parse (treeRuleNodes)
 import Canon.Antlr4.Syntax (Name (..))
 import Canon.Antlr4.Token (Token (..), hiddenChannelName, isEofToken)
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -51,11 +52,11 @@ interpreterOrFail = do
   loaded <- evalIO (loadInterpreter "grammars/elixir/ElixirLexer.g4" "grammars/elixir/ElixirParser.g4")
   either (\e -> annotate (T.unpack (renderInterpretError e)) >> failure) pure loaded
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile an Elixir project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "elixir" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -326,10 +327,10 @@ prop_elixirProfileBindsADocAcrossBlankLinesAndHidesWhatDocFalseHides = withTests
 
 -- | The Elixir dialect, under grammars/elixir/canonically_commented, as a project names it.
 dialectProfile :: Profile
-dialectProfile = Profile [".ex", ".exs"] (SplitGrammarFiles "grammars/elixir/canonically_commented/ElixirLexer.g4" "grammars/elixir/canonically_commented/ElixirParser.g4") (Name "file") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".ex", ".exs"] (SplitGrammarFiles "grammars/elixir/canonically_commented/ElixirLexer.g4" "grammars/elixir/canonically_commented/ElixirParser.g4") (Name "file") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | A canonically commented grammar must say in grammar form what the Elixir profile says in
--- canon.yaml, so a project can check Elixir through the dialect alone: @doc and @typedoc document the
+-- canon.edn, so a project can check Elixir through the dialect alone: @doc and @typedoc document the
 -- definition below their attributes across blank lines, a @typedoc only a type, @moduledoc documents
 -- the module wherever it
 -- sits in the body, the last @doc wins and @doc false hides, the clauses of a function are one unit,

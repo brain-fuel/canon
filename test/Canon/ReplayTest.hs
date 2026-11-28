@@ -56,7 +56,7 @@ tests =
     , testProperty "no result depends on time: a slowed, loaded run of a history gives the same units, trees and matching" timeIndependent
     , testProperty "every language canon has a grammar for is read by default, and the flag restricts it" languagesRead
     , testProperty "a Haskell function unit holds its signature and every equation, whatever the patterns" haskellEquations
-    , testProperty "only the files of a nested project are skipped, not what canon.yaml ignores" ignoresApply
+    , testProperty "only the files of a nested project are skipped, not what canon.edn ignores" ignoresApply
     , testProperty "the six repositories are known and a flag overrides one" defaultRepositoriesKnown
     ]
 
@@ -429,9 +429,9 @@ oneAddress :: Property
 oneAddress = withTests 1 $ property $ do
   found <- evalIO $ withScratch "address" $ \root -> do
     here <- getCurrentDirectory
-    template <- readFile (here </> "lang_samples/haskell-tetris/canon.yaml")
+    template <- readFile (here </> "lang_samples/haskell-tetris/canon.edn")
     let replace from to text = T.unpack (T.replace (T.pack from) (T.pack to) (T.pack text))
-    writeFile (root </> "canon.yaml") (replace "root: source" "root: ." (replace "../../grammars" (here </> "grammars") template))
+    writeFile (root </> "canon.edn") (replace ":root \"source\"" ":root \".\"" (replace "../../grammars" (here </> "grammars") template))
     let git = runGit root . (["-c", "user.name=t", "-c", "user.email=t@example.com"] ++)
         moduleA = unlines ["module A ((<+>)) where", "infixr 5 <+>", "(<+>) :: Int -> Int -> Int", "a <+> b = a"]
         moduleB = unlines ["module B where", "import A", "x :: Int", "x = 1 <+> 2 <+> 3"]

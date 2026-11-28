@@ -4,7 +4,7 @@
 -- side; canon reads both sides in full and keeps a finding when it lies in a changed unit of a
 -- changed file, when it is about material whose text or verdict changed, or when the earlier side
 -- did not have it, wherever it lies. Files added and renamed are in scope whole. So a change to
--- canon.yaml, the exemptions, the registry, the ledger or a grammar reports the findings it causes
+-- canon.edn, the exemptions, the registry, the ledger or a grammar reports the findings it causes
 -- in files it did not touch, and a release's version bump reports nothing by itself. The precedents
 -- are `git diff --name-status -M`, review tools that report only on changed lines, and lint
 -- baselines and SonarQube's new-code period, which report what is new since a reference point.

@@ -29,7 +29,7 @@ parserSource = $(embedText "grammars/edn/canonically_commented/EDNParser.g4")
 ednInterpreter :: Either Text Interpreter
 ednInterpreter = either (Left . renderInterpretError) Right (interpreterFromSources ("EDNLexer.g4", lexerSource) ("EDNParser.g4", parserSource))
 
--- | The profile canon.yaml declares for the language edn: the extension .edn, the two grammar
+-- | The profile canon.edn declares for the language edn: the extension .edn, the two grammar
 -- files, and the start rule, with the units the dialect's own labels give.
 ednProfile :: Profile
 ednProfile =
@@ -43,6 +43,8 @@ ednProfile =
     , profileEmbeds = Map.empty
     , profileHighlight = Map.empty
     , profileFiles = []
+    , profileFidelity = Map.empty
+    , profileReorderable = []
     }
 
 -- | The lossless green tree of EDN text, under the embedded grammar.

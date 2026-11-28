@@ -134,11 +134,11 @@ renderFinding f = case f of
   TestWithoutRequirement u w -> at (wherePath w) (whereSpan w) ("test " <> renderUnitId u <> " cites no requirement")
   RequirementUntested k -> T.concat ["requirement ", referenceKeyText k, " is cited by no test"]
   KindPending k -> materialName k <> " is pending sign-off"
-  KindUndeclared k -> materialName k <> " is of a kind canon.yaml does not declare"
+  KindUndeclared k -> materialName k <> " is of a kind canon.edn does not declare"
   VerdictUnknown k w -> T.concat [materialName k, " carries the verdict word ", w, ", which its kind does not declare"]
   Exempt what pat revisit reason -> T.concat [what, " is exempt under ", pat, " until ", revisit, ": ", reason]
   ExemptionExpired pat revisit current -> T.concat ["exemption ", pat, " is past its revisit version ", revisit, " at version ", current]
-  CanonVersionMismatch declared running -> T.concat ["canon.yaml says this project was assessed with canon ", declared, ", but this is canon ", running, "; ids, digests, and vetting files are only comparable within one canon version, so check with canon ", declared, " or re-ingest and set canon: ", running]
+  CanonVersionMismatch declared running -> T.concat ["canon.edn says this project was assessed with canon ", declared, ", but this is canon ", running, "; ids, digests, and vetting files are only comparable within one canon version, so check with canon ", declared, " or re-ingest and set canon: ", running]
   BlockUndeclared path line -> atLine path line "block declares no def= or part=; every block says what it defines"
   BlockDoesNotDefine path line name -> atLine path line ("block declares def=" <> name <> " but defines no unit of that name")
   BlockCarriesComment path line -> atLine path line "comment in a block; prose belongs in the page, and a fact written twice is one fact and one future lie"

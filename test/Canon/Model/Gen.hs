@@ -36,7 +36,7 @@ module Canon.Model.Gen
   , genVettingKey
   ) where
 
-import Canon.Config (Config (..), Runtime (..), Taxes (..), builtinKinds)
+import Canon.Config (Config (..), LedgerOrder (..), Runtime (..), Taxes (..), builtinKinds)
 import Canon.Decisions (DecisionEntry (..), DecisionStatus (..), Ledger (..))
 import Canon.Profile
 import Canon.Model.Finding (Finding (..))
@@ -234,7 +234,7 @@ genReference = Reference <$> Gen.enumBounded <*> genPlainText <*> genPlainText
 genRegistry :: Gen Registry
 genRegistry = Registry . Map.fromList <$> Gen.list (Range.linear 0 5) ((,) <$> genReferenceKey <*> genReference)
 
--- | A configuration.
+-- | A configuration, as the YAML of before canon 0.4.0 can hold it: the ledger order is canon.edn alone.
 genConfig :: Gen Config
 genConfig =
   Config
@@ -252,6 +252,8 @@ genConfig =
     <*> Gen.maybe (renderVersion <$> genVersion)
     <*> (Taxes <$> Gen.enumBounded)
     <*> Gen.element ["v*", "release-*", "hosts/go/v*"]
+    <*> pure LedgerFanIn
+    <*> (Map.fromList <$> Gen.list (Range.linear 0 2) ((,) <$> genIdSegment <*> Gen.list (Range.linear 1 2) genIdSegment))
 
 -- | A kind or verdict word: lower-case letters, digits, and hyphens, never one of canon's prefixes.
 genKindWord :: Gen Text
@@ -306,6 +308,8 @@ genProfile =
     <*> (Map.fromList <$> Gen.list (Range.linear 0 2) ((,) <$> genIdSegment <*> genEmbedding))
     <*> (Map.fromList <$> Gen.list (Range.linear 0 2) ((,) <$> genIdSegment <*> Gen.list (Range.linear 1 2) genIdSegment))
     <*> Gen.list (Range.linear 0 2) ((<> ".*.yaml") <$> genIdSegment)
+    <*> pure Map.empty
+    <*> pure []
   where
     genCommentSyntax = (CommentSyntax <$> Gen.maybe genIdSegment <*> Gen.maybe genIdSegment <*> Gen.maybe genIdSegment <*> Gen.list (Range.linear 0 2) genIdSegment <*> Gen.list (Range.linear 0 2) genIdSegment <*> Gen.list (Range.linear 0 2) genIdSegment <*> Gen.list (Range.linear 0 2) genIdSegment <*> Gen.list (Range.linear 0 2) genIdSegment <*> Gen.maybe ((,) <$> genIdSegment <*> genIdSegment) <*> Gen.bool <*> Gen.list (Range.linear 0 2) genIdSegment)
     genEmbedding =

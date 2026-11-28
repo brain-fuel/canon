@@ -1,21 +1,19 @@
--- | canon reads every language LawSpec targets, now or by plan, so the root canon.yaml pins that
+-- | canon reads every language LawSpec targets, now or by plan, so the root canon.edn pins that
 -- list and these properties hold the repository to it: each listed language has a grammar, a
 -- profile, a canonically commented dialect, and a sample, and no grammar is outside the list.
 -- ref:DEC-lawspec-parity ref:REQ-lawspec-parity
 module Canon.ParityTest (tests) where
 
-import Canon.Config (Config (..), readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), renderConfigError)
 import Canon.Profile (GrammarSource (..), Profile (..))
 import Control.Monad (filterM, forM)
-import Data.Aeson (FromJSON (..), withObject, (.:), (.:?))
 import Data.List (sort)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (fromMaybe)
 import qualified Data.Set as Set
 import Data.Text (Text)
 import qualified Data.Text as T
-import qualified Data.Yaml as Yaml
 import Hedgehog (Property, PropertyT, annotate, evalIO, failure, property, withTests, (===))
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath (normalise, splitDirectories, takeExtension, (</>))
@@ -31,7 +29,7 @@ tests =
     , testProperty "every grammar directory belongs to a LawSpec target" prop_everyGrammarDirectoryBelongsToALawSpecTarget
     ]
 
--- | The parity section of the root canon.yaml: the languages LawSpec targets now and by plan, and
+-- | The parity section of the root canon.edn: the languages LawSpec targets now and by plan, and
 -- for a language whose pieces another branch delivers, which pieces are still to come.
 data Parity = Parity
   { parityCurrent :: [Text]
@@ -40,35 +38,26 @@ data Parity = Parity
   , parityInternal :: [Text]
   }
 
-instance FromJSON Parity where
-  parseJSON = withObject "Parity" $ \o -> Parity <$> o .: "current" <*> o .: "planned" <*> (fromMaybe Map.empty <$> o .:? "pending") <*> (fromMaybe [] <$> o .:? "internal")
-
--- | The root configuration's parity section, which canon itself does not read.
-newtype Root = Root Parity
-
-instance FromJSON Root where
-  parseJSON = withObject "Root" $ \o -> Root <$> o .: "parity"
-
 -- | The four pieces a language must have, by the names the pending map uses.
 pieces :: [Text]
 pieces = ["grammar", "profile", "dialect", "sample"]
 
--- | Reads the parity section.
+-- | Reads the parity section, which the configuration holds as a map from a name to a vector.
 readParity :: PropertyT IO Parity
 readParity = do
-  decoded <- evalIO (Yaml.decodeFileEither "canon.yaml")
-  case decoded of
-    Right (Root parity) -> pure parity
-    Left e -> annotate (Yaml.prettyPrintParseException e) >> failure
+  loaded <- evalIO (readConfigFile "canon.edn")
+  config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
+  let section name = Map.findWithDefault [] name (configParity config)
+  pure (Parity (section "current") (section "planned") Map.empty (section "internal"))
 
--- | Every project of the repository, the root and each sample, with the languages its canon.yaml
+-- | Every project of the repository, the root and each sample, with the languages its canon.edn
 -- declares and the grammar directory each profile names, relative to the repository root.
 projects :: PropertyT IO [(FilePath, Map Text FilePath)]
 projects = do
   samples <- evalIO (sort <$> listDirectory "lang_samples")
-  sampleDirs <- evalIO (filterM (\d -> doesFileExist (d </> "canon.yaml")) ["lang_samples" </> s | s <- samples])
+  sampleDirs <- evalIO (filterM (\d -> doesFileExist (d </> "canon.edn")) ["lang_samples" </> s | s <- samples])
   forM ("." : sampleDirs) $ \dir -> do
-    loaded <- evalIO (readConfigFile (dir </> "canon.yaml"))
+    loaded <- evalIO (readConfigFile (dir </> "canon.edn"))
     config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
     pure (dir, Map.mapMaybe (grammarDirectory dir . profileGrammar) (configLanguages config))
 

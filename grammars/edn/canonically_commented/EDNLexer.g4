@@ -19,10 +19,18 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 */
 
 // The canonically commented EDN lexer. It is the plain lexer with every comment tokenized in a
-// DocLine mode, so the parser can read the comment above a top-level entry as its Why. It needs no
-// hook: EDN does not nest by indentation, and a line break ends a comment in the mode itself.
+// DocLine mode, so the parser can read the comment above a top-level entry as its Why. The
+// EDNLexerBase hook hides every comment that is not on its own lines directly above an entry of the
+// map at the top of the file: a comment after a value on its line, one inside a nested collection,
+// and one parted from the next form by a blank line are notes. The grammar needs no layout hook
+// otherwise, since EDN does not nest by indentation and a line break ends a comment in the mode
+// itself.
 
 lexer grammar EDNLexer;
+
+options {
+    superClass = EDNLexerBase;
+}
 
 /** Opens a comment, which is a canonical comment tokenized in the DocLine mode. A semicolon starts a comment wherever a token may start, since no EDN token holds one. ref:DEC-edn-grammar */
 DOC_OPEN : ';' -> pushMode(DocLine);
@@ -99,6 +107,9 @@ fragment SymbolFirst : [a-zA-Z.*+!\-_?$%&=<>] | [\p{L}];
 fragment SymbolChar : SymbolFirst | [0-9:#];
 
 mode KeywordName;
+
+/** The name answer, which a ledger entry's prose field has, so the parser can read that field as the entry's Why; any longer name is a plain keyword name by the longest match. ref:DEC-edn-grammar */
+ANSWER_NAME : 'answer' -> popMode;
 
 /** The name of a keyword, with an optional namespace before one slash; it returns to the mode of the colon. ref:DEC-edn-grammar */
 KEYWORD_NAME : (SymbolChar)+ ('/' SymbolChar+)? -> popMode;

@@ -8,6 +8,7 @@ module Canon.Walk
   , grammarExtension
   ) where
 
+import Canon.Config (configFileName)
 import Canon.Ignore (IgnorePattern, isIgnored)
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -30,7 +31,7 @@ grammarExtension = ".g4"
 
 -- | Finds files by extension under a directory, honouring ignores.
 findSupportedFiles :: [IgnorePattern] -> FilePath -> IO [FilePath]
-findSupportedFiles patterns root = walkedFiles <$> walkProject patterns ((== grammarExtension) . takeExtension) "canon.yaml" root
+findSupportedFiles patterns root = walkedFiles <$> walkProject patterns ((== grammarExtension) . takeExtension) configFileName root
 
 -- | Walks a project root, keeping the files the predicate accepts by name and stopping at
 -- directories that hold their own configuration.

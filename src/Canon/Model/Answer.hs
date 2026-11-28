@@ -101,7 +101,7 @@ data When = When
   deriving (Eq, Show)
 
 -- | The states of a vetted comment, pending, good, bad, or deferred, or the word of a kind that
--- canon.yaml declares, whose meaning the declaration gives rather than canon.
+-- canon.edn declares, whose meaning the declaration gives rather than canon.
 -- ref:DEC-comment-vetting ref:DEC-vetting-kinds
 data Verdict = Pending | Good | Bad | Deferred | Word Text
   deriving (Eq, Ord, Show)

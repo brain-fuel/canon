@@ -6,7 +6,8 @@ module Canon.Extract.FolioTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Extract.Folio (pageUnitId)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -35,7 +36,7 @@ tests =
 -- | The canonically commented dialect of the Folio grammar, with no units of a profile and no
 -- comment syntax, so every unit and every Why comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".md"] (SplitGrammarFiles "grammars/folio/canonically_commented/FolioLexer.g4" "grammars/folio/canonically_commented/FolioParser.g4") (Name "document") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".md"] (SplitGrammarFiles "grammars/folio/canonically_commented/FolioLexer.g4" "grammars/folio/canonically_commented/FolioParser.g4") (Name "document") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | An extraction of one page through the dialect.
 extractDialect :: FilePath -> Text -> PropertyT IO Extraction
@@ -56,7 +57,7 @@ whysOf model = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- m
 -- ref:REQ-folio-support ref:DEC-folio-dialect ref:DEC-doc-kind ref:DEC-section-prose-is-why
 prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections :: Property
 prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections = withTests 1 $ property $ do
-  loaded <- evalIO (readConfigFile "canon.yaml")
+  loaded <- evalIO (readConfigFile "canon.edn")
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   fmap profileGrammar (Map.lookup "folio" (configLanguages config)) === Just (SplitGrammarFiles "grammars/folio/FolioLexer.g4" "grammars/folio/FolioParser.g4")
   let explanation = "docs/explanation/folio.md"

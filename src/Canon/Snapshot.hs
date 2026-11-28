@@ -224,7 +224,7 @@ repositoryOf directory = do
     (_, Left err) -> Left ("not in a git repository: " <> renderGitError err)
 
 -- | What git ignores is not on any side: it is the environment the project is read in, such as a
--- grammar checkout canon.yaml names. The snapshot links each ignored path to the working tree's,
+-- grammar checkout canon.edn names. The snapshot links each ignored path to the working tree's,
 -- and the walk skips them as it skips them there. canon's own cache is not linked, so a snapshot
 -- never reads or writes the working tree's.
 mirrorIgnored :: FilePath -> FilePath -> Set.Set [Text] -> IO ()

@@ -6,7 +6,8 @@ module Canon.Extract.PythonTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -49,11 +50,11 @@ sampleDir = "lang_samples/python-itsdangerous"
 sampleSourceDirs :: [FilePath]
 sampleSourceDirs = ["src/itsdangerous", "tests/test_itsdangerous"]
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a Python project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "python" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -66,7 +67,7 @@ sampleProfile = do
 -- | The canonically commented dialect of the Python grammar, with no units of a profile, so every
 -- unit comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".py"] (SplitGrammarFiles "grammars/python/canonically_commented/Python3Lexer.g4" "grammars/python/canonically_commented/Python3Parser.g4") (Name "file_input") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".py"] (SplitGrammarFiles "grammars/python/canonically_commented/Python3Lexer.g4" "grammars/python/canonically_commented/Python3Parser.g4") (Name "file_input") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | An extraction of one source text through a profile.
 extractWith :: Profile -> FilePath -> Text -> PropertyT IO Extraction

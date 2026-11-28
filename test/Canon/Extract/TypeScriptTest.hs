@@ -6,7 +6,8 @@ module Canon.Extract.TypeScriptTest (tests) where
 
 import Canon.Antlr4.Interpret (interpretText, loadInterpreter, renderInterpretError)
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -50,11 +51,11 @@ tests =
 sampleDir :: FilePath
 sampleDir = "lang_samples/typescript-ky"
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a TypeScript project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "typescript" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
@@ -67,12 +68,12 @@ sampleProfile = do
 -- | The canonically commented dialect of the TypeScript grammar, with no units of a profile, so every
 -- unit comes from the grammar's labels.
 dialectProfile :: Profile
-dialectProfile = Profile [".ts", ".mts", ".cts"] (SplitGrammarFiles "grammars/typescript/canonically_commented/TypeScriptLexer.g4" "grammars/typescript/canonically_commented/TypeScriptParser.g4") (Name "program") [] defaultCommentSyntax Map.empty Map.empty Map.empty []
+dialectProfile = Profile [".ts", ".mts", ".cts"] (SplitGrammarFiles "grammars/typescript/canonically_commented/TypeScriptLexer.g4" "grammars/typescript/canonically_commented/TypeScriptParser.g4") (Name "program") [] defaultCommentSyntax Map.empty Map.empty Map.empty [] Map.empty []
 
 -- | The TypeScript files of the sample, as canon check finds them, relative to its source root.
 sampleFiles :: PropertyT IO [FilePath]
 sampleFiles = do
-  walked <- evalIO (walkProject [] (\e -> any (`isSuffixOf` e) [".ts", ".mts", ".cts"]) "canon.yaml" root)
+  walked <- evalIO (walkProject [] (\e -> any (`isSuffixOf` e) [".ts", ".mts", ".cts"]) "canon.edn" root)
   pure [fromMaybe path (stripPrefix (root ++ "/") path) | path <- walkedFiles walked]
   where
     root = sampleDir </> "source"

@@ -35,6 +35,7 @@ data CanonicalComment = CanonicalComment
 -- with a hash, two slashes, or a slash and one star, as HCL and YAML write them, may be several
 -- comment lines joined, and each line loses its own markers, with the ! of an inner Rust doc line
 -- and the | of a Make or Haddock-style line.
+-- A line comment opened with semicolons, as EDN writes them, loses them. ref:DEC-edn-grammar
 -- ref:DEC-hcl-grammar ref:DEC-pulumi-yaml-grammar
 docCommentBody :: Text -> Text
 docCommentBody raw
@@ -52,6 +53,7 @@ docCommentBody raw
       | Just rest <- T.stripPrefix "--" trimmed = maybe rest id (T.stripPrefix "|" (T.stripStart rest))
       | Just rest <- T.stripPrefix "#" trimmed = maybe rest id (T.stripPrefix "|" (T.stripStart rest))
       | Just rest <- T.stripPrefix "%" trimmed = T.dropWhile (`elem` ("%!" :: String)) rest
+      | Just rest <- T.stripPrefix ";" trimmed = T.dropWhile (== ';') rest
       | otherwise = maybe trimmed id (T.stripPrefix "*" trimmed)
     -- A tool directive among // lines, such as //go:generate, //nolint, or // +build, is no prose,
     -- as go/doc leaves it out of a doc comment. ref:DEC-go-dialect ref:go-doc-comments

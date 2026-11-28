@@ -76,7 +76,7 @@ The decision is recorded as `DEC-elixir-grammar` in canon's
 
 ## Profile
 
-The Elixir profile in `lang_samples/elixir-jason/canon.yaml` names `@doc` and
+The Elixir profile in `lang_samples/elixir-jason/canon.edn` names `@doc` and
 `@typedoc` as outer doc attributes and `@moduledoc` as an inner one. Its
 `interpolation` setting, `["#{", "}"]`, lets canon scan a `@doc` heredoc
 whose interpolation holds strings of its own. Blank lines below a `@doc` do

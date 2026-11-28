@@ -28,6 +28,3 @@ decision/haskell/test/Canon/ParityTest.hs/module/Canon.ParityTest/function/readP
 decision/haskell/test/Canon/ParityTest.hs/module/Canon.ParityTest/function/tests:
   digest: sha256:1b696bdd90d4f5c2
   verdict: pending
-decision/haskell/test/Canon/ParityTest.hs/module/Canon.ParityTest/newtype/Root:
-  digest: sha256:aac926a0b375a7dd
-  verdict: pending

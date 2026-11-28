@@ -8,7 +8,8 @@ import Canon.Antlr4.Interpret (InterpretError, interpretFile, interpretText, loa
 import Canon.Antlr4.Parse (ParseTree, treeRuleNodes, treeTokens)
 import Canon.Antlr4.Token (Token (..))
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Config (Config (..), defaultConfig, readConfigFile, renderConfigError)
+import Canon.Config.Read (readConfigFile)
+import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Decisions (emptyLedger)
 import Canon.Extract.Grammar
 import Canon.Git.Provider (staticGitProvider)
@@ -48,11 +49,11 @@ sampleDir = "lang_samples/pulumi-yaml-examples"
 orFail :: Either InterpretError a -> PropertyT IO a
 orFail = either (\e -> annotate (T.unpack (renderInterpretError e)) >> failure) pure
 
--- | The profile as the sample's canon.yaml declares it, with its grammar paths made relative to the
+-- | The profile as the sample's canon.edn declares it, with its grammar paths made relative to the
 -- repository root, so the test reads the profile a Pulumi project would copy.
 sampleProfile :: PropertyT IO Profile
 sampleProfile = do
-  loaded <- evalIO (readConfigFile (sampleDir </> "canon.yaml"))
+  loaded <- evalIO (readConfigFile (sampleDir </> "canon.edn"))
   config <- either (\e -> annotate (T.unpack (renderConfigError e)) >> failure) pure loaded
   profile <- maybe failure pure (Map.lookup "pulumi" (configLanguages config))
   pure profile {profileGrammar = resolved (profileGrammar profile)}
