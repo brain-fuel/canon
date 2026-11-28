@@ -2,9 +2,9 @@
 -- when a view or a codec moves it into the format and back, and which sets of siblings a formatter
 -- may reorder. The lossless tree of every format gives back its bytes; a table is about values, not
 -- bytes, so it says where a value of a kind keeps its meaning (:round-trip), is changed by a rule
--- that is written down (@{:changed "rule"}@), or cannot be carried at all (:refused). The precedent
--- is the fidelity table of Stardust, whose conversion between formats declares per value what it
--- keeps and what it alters. ref:DEC-fidelity-tables
+-- that is written down (@{:changed "rule"}@), is declined by canon (:refused) or does not exist in the
+-- format (:not-applicable). The precedent is the fidelity table of Stardust, whose conversion between
+-- formats declares per value what it keeps and what it alters. ref:DEC-fidelity-tables
 module Canon.Fidelity
   ( module Canon.Fidelity.Types
   , decodeFidelity
@@ -18,6 +18,7 @@ import Canon.Edn.Value (Loc (..), Shape (..), Value (..))
 import Canon.Fidelity.Types
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
+import Data.Maybe (fromMaybe)
 import Data.Text (Text)
 import qualified Data.Text as T
 
@@ -45,12 +46,13 @@ decodeOutcome :: Loc -> Either DecodeError Outcome
 decodeOutcome loc = case locShape loc of
   LAtom (EKeyword "round-trip") -> Right RoundTrip
   LAtom (EKeyword "refused") -> Right Refused
-  LAtom (EKeyword w) -> failAt loc ("unknown outcome :" <> w <> maybe "; the outcomes are :round-trip, :refused, and {:changed \"rule\"}" (\n -> "; did you mean :" <> n <> "?") (nearestOf w ["round-trip", "refused"]))
+  LAtom (EKeyword "not-applicable") -> Right NotApplicable
+  LAtom (EKeyword w) -> failAt loc ("unknown outcome :" <> w <> maybe "; the outcomes are :round-trip, :refused, :not-applicable, and {:changed \"rule\"}" (\n -> "; did you mean :" <> n <> "?") (nearestOf w ["round-trip", "refused", "not-applicable"]))
   LMap _ -> do
     r <- record outcomeKeys loc
     rule <- required r "changed" string
     if T.null (T.strip rule) then failAt loc "a change is declared with its rule, and the rule is empty" else Right (Changed rule)
-  _ -> failAt loc ("expected :round-trip, :refused, or {:changed \"rule\"}, found " <> describe loc)
+  _ -> failAt loc ("expected :round-trip, :refused, :not-applicable, or {:changed \"rule\"}, found " <> describe loc)
 
 -- | The fidelity table of a language: for each kind of value, by name, whether the format keeps it as
 -- it is (:round-trip), changes it by a rule written as a string ({:changed "rule"}), or refuses it
@@ -76,7 +78,10 @@ decodeFidelity loc = case locShape loc of
 -- A set is named by its rule unless it is given another name, which is how a rule with two sets is
 -- told apart. The keys of the map of a set are @:rule@ (the grammar rule of the parent, written as the
 -- name in the map form), @:name@ (the vector form only), @:within@ (a rule the parent must be a child
--- of), @:movable@ or @:fixed@ (paths of rules, a path of one rule written as the name alone),
+-- of), @:movable@ and @:fixed@ (paths of steps, a path of one step written as the step alone; a step is
+-- a rule name, or a map @{:rule "r" :token "text" :has path}@ for a rule whose node has a token of that
+-- text among its own children or a node below it by the path; with both, the children of @:movable@ move
+-- except those of @:fixed@), @:attached@ (paths of children that stay with the sibling before them),
 -- @:clauses@ and @:why@.
 decodeReorderable :: Loc -> Either DecodeError [ReorderEntry]
 decodeReorderable loc = case locShape loc of
@@ -98,7 +103,7 @@ decodeReorderable loc = case locShape loc of
         LAtom (EBool True) -> Right (ReorderOn (bare nameAt))
         LMap _ -> ReorderOn <$> decodeSet False (Just nameAt) v
         _ -> failAt v ("expected false, true, or a map that describes the set, found " <> describe v)
-    bare n = Reorderable n n Nothing AllItems False Nothing
+    bare n = Reorderable n n Nothing AllItems [] False Nothing
     -- A set named twice is a mistake at the second, whether it is declared or switched off.
     check entries = go [] entries
       where
@@ -117,7 +122,7 @@ at loc t = At t (locLine loc) (locColumn loc)
 -- form the key names the set and the rule too unless the map names another.
 decodeSet :: Bool -> Maybe At -> Loc -> Either DecodeError Reorderable
 decodeSet inVector keyName loc = do
-  r <- record (["rule", "within", "movable", "fixed", "clauses", "why"] ++ ["name" | inVector]) loc
+  r <- record (["rule", "within", "movable", "fixed", "attached", "clauses", "why"] ++ ["name" | inVector]) loc
   ruleAt <- case (fieldLoc r "rule", keyName) of
     (Just l, _) -> (\t -> at l t) <$> name l
     (Nothing, Just k) -> Right k
@@ -131,19 +136,36 @@ decodeSet inVector keyName loc = do
     Nothing -> Right Nothing
   movable <- optional r "movable" (sequenceOf decodePath)
   fixed <- optional r "fixed" (sequenceOf decodePath)
-  items <- case (movable, fixed) of
-    (Just _, Just _) -> failAt loc "a set names :movable or :fixed, not both"
-    (Just ps, Nothing) -> Right (Movable ps)
-    (Nothing, Just ps) -> Right (Fixed ps)
-    (Nothing, Nothing) -> Right AllItems
+  attached <- optional r "attached" (sequenceOf decodePath)
+  let items = case (movable, fixed) of
+        (Just ms, Just fs) -> MovableExcept ms fs
+        (Just ms, Nothing) -> Movable ms
+        (Nothing, Just fs) -> Fixed fs
+        (Nothing, Nothing) -> AllItems
   clauses <- optional r "clauses" bool
   why <- optional r "why" string
-  pure (Reorderable setName ruleAt within items (maybe False id clauses) why)
+  pure (Reorderable setName ruleAt within items (fromMaybe [] attached) (fromMaybe False clauses) why)
 
--- A path of rules: one name, or a vector of names from the child down.
-decodePath :: Loc -> Either DecodeError [At]
+-- A path of steps: one step, or a vector of steps from the child down. A step is a rule name or a map
+-- with the keys :rule, :token (a token of the node's own, by its text) and :has (a path below the node).
+decodePath :: Loc -> Either DecodeError [Step]
 decodePath loc = case locShape loc of
   LVector [] -> failAt loc "a path names at least one rule"
-  LVector vs -> mapM (\v -> at v <$> name v) vs
-  LList vs | not (null vs) -> mapM (\v -> at v <$> name v) vs
-  _ -> (\t -> [at loc t]) <$> name loc
+  LVector vs -> mapM decodeStep vs
+  LList vs | not (null vs) -> mapM decodeStep vs
+  _ -> (: []) <$> decodeStep loc
+
+decodeStep :: Loc -> Either DecodeError Step
+decodeStep loc = case locShape loc of
+  LMap _ -> do
+    r <- record ["rule", "token", "has"] loc
+    rule <- required r "rule" name
+    let ruleAt = maybe (at loc rule) (\l -> at l rule) (fieldLoc r "rule")
+    token <- case fieldLoc r "token" of
+      Just l -> do
+        t <- string l
+        if T.null t then failAt l "a token condition names the text of a token, and the text is empty" else Right (Just (at l t))
+      Nothing -> Right Nothing
+    has <- optional r "has" decodePath
+    pure (Step ruleAt token has)
+  _ -> (\t -> plainStep (at loc t)) <$> name loc

@@ -257,6 +257,7 @@ fidelityJson :: Outcome -> Text
 fidelityJson rule = case rule of
   RoundTrip -> "round-trip"
   Refused -> "refused"
+  NotApplicable -> "not-applicable"
   Changed r -> "changed: " <> r
 
 instance ToJSON Profile where

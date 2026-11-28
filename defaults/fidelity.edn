@@ -11,27 +11,16 @@
         :changed "kept as a doc comment, its paragraphs re-wrapped to the comment width and its markers written as the language writes them"
       }
       :comment :round-trip
-      :code-block :refused
+      :code-block :not-applicable
       :link
       {
         :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
       }
-      :number :refused
+      :number :not-applicable
       :list {:changed "only a list of names, as in tokens and channels"}
-      :map :refused
+      :map :not-applicable
       :unit {:changed "a rule is a unit, and the comment above it is its Why"}
     }
-    :reorderable
-    [
-      {
-        :rule "rules"
-        :movable
-        [
-          ["ruleSpec" "parserRuleSpec"]
-        ]
-        :why "the parser rules of a grammar do not depend on their order, although tools take the first as the start rule by convention; a lexer rule stays and ends the run it is in because the order of lexer rules is their priority"
-      }
-    ]
   }
   :clojure
   {
@@ -136,7 +125,7 @@
       :text :round-trip
       :prose :round-trip
       :comment :round-trip
-      :code-block :refused
+      :code-block :not-applicable
       :link
       {
         :changed "written as a string holding a ref: citation, which the registry resolves to its target"
@@ -334,8 +323,19 @@
         [
           ["classMember" "abstractMemberDefinition"]
           ["classMember" "constructorDefinition"]
+          ["classMember" "memberDefinition"]
         ]
-        :why "abstract members and constructors do not depend on their order; a member definition stays because member val runs its initialiser in the order it is written and the rule cannot tell it from a method, and a let binding in a class stays for the same reason; module elements are not declared because F# needs a definition before its use"
+        :fixed
+        [
+          [
+            "classMember"
+            {
+              :rule "memberDefinition"
+              :has {:rule "memberKeyword" :token "val"}
+            }
+          ]
+        ]
+        :why "members and constructors do not depend on their order; a member val stays because it runs its initialiser in the order it is written, and a let binding in a class stays for the same reason; module elements are not declared because F# needs a definition before its use"
       }
     ]
   }
@@ -432,7 +432,14 @@
           ["topLevelDeclaration" "topLevelConstDecl"]
           ["topLevelDeclaration" "topLevelTypeDecl"]
         ]
-        :why "functions, methods, constants and types are visible throughout a package whatever their order; a var declaration stays because package variables are set in declaration order, which shows when their initialisers have side effects, and functions named init must keep their order because several init functions of a file run in the order they are written (the rule cannot tell init from another function, so this is a condition a formatter must meet)"
+        :fixed
+        [
+          {
+            :rule "functionDecl"
+            :has {:rule "declaredName" :token "init"}
+          }
+        ]
+        :why "functions, methods, constants and types are visible throughout a package whatever their order; a var declaration stays because package variables are set in declaration order, which shows when their initialisers have side effects, and a function named init stays because several init functions of a file run in the order they are written"
       }
     ]
   }
@@ -553,7 +560,7 @@
         :changed "carried as comment lines, which keep their breaks and have no markup"
       }
       :comment :round-trip
-      :code-block :refused
+      :code-block :not-applicable
       :link
       {
         :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
@@ -920,7 +927,7 @@
       }
       :prose {:changed "carried as # comment lines above a rule"}
       :comment :round-trip
-      :code-block :refused
+      :code-block :not-applicable
       :link
       {
         :changed "written as a ref: citation in a comment, which the registry resolves to its target; the language has no link of its own"
@@ -933,7 +940,7 @@
       {
         :changed "written as words separated by spaces, so an element that holds whitespace cannot be written"
       }
-      :map :refused
+      :map :not-applicable
       :unit
       {
         :changed "a rule, or a variable assignment, is a unit, and the comment above it is its Why"
@@ -1066,7 +1073,26 @@
         [
           ["item" "visItem"]
         ]
-        :why "items are visible throughout a crate whatever their order; a macro_rules definition stays because a macro is visible only after its definition, and a module marked #[macro_use] must stay ahead of the uses of its macros (an attribute cannot be told by rule)"
+        :fixed
+        [
+          [
+            "item"
+            "visItem"
+            {
+              :rule "module"
+              :has
+              [
+                "itemPrefix"
+                "outerAttribute"
+                "attr"
+                "simplePath"
+                "simplePathSegment"
+                {:rule "identifier" :token "macro_use"}
+              ]
+            }
+          ]
+        ]
+        :why "items are visible throughout a crate whatever their order; a macro_rules definition stays because a macro is visible only after its definition, and a module marked #[macro_use] stays because its macros are visible only to what follows it"
       }
       {
         :rule "module"
@@ -1074,7 +1100,26 @@
         [
           ["item" "visItem"]
         ]
-        :why "items of an inline module are visible throughout it whatever their order; a macro_rules definition stays, as in the crate"
+        :fixed
+        [
+          [
+            "item"
+            "visItem"
+            {
+              :rule "module"
+              :has
+              [
+                "itemPrefix"
+                "outerAttribute"
+                "attr"
+                "simplePath"
+                "simplePathSegment"
+                {:rule "identifier" :token "macro_use"}
+              ]
+            }
+          ]
+        ]
+        :why "items of an inline module are visible throughout it whatever their order; a macro_rules definition stays, and so does a module marked #[macro_use], as in the crate"
       }
       {
         :rule "inherentImpl"
@@ -1154,7 +1199,11 @@
           ["topStat" "extension"]
           ["topStat" "packaging"]
         ]
-        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and a definition that an end marker follows must stay before its marker (a marker cannot be paired with its definition by rule)"
+        :attached
+        [
+          ["topStat" "endMarker"]
+        ]
+        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and an end marker is attached to the definition before it and moves with it"
       }
       {
         :rule "packaging"
@@ -1166,7 +1215,11 @@
           ["topStat" "extension"]
           ["topStat" "packaging"]
         ]
-        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and a definition that an end marker follows must stay before its marker (a marker cannot be paired with its definition by rule)"
+        :attached
+        [
+          ["topStat" "endMarker"]
+        ]
+        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and an end marker is attached to the definition before it and moves with it"
       }
       {
         :rule "templateBody"
@@ -1177,7 +1230,11 @@
           ["templateStat" "def_" "typeDefinition"]
           ["templateStat" "extension"]
         ]
-        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and a definition that an end marker follows must stay before its marker (a marker cannot be paired with its definition by rule)"
+        :attached
+        [
+          ["templateStat" "endMarker"]
+        ]
+        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and an end marker is attached to the definition before it and moves with it"
       }
     ]
   }
@@ -1361,7 +1418,7 @@
         :changed "written as a literal block scalar (|), which keeps line breaks; trailing spaces on a line are dropped"
       }
       :comment :round-trip
-      :code-block :refused
+      :code-block :not-applicable
       :link
       {
         :changed "written as a ref: citation in a comment, which the registry resolves to its target; the format has no link of its own"

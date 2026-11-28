@@ -181,5 +181,5 @@ prop_thePlaceholdersAreReadAndTheirShapeIsChecked = withTests 1 . property $ do
   fmap configLedgerOrder (located "{:ledger-order :recency}") === Right LedgerRecency
   fmap configLedgerOrder (located "{}") === Right LedgerFanIn
   located "{:ledger-order :newest}" === Left "canon.edn:1:16: unknown ledger order :newest; the orders are :fan-in and :recency"
-  located (language ":fidelity {:text :maybe}") === Left "canon.edn:1:78: unknown outcome :maybe; the outcomes are :round-trip, :refused, and {:changed \"rule\"}"
+  located (language ":fidelity {:text :maybe}") === Left "canon.edn:1:78: unknown outcome :maybe; the outcomes are :round-trip, :refused, :not-applicable, and {:changed \"rule\"}"
   located (language ":reorderable 3") === Left "canon.edn:1:74: expected a vector or a map, found an integer"
