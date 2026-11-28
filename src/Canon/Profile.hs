@@ -14,7 +14,7 @@ module Canon.Profile
   ) where
 
 import Canon.Antlr4.Syntax (Name (..))
-import Canon.Fidelity.Types (Outcome (..), Reorderable (..), ValueKind, kindName)
+import Canon.Fidelity.Types (Outcome (..), At (..), ReorderEntry (..), ValueKind, kindName, reorderableNameText)
 import Canon.Ignore (globMatches)
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.:?), (.=))
 import Data.Map.Strict (Map)
@@ -140,7 +140,7 @@ data Profile = Profile
   , profileHighlight :: Map Text [Text]
   , profileFiles :: [Text]
   , profileFidelity :: Map ValueKind Outcome
-  , profileReorderable :: [Reorderable]
+  , profileReorderable :: [ReorderEntry]
   }
   deriving (Eq, Show)
 
@@ -272,7 +272,7 @@ instance ToJSON Profile where
           ++ (if Map.null (profileHighlight p) then [] else ["highlight" .= profileHighlight p])
           ++ ["files" .= profileFiles p | not (null (profileFiles p))]
           ++ ["fidelity" .= Map.mapKeys kindName (fmap fidelityJson (profileFidelity p)) | not (Map.null (profileFidelity p))]
-          ++ ["reorderable" .= map reorderableRule (profileReorderable p) | not (null (profileReorderable p))]
+          ++ ["reorderable" .= map reorderEntryName (profileReorderable p) | not (null (profileReorderable p))]
           ++ case profileGrammar p of
             CombinedGrammarFile path -> ["grammar" .= path]
             SplitGrammarFiles lexer parser -> ["lexer" .= lexer, "parser" .= parser]
@@ -299,3 +299,9 @@ instance FromJSON Profile where
       <*> (fromMaybe [] <$> o .:? "files")
       <*> pure Map.empty
       <*> pure []
+
+-- The name a configuration entry gives a set, for the profile as JSON.
+reorderEntryName :: ReorderEntry -> Text
+reorderEntryName e = case e of
+  ReorderOn r -> reorderableNameText r
+  ReorderOff n -> "-" <> atText n

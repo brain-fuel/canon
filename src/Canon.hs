@@ -23,9 +23,9 @@ import Canon.Extract.Grammar (Extraction (..))
 import Canon.Config (Config (..), Tax (..), Taxes (..), configFileName)
 import Canon.Edn.Decode (renderDecodeError)
 import Canon.Edn.Value (readEdnLocated)
-import Canon.Fidelity (Reorderable (..))
-import Canon.Fidelity.Defaults (defaultTables)
-import Canon.Fidelity.Describe (Effective (..), Source (..), effectiveEdn, effectiveJson, effectiveTable, parserRuleNames, projectReorderableLocs, renderEffective, reorderableErrors)
+import Canon.Fidelity (ReorderEntry (..), reorderableNameText)
+import Canon.Fidelity.Defaults (Default (..), defaultTables)
+import Canon.Fidelity.Describe (Effective (..), Source (..), effectiveEdn, effectiveJson, effectiveTable, parserRuleChildren, checkReorderable, applicableSet, switchOffErrors, renderEffective)
 import Control.Exception (IOException, catch)
 import qualified Data.Aeson as Aeson
 import qualified Data.ByteString.Lazy as BL
@@ -44,7 +44,7 @@ import Canon.Lineage (LineageCommand, parseLineage)
 import Canon.Lineage.Run (runLineage, runNameRefactor)
 import Canon.IR.Green (render)
 import Canon.Highlight (classifierFor, highlightLines, plainLines)
-import Canon.Profile (Embedding (..), Profile (..))
+import Canon.Profile (Embedding (..), GrammarSource (..), Profile (..))
 import Canon.Weave (Highlight, pagePath, renderIndex, renderPage)
 import Canon.Tangle (Tangled (..))
 import Canon.Version (canonVersion, renderVersion)
@@ -216,11 +216,17 @@ runCommand command = case command of
     skipped <- projectBinaryFiles project target
     mapM_ (TIO.putStrLn . renderSkippedBinary) skipped
     findings <- checkProject project target
-    reportFindings project findings
+    exit <- reportFindings project findings
+    mistakes <- reorderableProblems project
+    mapM_ report mistakes
+    pure (if null mistakes then exit else ExitFailure 1)
   CommandCheckScoped scope target -> withScope scope target $ \project scoped -> do
     skipped <- projectBinaryFiles project target
     mapM_ (TIO.putStrLn . renderSkippedBinary) skipped
-    exit <- reportFindings project (scopedFindings scoped)
+    exit0 <- reportFindings project (scopedFindings scoped)
+    mistakes <- reorderableProblems project
+    mapM_ report mistakes
+    let exit = if null mistakes then exit0 else ExitFailure 1
     TIO.putStrLn (T.concat ["info: ", T.pack (show (scopedOutside scoped)), " findings outside the diff and ", T.pack (show (scopedResolved scoped)), " resolved by it; canon check --all reports every finding"])
     pure exit
   CommandIngest -> withProject $ \project -> do
@@ -314,36 +320,49 @@ runDescribeFidelity lang format = withProject $ \project -> case defaultTables o
   Left err -> report (renderDecodeError "defaults/fidelity.edn" err) >> pure (ExitFailure 1)
   Right defaults -> case effectiveTable defaults (projectConfig project) lang of
     Left err -> report err >> pure (ExitFailure 1)
-    Right effective -> do
-      problems <- fidelityProblems project effective
+    Right effective0 -> do
+      (problems, notes, effective) <- fidelityProblems project (Just defaults) effective0
       mapM_ report problems
+      mapM_ report notes
       case format of
         FidelityText -> TIO.putStr (renderEffective effective)
         FidelityEdn -> TIO.putStr (effectiveEdn effective)
         FidelityJson -> BL.putStr (Aeson.encode (effectiveJson effective) <> "\n")
       pure (if null problems then ExitSuccess else ExitFailure 1)
 
--- The errors in the reorderable sets of a table: a name that is no rule of the grammar of a project's
--- language, at its place in canon.edn. A table of a grammar the project does not declare is checked
--- against the grammar files the default names where they are found here, and otherwise not checked.
-fidelityProblems :: Project -> Effective -> IO [Text]
-fidelityProblems project effective = do
-  interpreter <- case effectiveProfile effective of
-    Just profile -> either (const Nothing) Just <$> loadProjectInterpreter project profile
-    Nothing -> pure Nothing
-  case interpreter of
-    Nothing -> pure []
-    Just i -> do
-      text <- either (const T.empty) id <$> tryRead configFileName
-      let rules = parserRuleNames i
-          located = case readEdnLocated text of
-            Right [loc] -> projectReorderableLocs loc (effectiveLanguage effective)
-            _ -> []
-          fromDefault = [r | (Reorderable r, FromDefault) <- effectiveReorderable effective]
-      pure ([renderDecodeError configFileName e | e <- reorderableErrors rules located] ++ [T.concat [configFileName', ": the default table names the rule ", r, ", which the grammar of ", effectiveLanguage effective, " does not have"] | r <- fromDefault, not (Set.member r rules)])
+-- The mistakes in the reorderable sets of a language, each at its place in canon.edn: a rule the
+-- grammar does not have, a child that is not a child, and a switch-off of a set that is not there. A
+-- default set that names a rule the language's grammar does not have, as a grammar of another dialect
+-- may not, does not apply to it; it is left out of the table and noted. A language whose grammar
+-- cannot be loaded is not checked. ref:DEC-fidelity-tables
+fidelityProblems :: Project -> Maybe (Map.Map Text Default) -> Effective -> IO ([Text], [Text], Effective)
+fidelityProblems project defaults effective = do
+  interpreter <- case (effectiveProfile effective, defaults >>= \d -> effectiveDefault effective >>= (`Map.lookup` d) >>= defaultGrammar) of
+    (Just profile, _) -> either (const Nothing) Just <$> loadProjectInterpreter project profile
+    (Nothing, Just source) -> either (const Nothing) Just <$> (case source of { CombinedGrammarFile g -> loadCombinedInterpreter g; SplitGrammarFiles l p -> loadInterpreter l p })
+    (Nothing, Nothing) -> pure Nothing
+  pure $ case interpreter of
+    Nothing -> ([], [], effective)
+    Just i ->
+      let grammar = parserRuleChildren i
+          projectErrors = [renderDecodeError configFileName e | ReorderOn r <- effectiveEntries effective, e <- checkReorderable grammar r] ++ [renderDecodeError configFileName e | e <- switchOffErrors (effectiveDefaults effective) (effectiveEntries effective)]
+          kept = [(r', s) | (r, s) <- effectiveReorderable effective, Just r' <- [if s == FromDefault then applicableSet grammar r else Just r]]
+          inapplicable = [reorderableNameText r | (r, FromDefault) <- effectiveReorderable effective, Nothing <- [applicableSet grammar r]]
+          notes = [T.concat ["info: the default set ", n, " of ", effectiveLanguage effective, " names a rule the grammar of the project does not have, so it does not apply"] | n <- inapplicable]
+       in (projectErrors, notes, effective {effectiveReorderable = kept})
+
+-- The reorderable sets the project writes, checked against the grammar of each language that writes
+-- some, for canon check: a located error for each mistake. A language with none is not loaded.
+reorderableProblems :: Project -> IO [Text]
+reorderableProblems project = case defaultTables of
+  Left err -> pure [renderDecodeError "defaults/fidelity.edn" err]
+  Right defaults -> do
+    let languages = [lang | (lang, profile) <- Map.toList (configLanguages (projectConfig project)), not (null (profileReorderable profile))]
+    concat <$> mapM (check defaults) languages
   where
-    configFileName' = T.pack configFileName
-    tryRead path = (Right <$> TIO.readFile path) `catch` (\e -> pure (Left (show (e :: IOException))))
+    check defaults lang = case effectiveTable defaults (projectConfig project) lang of
+      Left err -> pure [err]
+      Right effective -> (\(problems, _, _) -> problems) <$> fidelityProblems project Nothing effective
 
 -- | Renders a project's pages to a directory: one page per document under its quadrant and an
 -- index, with citations resolved against the registry and the ledger. Returns how many pages

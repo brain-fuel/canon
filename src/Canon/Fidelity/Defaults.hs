@@ -54,8 +54,13 @@ decodeDefault loc = do
     (Nothing, Nothing, Nothing) -> Right Nothing
     _ -> failAt (recordLoc r) "a default names either :grammar, or both :lexer and :parser, or neither"
   outcomes <- required r "fidelity" decodeFidelity
-  reorderable <- optional r "reorderable" decodeReorderable
-  pure (Default source (FidelityTable outcomes (fromMaybe [] reorderable)))
+  entries <- optional r "reorderable" decodeReorderable
+  sets <- mapM defaultSet (fromMaybe [] entries)
+  pure (Default source (FidelityTable outcomes sets))
+  where
+    defaultSet entry = case entry of
+      ReorderOn set -> Right set
+      ReorderOff n -> Left (DecodeError (atLine n) (atColumn n) "a default table declares sets and does not switch one off")
 
 -- | Names a project may give a language that are not the name of the grammar directory.
 defaultKeyAliases :: [(Text, Text)]

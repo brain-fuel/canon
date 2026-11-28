@@ -21,6 +21,17 @@
       :map :refused
       :unit {:changed "a rule is a unit, and the comment above it is its Why"}
     }
+    :reorderable
+    [
+      {
+        :rule "rules"
+        :movable
+        [
+          ["ruleSpec" "parserRuleSpec"]
+        ]
+        :why "the parser rules of a grammar do not depend on their order, although tools take the first as the start rule by convention; a lexer rule stays and ends the run it is in because the order of lexer rules is their priority"
+      }
+    ]
   }
   :clojure
   {
@@ -81,6 +92,40 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "extern_alias_directives"
+        :movable ["extern_alias_directive"]
+        :why "extern aliases do not depend on their order"
+      }
+      {
+        :rule "using_directives"
+        :movable ["using_directive"]
+        :why "using directives do not depend on their order"
+      }
+      {
+        :rule "namespace_member_declarations"
+        :movable ["namespace_member_declaration"]
+        :why "namespaces and types are visible to one another in any order; top-level statements are not in this set and stay in order"
+      }
+      {
+        :rule "class_member_declarations"
+        :movable
+        [
+          ["class_member_declaration" "method_declaration"]
+          ["class_member_declaration" "constructor_declaration"]
+          ["class_member_declaration" "destructor_definition"]
+          ["class_member_declaration" "operator_declaration"]
+          ["class_member_declaration" "conversion_operator_declaration"]
+          ["class_member_declaration" "indexer_declaration"]
+          ["class_member_declaration" "constant_declaration"]
+          ["class_member_declaration" "type_declaration"]
+          ["class_member_declaration" "extension_declaration"]
+        ]
+        :why "methods, constructors, operators, indexers, constants and nested types do not depend on their order; a field, a property and an event stay because a field or property initialiser runs in the order it is written"
+      }
+    ]
   }
   :edn
   {
@@ -106,7 +151,27 @@
         :changed "a tag is kept and its element is not interpreted, so a reader that knows the tag may read it as another value"
       }
     }
-    :reorderable ["mapForm"]
+    :reorderable
+    [
+      {
+        :rule "mapForm"
+        :movable ["mapEntry"]
+        :why "the entries of a map are unordered; a discard stays and ends the run it is in because it applies to the form after it"
+      }
+      {
+        :rule "topMap"
+        :movable ["topEntry"]
+        :why "the entries of the top map of a file are unordered; a discard stays"
+      }
+      {
+        :rule "setForm"
+        :movable
+        [
+          ["item" "form"]
+        ]
+        :why "the elements of a set are unordered; a discard stays"
+      }
+    ]
   }
   :elixir
   {
@@ -130,6 +195,39 @@
       :map :round-trip
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "block"
+        :within "file"
+        :movable
+        [
+          ["statement" "definition" "publicFunction"]
+          ["statement" "definition" "privateFunction"]
+          ["statement" "definition" "delegateDefinition"]
+          ["statement" "definition" "typeDefinition"]
+          ["statement" "definition" "callbackDefinition"]
+        ]
+        :clauses true
+        :why "functions, types and callbacks of a file do not depend on their order, and the clauses of one function are one unit because their order is a meaning; a macro stays because it must be defined before it is used, and an expression stays because it runs in order"
+      }
+      {
+        :rule "moduleBlock"
+        :movable
+        [
+          ["moduleStatement" "definition" "publicFunction"]
+          ["moduleStatement" "definition" "privateFunction"]
+          ["moduleStatement" "definition" "delegateDefinition"]
+          ["moduleStatement" "definition" "typeDefinition"]
+          ["moduleStatement" "definition" "callbackDefinition"]
+          ["moduleStatement" "definition" "moduleDefinition"]
+          ["moduleStatement" "definition" "protocolDefinition"]
+          ["moduleStatement" "definition" "implementationDefinition"]
+        ]
+        :clauses true
+        :why "functions, types and callbacks of a module do not depend on their order, and the clauses of one function are one unit; a macro stays because it must be defined before it is used, an import, alias, use or attribute stays because it scopes what follows, and a nested module may move"
+      }
+    ]
   }
   :erlang
   {
@@ -156,6 +254,22 @@
       :map :round-trip
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "forms"
+        :movable
+        [
+          ["form" "functionDefinition"]
+          ["form" "typeDefinition"]
+          ["form" "callbackDefinition"]
+          ["exportingForm" "form" "functionDefinition"]
+          ["exportingForm" "form" "typeDefinition"]
+          ["exportingForm" "form" "callbackDefinition"]
+        ]
+        :why "functions, types and callbacks of a module do not depend on their order, and the clauses of a function are inside one definition; a record stays because it must be defined before its use, and a macro definition or attribute stays because it applies to what follows"
+      }
+    ]
   }
   :folio
   {
@@ -212,6 +326,18 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "classMembers"
+        :movable
+        [
+          ["classMember" "abstractMemberDefinition"]
+          ["classMember" "constructorDefinition"]
+        ]
+        :why "abstract members and constructors do not depend on their order; a member definition stays because member val runs its initialiser in the order it is written and the rule cannot tell it from a method, and a let binding in a class stays for the same reason; module elements are not declared because F# needs a definition before its use"
+      }
+    ]
   }
   :gleam
   {
@@ -244,6 +370,13 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "module"
+        :why "imports, functions, types and constants of a module do not depend on their order"
+      }
+    ]
   }
   :golang
   {
@@ -279,6 +412,29 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :name "imports"
+        :rule "sourceFile"
+        :movable ["importDecl"]
+        :why "import declarations are unordered: the go tool sorts them, and package initialisation follows the dependencies between packages and not the order of the imports"
+      }
+      {
+        :name "declarations"
+        :rule "sourceFile"
+        :movable
+        [
+          "functionDecl"
+          "methodDecl"
+          ["declaration" "constDecl"]
+          ["declaration" "typeDecl"]
+          ["topLevelDeclaration" "topLevelConstDecl"]
+          ["topLevelDeclaration" "topLevelTypeDecl"]
+        ]
+        :why "functions, methods, constants and types are visible throughout a package whatever their order; a var declaration stays because package variables are set in declaration order, which shows when their initialisers have side effects, and functions named init must keep their order because several init functions of a file run in the order they are written (the rule cannot tell init from another function, so this is a condition a formatter must meet)"
+      }
+    ]
   }
   :groovy
   {
@@ -308,6 +464,19 @@
       :map :round-trip
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "classBody"
+        :movable
+        [
+          ["classBodyDeclaration" "memberDeclaration" "constructorDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "classDeclaration"]
+        ]
+        :why "methods, constructors and nested classes do not depend on their order; a field and an initializer block stay because they run in the order they are written, and a script statement is not in a class body at all"
+      }
+    ]
   }
   :haskell
   {
@@ -340,7 +509,34 @@
       }
       :unit :round-trip
     }
-    :reorderable ["topdecls"]
+    :reorderable
+    [
+      {
+        :rule "topdecls"
+        :fixed
+        [
+          ["topdecl" "infixexp"]
+        ]
+        :clauses true
+        :why "top-level declarations of a module do not depend on their order, and the equations of one function are one unit; a Template Haskell declaration splice stays and ends the run it is in because a splice splits the declaration groups and what follows it sees what precedes it, and a signature is a declaration of its own and may be separated from its function"
+      }
+      {:rule "impdecls" :why "imports do not depend on their order"}
+      {
+        :rule "decls"
+        :clauses true
+        :why "local bindings of a let or where are mutually recursive, so their order is not a meaning, and the equations of one function are one unit"
+      }
+      {
+        :rule "decls_cls"
+        :clauses true
+        :why "the signatures and defaults of a class do not depend on their order"
+      }
+      {
+        :rule "decls_inst"
+        :clauses true
+        :why "the methods of an instance do not depend on their order, and the equations of one method are one unit"
+      }
+    ]
   }
   :hcl
   {
@@ -371,6 +567,39 @@
         :changed "an expression is kept as text and not evaluated, so a reference reads back as the text that named it"
       }
     }
+    :reorderable
+    [
+      {
+        :name "top-level"
+        :rule "topBody"
+        :why "top-level blocks and attributes of a configuration are declarative: a reference between them is resolved by name, not by position"
+      }
+      {
+        :name "top-level-plain"
+        :rule "body"
+        :within "configFile"
+        :why "top-level blocks and attributes of a configuration are declarative (the plain grammar, where the top level is a body of the configuration)"
+      }
+      {
+        :name "block-attributes"
+        :rule "blockBody"
+        :movable
+        [
+          ["bodyItem" "attribute"]
+        ]
+        :why "attributes of a block are unordered; a nested block stays because blocks of one type may be ordered, as provisioners are"
+      }
+      {
+        :name "block-attributes-plain"
+        :rule "body"
+        :within "blockBody"
+        :movable
+        [
+          ["bodyItem" "attribute"]
+        ]
+        :why "attributes of a block are unordered; a nested block stays (the plain grammar, where a block holds a body)"
+      }
+    ]
   }
   :java
   {
@@ -406,6 +635,158 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :name "imports"
+        :rule "compilationUnit"
+        :movable ["importDeclaration"]
+        :why "import declarations do not depend on their order"
+      }
+      {
+        :name "types"
+        :rule "compilationUnit"
+        :movable ["typeDeclaration"]
+        :why "top-level types are visible to one another in any order"
+      }
+      {
+        :rule "classBody"
+        :movable
+        [
+          ["classBodyDeclaration" "memberDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "genericMethodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "constructorDeclaration"]
+          [
+            "classBodyDeclaration"
+            "memberDeclaration"
+            "genericConstructorDeclaration"
+          ]
+          ["classBodyDeclaration" "memberDeclaration" "classDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "interfaceDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "enumDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "annotationTypeDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "recordDeclaration"]
+          ["classBodyDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "genericMethodDeclaration"]
+          ["classBodyDeclaration" "constructorDeclaration"]
+          ["classBodyDeclaration" "genericConstructorDeclaration"]
+          ["classBodyDeclaration" "classDeclaration"]
+          ["classBodyDeclaration" "interfaceDeclaration"]
+          ["classBodyDeclaration" "enumDeclaration"]
+          ["classBodyDeclaration" "annotationTypeDeclaration"]
+          ["classBodyDeclaration" "recordDeclaration"]
+        ]
+        :why "methods, constructors and nested types do not depend on their order; a field stays, and so does an initializer block, because the initialisers of a class run in the order they are written"
+      }
+      {
+        :rule "enumBodyDeclarations"
+        :movable
+        [
+          ["classBodyDeclaration" "memberDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "genericMethodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "constructorDeclaration"]
+          [
+            "classBodyDeclaration"
+            "memberDeclaration"
+            "genericConstructorDeclaration"
+          ]
+          ["classBodyDeclaration" "memberDeclaration" "classDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "interfaceDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "enumDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "annotationTypeDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "recordDeclaration"]
+          ["classBodyDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "genericMethodDeclaration"]
+          ["classBodyDeclaration" "constructorDeclaration"]
+          ["classBodyDeclaration" "genericConstructorDeclaration"]
+          ["classBodyDeclaration" "classDeclaration"]
+          ["classBodyDeclaration" "interfaceDeclaration"]
+          ["classBodyDeclaration" "enumDeclaration"]
+          ["classBodyDeclaration" "annotationTypeDeclaration"]
+          ["classBodyDeclaration" "recordDeclaration"]
+        ]
+        :why "methods, constructors and nested types do not depend on their order; a field stays, and so does an initializer block, because the initialisers of a class run in the order they are written; the constants before it stay in place because their order is their ordinal"
+      }
+      {
+        :rule "recordBody"
+        :movable
+        [
+          ["classBodyDeclaration" "memberDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "genericMethodDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "constructorDeclaration"]
+          [
+            "classBodyDeclaration"
+            "memberDeclaration"
+            "genericConstructorDeclaration"
+          ]
+          ["classBodyDeclaration" "memberDeclaration" "classDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "interfaceDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "enumDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "annotationTypeDeclaration"]
+          ["classBodyDeclaration" "memberDeclaration" "recordDeclaration"]
+          ["classBodyDeclaration" "methodDeclaration"]
+          ["classBodyDeclaration" "genericMethodDeclaration"]
+          ["classBodyDeclaration" "constructorDeclaration"]
+          ["classBodyDeclaration" "genericConstructorDeclaration"]
+          ["classBodyDeclaration" "classDeclaration"]
+          ["classBodyDeclaration" "interfaceDeclaration"]
+          ["classBodyDeclaration" "enumDeclaration"]
+          ["classBodyDeclaration" "annotationTypeDeclaration"]
+          ["classBodyDeclaration" "recordDeclaration"]
+          ["compactConstructorDeclaration"]
+        ]
+        :why "methods, constructors and nested types do not depend on their order; a field stays, and so does an initializer block, because the initialisers of a class run in the order they are written; a compact constructor may move too"
+      }
+      {
+        :rule "interfaceBody"
+        :movable
+        [
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "interfaceMethodDeclaration"
+          ]
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "genericInterfaceMethodDeclaration"
+          ]
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "classDeclaration"
+          ]
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "interfaceDeclaration"
+          ]
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "enumDeclaration"
+          ]
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "annotationTypeDeclaration"
+          ]
+          [
+            "interfaceBodyDeclaration"
+            "interfaceMemberDeclaration"
+            "recordDeclaration"
+          ]
+          ["interfaceBodyDeclaration" "interfaceMethodDeclaration"]
+          ["interfaceBodyDeclaration" "genericInterfaceMethodDeclaration"]
+          ["interfaceBodyDeclaration" "classDeclaration"]
+          ["interfaceBodyDeclaration" "interfaceDeclaration"]
+          ["interfaceBodyDeclaration" "enumDeclaration"]
+          ["interfaceBodyDeclaration" "annotationTypeDeclaration"]
+          ["interfaceBodyDeclaration" "recordDeclaration"]
+        ]
+        :why "methods and nested types of an interface do not depend on their order; a constant stays because the constants of an interface are set in the order they are written"
+      }
+    ]
   }
   :javascript
   {
@@ -438,6 +819,26 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "sourceElements"
+        :movable
+        [
+          ["sourceElement" "statement" "functionDeclaration"]
+        ]
+        :clauses true
+        :why "function declarations are hoisted, so their order is not a meaning; two of one name are one unit because the later wins; a class stays because it is not hoisted, an import stays because modules evaluate in the order they are imported, and statements stay because they run in order"
+      }
+      {
+        :rule "classTail"
+        :movable
+        [
+          ["classElement" "methodDefinition"]
+        ]
+        :why "methods do not depend on their order; a field and a static block stay because they run in the order they are written"
+      }
+    ]
   }
   :kotlin
   {
@@ -470,6 +871,42 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "importList"
+        :movable ["importHeader"]
+        :why "imports do not depend on their order"
+      }
+      {
+        :rule "kotlinFile"
+        :movable
+        [
+          ["topLevelObject" "declaration" "classDeclaration"]
+          ["topLevelObject" "declaration" "objectDeclaration"]
+          ["topLevelObject" "declaration" "functionDeclaration"]
+          ["topLevelObject" "declaration" "typeAlias"]
+        ]
+        :why "classes, objects, functions and type aliases are visible throughout a file in any order; a top-level property stays because properties of a file are set in the order they are written"
+      }
+      {
+        :rule "classMemberDeclarations"
+        :movable
+        [
+          ["classMemberDeclaration" "declaration" "classDeclaration"]
+          ["classMemberDeclaration" "declaration" "objectDeclaration"]
+          ["classMemberDeclaration" "declaration" "functionDeclaration"]
+          ["classMemberDeclaration" "declaration" "typeAlias"]
+          ["classMemberDeclaration" "companionObject"]
+          ["classMemberDeclaration" "secondaryConstructor"]
+          ["classMemberDeclaration" "classDeclaration"]
+          ["classMemberDeclaration" "objectDeclaration"]
+          ["classMemberDeclaration" "functionDeclaration"]
+          ["classMemberDeclaration" "typeAlias"]
+        ]
+        :why "functions, nested types, companions and secondary constructors do not depend on their order; a property and an init block stay because they run in the order they are written"
+      }
+    ]
   }
   :make
   {
@@ -550,6 +987,19 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "p_text"
+        :movable
+        [
+          ["item" "predicateClause"]
+          ["item" "nonterminalClause"]
+        ]
+        :clauses true
+        :why "predicates do not depend on their order, but the clauses of one predicate do, so the clauses of one name are one unit wherever they stand; a directive, a declaration and a test stay because a directive runs in order and an op or flag changes how the clauses after it are read"
+      }
+    ]
   }
   :python
   {
@@ -608,6 +1058,55 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "crate"
+        :movable
+        [
+          ["item" "visItem"]
+        ]
+        :why "items are visible throughout a crate whatever their order; a macro_rules definition stays because a macro is visible only after its definition, and a module marked #[macro_use] must stay ahead of the uses of its macros (an attribute cannot be told by rule)"
+      }
+      {
+        :rule "module"
+        :movable
+        [
+          ["item" "visItem"]
+        ]
+        :why "items of an inline module are visible throughout it whatever their order; a macro_rules definition stays, as in the crate"
+      }
+      {
+        :rule "inherentImpl"
+        :movable
+        [
+          ["associatedItem" "function_"]
+          ["associatedItem" "constantItem"]
+          ["associatedItem" "typeAlias"]
+        ]
+        :why "the associated items of an impl are visible to one another in any order; a macro invocation stays because what it expands to is not known"
+      }
+      {
+        :rule "traitImpl"
+        :movable
+        [
+          ["associatedItem" "function_"]
+          ["associatedItem" "constantItem"]
+          ["associatedItem" "typeAlias"]
+        ]
+        :why "the associated items of a trait impl are visible to one another in any order; a macro invocation stays"
+      }
+      {
+        :rule "trait_"
+        :movable
+        [
+          ["associatedItem" "function_"]
+          ["associatedItem" "constantItem"]
+          ["associatedItem" "typeAlias"]
+        ]
+        :why "the items of a trait are visible to one another in any order; a macro invocation stays"
+      }
+    ]
   }
   :scala
   {
@@ -643,6 +1142,44 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "compilationUnit"
+        :movable
+        [
+          ["topStat" "def_" "defDefinition"]
+          ["topStat" "def_" "tmplDef"]
+          ["topStat" "def_" "typeDefinition"]
+          ["topStat" "extension"]
+          ["topStat" "packaging"]
+        ]
+        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and a definition that an end marker follows must stay before its marker (a marker cannot be paired with its definition by rule)"
+      }
+      {
+        :rule "packaging"
+        :movable
+        [
+          ["topStat" "def_" "defDefinition"]
+          ["topStat" "def_" "tmplDef"]
+          ["topStat" "def_" "typeDefinition"]
+          ["topStat" "extension"]
+          ["topStat" "packaging"]
+        ]
+        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and a definition that an end marker follows must stay before its marker (a marker cannot be paired with its definition by rule)"
+      }
+      {
+        :rule "templateBody"
+        :movable
+        [
+          ["templateStat" "def_" "defDefinition"]
+          ["templateStat" "def_" "tmplDef"]
+          ["templateStat" "def_" "typeDefinition"]
+          ["templateStat" "extension"]
+        ]
+        :why "methods, types, classes and objects do not depend on their order; an import stays because it scopes what follows it, a val, var or expression stays because it runs in the order it is written, and a definition that an end marker follows must stay before its marker (a marker cannot be paired with its definition by rule)"
+      }
+    ]
   }
   :swift
   {
@@ -675,6 +1212,88 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "classBody"
+        :movable
+        [
+          ["declaration" "functionDeclaration"]
+          ["declaration" "initializerDeclaration"]
+          ["declaration" "deinitializerDeclaration"]
+          ["declaration" "subscriptDeclaration"]
+          ["declaration" "typealiasDeclaration"]
+          ["declaration" "enumDeclaration"]
+          ["declaration" "structDeclaration"]
+          ["declaration" "classDeclaration"]
+          ["declaration" "actorDeclaration"]
+        ]
+        :why "functions, initialisers, subscripts and nested types do not depend on their order; a stored property stays because initial values are set in the order they are written, and the rule cannot tell it from a computed one"
+      }
+      {
+        :rule "structBody"
+        :movable
+        [
+          ["declaration" "functionDeclaration"]
+          ["declaration" "initializerDeclaration"]
+          ["declaration" "deinitializerDeclaration"]
+          ["declaration" "subscriptDeclaration"]
+          ["declaration" "typealiasDeclaration"]
+          ["declaration" "enumDeclaration"]
+          ["declaration" "structDeclaration"]
+          ["declaration" "classDeclaration"]
+          ["declaration" "actorDeclaration"]
+        ]
+        :why "functions, initialisers, subscripts and nested types do not depend on their order; a stored property stays because initial values are set in the order they are written, and the rule cannot tell it from a computed one"
+      }
+      {
+        :rule "actorBody"
+        :movable
+        [
+          ["declaration" "functionDeclaration"]
+          ["declaration" "initializerDeclaration"]
+          ["declaration" "deinitializerDeclaration"]
+          ["declaration" "subscriptDeclaration"]
+          ["declaration" "typealiasDeclaration"]
+          ["declaration" "enumDeclaration"]
+          ["declaration" "structDeclaration"]
+          ["declaration" "classDeclaration"]
+          ["declaration" "actorDeclaration"]
+        ]
+        :why "functions, initialisers, subscripts and nested types do not depend on their order; a stored property stays because initial values are set in the order they are written, and the rule cannot tell it from a computed one"
+      }
+      {
+        :rule "extensionBody"
+        :why "an extension holds no stored property, so its members do not depend on their order"
+      }
+      {
+        :rule "protocolBody"
+        :why "the requirements of a protocol do not depend on their order"
+      }
+      {
+        :rule "enumBody"
+        :movable
+        [
+          ["enumMember" "declaration"]
+        ]
+        :why "a method or nested type of an enum does not depend on its order; a case stays because its position is its ordinal or raw value"
+      }
+      {
+        :rule "topLevel"
+        :movable
+        [
+          ["statement" "declaration" "functionDeclaration"]
+          ["statement" "declaration" "structDeclaration"]
+          ["statement" "declaration" "classDeclaration"]
+          ["statement" "declaration" "enumDeclaration"]
+          ["statement" "declaration" "actorDeclaration"]
+          ["statement" "declaration" "protocolDeclaration"]
+          ["statement" "declaration" "extensionDeclaration"]
+          ["statement" "declaration" "typealiasDeclaration"]
+        ]
+        :why "functions and types are visible throughout a file in any order; imports, constants, variables and statements stay because top-level code runs in the order it is written, and a compiler condition stays and ends the run it is in"
+      }
+    ]
   }
   :typescript
   {
@@ -707,6 +1326,28 @@
       }
       :unit :round-trip
     }
+    :reorderable
+    [
+      {
+        :rule "sourceElements"
+        :movable
+        [
+          ["sourceElement" "statement" "functionDeclaration"]
+          ["sourceElement" "statement" "interfaceDeclaration"]
+          ["sourceElement" "statement" "typeAliasDeclaration"]
+        ]
+        :clauses true
+        :why "function declarations are hoisted, and interfaces and type aliases are erased, so their order is not a meaning; overloads of one function and merged declarations of one interface are one unit because their order is a meaning; a class, an enum, a namespace and an import stay because they run in order"
+      }
+      {
+        :rule "classTail"
+        :movable
+        [
+          ["classElement" "constructorDeclaration"]
+        ]
+        :why "a constructor does not depend on its place; a property and a method stay because the rule holds both and a property initialiser runs in the order it is written"
+      }
+    ]
   }
   :yaml
   {
@@ -740,6 +1381,12 @@
         :changed "an anchor and its aliases are written out in full when a codec expands them, and the alias is not restored"
       }
     }
-    :reorderable ["blockMapping"]
+    :reorderable
+    [
+      {
+        :rule "blockMapping"
+        :why "the entries of a mapping are unordered, including after a merge key, which an explicit key overrides wherever it stands"
+      }
+    ]
   }
 }

@@ -9,7 +9,16 @@ module Canon.Fidelity.Types
   ( CoreKind (..)
   , ValueKind (..)
   , Outcome (..)
+  , At (..)
   , Reorderable (..)
+  , Items (..)
+  , ReorderEntry (..)
+  , bareReorderable
+  , reorderableRule
+  , reorderableNameText
+  , reorderableWithinText
+  , reorderablePaths
+  , applyReorderEntries
   , FidelityTable (..)
   , emptyTable
   , coreKinds
@@ -53,11 +62,91 @@ data Outcome
   | Refused
   deriving (Eq, Show)
 
--- | A set of siblings a formatter may put in another order, named by the grammar rule of their
--- parent node: the children of a node of that rule are the set, as the children of @topdecls@ are
--- the top-level declarations of a Haskell module. Nothing is reordered where no rule is named.
-newtype Reorderable = Reorderable {reorderableRule :: Text}
-  deriving (Eq, Ord, Show)
+-- | A name written in a table with the line and column where it is written, so that a mistake in it is
+-- reported there. Two names are equal when their text is, wherever each is written.
+data At = At
+  { atText :: Text
+  , atLine :: Int
+  , atColumn :: Int
+  }
+  deriving (Show)
+
+instance Eq At where
+  a == b = atText a == atText b
+
+instance Ord At where
+  compare a b = compare (atText a) (atText b)
+
+-- | Which children of a set may move. A path starts at the child itself and goes down through the
+-- rules it is made of, each a child of the one before it, so that @["classBodyDeclaration",
+-- "memberDeclaration", "methodDeclaration"]@ is a class member that is a method. A child that
+-- matches no path of @Movable@ stays where it is, and so does a child that matches a path of @Fixed@.
+data Items
+  = AllItems
+  | Movable [[At]]
+  | Fixed [[At]]
+  deriving (Eq, Show)
+
+-- | A set of siblings a formatter may put in another order: the children of the nodes of a grammar
+-- rule, which are all of them, or the ones that @Items@ picks out. Nothing is reordered where no set
+-- is declared. A child that does not move keeps its place, and the children on either side of it are
+-- reordered only among those on their own side.
+data Reorderable = Reorderable
+  { reorderableName :: At
+  -- ^ What a project calls the set to switch it off, which is its rule unless the set says otherwise.
+  , reorderableRuleAt :: At
+  -- ^ The rule of the parent whose children are the set.
+  , reorderableWithin :: Maybe At
+  -- ^ The rule the parent must itself be a child of, for a rule that appears at more than one level.
+  , reorderableItems :: Items
+  , reorderableClauses :: Bool
+  -- ^ Whether children that define the same name, as clauses of one function, are one child wherever
+  -- they stand, in the order they have (the clauses canon's units merge).
+  , reorderableWhy :: Maybe Text
+  -- ^ Why the order is not a meaning here, or what is kept in place and why.
+  }
+  deriving (Eq, Show)
+
+-- | What a table says about a set: it is declared, or a default of the same name is switched off.
+data ReorderEntry
+  = ReorderOn Reorderable
+  | ReorderOff At
+  deriving (Eq, Show)
+
+-- | A set of every child of the nodes of a rule.
+bareReorderable :: Text -> Reorderable
+bareReorderable rule = Reorderable (At rule 0 0) (At rule 0 0) Nothing AllItems False Nothing
+
+-- | The rule of a set as text.
+reorderableRule :: Reorderable -> Text
+reorderableRule = atText . reorderableRuleAt
+
+-- | The name of a set as text.
+reorderableNameText :: Reorderable -> Text
+reorderableNameText = atText . reorderableName
+
+-- | The rule a set is within, as text.
+reorderableWithinText :: Reorderable -> Maybe Text
+reorderableWithinText = fmap atText . reorderableWithin
+
+-- | The paths of the children a set names, whether as movable or as fixed.
+reorderablePaths :: Reorderable -> [[At]]
+reorderablePaths r = case reorderableItems r of
+  AllItems -> []
+  Movable ps -> ps
+  Fixed ps -> ps
+
+-- | A project's entries over the default sets: a set of the same name replaces the default's in its
+-- place, a new set is added at the end, and an entry that switches a set off removes it. An entry that
+-- switches off a set no default or earlier entry has is left for the check to report.
+applyReorderEntries :: [Reorderable] -> [ReorderEntry] -> [Reorderable]
+applyReorderEntries = foldl step
+  where
+    step sets entry = case entry of
+      ReorderOff n -> filter ((/= n) . reorderableName) sets
+      ReorderOn r
+        | any ((== reorderableName r) . reorderableName) sets -> [if reorderableName s == reorderableName r then r else s | s <- sets]
+        | otherwise -> sets ++ [r]
 
 -- | The outcomes by kind, and the sets that may be reordered.
 data FidelityTable = FidelityTable
@@ -106,11 +195,10 @@ outcomeName o = case o of
   Changed r -> ":changed " <> T.pack (show (T.unpack r))
 
 -- | A project's table over a default one: its outcome wins for each kind it states, a kind it adds
--- is added, and its reorderable sets are added to the default's, so a project extends the sets and
--- cannot retract one.
-mergeTables :: FidelityTable -> FidelityTable -> FidelityTable
-mergeTables defaults project =
+-- is added, and its reorderable entries are applied to the default's sets, replacing a set of the
+-- same name, adding a new one, or switching one off.
+mergeTables :: FidelityTable -> Map ValueKind Outcome -> [ReorderEntry] -> FidelityTable
+mergeTables defaults outcomes entries =
   FidelityTable
-    (Map.union (tableOutcomes project) (tableOutcomes defaults))
-    (tableReorderable defaults ++ [r | r <- tableReorderable project, r `notElem` tableReorderable defaults])
-
+    (Map.union outcomes (tableOutcomes defaults))
+    (applyReorderEntries (tableReorderable defaults) entries)
