@@ -5,7 +5,7 @@ canon under canon's MIT license (Copyright (c) 2026 brain-fuel) from the
 [EDN specification](https://github.com/edn-format/edn). [antlr/grammars-v4](https://github.com/antlr/grammars-v4)
 has no EDN grammar, so no line is marked as changed. `canonically_commented/` holds the dialect canon
 reads `.edn` files with, declared in canon's own `canon.edn` as the language `edn`. The decision is
-recorded as `DEC-edn-grammar` in canon's `canonical_decisions.edn`.
+recorded as `dec/edn-grammar` in canon's `canonical_decisions.edn`.
 
 ## What it reads
 

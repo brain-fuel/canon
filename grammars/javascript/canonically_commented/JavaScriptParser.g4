@@ -44,7 +44,7 @@ parser grammar JavaScriptParser;
 
 // canon: a doc comment may stand between any two tokens; where the grammar does not accept one,
 // canon reads the file without it and reports it as an orphan, as the strayComment option says.
-// ref:DEC-stray-comments
+// ref:dec/stray-comments
 options {
     tokenVocab = JavaScriptLexer;
     superClass = JavaScriptParserBase;
@@ -456,7 +456,7 @@ singleExpression
     | Import '.' identifierName                                            # ImportMetaExpression // canon: import.meta
     | singleExpression templateStringLiteral                               # TemplateStringExpression // ECMAScript 6
     | yieldStatement                                                       # YieldExpression          // ECMAScript 6
-    | jsxElement # JsxExpression // canon: a JSX element, ref:DEC-javascript-jsx
+    | jsxElement # JsxExpression // canon: a JSX element, ref:dec/javascript-jsx
     | This                                                                 # ThisExpression
     | identifier                                                           # IdentifierExpression
     | privateIdentifier                                                    # PrivateIdentifierExpression // canon: #x in o, ES2022
@@ -541,7 +541,7 @@ assignmentOperator
 
 // canon: a JSX element, a fragment, or a self-closing tag, whose name is namespaced, as a:b, or a
 // member, as A.B, with attributes, spread attributes, and children: text, expression containers,
-// which may be empty or hold only a comment, spread children, and nested elements. ref:DEC-javascript-jsx
+// which may be empty or hold only a comment, spread children, and nested elements. ref:dec/javascript-jsx
 jsxElement
     : JsxTagOpen jsxElementName? jsxAttribute* JsxSelfClose
     | JsxTagOpen jsxElementName? jsxAttribute* JsxTagClose jsxChild* JsxCloseOpen jsxElementName? JsxCloseEnd

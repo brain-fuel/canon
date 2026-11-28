@@ -8,7 +8,7 @@
 # YAML file, such as a Kubernetes manifest or a GitHub workflow, is read by the plain grammar under
 # a plain YAML profile and has no units. Large repositories are sampled by subdirectory with a
 # sparse checkout; the sampled paths are the patterns after the commit below.
-# ref:DEC-pulumi-yaml-grammar
+# ref:dec/pulumi-yaml-grammar
 #
 # Environment: CORPUS_TIMEOUT (seconds per file, default 10), CORPUS_JOBS (parallel parses,
 # default 8), CORPUS_SKIP_FETCH=1 to reuse the clones as they are.

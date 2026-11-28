@@ -3,7 +3,7 @@
 -- where the Scala 3 compiler's scanner does (dotty.tools.dotc.parsing.Scanners, its handleNewLine,
 -- regions, and token sets), answers whether a < starts an XML literal, and in the canonically
 -- commented dialect places each Scaladoc comment right before the code token it precedes.
--- ref:DEC-scala-indentation ref:scala3-indentation ref:scala3-compiler-scanners
+-- ref:dec/scala-indentation ref:scala3-indentation ref:scala3-compiler-scanners
 module Canon.Antlr4.Lex.Scala
   ( ScalaLayout (..)
   , Region (..)
@@ -59,7 +59,7 @@ data ScalaLayout = ScalaLayout
   }
   deriving (Eq, Show)
 
--- | The hooks for the Scala grammar. ref:DEC-scala-indentation
+-- | The hooks for the Scala grammar. ref:dec/scala-indentation
 scalaLexerHooks :: LexerHooks ScalaLayout
 scalaLexerHooks = LexerHooks (ScalaLayout [] Nothing Nothing "" "" False False False ' ' Nothing []) (\_ _ _ _ s -> (s, [])) onPredicate onEmit
 
@@ -72,7 +72,7 @@ onPredicate _ (ActionText action) _ _ s
 
 -- | The tokens of a Scaladoc comment in the canonically commented dialect. The hook holds them until
 -- the next code token has produced its layout tokens, and emits them just before it, so a line
--- holding only a comment is blank to the layout, as it is to the compiler. ref:DEC-scala-dialect
+-- holding only a comment is blank to the layout, as it is to the compiler. ref:dec/scala-dialect
 docTypes :: [Text]
 docTypes = ["DOC_OPEN", "DOC_WORD", "DOC_PUNCT", "DOC_REF", "DOC_LICENSE", "DOC_CLOSE"]
 

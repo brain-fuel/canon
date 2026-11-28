@@ -1,6 +1,6 @@
 -- | The reader is one scannerless grammar record on grammatical-parsers, because a record that knows
 -- whether it is inside a parser or lexer rule makes a separate lexer adaptor unnecessary.
--- ref:DEC-parser-foundation
+-- ref:dec/parser-foundation
 module Canon.Antlr4.Grammar
   ( G4 (..)
   , Offsets (..)

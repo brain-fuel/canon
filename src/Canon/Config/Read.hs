@@ -1,7 +1,7 @@
 -- | Reads canon.edn: the located values of its lossless EDN tree decoded into the configuration,
 -- each mistake at the line and column of the value at fault. This is apart from "Canon.Config" because
 -- the EDN reader runs the grammar interpreter, which reads the configuration itself.
--- ref:DEC-canon-edn-config
+-- ref:dec/canon-edn-config
 module Canon.Config.Read
   ( configKeys
   , decodeConfig

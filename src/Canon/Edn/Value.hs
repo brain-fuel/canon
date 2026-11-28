@@ -3,7 +3,7 @@
 -- the value is a fold of that tree, so a syntax error is a node of the tree with the place and the
 -- message the parser's recovery gave it, and no second reader of EDN exists to disagree with the
 -- grammar. Comments, whitespace and discarded forms are in the tree and are not in the value.
--- ref:DEC-edn-grammar
+-- ref:dec/edn-grammar
 --
 -- The precedent is Clojure's tools.reader and clojure.edn, which read the same forms into values,
 -- and rewrite-clj, which keeps the layout in a tree beside them; here the tree comes first and the

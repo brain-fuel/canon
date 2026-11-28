@@ -5,7 +5,7 @@
 -- @canonical_registry/edges/@, named by the BLAKE3 digest of its own text, so two branches that
 -- add assertions never conflict and an assertion is never edited: deleting the file, or removing it
 -- with @canon lineage unset@, withdraws it. A file that cannot be read is reported and ignored, so
--- a hand edit that breaks one never breaks the others. ref:DEC-lineage-assertions
+-- a hand edit that breaks one never breaks the others. ref:dec/lineage-assertions
 module Canon.Lineage.Registry
   ( AssertKind (..)
   , UnitRef (..)
@@ -42,7 +42,7 @@ import System.FilePath (takeExtension, takeBaseName, (</>))
 -- be asserted new, so that nothing continues into it, or ended, so that it continues into nothing.
 -- A derivation is an edge that is not continuation. A split says the old unit ended and the new
 -- ones descend from it, and a merge says the first of the old units continues as the new one while
--- the others end into it. ref:DEC-lineage-assertions
+-- the others end into it. ref:dec/lineage-assertions
 data AssertKind = Continues | Distinct | New | Ended | Derives | Split | Merge
   deriving (Eq, Ord, Show, Enum, Bounded)
 

@@ -1,5 +1,5 @@
 -- | The scanners for the parts of a grammar file that are not context-free, such as actions and
--- character sets, so the grammar record stays declarative. ref:DEC-parser-foundation
+-- character sets, so the grammar record stays declarative. ref:dec/parser-foundation
 module Canon.Antlr4.Lexical
   ( scanEscape
   , scanStringLiteral

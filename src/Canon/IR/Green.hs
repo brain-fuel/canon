@@ -2,16 +2,16 @@
 -- source belongs to exactly one leaf, so a tool can print the file back unchanged, and a node
 -- carries no position and no parent, so equal subtrees are equal values wherever they stand.
 -- Whitespace and the comments the lexer skipped are trivia on the token that follows them, as in
--- Roslyn, and the end of the file's trivia is on the end-of-file token. ref:DEC-lossless-green-tree
+-- Roslyn, and the end of the file's trivia is on the end-of-file token. ref:dec/lossless-green-tree
 --
 -- A 'Green' is a node of a "Canon.IR.Tree" together with the tree: the handle a reader that wants a
 -- subtree as a value keeps, so existing readers of 'greenBody' work while they move to the tree's
 -- own operations. It holds no more than the file's one tree does; a body is a view made when asked
--- for, and its children are handles on the same tree. ref:DEC-data-oriented-tree
+-- for, and its children are handles on the same tree. ref:dec/data-oriented-tree
 --
 -- Each node has three hashes, all BLAKE3-256 (Canon.Blake3). The presentation hash is of the
 -- node's exact bytes. The semantic hash and the shape hash are of a canonical serialisation of the
--- node's form, which ref:DEC-ir-hash-encoding records: it drops trivia and comments but keeps
+-- node's form, which ref:dec/ir-hash-encoding records: it drops trivia and comments but keeps
 -- pragmas, replaces a unit's own name by a marker, and for the shape hash renames the identifiers
 -- that occur only inside the node, so that the matcher can tell a rename or a reformat from an edit.
 module Canon.IR.Green
@@ -59,7 +59,7 @@ data Green = forall s. Green !(Tree s) !(T.NodeId s)
 
 -- | What a node is. A branch is a rule with its optional unit tag and children, a leaf is a token
 -- with its type, its source text, its leading trivia and its role; an error wraps the tokens a failed parse could
--- not place, and is only a constructor until recovery builds it. ref:DEC-lossless-green-tree
+-- not place, and is only a constructor until recovery builds it. ref:dec/lossless-green-tree
 --
 -- This is a view of a 'Green', made when asked for.
 data Body
@@ -160,7 +160,7 @@ ownName :: Green -> Maybe (Text, Text)
 ownName (Green t n) = T.ownName t n
 
 -- | The kind of the node that holds a file no language profile reads: the file's text as one token
--- below it, with no unit inside. ref:DEC-opaque-files
+-- below it, with no unit inside. ref:dec/opaque-files
 opaqueKind :: Text
 opaqueKind = "#canon/opaque"
 
@@ -171,7 +171,7 @@ opaqueTokenType = "#canon/text"
 -- | The tree of an opaque file: a node of kind "#canon/opaque" with one token holding the whole text.
 -- The token has the role of a directive, which the semantic form keeps whatever its text is, even
 -- whitespace alone, so nothing in an opaque file is taken for trivia and its semantic hash tells
--- every pair of different texts apart; rendering gives the text back exactly. ref:DEC-opaque-files
+-- every pair of different texts apart; rendering gives the text back exactly. ref:dec/opaque-files
 opaqueGreen :: Text -> Green
 opaqueGreen text = node [] opaqueKind Nothing [leaf [] opaqueTokenType text [] Directive]
 

@@ -1,4 +1,4 @@
-/** The Folio lexer: one token per line, decided by longest match and rule order, so a document is read without hooks or predicates. A line that opens a heading, a fence, or a front-matter delimiter is its own token; every other line is prose. A fence pushes a code mode in which only its closer ends the block, so a three-backtick line inside a four-backtick block is code. ref:DEC-folio-language */
+/** The Folio lexer: one token per line, decided by longest match and rule order, so a document is read without hooks or predicates. A line that opens a heading, a fence, or a front-matter delimiter is its own token; every other line is prose. A fence pushes a code mode in which only its closer ends the block, so a three-backtick line inside a four-backtick block is code. ref:dec/folio-language */
 lexer grammar FolioLexer;
 
 /** Three dashes alone on a line: the front-matter delimiter at the top of a page, and a thematic break anywhere else. */

@@ -3,7 +3,7 @@
 -- | A multiset of hashes, held as two sorted unboxed arrays, the hashes and how many of each, twelve
 -- bytes for each distinct hash where a map from hash to count costs about eighty. The matcher keeps
 -- one for every unit, the semantic hashes of the nodes the unit owns, and asks how many hashes two of
--- them share, which is what its Dice coefficient counts. ref:DEC-matcher-forest
+-- them share, which is what its Dice coefficient counts. ref:dec/matcher-forest
 module Canon.Match.Bag
   ( Bag
   , fromHashes
@@ -104,7 +104,7 @@ unions = foldl' mergeSum empty
 
 -- | The hashes of the first bag that it has more often than the second, as many times as more. The two
 -- bags are walked together and the answer is written into unboxed columns, so that no list of a bag of
--- millions of hashes is made. ref:DEC-data-oriented-tree
+-- millions of hashes is made. ref:dec/data-oriented-tree
 lessBy :: Bag -> Bag -> Bag
 lessBy (Bag ha ca _) (Bag hb cb _) = runST $ do
   let na = UV.length ha

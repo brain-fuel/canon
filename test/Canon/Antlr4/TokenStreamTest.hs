@@ -1,6 +1,6 @@
 -- | A token stream must give back every token it was made from, however it holds them: the type,
 -- text, offsets, channel and position of each, those of a token the source does not account for, and
--- the same after tokens are removed, replaced or sliced out. ref:DEC-data-oriented-tree
+-- the same after tokens are removed, replaced or sliced out. ref:dec/data-oriented-tree
 module Canon.Antlr4.TokenStreamTest (tests) where
 
 import Canon.Antlr4.Syntax (Name (..), Position (..))
@@ -109,7 +109,7 @@ prop_editsActAsOnLists = withTests 200 . property $ do
 
 -- | The stream's word holds a length of sixty-five thousand characters, four thousand types and
 -- eight channels; a token or a stream beyond them is kept whole and gives the same answers.
--- ref:DEC-data-oriented-tree
+-- ref:dec/data-oriented-tree
 prop_tokensTheWordCannotHold :: Property
 prop_tokensTheWordCannotHold = withTests 1 . property $ do
   let source = T.replicate 70000 "a" <> " b"

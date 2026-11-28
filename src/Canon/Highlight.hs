@@ -2,7 +2,7 @@
 -- into a few classes a stylesheet colours, generically from the shape of the grammar and from
 -- the profile's overrides, and laid over the text line by line so the pieces of a line tile it
 -- exactly. A text the lexer refuses is plain. The classes are keyword, comment, string, number,
--- type, meta, name, and plain. ref:DEC-highlight-by-lexer
+-- type, meta, name, and plain. ref:dec/highlight-by-lexer
 module Canon.Highlight
   ( Piece (..)
   , Classifier (..)

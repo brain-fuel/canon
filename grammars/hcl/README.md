@@ -6,7 +6,7 @@ written in. They are written for canon, under canon's MIT license (Copyright
 (c) 2026 brain-fuel), from the
 [HCL native syntax specification](https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md).
 `canonically_commented/` holds the dialect canon extracts Terraform units
-with. The decision is recorded as `DEC-hcl-grammar` in canon's
+with. The decision is recorded as `dec/hcl-grammar` in canon's
 `canonical_decisions.edn`.
 
 ## Why not the grammars-v4 grammar

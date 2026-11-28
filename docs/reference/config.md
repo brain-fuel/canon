@@ -5,11 +5,11 @@ title: canon.edn, the configuration file
 ---
 # canon.edn
 
-`canon.edn` is the one configuration file of a project, and lives at its root. It is EDN, read with canon's own grammar, so a mistake in it is reported as `file:line:column: message`. From canon 0.4.0 canon reads no other file for this: a directory with a `canon.yaml` and no `canon.edn` fails and says to run `canon migrate`. ref:DEC-canon-edn-config
+`canon.edn` is the one configuration file of a project, and lives at its root. It is EDN, read with canon's own grammar, so a mistake in it is reported as `file:line:column: message`. From canon 0.4.0 canon reads no other file for this: a directory with a `canon.yaml` and no `canon.edn` fails and says to run `canon migrate`. ref:dec/canon-edn-config
 
 ## Shape
 
-The file is one map. Its keys are keywords in kebab case, and a key the schema does not have is an error at the key, with a suggestion when a known key is close. A value of `nil` is the same as leaving the field out. ref:DEC-canon-edn-config
+The file is one map. Its keys are keywords in kebab case, and a key the schema does not have is an error at the key, with a suggestion when a known key is close. A value of `nil` is the same as leaving the field out. ref:dec/canon-edn-config
 
 ```edn
 {
@@ -32,7 +32,7 @@ The file is one map. Its keys are keywords in kebab case, and a key the schema d
 
 ## Fields
 
-Every field is optional, and the default is what a project without the field has. ref:DEC-canon-edn-config
+Every field is optional, and the default is what a project without the field has. ref:dec/canon-edn-config
 
 | Key | Value | Default |
 | --- | --- | --- |
@@ -53,13 +53,13 @@ Every field is optional, and the default is what a project without the field has
 | `:parity` | a map from a name to a vector of names, the languages the root project pins | `{}` |
 | `:ledger-order` | `:fan-in` or `:recency` | `:fan-in` |
 
-The names a project chooses, a language, a kind, a verdict word, are keywords or strings. ref:DEC-canon-edn-config
+The names a project chooses, a language, a kind, a verdict word, are keywords or strings. ref:dec/canon-edn-config
 
 ## A language profile
 
-A profile names its grammar by `:grammar`, or by `:lexer` and `:parser`, and its `:start` rule. Its other keys are `:extensions`, `:files`, `:units`, `:comments`, `:signatures`, `:embeds` and `:highlight`, each in kebab case, so the YAML `blockOpen` is `:block-open`, `firstToken` is `:first-token` and `mergeClauses` is `:merge-clauses`. The profiles of `lang_samples` are the examples. ref:DEC-canon-edn-config
+A profile names its grammar by `:grammar`, or by `:lexer` and `:parser`, and its `:start` rule. Its other keys are `:extensions`, `:files`, `:units`, `:comments`, `:signatures`, `:embeds` and `:highlight`, each in kebab case, so the YAML `blockOpen` is `:block-open`, `firstToken` is `:first-token` and `mergeClauses` is `:merge-clauses`. The profiles of `lang_samples` are the examples. ref:dec/canon-edn-config
 
-Two keys declare what a format does with values and which siblings a formatter may reorder. They are read and checked, and `canon describe --fidelity` prints them; nothing reorders yet (the shape of a set is that of [the reorderable sets](../explanation/repository-ir.md#11-codecs-and-fidelity-decided-owner-2026-11-27)). canon ships a default table for each grammar it ships (`defaults/fidelity.edn`), and the table of a profile in `canon.edn` is merged over the default of the grammar the profile names. ref:DEC-fidelity-tables
+Two keys declare what a format does with values and which siblings a formatter may reorder. They are read and checked, and `canon describe --fidelity` prints them; nothing reorders yet (the shape of a set is that of [the reorderable sets](../explanation/repository-ir.md#11-codecs-and-fidelity-decided-owner-2026-11-27)). canon ships a default table for each grammar it ships (`defaults/fidelity.edn`), and the table of a profile in `canon.edn` is merged over the default of the grammar the profile names. ref:dec/fidelity-tables
 
 - `:fidelity`, a map from the name of a kind of value to what the format does with a value of that kind: `:round-trip`, `:refused` (the format has a place for the value and canon declines to convert it), `:not-applicable` (the kind does not exist in the format) or `{:changed "rule"}`, the rule a sentence that says what changes. The core kinds are `:text`, `:prose`, `:comment`, `:code-block`, `:link`, `:number`, `:list`, `:map` and `:unit`, and a format may add kinds of its own by name, as `:cabal-range`. A keyword that is not a core kind but is close to one, such as `:code_block`, is an error that says which it may mean; a kind of the format's own that is spelled like a core kind is written as a string, `"prse"`. A project's outcome for a kind replaces the default's, and a kind it adds is added.
 - `:reorderable`, the sets of siblings a formatter may reorder. A set names the grammar rule whose nodes' children are the set, and canon ships the sets of each grammar in the default table. It is written as a vector of sets or as a map from the name of a set to what is done with it:
@@ -71,14 +71,14 @@ Two keys declare what a format does with values and which siblings a formatter m
 
   In the vector form an item is a rule name (every child of the rule is the set) or a map. In the map form `false` switches off the default set of that name, `true` declares every child of the rule of that name, and a map describes the set, its `:rule` the name of the key unless it says another. The keys of a map are `:rule` (the grammar rule of the parent), `:name` (vector form only; the set's name for switching it off, its rule by default), `:within` (a rule the parent must itself be a child of, for a rule used at two levels), `:movable` and `:fixed` (the children that move, and the children that stay; with only `:fixed`, every child but these move, and with both, the movable ones move except the fixed ones; each is a step or a vector of steps that goes from the child down, `["classBodyDeclaration" "memberDeclaration" "methodDeclaration"]`), `:attached` (paths of children that stay with the sibling before them and move with it, as a Scala end marker with its definition, without ending a run), `:clauses true` (children that define one name, the clauses of a function, are one unit that stays together and in order; the profile must name the unit, see below) and `:why`. A step is a rule name, or a map when the rule name cannot tell the child: `{:rule "functionDecl" :has {:rule "declaredName" :token "init"}}` is a function whose name is `init`. Its keys are `:rule`, `:token` (a token among the node's own children has this text) and `:has` (a path of steps below the node that must reach a node, each with conditions of its own). A step is checked against the grammar: each rule of a path must be a child of the one before, a `:token` must be one the rule can have (the check lists its tokens and suggests the nearest, and a rule that refers to an identifier lexer rule accepts any text), and an unknown key says which it may have meant. A child that does not move keeps its place, and the children on each side of it are reordered only among those on their own side. A set of the name of a default replaces it, a new name adds one, and `false` removes one; a name written twice and an unknown key are errors at their place. A child that stays ends the run of movable siblings around it. A set with `:clauses true` whose profile names `:units`, none of which is a rule of the set's children with `:merge-clauses true`, is held: `canon describe --fidelity` prints `held:` under it and an `info:` line, `canon check` prints the `info:` line, a set the project writes is an error at its name, and nothing may reorder it. A profile that names no units takes them from its grammar and is not asked. Every rule must be a parser rule of the profile's grammar and each rule of a path a rule the one before it refers to. `canon describe --fidelity` and `canon check` report one that is not, at its line and column in `canon.edn`, and fail, and `canon check` reads the grammars of a language only when its profile writes `:reorderable`. A default set that names a rule the project's grammar lacks, as another dialect of a grammar may, does not apply to it and `describe` says so.
 
-`canon describe --fidelity <language>` prints the table of a language of the project, or of a grammar canon ships, with the source of each line, `default` or `project`. `--json` and `--edn` print the same table as data. It fails when a reorderable set is wrong against the grammar. `:ledger-order` at the top is still a placeholder. ref:DEC-fidelity-tables
+`canon describe --fidelity <language>` prints the table of a language of the project, or of a grammar canon ships, with the source of each line, `default` or `project`. `--json` and `--edn` print the same table as data. It fails when a reorderable set is wrong against the grammar. `:ledger-order` at the top is still a placeholder. ref:dec/fidelity-tables
 
 ## Layout
 
-The files canon writes use one layout, the Allman layout of the owner's brace preference with short collections inline. A collection of scalars that fits in 72 characters is on its key's line. Any other collection has its key on a line of its own, its opening brace or bracket on the next line at the key's indent, its entries two spaces in, one to a line, and its closer on a line of its own at the key's indent. The top map's braces are on their own lines, and a multi-line string stays literal. ref:DEC-edn-grammar
+The files canon writes use one layout, the Allman layout of the owner's brace preference with short collections inline. A collection of scalars that fits in 72 characters is on its key's line. Any other collection has its key on a line of its own, its opening brace or bracket on the next line at the key's indent, its entries two spaces in, one to a line, and its closer on a line of its own at the key's indent. The top map's braces are on their own lines, and a multi-line string stays literal. ref:dec/edn-grammar
 
 ## Moving from canon.yaml
 
-`canon migrate [--check] [DIR]` converts the `canon.yaml` of a directory, and not of the nested projects below it. It keeps the order of the entries and the comments, which it writes above the entry they belong to, and it deletes `canon.yaml` only after the `canon.edn` it wrote has been read back as the configuration `canon.yaml` held. A second run changes nothing. With `--check` it writes nothing, says what would change, and exits with failure if anything would. ref:DEC-canon-edn-config
+`canon migrate [--check] [DIR]` converts the `canon.yaml` of a directory, and not of the nested projects below it. It keeps the order of the entries and the comments, which it writes above the entry they belong to, and it deletes `canon.yaml` only after the `canon.edn` it wrote has been read back as the configuration `canon.yaml` held. A second run changes nothing. With `--check` it writes nothing, says what would change, and exits with failure if anything would. ref:dec/canon-edn-config
 
-The ledgers move separately: `canon migrate --ledgers` converts the YAML ledgers and verdict files, names the EDN files here, and rewrites the ids that cite them, and [the ledgers' reference](ledgers.md) describes what it produces. Run `canon migrate` first. ref:DEC-edn-ledgers
+The ledgers move separately: `canon migrate --ledgers` converts the YAML ledgers and verdict files, names the EDN files here, and rewrites the ids that cite them, and [the ledgers' reference](ledgers.md) describes what it produces. Run `canon migrate` first. ref:dec/edn-ledgers

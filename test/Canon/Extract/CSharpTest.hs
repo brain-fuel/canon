@@ -1,6 +1,6 @@
 -- | C# is read through the grammars-v4 C# grammar, as changed for canon, and the profile the C#
 -- sample ships, so these properties check both against what a C# author means by a member and its
--- XML documentation. ref:DEC-csharp-grammar ref:REQ-csharp-support
+-- XML documentation. ref:dec/csharp-grammar ref:req/csharp-support
 module Canon.Extract.CSharpTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -74,7 +74,7 @@ sampleProfile = do
 
 -- | Real C# must parse whole, with every member a file declares found where the compiler finds it,
 -- or a C# project's check would report parse failures instead of findings.
--- ref:REQ-csharp-support ref:DEC-csharp-grammar
+-- ref:req/csharp-support ref:dec/csharp-grammar
 prop_csharpGrammarParsesTheGuardClausesSampleIntoItsMembers :: Property
 prop_csharpGrammarParsesTheGuardClausesSampleIntoItsMembers = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -92,7 +92,7 @@ prop_csharpGrammarParsesTheGuardClausesSampleIntoItsMembers = withTests 1 $ prop
 
 -- | The upstream lexer read interpolated strings and the preprocessor through a base class canon
 -- has no port of; the hook and the grammar's replacements must keep each string one token or one
--- run of parts, and read one branch of each #if. ref:REQ-csharp-support ref:DEC-csharp-grammar
+-- run of parts, and read one branch of each #if. ref:req/csharp-support ref:dec/csharp-grammar
 prop_csharpLexerReadsInterpolatedVerbatimAndRawStringsAndOneBranchOfEachConditional :: Property
 prop_csharpLexerReadsInterpolatedVerbatimAndRawStringsAndOneBranchOfEachConditional = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -183,7 +183,7 @@ fixture =
     , ""
     , "public class ShapeTests"
     , "{"
-    , "    /// <summary>Squares have the area of their side squared. ref:REQ-1</summary>"
+    , "    /// <summary>Squares have the area of their side squared. ref:req/1</summary>"
     , "    [Fact]"
     , "    public void SquareAreaIsSideSquared() { }"
     , ""
@@ -202,7 +202,7 @@ fixture =
 -- them does not part them, //// is no documentation, a member visible outside its assembly is the
 -- API the documentation is for, and an xUnit, NUnit, or MSTest attribute makes a method a test, so
 -- the profile must bind, require, and recognise each that way for the Why of a C# member to be its
--- documentation. ref:REQ-csharp-support ref:DEC-csharp-grammar
+-- documentation. ref:req/csharp-support ref:dec/csharp-grammar
 prop_csharpProfileBindsXmlDocsRequiresThemOnPublicMembersAndRecognisesTests :: Property
 prop_csharpProfileBindsXmlDocsRequiresThemOnPublicMembersAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -267,7 +267,7 @@ extractFixture source = do
 
 -- | CSharpParserBase rejects what the compiler rejects: an arrow or a shift whose two tokens do not
 -- touch, and a var declaration with more than one declarator; a parser that took them would read
--- code no build compiles. ref:REQ-csharp-support ref:DEC-csharp-grammar
+-- code no build compiles. ref:req/csharp-support ref:dec/csharp-grammar
 prop_theCSharpParserAnswersThePredicatesOfItsBaseClass :: Property
 prop_theCSharpParserAnswersThePredicatesOfItsBaseClass = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -276,8 +276,8 @@ prop_theCSharpParserAnswersThePredicatesOfItsBaseClass = withTests 1 $ property 
   map parses ["Func<int, int> f = x = > x;", "int s = 8 > > 1;", "s > >= 2;", "var a = 1, b = 2;"] === [False, False, False, False]
 
 -- | An interpolated raw string's holes are expressions, and a lambda or a call in one is code like any
--- other; a parser that took the whole string as one token read none of it. ref:REQ-csharp-support
--- ref:DEC-csharp-grammar
+-- other; a parser that took the whole string as one token read none of it. ref:req/csharp-support
+-- ref:dec/csharp-grammar
 prop_theHolesOfAnInterpolatedRawStringAreParsed :: Property
 prop_theHolesOfAnInterpolatedRawStringAreParsed = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -321,7 +321,7 @@ prop_theHolesOfAnInterpolatedRawStringAreParsed = withTests 1 $ property $ do
 
 -- | The members of an interface are public unless they say otherwise, and CS1591 asks for their
 -- documentation when the interface is visible outside its assembly; private protected is not
--- visible there and protected internal is. ref:REQ-csharp-support ref:DEC-csharp-grammar
+-- visible there and protected internal is. ref:req/csharp-support ref:dec/csharp-grammar
 prop_anInterfaceMemberNeedsACommentAsTheInterfaceDoesUnlessItIsPrivateOrInternal :: Property
 prop_anInterfaceMemberNeedsACommentAsTheInterfaceDoesUnlessItIsPrivateOrInternal = withTests 1 $ property $ do
   Extraction model _ <-
@@ -361,8 +361,8 @@ prop_anInterfaceMemberNeedsACommentAsTheInterfaceDoesUnlessItIsPrivateOrInternal
 
 -- | A build compiles one branch of each #if, and different builds compile different branches, so the
 -- documentation of every branch some build compiles must be read and bound; a branch no build
--- compiles is not read, and its comment is no orphan. ref:REQ-csharp-support
--- ref:DEC-preprocessor-builds
+-- compiles is not read, and its comment is no orphan. ref:req/csharp-support
+-- ref:dec/preprocessor-builds
 prop_everyBranchOfAnIfThatSomeBuildCompilesIsRead :: Property
 prop_everyBranchOfAnIfThatSomeBuildCompilesIsRead = withTests 1 $ property $ do
   Extraction model findings <-
@@ -401,7 +401,7 @@ prop_everyBranchOfAnIfThatSomeBuildCompilesIsRead = withTests 1 $ property $ do
 
 -- | A generated file can hold a collection initializer of thousands of lines, and the parser built a
 -- result for every pair of an item and a later end of the list, which took 10 GB on 13,000 lines; it
--- must parse such a list whole. ref:REQ-csharp-support ref:DEC-parser-memory
+-- must parse such a list whole. ref:req/csharp-support ref:dec/parser-memory
 prop_aLongCollectionInitializerParsesInMemoryLinearInItsLength :: Property
 prop_aLongCollectionInitializerParsesInMemoryLinearInItsLength = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -425,7 +425,7 @@ extractDialect path source = do
   either (\e -> annotate (T.unpack (renderGrammarExtractError e)) >> failure) pure result
 
 -- | XML doc comments are tokens of the dialect, so real C# must still parse whole with them above
--- members, inside #if branches, and among the tests. ref:REQ-csharp-support ref:DEC-csharp-dialect
+-- members, inside #if branches, and among the tests. ref:req/csharp-support ref:dec/csharp-dialect
 prop_theCSharpDialectParsesTheGuardClausesSampleWithItsXmlDocs :: Property
 prop_theCSharpDialectParsesTheGuardClausesSampleWithItsXmlDocs = withTests 1 $ property $ do
   let files =
@@ -448,7 +448,7 @@ prop_theCSharpDialectParsesTheGuardClausesSampleWithItsXmlDocs = withTests 1 $ p
 -- | In the dialect the grammar says where an XML doc comment binds: above a type or member and its
 -- attributes, while one after an attribute, before a statement, or after the last member binds to
 -- nothing and is reported; a public or protected member requires one, and an interface member as
--- its interface does. ref:REQ-csharp-support ref:DEC-csharp-dialect
+-- its interface does. ref:req/csharp-support ref:dec/csharp-dialect
 prop_theCSharpDialectBindsXmlDocsToMembersAndReportsMisplacedOnes :: Property
 prop_theCSharpDialectBindsXmlDocsToMembersAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -505,7 +505,7 @@ prop_theCSharpDialectBindsXmlDocsToMembersAndReportsMisplacedOnes = withTests 1 
 -- | The C# compiler warns of a doc comment on no valid element and compiles the file, so canon must
 -- read a file with one inside an expression, among the arguments of a call, in a switch, after an
 -- attribute, or at the end of a block, keep the Whys of its members, and report each such comment
--- as an orphan. ref:REQ-csharp-support ref:DEC-csharp-dialect ref:DEC-stray-comments
+-- as an orphan. ref:req/csharp-support ref:dec/csharp-dialect ref:dec/stray-comments
 prop_aCSharpDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_aCSharpDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   Extraction model findings <-
@@ -557,7 +557,7 @@ prop_aCSharpDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan 
 -- modifier on an implicitly typed lambda parameter (C# 14) and on the parameter of a conversion
 -- operator, a scoped ref local, a conditional of ref branches, and a pointer to a pointer in a
 -- fixed statement. Each must parse in the grammar and in its dialect, and the shift must still
--- need its greater-than signs to touch. ref:REQ-csharp-support ref:DEC-csharp-grammar
+-- need its greater-than signs to touch. ref:req/csharp-support ref:dec/csharp-grammar
 prop_theCSharpGrammarReadsTheOperatorsAndModifiersDotNetsOwnSourcesUse :: Property
 prop_theCSharpGrammarReadsTheOperatorsAndModifiersDotNetsOwnSourcesUse = withTests 1 $ property $ do
   plain <- interpreterOrFail
@@ -593,8 +593,8 @@ prop_theCSharpGrammarReadsTheOperatorsAndModifiersDotNetsOwnSourcesUse = withTes
 
 -- | A C# 15 union is declared by its case types, as ASP.NET Core's tests declare public union
 -- Pet(Cat, Dog); it is a type, so the grammar must read it, and its doc comment must bind to it as to
--- a class, while union stays a name elsewhere. ref:REQ-csharp-support ref:DEC-csharp-grammar
--- ref:DEC-csharp-dialect
+-- a class, while union stays a name elsewhere. ref:req/csharp-support ref:dec/csharp-grammar
+-- ref:dec/csharp-dialect
 prop_aCSharpUnionIsATypeOfItsOwnDocumentedAsAClassIs :: Property
 prop_aCSharpUnionIsATypeOfItsOwnDocumentedAsAClassIs = withTests 1 $ property $ do
   Extraction model _ <-
@@ -622,7 +622,7 @@ prop_aCSharpUnionIsATypeOfItsOwnDocumentedAsAClassIs = withTests 1 $ property $ 
 -- word, and canon's parser kept a tree for each end: the long /// blocks of the runtime's AdvSimd.cs
 -- doubled its parse. The CSharpLexerBase hook ends each one with DOC_END, at its line break, before a
 -- //// line, or at the end of the file, hidden with the comment in a branch the build does not read.
--- ref:REQ-csharp-support ref:DEC-csharp-dialect
+-- ref:req/csharp-support ref:dec/csharp-dialect
 prop_aCSharpDocCommentEndsAtOneTokenInsideABranchReadOrNot :: Property
 prop_aCSharpDocCommentEndsAtOneTokenInsideABranchReadOrNot = withTests 1 $ property $ do
   loaded <- evalIO (loadInterpreter "grammars/csharp/canonically_commented/CSharpLexer.g4" "grammars/csharp/canonically_commented/CSharpParser.g4")

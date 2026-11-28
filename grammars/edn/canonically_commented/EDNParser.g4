@@ -34,57 +34,57 @@ options {
     strayComment = canonicalComment;
 }
 
-/** An EDN file: forms up to end of input, of which a map is read by its entries. ref:DEC-edn-grammar */
+/** An EDN file: forms up to end of input, of which a map is read by its entries. ref:dec/edn-grammar */
 ednFile
     : (topMap | nonMapForm | discard)* EOF
     ;
 
-/** The map at the top of a file, as a ledger or a config is, whose entries are units. ref:DEC-edn-grammar */
+/** The map at the top of a file, as a ledger or a config is, whose entries are units. ref:dec/edn-grammar */
 topMap
     : LBRACE (discard | topEntry)* RBRACE
     ;
 
-/** An entry of a top-level map: a unit when its key is a keyword, named by the keyword's name, namespace included, without the colon, with the comment directly above it as its Why and its value as its How. A string, symbol, number, or other scalar key, and a key that is a collection or a tagged element, names no unit, and a comment above such an entry is an orphan. ref:DEC-edn-grammar */
+/** An entry of a top-level map: a unit when its key is a keyword, named by the keyword's name, namespace included, without the colon, with the comment directly above it as its Why and its value as its How. A string, symbol, number, or other scalar key, and a key that is a collection or a tagged element, names no unit, and a comment above such an entry is an orphan. ref:dec/edn-grammar */
 topEntry
     : why = canonicalComment? COLON what = keywordName discard* how = entryValue # entry
     | orphan = canonicalComment? (STRING | SYMBOL | INTEGER | FLOAT | CHARACTER | NIL | TRUE | FALSE) discard* form # scalarEntry
     | orphan = canonicalComment? (listForm | vectorForm | setForm | mapForm | tagged) discard* form # compoundEntry
     ;
 
-/** The name of a keyword. ref:DEC-edn-grammar */
+/** The name of a keyword. ref:dec/edn-grammar */
 keywordName
     : KEYWORD_NAME
     | ANSWER_NAME
     ;
 
-/** The value of a unit's entry: a map whose :answer string is the unit's Why, as a ledger entry's prose is, for now, or any other value. ref:DEC-edn-grammar */
+/** The value of a unit's entry: a map whose :answer string is the unit's Why, as a ledger entry's prose is, for now, or any other value. ref:dec/edn-grammar */
 entryValue
     : answerMap
     | form
     ;
 
-/** A map with an :answer field holding a string, which the unit above it takes as its Why when no comment is above it. ref:DEC-edn-grammar */
+/** A map with an :answer field holding a string, which the unit above it takes as its Why when no comment is above it. ref:dec/edn-grammar */
 answerMap
     : LBRACE (discard | answerPair | mapEntry)* RBRACE
     ;
 
-/** The :answer field of a ledger entry, whose string is read as a Why. ref:DEC-edn-grammar */
+/** The :answer field of a ledger entry, whose string is read as a Why. ref:dec/edn-grammar */
 answerPair
     : COLON ANSWER_NAME discard* why = answerString
     ;
 
-/** The string of an :answer field, read as documentation written as data. ref:DEC-edn-grammar */
+/** The string of an :answer field, read as documentation written as data. ref:dec/edn-grammar */
 answerString
     : STRING
     ;
 
-/** Any value. ref:DEC-edn-grammar */
+/** Any value. ref:dec/edn-grammar */
 form
     : nonMapForm
     | mapForm
     ;
 
-/** Any value but a map, which a file's own map is told apart from. ref:DEC-edn-grammar */
+/** Any value but a map, which a file's own map is told apart from. ref:dec/edn-grammar */
 nonMapForm
     : atom
     | listForm
@@ -93,48 +93,48 @@ nonMapForm
     | tagged
     ;
 
-/** An element of a list, vector, or set: a form, or a discarded one. ref:DEC-edn-grammar */
+/** An element of a list, vector, or set: a form, or a discarded one. ref:dec/edn-grammar */
 item
     : form
     | discard
     ;
 
-/** A form made to read as nothing, the discards before it counted: in #_ #_ a b both a and b are discarded. ref:DEC-edn-grammar */
+/** A form made to read as nothing, the discards before it counted: in #_ #_ a b both a and b are discarded. ref:dec/edn-grammar */
 discard
     : DISCARD discard* form
     ;
 
-/** A tagged element: a tag and the form it applies to, as #inst "1985-04-12T23:20:50.52Z". ref:DEC-edn-grammar */
+/** A tagged element: a tag and the form it applies to, as #inst "1985-04-12T23:20:50.52Z". ref:dec/edn-grammar */
 tagged
     : TAG discard* form
     ;
 
-/** A list. ref:DEC-edn-grammar */
+/** A list. ref:dec/edn-grammar */
 listForm
     : LPAREN item* RPAREN
     ;
 
-/** A vector. ref:DEC-edn-grammar */
+/** A vector. ref:dec/edn-grammar */
 vectorForm
     : LBRACK item* RBRACK
     ;
 
-/** A set. ref:DEC-edn-grammar */
+/** A set. ref:dec/edn-grammar */
 setForm
     : SET_OPEN item* RBRACE
     ;
 
-/** A map: entries of a key form and a value form, so a key with no value is a syntax error. ref:DEC-edn-grammar */
+/** A map: entries of a key form and a value form, so a key with no value is a syntax error. ref:dec/edn-grammar */
 mapForm
     : LBRACE (discard | mapEntry)* RBRACE
     ;
 
-/** An entry of a map below the top. ref:DEC-edn-grammar */
+/** An entry of a map below the top. ref:dec/edn-grammar */
 mapEntry
     : form discard* form
     ;
 
-/** A value that holds no other. ref:DEC-edn-grammar */
+/** A value that holds no other. ref:dec/edn-grammar */
 atom
     : NIL
     | TRUE
@@ -147,17 +147,17 @@ atom
     | keyword
     ;
 
-/** A keyword: a colon and its name, which the lexer keeps adjacent. ref:DEC-edn-grammar */
+/** A keyword: a colon and its name, which the lexer keeps adjacent. ref:dec/edn-grammar */
 keyword
     : COLON keywordName
     ;
 
-/** A canonical comment: one or more comment lines, holding prose, reference citations, and license citations. ref:DEC-comment-reasons ref:DEC-edn-grammar */
+/** A canonical comment: one or more comment lines, holding prose, reference citations, and license citations. ref:dec/comment-reasons ref:dec/edn-grammar */
 canonicalComment
     : (DOC_OPEN docPart*)+
     ;
 
-/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:DEC-grammar-carries-extraction-rules */
+/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:dec/grammar-carries-extraction-rules */
 docPart
     : ref = DOC_REF
     | license = DOC_LICENSE

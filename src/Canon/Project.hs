@@ -1,6 +1,6 @@
 -- | A project is a directory with its configuration, registry, ledger, and vetting directory, and
--- the check stops at nested projects because each answers for itself. ref:DEC-nested-root-check
--- ref:DEC-extraction-cache ref:DEC-vetting-layout
+-- the check stops at nested projects because each answers for itself. ref:dec/nested-root-check
+-- ref:dec/extraction-cache ref:dec/vetting-layout
 module Canon.Project
   ( Project (..)
   , ProjectError (..)
@@ -91,8 +91,8 @@ import System.FilePath (makeRelative, normalise, replaceExtension, takeExtension
 -- that answers for the side of the repository it was read from, and, for a snapshot of the index
 -- or a commit, the paths the working tree's git ignores, which the snapshot does not hold. The
 -- cache is the working project's for every side: an entry's key holds all it depends on, the
--- side's own facts included, so the sides share every entry they agree on. ref:DEC-check-sides
--- ref:DEC-extraction-cache
+-- side's own facts included, so the sides share every entry they agree on. ref:dec/check-sides
+-- ref:dec/extraction-cache
 data Project = Project
   { projectDirectory :: FilePath
   , projectConfig :: Config
@@ -133,7 +133,7 @@ loadProject :: FilePath -> IO (Either ProjectError Project)
 loadProject = loadProjectWith WorkTreeSide Nothing
 
 -- | Loads a project as one side of its repository holds it, with the paths to skip in place of
--- asking git what it ignores. ref:DEC-check-sides
+-- asking git what it ignores. ref:dec/check-sides
 loadProjectWith :: GitSide -> Maybe (Set.Set [Text]) -> FilePath -> IO (Either ProjectError Project)
 loadProjectWith side ignored directory = do
   let configPath = directory </> configFileName
@@ -142,7 +142,7 @@ loadProjectWith side ignored directory = do
   legacy <- doesFileExist legacyPath
   -- A revision from before canon 0.4.0, which a check since the last release compares with, holds a
   -- canon.yaml, which is read as it was written; the working tree must hold canon.edn.
-  -- ref:DEC-canon-edn-config
+  -- ref:dec/canon-edn-config
   let earlier = side /= WorkTreeSide
   configResult <-
     if present
@@ -155,7 +155,7 @@ loadProjectWith side ignored directory = do
     Left err -> pure (Left (ProjectConfigError err))
     Right config -> do
       -- The ledgers of a revision from before canon 0.4.0 are YAML, and are read as they were
-      -- written; the working tree must hold EDN. ref:DEC-edn-ledgers
+      -- written; the working tree must hold EDN. ref:dec/edn-ledgers
       registry <- loadLedger earlier directory (configRegistry config) (configRegistry config == defaultRegistryFileName) emptyRegistry (readRegistryFile, readLegacyRegistryFile) ProjectRegistryError
       ledger <- loadLedger earlier directory (configDecisions config) (configDecisions config == defaultDecisionsFileName) emptyLedger (readLedgerFile, readLegacyLedgerFile) ProjectLedgerError
       vetting <- loadVetting earlier (directory </> configVetting config) (configVetting config == defaultVettingDirectory)
@@ -175,7 +175,7 @@ loadVetting earlier path isDefault = do
         else pure (if isDefault then Right Nothing else Left (ProjectVettingError (VettingUnreadable path "directory not found")))
 
 -- | The assessor of every verdict, read once per project from a blame of each vetting file.
--- ref:DEC-comment-vetting ref:DEC-vetting-layout
+-- ref:dec/comment-vetting ref:dec/vetting-layout
 projectAssessments :: Project -> IO (Map.Map VettingKey (Answer Assessment Evidence))
 projectAssessments project = case projectVetting project of
   Nothing -> pure Map.empty
@@ -209,20 +209,20 @@ loadLedger earlier directory name isDefault empty (readEdn, readYaml) wrap = do
         else if isDefault then pure (Right empty) else read' path
 
 -- | The files a check visits, honouring git's ignores and canon's own patterns, and stopping at
--- nested projects. ref:DEC-honour-gitignore
+-- nested projects. ref:dec/honour-gitignore
 projectFiles :: Project -> Maybe FilePath -> IO Walked
 projectFiles project target = fst <$> projectWalk project target
 
 -- | The files a language profile owns that are binary, so left out of the walk, each with the name of
 -- the profile's language, for the line that says each was skipped. A grammar file has no profile
--- and so is reported as antlr. ref:DEC-opaque-files
+-- and so is reported as antlr. ref:dec/opaque-files
 projectBinaryFiles :: Project -> Maybe FilePath -> IO [(FilePath, Text)]
 projectBinaryFiles project target = do
   (_, binary) <- projectWalk project target
   pure [(f, maybe "antlr" fst (profileForPath (configLanguages (projectConfig project)) f)) | f <- binary]
 
 -- | The line that says a file was skipped as binary, for check and fmt, which exit as if the file
--- were not there. ref:DEC-opaque-files
+-- were not there. ref:dec/opaque-files
 renderSkippedBinary :: (FilePath, Text) -> Text
 renderSkippedBinary (path, lang) = T.concat ["info: ", T.pack path, ": skipped as binary (not UTF-8 / NUL in first 8 KB); its language profile ", lang, " does not apply"]
 
@@ -246,7 +246,7 @@ checkProject project target = surveyReport project <$> surveyProject project tar
 -- | One reading of a project: the files walked, each extraction with signatures linked, the
 -- assessors from blame, the materials, and every finding before and after exemptions. check,
 -- vet, and ingest are each a view of it, and a tool built on canon reads the same value, so a
--- row it shows as pending is one the check counts. ref:DEC-canon-lockstep
+-- row it shows as pending is one the check counts. ref:dec/canon-lockstep
 data Survey = Survey
   { surveyWalked :: Walked
   , surveyExtracted :: [(FilePath, Either Text Extraction)]
@@ -255,7 +255,7 @@ data Survey = Survey
   , surveyFindings :: [(Finding, Finding)]
   }
 
--- | Reads a project once, in full or under a target. ref:DEC-canon-lockstep
+-- | Reads a project once, in full or under a target. ref:dec/canon-lockstep
 surveyProject :: Project -> Maybe FilePath -> IO Survey
 surveyProject unread target = do
   (project, facts) <- withFacts unread
@@ -271,7 +271,7 @@ surveyProject unread target = do
       tested = Set.unions [t | (_, _, _, t) <- checked]
       known = Set.fromList [unitId u | (_, Right e) <- extracted, u <- modelAllUnits (extractionModel e)]
       -- Each file's own findings, then the project's, which are answered once from what every
-      -- file cites, tests, and defines. ref:DEC-decision-ledger
+      -- file cites, tests, and defines. ref:dec/decision-ledger
       own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
       live = Set.unions [seen, Set.map LedgerKey (Map.keysSet (ledgerEntries (projectLedger project))), Set.map RegistryKey (Map.keysSet (registryEntries (projectRegistry project)))]
       signOff = case projectVetting project of
@@ -290,7 +290,7 @@ surveyProject unread target = do
 -- | A ledger file is an EDN file whose entries read as decisions, each :answer a Why, but its
 -- entries are signed as ledger material under the key of each, once, and what a Why in them cites
 -- was never counted: so the comments of the project's own ledger files are left out of the check,
--- the vetting and the citations, as they were while the ledgers were YAML. ref:DEC-edn-ledgers
+-- the vetting and the citations, as they were while the ledgers were YAML. ref:dec/edn-ledgers
 quietLedger :: Project -> (FilePath, Either Text Extraction) -> (FilePath, Either Text Extraction)
 quietLedger project (path, extraction)
   | normalise path `elem` ledgerPaths = (path, fmap (\e -> e {extractionModel = (extractionModel e) {modelDecisions = []}}) extraction)
@@ -317,7 +317,7 @@ distinct = go Set.empty
       | otherwise = f : go (Set.insert f seen) rest
 
 -- | What the check reports of a survey: every finding as exemptions leave it, each exemption past
--- its revisit, and a canon version other than the one canon.edn names. ref:DEC-canon-lockstep
+-- its revisit, and a canon version other than the one canon.edn names. ref:dec/canon-lockstep
 surveyReport :: Project -> Survey -> [Finding]
 surveyReport project survey = map snd (surveyFindings survey) ++ exemptionFindings (configVersion config) (projectExemptions project) ++ lockstepFindings config
   where
@@ -326,18 +326,18 @@ surveyReport project survey = map snd (surveyFindings survey) ++ exemptionFindin
 -- | A project whose canon.edn names a canon version of another minor than this one was written with
 -- other ids and digests, so reading it with this canon would show every row as changed or vanished;
 -- any patch of this minor, or the line written as major.minor.x, reads alike.
--- ref:DEC-canon-lockstep ref:DEC-canon-patch-compatibility
+-- ref:dec/canon-lockstep ref:dec/canon-patch-compatibility
 lockstepFindings :: Config -> [Finding]
 lockstepFindings config = case configCanon config of
   Just declared | not (patchCompatible declared (T.pack canonVersion)) -> [CanonVersionMismatch (T.strip declared) (T.pack canonVersion)]
   _ -> []
 
 -- | A finding that a debt is unpaid becomes an exempt finding while an exemption covers its
--- subject for its kind, so the debt is counted and not yet due. ref:DEC-exemptions
+-- subject for its kind, so the debt is counted and not yet due. ref:dec/exemptions
 applyExemptions :: Project -> [Finding] -> [Finding]
 applyExemptions project = map (exemptFinding project)
 
--- | One finding as the project's exemptions leave it. ref:DEC-exemptions
+-- | One finding as the project's exemptions leave it. ref:dec/exemptions
 exemptFinding :: Project -> Finding -> Finding
 exemptFinding project = exempt
   where
@@ -386,7 +386,7 @@ resolveProfile project profile =
 
 -- | What a profile contributes to a cache key: the profile as its YAML encoding writes it, and the
 -- grammar sources it resolves to. The resolved paths are left out, since a snapshot resolves a
--- project's own grammar under its own root and its entries are shared. ref:DEC-extraction-cache
+-- project's own grammar under its own root and its entries are shared. ref:dec/extraction-cache
 profileBytes :: Project -> Profile -> IO LBS.ByteString
 profileBytes project written = do
   let profile = resolveProfile project written
@@ -409,22 +409,22 @@ profileBytes project written = do
 -- | The bytes every language's grammar reads from: the profile and the lexer and parser files it
 -- names, with the grammars beside them, as they are on disk now, in the order of the languages.
 -- Whatever is derived from a parse can be keyed on a digest of them, so that a change to a grammar,
--- committed or not, invalidates it. ref:DEC-extraction-cache
+-- committed or not, invalidates it. ref:dec/extraction-cache
 grammarFingerprint :: Project -> IO LBS.ByteString
 grammarFingerprint project = LBS.concat <$> mapM (\(_, profile) -> profileBytes project profile) (Map.toList (configLanguages (projectConfig project)))
 
 -- | What every cache key of a project holds: the canon that read it. Nothing project- or
 -- repository-wide is in it: the version canon.edn names, the described version, and the
 -- releases are stamped on after the cache, so a release, a commit, or a tag elsewhere leaves an
--- entry valid, and every side of the repository shares it. ref:DEC-extraction-cache
--- ref:DEC-repository-facts
+-- entry valid, and every side of the repository shares it. ref:dec/extraction-cache
+-- ref:dec/repository-facts
 projectCacheParts :: [LBS.ByteString]
 projectCacheParts = [LBS.fromStrict (TE.encodeUtf8 (T.pack canonVersion))]
 
 -- | The project with its side's repository facts read once, and a provider that answers from them
 -- and keeps blames and messages in the cache. Outside a repository, or with no git, there are no
 -- facts and the provider is the side's own, which reports git as unavailable per file as before.
--- ref:DEC-repository-facts
+-- ref:dec/repository-facts
 withFacts :: Project -> IO (Project, Maybe Facts)
 withFacts project = do
   read' <- repositoryFacts (projectDirectory project) (projectSide project)
@@ -434,7 +434,7 @@ withFacts project = do
 
 -- | A file's extraction under a key, and its model as the side stands now: extracted without the
 -- repository-wide answers, cached, and stamped with them and with the project's version, which a
--- release changes in canon.edn without changing the file. ref:DEC-extraction-cache
+-- release changes in canon.edn without changing the file. ref:dec/extraction-cache
 throughCache :: Project -> Maybe Facts -> CacheKey -> (GitProvider -> IO (Either Text Extraction)) -> IO (Either Text Extraction)
 throughCache project facts key extract = do
   cached <- lookupCached (projectDirectory project) (projectCache project) key
@@ -449,7 +449,7 @@ throughCache project facts key extract = do
   pure (maybe id (fmap . stampExtraction) facts (versioned <$> fresh))
 
 -- | Extracts every walked file through the cache, so a review tool over the project sees the same
--- model the check does. ref:DEC-extraction-cache
+-- model the check does. ref:dec/extraction-cache
 extractAll :: Project -> Walked -> IO [(FilePath, Either Text Extraction)]
 extractAll unread walked = do
   (project, facts) <- withFacts unread
@@ -471,7 +471,7 @@ extractAllWith facts project walked = do
 -- | The extractions the Folio pages produce: one per page, its unit of kind doc with its findings,
 -- and one per tangled file, parsed with the embedded language and relocated into the pages, so a
 -- tangled file on disk is never extracted on its own. Returns the paths those extractions stand
--- for, pages and tangled files both. ref:DEC-units-by-tangled-path
+-- for, pages and tangled files both. ref:dec/units-by-tangled-path
 folioExtractions :: Maybe Facts -> Project -> Walked -> Map.Map Text (IO (Either InterpretError Interpreter)) -> Map.Map Text LBS.ByteString -> [LBS.ByteString] -> IO ([(FilePath, Either Text Extraction)], Set.Set FilePath)
 folioExtractions facts project walked interpreters grammarBytes projectParts = case folioProfiles project of
   [] -> pure ([], Set.empty)
@@ -540,8 +540,8 @@ folioExtractions facts project walked interpreters grammarBytes projectParts = c
 -- | Records every piece of canonical material without a verdict as pending, each in the file of
 -- its kind and subject, and drops the pending rows whose material no longer exists, removing a
 -- file left with none. The files it could not read keep their rows, and name themselves, since
--- their comments are unknown rather than gone. ref:DEC-comment-vetting ref:DEC-human-sign-off
--- ref:DEC-vetting-layout
+-- their comments are unknown rather than gone. ref:dec/comment-vetting ref:dec/human-sign-off
+-- ref:dec/vetting-layout
 ingestProject :: Project -> IO (FilePath, Int, Int, [VettingKey], [VettingKey], [Text])
 ingestProject project = do
   survey <- surveyProject project Nothing
@@ -591,7 +591,7 @@ extractFile project path = do
 -- | Reads a file through the profile that owns it and builds its lossless tree, for the spit
 -- subcommand. A file no profile owns is one opaque node holding its text, and a binary file has no
 -- tree, which is none here: a caller leaves it out on purpose. A Folio page is read by its page
--- grammar, as the tree does not tangle. ref:DEC-lossless-green-tree ref:DEC-opaque-files
+-- grammar, as the tree does not tangle. ref:dec/lossless-green-tree ref:dec/opaque-files
 greenOfProjectFile :: Project -> FilePath -> IO (Either Text (Maybe Green))
 greenOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
   Nothing -> Right <$> opaqueOfFile path
@@ -604,8 +604,8 @@ greenOfProjectFile project path = case profileForPath (configLanguages (projectC
 -- | The syntax errors of a file as the grammar of the profile that owns it reads it, each as a line
 -- with the file, the line and column of the token the parse failed at, and the tokens it expected
 -- there; none when the file parses. A Folio page is not read here, and a file no profile owns is
--- opaque and a binary file is left out, so neither has errors. ref:DEC-resilient-recovery
--- ref:DEC-opaque-files
+-- opaque and a binary file is left out, so neither has errors. ref:dec/resilient-recovery
+-- ref:dec/opaque-files
 syntaxErrorsOfProjectFile :: Project -> FilePath -> IO (Either Text [Text])
 syntaxErrorsOfProjectFile project path = case profileForPath (configLanguages (projectConfig project)) path of
   Nothing -> pure (Right [])
@@ -625,8 +625,8 @@ syntaxErrorsOfProjectFile project path = case profileForPath (configLanguages (p
 
 -- | One file through the cache. Its key is what reaches its model: the file's bytes and path, its
 -- grammar, and the history its blame reads, which is whether the side's commit holds the file and
--- the commit that last changed it there; no git process runs for it on a hit. ref:DEC-extraction-cache
--- ref:DEC-repository-facts
+-- the commit that last changed it there; no git process runs for it on a hit. ref:dec/extraction-cache
+-- ref:dec/repository-facts
 extractCached :: Maybe Facts -> Project -> Map.Map Text (IO (Either InterpretError Interpreter)) -> Map.Map Text LBS.ByteString -> [LBS.ByteString] -> FilePath -> IO (Either Text Extraction)
 extractCached facts project interpreters grammarBytes projectParts path = do
   let config = projectConfig project
@@ -674,7 +674,7 @@ checkExtraction project assessments (path, extraction) = case extraction of
 -- | The interpreter of a profile, with the fixities the files of the project that the language's
 -- grammar lets a program declare bring to the files that import them, found by reading the
 -- project's modules of that language (Canon.Fixity). A grammar with no such tables has none, and
--- no file is read for it. ref:DEC-pratt-tables
+-- no file is read for it. ref:dec/pratt-tables
 loadProjectInterpreter :: Project -> Profile -> IO (Either InterpretError Interpreter)
 loadProjectInterpreter project profile = do
   loaded <- loadProfileInterpreter (resolveProfile project profile)
@@ -687,14 +687,14 @@ loadProjectInterpreter project profile = do
     other -> pure other
 
 -- | One interpreter per language of the project, keyed by the language's name, for extraction
--- and for highlighting alike. ref:DEC-highlight-by-lexer
+-- and for highlighting alike. ref:dec/highlight-by-lexer
 projectInterpreters :: Project -> IO (Map.Map Text (Either InterpretError Interpreter))
 projectInterpreters project = Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> loadProjectInterpreter project profile) (Map.toList (configLanguages (projectConfig project)))
 
 -- | One interpreter per language, each built the first time a file of the language misses the
 -- cache, so a check whose every file is cached builds none. Each is a write-once cell: the first
 -- caller builds it and every other waits for and shares that one, the only state the extraction
--- threads share. ref:DEC-extraction-cache
+-- threads share. ref:dec/extraction-cache
 lazyInterpreters :: Project -> IO (Map.Map Text (IO (Either InterpretError Interpreter)))
 lazyInterpreters project = Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> once (loadProjectInterpreter project profile)) (Map.toList (configLanguages (projectConfig project)))
 
@@ -708,14 +708,14 @@ once action = do
       value <- action
       pure (Just value, value)
 
--- | The languages of the project that embed another: the Folio pages. ref:DEC-folio-language
+-- | The languages of the project that embed another: the Folio pages. ref:dec/folio-language
 folioProfiles :: Project -> [(Text, Profile)]
 folioProfiles project = [(lang, p) | (lang, p) <- Map.toList (configLanguages (projectConfig project)), lang == "folio" || not (Map.null (profileEmbeds p))]
 
 -- | Scans every page of the project, or only the given ones, and assembles the files their
 -- blocks tangle to, with the findings a block raises on its own: no declaration, a comment in
 -- its body, or a language the page's profile does not embed. What a block defines is checked
--- where units are known. ref:DEC-tangle-in-canon
+-- where units are known. ref:dec/tangle-in-canon
 tangleProject :: Project -> [FilePath] -> IO (Either Text ([Document], [Tangled], [Finding]))
 tangleProject project = tangleWith project Nothing (\_ profile -> loadProjectInterpreter project profile)
 
@@ -771,7 +771,7 @@ tangleWith project known interpreterFor only = case folioProfiles project of
 
 -- | Whether a finding fails the check under the project's taxes: material owed a verdict fails
 -- only while the sign-off tax is paid; every other failing finding fails regardless.
--- ref:DEC-tax-opt-out
+-- ref:dec/tax-opt-out
 findingFails :: Config -> Finding -> Bool
 findingFails config f
   | findingPending f = taxSignOff (configTaxes config) == TaxPaid

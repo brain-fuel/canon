@@ -319,10 +319,10 @@ ELLIPSIS : '...';
 
 /** Whitespace, sent to the hidden channel. */
 WS           : [ \t\r\n\u000C]+ -> channel(HIDDEN);
-/** A block comment, sent to the hidden channel; a comment opened with two stars is a canonical comment instead, except the empty one. ref:DEC-grammar-carries-extraction-rules */
+/** A block comment, sent to the hidden channel; a comment opened with two stars is a canonical comment instead, except the empty one. ref:dec/grammar-carries-extraction-rules */
 COMMENT      : ('/*' ~[*] .*? '*/' | '/**/') -> channel(HIDDEN);
 
-/** A comment opened with a slash and two stars is a canonical comment. Its contents are tokenized in the DocComment mode so the parser can read the Why, the references, and the licenses. ref:DEC-grammar-carries-extraction-rules */
+/** A comment opened with a slash and two stars is a canonical comment. Its contents are tokenized in the DocComment mode so the parser can read the Why, the references, and the licenses. ref:dec/grammar-carries-extraction-rules */
 DOC_OPEN     : '/**' -> pushMode(DocComment);
 /** A line comment, sent to the hidden channel. */
 LINE_COMMENT : '//' ~[\r\n]*    -> channel(HIDDEN);
@@ -358,25 +358,25 @@ fragment Letter:
 
 mode DocComment;
 
-/** Closes a canonical comment and returns to the enclosing mode. ref:DEC-grammar-carries-extraction-rules */
+/** Closes a canonical comment and returns to the enclosing mode. ref:dec/grammar-carries-extraction-rules */
 DOC_CLOSE   : '*/' -> popMode;
 
-/** A citation of a registry reference inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry reference inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_REF     : 'ref:' DocKey;
 
-/** A citation of a registry license inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry license inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_LICENSE : 'license:' DocKey;
 
-/** A decorative star at the start of a comment line, dropped from the prose. ref:DEC-grammar-carries-extraction-rules */
+/** A decorative star at the start of a comment line, dropped from the prose. ref:dec/grammar-carries-extraction-rules */
 DOC_STAR    : '*' -> skip;
 
-/** Whitespace inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** Whitespace inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_WS      : [ \t\r\n]+ -> skip;
 
-/** Punctuation inside a canonical comment, kept separate so a citation followed by a comma is still a citation. ref:DEC-grammar-carries-extraction-rules */
+/** Punctuation inside a canonical comment, kept separate so a citation followed by a comma is still a citation. ref:dec/grammar-carries-extraction-rules */
 DOC_PUNCT   : [,.;:()!?[\]{}"'`<>=+];
 
-/** A word of prose inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A word of prose inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_WORD    : ~[ \t\r\n*,.;:()!?[\]{}"'`<>=+]+;
 
 fragment DocKey

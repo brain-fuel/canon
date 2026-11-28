@@ -58,7 +58,7 @@ lookupReference key = Map.lookup key . registryEntries
 
 -- | Reads a registry file, which is EDN: a map whose keys are keywords, :ref/stardust-reference
 -- for a source and :req/rust-support for a requirement, read from the lossless tree. A YAML
--- registry is an error that names the command that converts it. ref:DEC-edn-ledgers
+-- registry is an error that names the command that converts it. ref:dec/edn-ledgers
 readRegistryFile :: FilePath -> IO (Either RegistryError Registry)
 readRegistryFile path
   | isLegacyFile path = pure (Left (RegistryUnreadable path legacyMessage))
@@ -67,7 +67,7 @@ readRegistryFile path
       pure (either (Left . RegistryUnreadable path) Right (parseRegistry text))
 
 -- | Reads a YAML registry, as canon read it before 0.4.0, with its keys in the form they have now.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 readLegacyRegistryFile :: FilePath -> IO (Either RegistryError Registry)
 readLegacyRegistryFile path = do
   result <- Yaml.decodeFileEither path
@@ -97,7 +97,7 @@ referenceToValue (Reference kind title locator) =
   EMap [(EKeyword "kind", EKeyword (referenceKindText kind)), (EKeyword "title", EStr title), (EKeyword "locator", EStr locator)]
 
 -- | A reference as canon wrote it before 0.4.0: the ids its title cites in the old form.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 legacyReference :: Reference -> Reference
 legacyReference r = r {referenceTitle = legacyCitations (referenceTitle r)}
 

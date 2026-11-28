@@ -1,6 +1,6 @@
 -- | HCL is read through canon's own HCL grammar and its dialect, which the HCL sample's profile
 -- names, so these properties check both against what a Terraform author means by a block and its
--- documentation. ref:DEC-hcl-grammar ref:REQ-hcl-support
+-- documentation. ref:dec/hcl-grammar ref:req/hcl-support
 module Canon.Extract.HCLTest (tests) where
 
 import Canon.Antlr4.Interpret (InterpretError, interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -75,7 +75,7 @@ extracted name source = do
 
 -- | A real module must parse whole through both the plain grammar and the dialect, with every block
 -- found where Terraform finds it, or a Terraform project's check would report parse failures
--- instead of findings. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- instead of findings. ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclGrammarsParseTheKeyPairSampleIntoItsBlocks :: Property
 prop_hclGrammarsParseTheKeyPairSampleIntoItsBlocks = withTests 1 $ property $ do
   plain <- evalIO (loadInterpreter "grammars/hcl/HCLLexer.g4" "grammars/hcl/HCLParser.g4") >>= orFail
@@ -112,7 +112,7 @@ fixture =
     , "}"
     , ""
     , "variable \"region\" {"
-    , "  description = \"The region every resource lives in, as ref:REQ-region requires.\""
+    , "  description = \"The region every resource lives in, as ref:req/region requires.\""
     , "  type        = string"
     , "  validation {"
     , "    condition     = length(var.region) > 0"
@@ -146,7 +146,7 @@ fixture =
     , "  source = \"./network\""
     , "}"
     , ""
-    , "# The plan must succeed before anything is applied. ref:REQ-plan"
+    , "# The plan must succeed before anything is applied. ref:req/plan"
     , "run \"plan_succeeds\" {"
     , "  command = plan"
     , "}"
@@ -167,7 +167,7 @@ fixture =
 -- description as its documentation, so the dialect must name each block as Terraform addresses it,
 -- read a description as the Why, require a Why on the module's interface, and recognise a test
 -- file's run blocks as tests, for the Why of a Terraform block to be its documentation.
--- ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclDialectNamesBlocksByTheirLabelsAndReadsDescriptionsAsTheirWhy :: Property
 prop_hclDialectNamesBlocksByTheirLabelsAndReadsDescriptionsAsTheirWhy = withTests 1 $ property $ do
   Extraction model findings <- extracted "main.tf" fixture
@@ -192,11 +192,11 @@ prop_hclDialectNamesBlocksByTheirLabelsAndReadsDescriptionsAsTheirWhy = withTest
         , ("run", "uncommented")
         , ("block", "check.health")
         ]
-  whyOf "region" === ["The region every resource lives in, as ref:REQ-region requires."]
+  whyOf "region" === ["The region every resource lives in, as ref:req/region requires."]
   map whyReferences (whys "region") === [[ReferenceKey "req/region"]]
   whyOf "owners" === ["The accounts whose images may be used,\nsince only they are trusted."]
   whyOf "prefix" === ["Every name starts with the region, so names never collide across regions."]
-  whyOf "plan_succeeds" === ["The plan must succeed before anything is applied. ref:REQ-plan"]
+  whyOf "plan_succeeds" === ["The plan must succeed before anything is applied. ref:req/plan"]
   map (map unitTest . byName) ["plan_succeeds", "uncommented", "network"] === [[True], [True], [False]]
   length [() | OrphanDocComment _ _ <- findings] === 0
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
@@ -252,7 +252,7 @@ attachment =
 -- | HCL has no doc comment syntax, so only a comment directly above a block can be read as that
 -- block's documentation: a section banner that a blank line parts from the block, and a note
 -- inside a body, after code, or inside brackets, must bind to nothing and not be reported, while
--- comment lines with nothing between them are one comment. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- comment lines with nothing between them are one comment. ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclDialectBindsACommentOnlyToTheBlockDirectlyBelowIt :: Property
 prop_hclDialectBindsACommentOnlyToTheBlockDirectlyBelowIt = withTests 1 $ property $ do
   Extraction model findings <- extracted "root.hcl" attachment
@@ -315,7 +315,7 @@ duplicates =
 -- | Terraform tells apart two configurations of one provider by alias, and moved, removed, and
 -- import blocks by the addresses they name, so the dialect must name them by those, and number
 -- blocks only when nothing tells them apart, for a unit's id to survive the blocks around it
--- changing. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- changing. ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclDialectNamesAliasedProvidersAndAddressedBlocksApart :: Property
 prop_hclDialectNamesAliasedProvidersAndAddressedBlocksApart = withTests 1 $ property $ do
   Extraction model _ <- extracted "main.tf" duplicates
@@ -345,7 +345,7 @@ jsonFixture =
     , "  },"
     , "  \"data\": {\"aws_ami\": {\"ubuntu\": {\"most_recent\": true}}},"
     , "  \"variable\": {"
-    , "    \"region\": {\"description\": \"The region every resource lives in, as ref:REQ-region requires.\", \"type\": \"string\"},"
+    , "    \"region\": {\"description\": \"The region every resource lives in, as ref:req/region requires.\", \"type\": \"string\"},"
     , "    \"undocumented\": {\"type\": \"number\"}"
     , "  },"
     , "  \"output\": {\"vpc_id\": {\"value\": \"${aws_vpc.main.id}\"}, \"both\": {\"description\": \"Shadowed.\", \"//\": \"The comment property wins.\", \"value\": 1}},"
@@ -360,7 +360,7 @@ jsonFixture =
 -- | Terraform reads the same configuration from its JSON syntax, where a property named two slashes
 -- is a comment, so the dialect must give a .tf.json file the units and Whys it gives the native
 -- syntax, a comment property winning over a description wherever either is written, and the profile must own .tf.json files, for one module to have one model however it is
--- written. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- written. ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclDialectReadsTerraformJsonWithTheNativeUnitNames :: Property
 prop_hclDialectReadsTerraformJsonWithTheNativeUnitNames = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -387,7 +387,7 @@ prop_hclDialectReadsTerraformJsonWithTheNativeUnitNames = withTests 1 $ property
         ]
   map whyText (whys "aws_vpc.main") === ["The network every service shares. ref:some-key"]
   map whyReferences (whys "aws_vpc.main") === [[ReferenceKey "some-key"]]
-  map whyText (whys "region") === ["The region every resource lives in, as ref:REQ-region requires."]
+  map whyText (whys "region") === ["The region every resource lives in, as ref:req/region requires."]
   map whyText (whys "both") === ["The comment property wins."]
   length [() | OrphanDocComment _ _ <- findings] === 0
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
@@ -395,7 +395,7 @@ prop_hclDialectReadsTerraformJsonWithTheNativeUnitNames = withTests 1 $ property
 
 -- | A template's if and for directives must be closed, or Terraform rejects the template, so the
 -- grammar must parse a paired directive and refuse an unpaired one rather than read a broken file
--- as code. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- as code. ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclTemplatesMustPairTheirDirectives :: Property
 prop_hclTemplatesMustPairTheirDirectives = withTests 1 $ property $ do
   plain <- evalIO (loadInterpreter "grammars/hcl/HCLLexer.g4" "grammars/hcl/HCLParser.g4") >>= orFail
@@ -407,7 +407,7 @@ prop_hclTemplatesMustPairTheirDirectives = withTests 1 $ property $ do
 
 -- | A file that does not parse must be reported where it stops, and quickly, since canon reads
 -- whole projects; a long comment group above the error once made the parser try every way to split
--- it. ref:REQ-hcl-support ref:DEC-loop-memo
+-- it. ref:req/hcl-support ref:dec/loop-memo
 prop_hclParseFailureIsReportedQuickly :: Property
 prop_hclParseFailureIsReportedQuickly = withTests 1 $ property $ do
   dialect <- evalIO (loadInterpreter "grammars/hcl/canonically_commented/HCLLexer.g4" "grammars/hcl/canonically_commented/HCLParser.g4") >>= orFail
@@ -419,8 +419,8 @@ prop_hclParseFailureIsReportedQuickly = withTests 1 $ property $ do
 -- inside an expression, among the arguments of a call, in an object, a for expression, or an
 -- interpolation, after an attribute, and at the end of a block; only the comment directly above a
 -- block is its Why, and the others are notes, which canon accepts and does not report, since HCL
--- has no doc comment syntax and every banner would be a finding. ref:REQ-hcl-support
--- ref:DEC-hcl-grammar ref:DEC-stray-comments
+-- has no doc comment syntax and every banner would be a finding. ref:req/hcl-support
+-- ref:dec/hcl-grammar ref:dec/stray-comments
 prop_anHclCommentAnywhereInAFileParsesAndOnlyOneDirectlyAboveABlockBinds :: Property
 prop_anHclCommentAnywhereInAFileParsesAndOnlyOneDirectlyAboveABlockBinds = withTests 1 $ property $ do
   Extraction model findings <-
@@ -456,7 +456,7 @@ prop_anHclCommentAnywhereInAFileParsesAndOnlyOneDirectlyAboveABlockBinds = withT
 -- | HCL identifiers are Unicode identifiers, as Terraform's own test configurations name a local
 -- with a Greek letter, and Nomad's agent and volume files still write HCL 1's quoted attribute
 -- names and block types, so both must parse, and a quoted top-level name must be named without its
--- quotes. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- quotes. ref:req/hcl-support ref:dec/hcl-grammar
 prop_hclIdentifiersAreUnicodeAndHcl1QuotedNamesParse :: Property
 prop_hclIdentifiersAreUnicodeAndHcl1QuotedNamesParse = withTests 1 $ property $ do
   plain <- evalIO (loadInterpreter "grammars/hcl/HCLLexer.g4" "grammars/hcl/HCLParser.g4") >>= orFail
@@ -487,7 +487,7 @@ prop_hclIdentifiersAreUnicodeAndHcl1QuotedNamesParse = withTests 1 $ property $ 
 
 -- | terraform-aws-alb explains an object for expression with comments between its brace and its
 -- for, which Terraform reads as comments, so the dialect must accept them as notes there, before
--- the hook hides comments inside the expression. ref:REQ-hcl-support ref:DEC-hcl-grammar
+-- the hook hides comments inside the expression. ref:req/hcl-support ref:dec/hcl-grammar
 prop_aCommentAboveAnObjectForExpressionsForIsANote :: Property
 prop_aCommentAboveAnObjectForExpressionsForIsANote = withTests 1 $ property $ do
   Extraction model findings <-

@@ -1,7 +1,7 @@
 -- | A person must be able to reverse any decision the matcher makes about a change, and have it
 -- stay reversed: by a command, which writes an assertion file, or by editing or deleting that file.
 -- The matcher honours the assertions before it derives, derives the rest around them, and stays
--- deterministic with them present. ref:DEC-lineage-assertions
+-- deterministic with them present. ref:dec/lineage-assertions
 module Canon.LineageTest (tests) where
 
 import Canon.Lineage

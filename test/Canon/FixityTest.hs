@@ -1,6 +1,6 @@
 -- | A Haskell program's own fixities, from its declarations and from the modules it imports,
 -- decide how its operator chains group, and where a module cannot be resolved the grammar's
--- default is used. ref:DEC-pratt-tables
+-- default is used. ref:dec/pratt-tables
 module Canon.FixityTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter, InterpretError (..), interpretText, loadInterpreter, withImportedFixities)

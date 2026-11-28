@@ -1,6 +1,6 @@
 -- | Maps and sets whose keys are the nodes of a forest, for the passes that tally something about
 -- nodes: how many nodes a unit owns, which units are blocked. They are written against 'NodeId',
--- so a pass never turns a node into a number. ref:DEC-matcher-forest
+-- so a pass never turns a node into a number. ref:dec/matcher-forest
 module Canon.Match.NodeMap
   ( NodeMap
   , empty

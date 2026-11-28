@@ -1,0 +1,17 @@
+{
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping" {:digest "sha256:1f171ff3cfb12b0f" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/data/Builder" {:digest "sha256:96205e67b8fb0c90" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/data/Mapping" {:digest "sha256:c53ab762e426e9da" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/data/Revision" {:digest "sha256:c6945e609515c6a7" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/bytesPerSlot" {:digest "sha256:647ccafb717dd300" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/emptyMapping" {:digest "sha256:f8f05cd9ee5e0e4e" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/freeze" {:digest "sha256:bf4e108443ada5cb" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/isMappedIn" {:digest "sha256:1106e2defa51d6fb" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/link" {:digest "sha256:537aa6a9f07827f8" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/mappedCount" {:digest "sha256:ac7181e1a344603b" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/mappedPairs" {:digest "sha256:fcda8b2110824b2f" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/partnerIn" {:digest "sha256:fd936e62a8496c83" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/partnerOf" {:digest "sha256:a1e269e5db82735d" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/snapshot" {:digest "sha256:413b0b53981d770d" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Mapping.hs/module/Canon.Match.Mapping/function/thaw" {:digest "sha256:a865f82dc85dcf80" :verdict :pending}
+}

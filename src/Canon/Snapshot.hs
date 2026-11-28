@@ -3,7 +3,7 @@
 -- with `git restore`, which writes files only and never touches the index, HEAD or the working
 -- tree; the snapshot is removed when the check is done. The precedent is git's own
 -- `checkout-index --prefix`, and pre-commit's checking of what is staged, without its stash of
--- what is not. Every git call goes through the one runner. ref:DEC-check-sides ref:DEC-git-runner
+-- what is not. Every git call goes through the one runner. ref:dec/check-sides ref:dec/git-runner
 module Canon.Snapshot
   ( SideSpec (..)
   , Side (..)
@@ -51,7 +51,7 @@ import System.Directory
 import System.FilePath (joinPath, normalise, takeDirectory, (</>))
 
 -- | A side as the user names it: `:worktree`, `:index`, `:release` for the newest release HEAD
--- holds, or any revision git can resolve to a commit. ref:DEC-check-since-release
+-- holds, or any revision git can resolve to a commit. ref:dec/check-since-release
 data SideSpec = SpecWorkTree | SpecIndex | SpecRelease | SpecRevision Text
   deriving (Eq, Show)
 
@@ -83,7 +83,7 @@ resolveSide directory = fmap (fmap snd) . resolveSideNamed defaultReleases direc
 -- | Resolves a side, with the name to show for it: the tag for the last release, which is the
 -- newest tag matching the project's release pattern that HEAD holds, as `git describe --abbrev=0`
 -- finds it. With no such tag there is no last release, and the check says so rather than guess.
--- ref:DEC-check-since-release
+-- ref:dec/check-since-release
 resolveSideNamed :: Text -> FilePath -> SideSpec -> IO (Either Text (Text, Side))
 resolveSideNamed releases directory spec = case spec of
   SpecRelease -> do

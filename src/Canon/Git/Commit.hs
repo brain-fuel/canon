@@ -19,7 +19,7 @@ newtype CommitHash = CommitHash {commitHashText :: Text}
 
 -- | Whether a hash is git's placeholder for a line no commit holds: blame gives a staged, unstaged
 -- or --contents line the all-zero hash and the author "Not Committed Yet", which is no person and
--- no change. ref:DEC-uncommitted-provenance
+-- no change. ref:dec/uncommitted-provenance
 uncommittedHash :: CommitHash -> Bool
 uncommittedHash (CommitHash hash) = not (T.null hash) && T.all (== '0') hash
 

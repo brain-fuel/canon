@@ -2,7 +2,7 @@
 -- its quadrant and an index of the four, deterministic down to the byte so two renders of one
 -- tree are one site. The renderer is canon's own, small and complete for what pages use:
 -- headings, paragraphs, lists, quotations, tables, fenced blocks, code spans, emphasis, links,
--- and citations, which link to what they cite. ref:DEC-site-renderer ref:DEC-docs-tree
+-- and citations, which link to what they cite. ref:dec/site-renderer ref:dec/docs-tree
 module Canon.Weave
   ( Resolve
   , Highlight
@@ -29,7 +29,7 @@ import System.FilePath (splitDirectories, takeFileName, (</>))
 type Resolve = ReferenceKey -> Maybe (Text, Text)
 
 -- | How a fenced block is highlighted: the fence's language word and the body's lines give the
--- pieces of each line, plain when the language is unknown. ref:DEC-highlight-by-lexer
+-- pieces of each line, plain when the language is unknown. ref:dec/highlight-by-lexer
 type Highlight = Text -> [Text] -> [[Piece]]
 
 -- | Where a page is published: its quadrant directory and its name, with index.html inside, so

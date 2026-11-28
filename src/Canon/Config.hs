@@ -1,7 +1,7 @@
 -- | canon.edn is the one configuration file of a project, so its shape and defaults are defined
 -- here alone. It is EDN read with canon's own grammar: its keys are keywords in kebab case, and a
 -- mistake in it is reported at the line and column of the value at fault. The YAML instances at the
--- end read the canon.yaml of before canon 0.4.0, for canon migrate alone. ref:DEC-canon-edn-config
+-- end read the canon.yaml of before canon 0.4.0, for canon migrate alone. ref:dec/canon-edn-config
 module Canon.Config
   ( Config (..)
   , Runtime (..)
@@ -40,7 +40,7 @@ import qualified Data.Yaml as Yaml
 -- | The configuration: version, the registry and ledger files, the vetting directory, ignore
 -- patterns, root, language profiles, the kinds of vetting rows other tools raise, and the canon
 -- version the project's vetting files were written with, since ids and digests are only
--- comparable within one. ref:DEC-canon-lockstep
+-- comparable within one. ref:dec/canon-lockstep
 data Config = Config
   { configVersion :: Maybe Text
   , configRegistry :: FilePath
@@ -62,7 +62,7 @@ data Config = Config
   deriving (Eq, Show)
 
 -- | The order a ledger is written in: most cited first, or open first and then newest decided. Only
--- the shape is read so far; the formatter that uses it is a later branch. ref:DEC-canon-edn-config
+-- the shape is read so far; the formatter that uses it is a later branch. ref:dec/canon-edn-config
 data LedgerOrder = LedgerFanIn | LedgerRecency
   deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -75,7 +75,7 @@ ledgerOrderText o = case o of
 -- | Whether a project pays each tax: whether material still owed a human verdict fails the
 -- check. A project opts out to adopt canon before its backlog is vetted; the opt-out is a line
 -- of canon.edn, so git records who made it and when, and deleting the line opts back in.
--- ref:DEC-tax-opt-out
+-- ref:dec/tax-opt-out
 newtype Taxes = Taxes {taxSignOff :: Tax}
   deriving (Eq, Show)
 
@@ -90,7 +90,7 @@ defaultTaxes = Taxes TaxPaid
 -- | The test and mutation runtime whose artefacts the tax tools read: its name, where its
 -- artefacts are, the package directory whose sources its report names, and the tests directory
 -- whose sources the page shows. canon carries it because canon.edn is every tool's file.
--- ref:DEC-canon-is-the-format
+-- ref:dec/canon-is-the-format
 data Runtime = Runtime
   { runtimeName :: Text
   , runtimeArtefacts :: FilePath
@@ -100,19 +100,19 @@ data Runtime = Runtime
   }
   deriving (Eq, Show)
 
--- | The default exemptions file name. ref:DEC-exemptions
+-- | The default exemptions file name. ref:dec/exemptions
 defaultExemptionsFileName :: FilePath
 defaultExemptionsFileName = "canonical_exemptions.edn"
 
 -- | The default runs file name, where the tax tools record every run verdicts were decided
--- against. ref:DEC-canon-is-the-format
+-- against. ref:dec/canon-is-the-format
 defaultRunsFileName :: FilePath
 defaultRunsFileName = "canonical_runs.yaml"
 
 -- | What a verdict word of a declared kind does to its row: open leaves the material pending,
 -- closed retires it, work leaves something to do, and deferred parks it. canon knows a kind only
 -- through this table, so it can count what is open without knowing what the kind is about.
--- ref:DEC-vetting-kinds
+-- ref:dec/vetting-kinds
 data Disposition = DispositionOpen | DispositionClosed | DispositionWork | DispositionDeferred
   deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -144,7 +144,7 @@ configFileName = "canon.edn"
 
 -- | Reads a canon.yaml, as canon read it before 0.4.0. Only canon migrate and the reading of an
 -- earlier revision of a repository, which a check since the last release compares with, use it; a
--- project's own configuration is canon.edn alone. ref:DEC-canon-edn-config
+-- project's own configuration is canon.edn alone. ref:dec/canon-edn-config
 readLegacyConfigFile :: FilePath -> IO (Either ConfigError Config)
 readLegacyConfigFile path = do
   result <- Yaml.decodeFileEither path
@@ -162,7 +162,7 @@ defaultRegistryFileName = "canonical_refs.edn"
 defaultDecisionsFileName :: FilePath
 defaultDecisionsFileName = "canonical_decisions.edn"
 
--- | The default vetting directory, which holds a file per kind and subject. ref:DEC-vetting-layout
+-- | The default vetting directory, which holds a file per kind and subject. ref:dec/vetting-layout
 defaultVettingDirectory :: FilePath
 defaultVettingDirectory = "canonical_vetting"
 
@@ -171,13 +171,13 @@ defaultConfig :: Config
 defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases LedgerFanIn Map.empty
 
 -- | The tags a project's releases carry, as a git glob: a check with no --base is scoped to what
--- changed since the newest one HEAD holds. ref:DEC-check-since-release
+-- changed since the newest one HEAD holds. ref:dec/check-since-release
 defaultReleases :: Text
 defaultReleases = "v*"
 
 -- | The kinds every project has without declaring them: name, the What queue of Rice's Tax, with
 -- canon's four words. canon raises no row of it and judges none; knowing the kind only means an
--- undeclared row is never reported and an exemption can cover it. ref:DEC-name-kind
+-- undeclared row is never reported and an exemption can cover it. ref:dec/name-kind
 builtinKinds :: Map Text (Map Text Disposition)
 builtinKinds = Map.singleton "name" (Map.fromList [("pending", DispositionOpen), ("good", DispositionClosed), ("bad", DispositionWork), ("deferred", DispositionDeferred)])
 

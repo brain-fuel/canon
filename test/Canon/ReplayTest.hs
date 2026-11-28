@@ -1,6 +1,6 @@
 -- | The replay harness must be right on a repository small enough to know the answer: the baselines
 -- on hand-made units, and the whole path from git to candidates on a synthetic history with one
--- rename and one extraction. ref:DEC-replay-tuning
+-- rename and one extraction. ref:dec/replay-tuning
 module Canon.ReplayTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter)
@@ -237,7 +237,7 @@ keep note =
 
 -- | A commit that changes only a comment of one file and rewrites another leaves the first out of the forests, whose
 -- units are continued without being read, and the matching is exactly the one that reads every tree, as the answer on the
--- units of both files. ref:DEC-memory-target
+-- units of both files. ref:dec/memory-target
 unchangedFilesLeftOut :: Property
 unchangedFilesLeftOut = withTests 1 $ property $ do
   found <- evalIO $ withScratch "unchanged" $ \root -> do
@@ -283,7 +283,7 @@ unchangedFilesLeftOut = withTests 1 $ property $ do
 
 -- | Two units of one file that share a kind and a name are not each alone at their place, which the passes tell apart or
 -- call ambiguous only with the file in the forests, so a file with such units is read though its tree did not change.
--- ref:DEC-memory-target
+-- ref:dec/memory-target
 twinsAtOnePlace :: Property
 twinsAtOnePlace = withTests 1 $ property $ do
   found <- evalIO $ withScratch "twins" $ \root -> do
@@ -308,7 +308,7 @@ twinsAtOnePlace = withTests 1 $ property $ do
 -- | The units, trees and matching of every commit of a small history, written out as text, read with
 -- the machine as it is and again with every git call delayed and four threads spinning. Extraction
 -- has no time limit and the matcher none, so the two readings are the same text.
--- ref:DEC-matcher-determinism
+-- ref:dec/matcher-determinism
 timeIndependent :: Property
 timeIndependent = withTests 1 $ property $ do
   (plain, slowed) <- evalIO $ withScratch "time" $ \root -> do
@@ -387,7 +387,7 @@ defaultRepositoriesKnown = withTests 1 $ property $ do
 
 -- | The shapes of left-hand side a Haskell equation takes, each a signature and two equations, the second
 -- the last line of its function: a unit that stopped at the first equation, or at the signature, would end
--- early. ref:DEC-binding-label
+-- early. ref:dec/binding-label
 haskellEquations :: Property
 haskellEquations = withTests 1 $ property $ do
   extractor <- extractorOver AllLanguages

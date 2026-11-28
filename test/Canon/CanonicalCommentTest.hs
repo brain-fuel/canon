@@ -37,12 +37,12 @@ tokensExtracted = property $ do
 bodyStripped :: Property
 bodyStripped = withTests 1 $ property $ do
   docCommentBody "/** Match stuff like @init {int i;} */" === "Match stuff like @init {int i;}"
-  docCommentBody "/**\n * first line\n * second ref:REQ-42\n */" === "first line\nsecond ref:REQ-42"
-  canonicalReferences (parseCanonicalComment "/** because of ref:REQ-42 and ref:warth-2008 */") === [ReferenceKey "req/42", ReferenceKey "warth-2008"]
+  docCommentBody "/**\n * first line\n * second ref:req/42\n */" === "first line\nsecond ref:req/42"
+  canonicalReferences (parseCanonicalComment "/** because of ref:req/42 and ref:warth-2008 */") === [ReferenceKey "req/42", ReferenceKey "warth-2008"]
 
 trailingPunctuation :: Property
 trailingPunctuation = withTests 1 $ property $ do
-  referenceTokens "see ref:REQ-42, then ref:warth-2008." === [ReferenceKey "req/42", ReferenceKey "warth-2008"]
+  referenceTokens "see ref:req/42, then ref:warth-2008." === [ReferenceKey "req/42", ReferenceKey "warth-2008"]
   referenceTokens "ref: nothing ref:bad/key ref:" === []
 
 licenseKeys :: Property
@@ -57,7 +57,7 @@ licenseKeys = withTests 1 $ property $ do
 
 plainCommentsStripped :: Property
 plainCommentsStripped = withTests 1 $ property $ do
-  docCommentBody "# The network.\n# ref:REQ-1" === "The network.\nref:REQ-1"
+  docCommentBody "# The network.\n# ref:req/1" === "The network.\nref:req/1"
   docCommentBody "########\n# Key Pair\n########" === "Key Pair"
   docCommentBody "// The key,\n/* rotated. */" === "The key,\nrotated."
   docCommentBody "/* One block\n * with stars. */" === "One block\nwith stars."

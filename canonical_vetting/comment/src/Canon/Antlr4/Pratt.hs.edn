@@ -1,0 +1,37 @@
+{
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt" {:digest "sha256:af873293c15fb1db" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/Assoc" {:digest "sha256:2109554e9cbcb8df" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/Declared" {:digest "sha256:09e7421d868506b5" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/Outcome" {:digest "sha256:a1a9aa49f5f5c78e" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/PrattConflict" {:digest "sha256:cbecf26f9a28dedb" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/PrattOps" {:digest "sha256:93b68f5815fd84b9" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/PrattTable" {:digest "sha256:a4540dcc827b5205" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/data/ScopeSyntax" {:digest "sha256:a13b05ccb2865f16" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/contextCode" {:digest "sha256:a541aaf68b43b252" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/contextOf" {:digest "sha256:8226e3a24db67e8b" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/contextPower" {:digest "sha256:402c1be0d2ddfc74" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/declaredFixities" {:digest "sha256:28d9abf62e5b9d9c" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/fields" {:digest "sha256:effa76919d04f945" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/fixityAt" {:digest "sha256:d1872212d8c6a174" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/grammarWithFixities" {:digest "sha256:652c1de2162cbde9" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/grammarWithPratt" {:digest "sha256:57cd34b20b0a53ee" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/importedFixitiesOf" {:digest "sha256:06fffb92133026ef" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/infixPower" {:digest "sha256:7da10387002f3a09" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/levels" {:digest "sha256:cbab28b3b340c41a" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/postfixPower" {:digest "sha256:d12bb78977ebd0d7" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattConflicts" {:digest "sha256:fc4af895f1aa811f" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattContexts" {:digest "sha256:2f73a6749ddd488b" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattDeclarations" {:digest "sha256:83cf53b1fff49f08" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattExplain" {:digest "sha256:17590ba6df9e1b5a" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattExpression" {:digest "sha256:ed65fbe7798d9bf6" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattFixitiesAction" {:digest "sha256:38840c9eb0bd6a8b" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattNamedAction" {:digest "sha256:49d4a873061894fc" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prattTablesOf" {:digest "sha256:478a10da626c815d" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/prefixPower" {:digest "sha256:ddca9caa6daba85d" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/readFixities" {:digest "sha256:0a026aad794feb18" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/renderFixities" {:digest "sha256:69c841e135d6b657" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/spellingOf" {:digest "sha256:71167683ca244e68" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/withFixities" {:digest "sha256:f4bab2c9ce52b781" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/function/withScopes" {:digest "sha256:10dac4c44a9341b4" :verdict :pending}
+  "decision/haskell/src/Canon/Antlr4/Pratt.hs/module/Canon.Antlr4.Pratt/type/Chain-a" {:digest "sha256:9c2b6a2be0d6a466" :verdict :pending}
+}

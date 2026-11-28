@@ -1,6 +1,6 @@
 -- | Python's blocks are indentation, and the grammars-v4 lexer leaves the INDENT and DEDENT
 -- tokens to a base class that watches each newline; this is that base class as a hook.
--- ref:DEC-more-languages
+-- ref:dec/more-languages
 module Canon.Antlr4.Lex.Python
   ( PythonState (..)
   , pythonHooks
@@ -44,7 +44,7 @@ onAction _ action matched lookahead s
           blankOrCommentNext = T.length lookahead >= 2 && T.head lookahead `elem` ("\r\n\f#" :: String)
           -- A bracket still open at a line that starts at the left margin with a declaration is not
           -- closed: it is dropped there, and the parser sets what it held aside as an error, so the
-          -- declarations after it are lexed with their indentation. ref:DEC-resilient-recovery
+          -- declarations after it are lexed with their indentation. ref:dec/resilient-recovery
           startsDeclaration = T.null spaces && any (`T.isPrefixOf` lookahead) ["def ", "class ", "async def ", "@"]
           s' = if pyOpened s > 0 && startsDeclaration then s {pyOpened = 0} else s
        in if pyOpened s' > 0 || blankOrCommentNext

@@ -1,7 +1,7 @@
 -- | A fidelity table says, for each kind of value, what a format does to it, and which sets of
 -- siblings may be reordered. The tables canon ships must cover every grammar it ships, in the layout
 -- canon writes, naming only rules the grammars have; a table a project writes is checked where it is
--- written, and merged over the default. ref:DEC-fidelity-tables
+-- written, and merged over the default. ref:dec/fidelity-tables
 module Canon.FidelityTest (tests) where
 
 import Canon.Antlr4.Interpret (loadCombinedInterpreter, loadInterpreter)

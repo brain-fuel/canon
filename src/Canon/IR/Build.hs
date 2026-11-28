@@ -4,7 +4,7 @@
 -- whitespace and comments and the parser keeps only the tokens it reads, but every token has its
 -- offsets, so the bytes between two tokens are known: each gap is the trivia of the token that
 -- follows it, and the rest of the file goes to the end-of-file token. No lexer change is needed,
--- and printing the tree gives the source back whatever the grammar did. ref:DEC-lossless-green-tree
+-- and printing the tree gives the source back whatever the grammar did. ref:dec/lossless-green-tree
 --
 -- The tree is built from the parser's events, which already are a flat pre-order stream, and no
 -- pointer tree is made on the way. The first pass lays every token over the source, the hidden ones
@@ -12,7 +12,7 @@
 -- the flat form: a node's kind and where it ends, and a token node for each token. The third finds
 -- where the units go, as edits to the flat form: a unit is set on the innermost node that holds
 -- exactly its tokens, or a wrapper is made over the run of siblings it covers. Last, the stored
--- form is written from the flat form and the edits, collapsing the chains. ref:DEC-data-oriented-tree
+-- form is written from the flat form and the edits, collapsing the chains. ref:dec/data-oriented-tree
 module Canon.IR.Build
   ( UnitSpan (..)
   , BuildOptions (..)
@@ -48,7 +48,7 @@ import qualified Data.Vector.Unboxed as U
 import Data.Word (Word8)
 
 -- | Where a unit lies in the source, as character offsets, with the kind and name extraction gave
--- it, so that tagging needs no knowledge of any language. ref:DEC-lossless-green-tree
+-- it, so that tagging needs no knowledge of any language. ref:dec/lossless-green-tree
 data UnitSpan = UnitSpan
   { unitSpanUnit :: Unit
   , unitSpanStart :: Int
@@ -63,7 +63,7 @@ data UnitSpan = UnitSpan
 -- the character ranges in buildComments, which come from the scan canon already uses to find
 -- comments; any other hidden token, such as a pragma, is meaningful. The parser never reads hidden
 -- tokens, so buildHidden lists the meaningful ones the tree lacks, and they are placed as leaves
--- where they occur. ref:DEC-ir-hash-encoding
+-- where they occur. ref:dec/ir-hash-encoding
 data BuildOptions = BuildOptions
   { buildIsIdentifier :: Name -> Text -> Bool
   , buildUnits :: [UnitSpan]
@@ -85,7 +85,7 @@ type Placed = (UnitSpan, Aux)
 -- | Builds the tree of a parse over its source. Units are tagged where a node's tokens are exactly
 -- the unit's; a unit that spans several siblings, as a function's signature and clauses do, is
 -- wrapped in a node of kind unit. A tree without an end-of-file token is given one, so that the last
--- bytes of the file always have a leaf to belong to. ref:DEC-lossless-green-tree
+-- bytes of the file always have a leaf to belong to. ref:dec/lossless-green-tree
 buildGreen :: BuildOptions -> Text -> EventTree -> Built
 buildGreen options source et = length lost `seq` Built (greenOfTree (fromFlat flat edits top)) (map fst lost)
   where
@@ -230,7 +230,7 @@ advance ascii src b n
 -- between the end of the token before and the start of the token. A token that starts before the
 -- cursor, or holds nothing, is virtual and takes no bytes, so the gap stays for the real token
 -- after it. The end-of-file token takes everything that is left, and one is added when the tree
--- has none. A hidden token with no text is left out. ref:DEC-lossless-green-tree
+-- has none. A hidden token with no text is left out. ref:dec/lossless-green-tree
 readTokens :: BuildOptions -> Text -> FB s -> Grow s Word8 -> Grow s Int32 -> Grow s Int32 -> [(Bool, Token)] -> ST s ()
 readTokens options source fb hiddenG startG endG = go 0 0 False
   where
@@ -437,7 +437,7 @@ settle c r us
 -- rule it refers to; keywords, punctuation and other fixed spellings, written as literals or as a
 -- fixed run of characters or sets, never repeat. A token is then a name when its type is one of
 -- these and its text is shaped like a name (identifierShaped), which tells a name from the strings
--- and numbers that repeat too. ref:DEC-ir-hash-encoding
+-- and numbers that repeat too. ref:dec/ir-hash-encoding
 identifierTokenTypes :: Grammar ann -> Set.Set Name
 identifierTokenTypes grammar = Set.fromList [lexerRuleName r | r <- lexerRules, not (lexerRuleIsFragment r), unbounded Set.empty r]
   where

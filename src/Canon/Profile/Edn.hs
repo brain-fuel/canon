@@ -1,7 +1,7 @@
 -- | A language profile as canon.edn writes it: a map with keyword keys in kebab case, decoded from
 -- the located values of the lossless EDN tree, so a mistake is reported at the line and column of the
 -- value that is wrong. The names of languages, embeds, highlight classes and signature extensions
--- are the project's, and are written as keywords or strings. ref:DEC-canon-edn-config
+-- are the project's, and are written as keywords or strings. ref:dec/canon-edn-config
 module Canon.Profile.Edn
   ( decodeProfile
   , profileKeys

@@ -2,7 +2,7 @@
 -- | The extraction of units as it was when it read a ParseTree, kept as the reference the extraction
 -- over events is compared with on every file of the corpus. It is a copy of unitsFromTree of
 -- Canon.Extract.Grammar from before the events replaced the tree, and nothing else uses it.
--- ref:DEC-event-parser
+-- ref:dec/event-parser
 module Canon.Extract.GrammarOracle (unitsFromTree) where
 
 import Canon.Extract.Calm (calmUnits)
@@ -75,7 +75,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     fileHidden = not (isUnitNode tree) && isJust (labeledSubtree "hidden" tree)
     (children, unitDecisions, hiddenOwn) = collect fileHidden fileId [] False tree
     -- A Python module's docstring is the file's Why through the profile, unless the grammar labels
-    -- it a why element of the start rule, as the Python dialect does. ref:DEC-python-dialect
+    -- it a why element of the start rule, as the Python dialect does. ref:dec/python-dialect
     decisions = unitDecisions ++ case pythonDoc tree of
       Just doc | language == "python", null rootWhys ->
         let sp = treeSpan doc
@@ -97,7 +97,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
             ]
     -- An export entry that holds a what element and an arity element names name/arity, as the unit
     -- it exports is named, so a Prolog nonterminal exported as name//N is the unit name/N.
-    -- ref:DEC-prolog-dialect
+    -- ref:dec/prolog-dialect
     exportEntries = if exportsDeclared then Just (map (parseExportEntry . exportText) (exportedIn tree)) else Nothing
     exportText inner = case (labeledSubtree "what" inner, labeledSubtree "arity" inner) of
       (Just w, Just a) -> T.concat [tokensText w, "/", T.pack (show (arityOf a))]
@@ -113,7 +113,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
       Nothing -> Nothing
     unbound = map treeSpan (drop 1 rootWhys ++ unboundBelowRoot ++ orphansIn tree)
     -- A why element of the start rule outside every unit is the file's Why, as Rust's //! at the top
-    -- of a file is; of several, the first binds and the others are orphans. ref:DEC-rust-dialect
+    -- of a file is; of several, the first binds and the others are orphans. ref:dec/rust-dialect
     rootWhys = case tree of
       RuleNode _ _ ns | not (isUnitNode tree) -> [inner | Labeled "why" inner <- ns]
       _ -> []
@@ -170,7 +170,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
       let built = map (build hiddenAbove parent chain parentRequired) (uniqueNames (numberOrdinals (mergeClauses (attachBindings (concatMap (found []) nodes)))))
        in ([u | (u, _, _) <- built], shareWhys (concat [d | (_, d, _) <- built]), Set.unions [h | (_, _, h) <- built])
     -- The units the declarators of one declaration make share its Why, so the comment is one decision
-    -- that binds them all. ref:DEC-declarator-label
+    -- that binds them all. ref:dec/declarator-label
     shareWhys ds = case ds of
       [] -> []
       (d : rest) ->
@@ -179,7 +179,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- A name written as one string literal, as Spock names a feature method def 'adds two numbers'(),
     -- is its contents, without quotes or escapes, and a slash in it is a division slash, so the name
     -- stays one segment of the unit id; a test is still told by the name as written.
-    -- ref:DEC-groovy-dialect
+    -- ref:dec/groovy-dialect
     stringName t = case [inner | q <- ["'''", "\"\"\"", "'", "\""], T.length t >= 2 * T.length q, Just a <- [T.stripPrefix q t], Just inner <- [T.stripSuffix q a]] of
       (inner : _) -> T.replace "/" "\x2215" (unescape inner)
       [] -> t
@@ -192,7 +192,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
                in c {candidateName = T.pack (show k)} : go (Map.insert (candidateKind c) (k + 1) counts) rest
           | otherwise = c : go counts rest
     -- A labeled binding belongs to the nearest unit before it, at the same level, with its name;
-    -- a binding that matches no unit is not a unit, as before. ref:DEC-binding-label
+    -- a binding that matches no unit is not a unit, as before. ref:dec/binding-label
     attachBindings = go []
       where
         go acc [] = reverse acc
@@ -205,7 +205,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- operator that defines the binding stands outside every bracket of the left-hand side and is
     -- not one a pattern uses: the as-pattern @, the lazy pattern ~, the view pattern's arrow, the
     -- wildcard of a record's braces, or a bang written before its pattern, as in f !x. So f x@(Just _)
-    -- and f Plan{..} and f !x are bindings of f, where x <+> y is one of <+>. ref:DEC-binding-label
+    -- and f Plan{..} and f !x are bindings of f, where x <+> y is one of <+>. ref:dec/binding-label
     bindingHead b = case takeWhile ((`notElem` ["=", "|"]) . tokenText) [t | t <- treeTokens b, not (isEofToken t), not (isVirtual t)] of
       [] -> Nothing
       lhs@(first : rest)
@@ -268,8 +268,8 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
         where
           optional = isJust (labeledSubtree "optional" node)
     -- Units merge as clauses when the grammar labels an element merge, as Elixir's clauses are, or
-    -- names them with an arity, as a Prolog predicate's are. ref:DEC-elixir-dialect
-    -- ref:DEC-prolog-dialect
+    -- names them with an arity, as a Prolog predicate's are. ref:dec/elixir-dialect
+    -- ref:dec/prolog-dialect
     mergeKey name plan node
       | isJust (labeledSubtree "merge" node) = Just (nameText name <> "/" <> planKind plan)
       | isJust (labeledSubtree "arity" node) = Just (planKind plan)
@@ -298,7 +298,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
       RuleNode (Name "file_input") _ ns -> listToMaybe [n | n@RuleNode {} <- ns] >>= firstStatement
       _ -> Nothing
     -- Adjacent strings are one string, as Python joins them, so a docstring written "a" "b" reads
-    -- ab. ref:DEC-python-dialect
+    -- ab. ref:dec/python-dialect
     pythonStrings whyNode raw = case [t | t <- treeTokens whyNode, nameText (tokenType t) == "STRING"] of
       strings@(_ : _ : _) -> T.concat <$> mapM (pythonString . tokenText) strings
       _ -> pythonString raw
@@ -313,7 +313,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     labeledSubtrees wanted node = labeledIn node
       where
         -- An orphan documents nothing, so the labels inside it, such as an EDoc @private between
-        -- two clauses, mark neither the unit nor the file around it. ref:DEC-stray-comments
+        -- two clauses, mark neither the unit nor the file around it. ref:dec/stray-comments
         labeledIn n = case n of
           Labeled l inner | l == wanted -> [inner]
           Labeled "orphan" _ -> []
@@ -322,7 +322,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
           RuleNode _ _ ns -> concatMap (\c -> if isUnitNode (unlabel c) then [] else labeledIn c) ns
     labeledName wanted node = nameFromTokens <$> labeledSubtree wanted node
     -- A unit alternative is named by its what element, or by its position when it has an element
-    -- labeled ordinal instead, as a field of a Rust tuple struct is. ref:DEC-rust-dialect
+    -- labeled ordinal instead, as a field of a Rust tuple struct is. ref:dec/rust-dialect
     planName prefix node = case qualifiedName prefix node of
       Just unitName -> Just (withArity node unitName, False)
       Nothing -> if isJust (labeledSubtree "ordinal" node) then Just ("", True) else Nothing
@@ -337,7 +337,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- when the element is a bracketed list, as Erlang's arguments are; the number the element holds,
     -- as in the Prolog declaration dynamic foo/1; or else the number of rules among its children, as
     -- the arguments of a Prolog clause's head are, a head without arguments labeling an empty rule.
-    -- ref:DEC-erlang-grammar ref:DEC-prolog-dialect
+    -- ref:dec/erlang-grammar ref:dec/prolog-dialect
     arityOf a = case T.unpack (tokensText a) of
       digits@(_ : _) | all isDigit digits -> read digits :: Int
       _ | Just body <- bracketed (filter (not . isEofToken) (treeTokens a)) ->
@@ -363,7 +363,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     tokensText n = T.concat (map tokenText (filter (not . isEofToken) (treeTokens n)))
     -- A name is its tokens run together, with a hyphen where the source spaces a word from what
     -- follows it, so the Rust impl Deref for Guard<T, U> is named Deref-for-Guard<T,U> and a unit id
-    -- holds no space. ref:DEC-rust-visibility
+    -- holds no space. ref:dec/rust-visibility
     nameFromTokens n = joinWords (filter (not . isEofToken) (treeTokens n))
     joinWords toks = T.concat (zipWith glue (Nothing : map Just toks) toks)
     glue previous t = case previous of
@@ -446,7 +446,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
           )
     -- The text of a why element without the how elements inside it, as a Folio section's prose is
     -- its Why around the fenced blocks that are its How; the prose on each side of a block is a
-    -- paragraph of its own. ref:DEC-folio-dialect ref:DEC-section-prose-is-why
+    -- paragraph of its own. ref:dec/folio-dialect ref:dec/section-prose-is-why
     whySource whyNode =
       let sp = treeSpan whyNode
           cuts = map treeSpan (labeledSubtrees "how" whyNode)
@@ -488,7 +488,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
     -- A why element is a comment unless the grammar reads documentation as data, which it labels
     -- with a rule of its own such as an HCL template or a YAML scalar. Documentation written as data
     -- that a comment above the unit outranks is still the unit's data, not a misplaced comment, so
-    -- it is no orphan. ref:DEC-hcl-grammar
+    -- it is no orphan. ref:dec/hcl-grammar
     isComment n = case n of
       RuleNode (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar", "answerString"]
       Labeled _ inner -> isComment inner

@@ -18,7 +18,7 @@ parser grammar KotlinParser;
 
 // canon: a KDoc comment may stand between any two tokens, as inside an expression; where the
 // grammar does not accept one, canon reads the file without it and reports it as an orphan, as the
-// strayComment option says. ref:DEC-stray-comments
+// strayComment option says. ref:dec/stray-comments
 options {
     strayComment = canonicalComment;
     tokenVocab = KotlinLexer;
@@ -35,7 +35,7 @@ options {
 // canon: a KDoc comment above the package directive or the file annotations is the file's Why; one
 // before an import or after the last declaration binds to nothing. A file that is not a Kotlin file
 // is read as a Kotlin script, as script reads it, so a profile reads .kt and .kts files with the one
-// start rule; a Kotlin file reads as before. ref:DEC-kotlin-script
+// start rule; a Kotlin file reads as before. ref:dec/kotlin-script
 kotlinFile
     : shebangLine? NL* (
         ((orphan = canonicalComment NL*)+ why = canonicalComment NL* | why = canonicalComment NL*) (
@@ -74,7 +74,7 @@ packageDirective
 // past a KDoc comment than its first reading did, and a stray comment that file needed recovered
 // is recovered still. The last statement may end the file without a newline. An import may follow
 // a statement, as Gradle reads a build script whose imports follow its plugins block, which it
-// compiles apart from the rest. kotlinFile reads a script the same way. ref:DEC-kotlin-script
+// compiles apart from the rest. kotlinFile reads a script the same way. ref:dec/kotlin-script
 script
     : shebangLine? NL* (
         ((orphan = canonicalComment NL*)+ why = canonicalComment NL* | why = canonicalComment NL*) (
@@ -91,7 +91,7 @@ script
     ;
 
 // canon: a declaration at the top level of a script, a unit alternative as a declaration of a
-// Kotlin file is, without publicByDefault. ref:DEC-kotlin-script
+// Kotlin file is, without publicByDefault. ref:dec/kotlin-script
 scriptDeclaration
     : ((orphan = canonicalComment NL*)+ why = canonicalComment NL* | why = canonicalComment? NL*) classDeclaration # class
     | ((orphan = canonicalComment NL*)+ why = canonicalComment NL* | why = canonicalComment? NL*) objectDeclaration # object
@@ -102,7 +102,7 @@ scriptDeclaration
 
 // canon: a statement at the top level of a script that is no declaration, whose KDoc comment
 // documents the script when it is the first after the imports; it takes no KDoc comment itself.
-// ref:DEC-kotlin-script
+// ref:dec/kotlin-script
 scriptStatement
     : (label | annotation)* (assignment | loopStatement | expression | destructuringDeclaration)
     ;

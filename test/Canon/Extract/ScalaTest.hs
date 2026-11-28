@@ -1,8 +1,8 @@
 -- | Scala is read through the Scala grammar written for canon from the Scala 3 syntax summary and
 -- the Scala 3 compiler's parser, whose lexer hook inserts layout tokens where the compiler's scanner
 -- does, and the profile the Iron sample ships, so these properties check both against what the
--- compiler and a Scala author mean by a definition and its Scaladoc. ref:DEC-scala-grammar
--- ref:DEC-scala-indentation ref:REQ-scala-support
+-- compiler and a Scala author mean by a definition and its Scaladoc. ref:dec/scala-grammar
+-- ref:dec/scala-indentation ref:req/scala-support
 module Canon.Extract.ScalaTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, loadInterpreter, renderInterpretError)
@@ -88,8 +88,8 @@ sampleProfile = do
 -- open an indented region, at a line to the left, between statements level with each other, never
 -- inside parentheses except for an indented lambda body, which closes before a comma or the closing
 -- parenthesis, for case regions, colon-ended lines, with templates, end markers, extensions,
--- leading infix operators, and the closing tokens else, catch, and yield. ref:REQ-scala-support
--- ref:DEC-scala-indentation ref:scala3-indentation ref:scala3-compiler-scanners
+-- leading infix operators, and the closing tokens else, catch, and yield. ref:req/scala-support
+-- ref:dec/scala-indentation ref:scala3-indentation ref:scala3-compiler-scanners
 prop_theScalaLexerHookInsertsLayoutTokensWhereTheCompilerDoes :: Property
 prop_theScalaLexerHookInsertsLayoutTokensWhereTheCompilerDoes = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -175,7 +175,7 @@ prop_theScalaLexerHookInsertsLayoutTokensWhereTheCompilerDoes = withTests 1 $ pr
 -- | Interpolations, multi-line and dedented strings, characters, symbols, backquoted names, nested
 -- comments, and XML literals must each lex whole, or a brace or quote inside one would be read as
 -- code; an interpolated string is its text, holes, and the code of its ${ } blocks.
--- ref:REQ-scala-support ref:DEC-scala-grammar ref:scala3-syntax ref:scala3-compiler-scanners
+-- ref:req/scala-support ref:dec/scala-grammar ref:scala3-syntax ref:scala3-compiler-scanners
 prop_theScalaLexerReadsStringsCharactersCommentsAndXmlWhole :: Property
 prop_theScalaLexerReadsStringsCharactersCommentsAndXmlWhole = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -199,7 +199,7 @@ prop_theScalaLexerReadsStringsCharactersCommentsAndXmlWhole = withTests 1 $ prop
 
 -- | Real Scala 3 must parse whole, with every object, class, trait, definition, and given a file
 -- declares found where the compiler finds it, or a Scala project's check would report parse
--- failures instead of findings. ref:REQ-scala-support ref:DEC-scala-grammar
+-- failures instead of findings. ref:req/scala-support ref:dec/scala-grammar
 prop_theScalaGrammarParsesEveryFileOfTheIronSampleIntoItsDefinitions :: Property
 prop_theScalaGrammarParsesEveryFileOfTheIronSampleIntoItsDefinitions = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -223,7 +223,7 @@ prop_theScalaGrammarParsesEveryFileOfTheIronSampleIntoItsDefinitions = withTests
 -- opaque types, extensions with end markers, exports, givens old and new with and without names,
 -- colon-argument lambdas, and packagings, must each read into the definitions the compiler sees,
 -- with no definition read as an expression and each given named by its name or its type.
--- ref:REQ-scala-support ref:DEC-scala-grammar ref:scala3-syntax ref:scala3-compiler-parser
+-- ref:req/scala-support ref:dec/scala-grammar ref:scala3-syntax ref:scala3-compiler-parser
 prop_theScalaProfileReadsScala2AndScala3ConstructsIntoTheirDefinitions :: Property
 prop_theScalaProfileReadsScala2AndScala3ConstructsIntoTheirDefinitions = withTests 1 $ property $ do
   let idsOf path model = [T.drop (T.length ("scala/" <> T.pack path <> "/")) (renderUnitId (unitId u)) | u <- modelAllUnits model, unitKindText (whatKind (answerValue (unitWhat u))) /= "file"]
@@ -398,7 +398,7 @@ profileFixture =
     , "type Area = Double"
     , ""
     , "class AreaTest:"
-    , "  /** Squares have the area of their side squared. ref:REQ-1 */"
+    , "  /** Squares have the area of their side squared. ref:req/1 */"
     , "  @Test"
     , "  def squareArea(): Unit = assert(area(Shape.Square(2)) == 4)"
     , ""
@@ -428,7 +428,7 @@ whysOf model = [(whatName (answerValue (unitWhat u)), whyText (answerValue (deci
 -- between them does not part them, a member is public unless it says private or protected, an
 -- override inherits the documentation of what it overrides, a JUnit @Test makes a method a test,
 -- and a munit or ScalaTest suite is a test by its file, since its tests are calls; the profile must
--- bind, require, and recognise each that way. ref:REQ-scala-support ref:DEC-scala-grammar
+-- bind, require, and recognise each that way. ref:req/scala-support ref:dec/scala-grammar
 -- ref:scaladoc
 prop_theScalaProfileBindsScaladocAcrossAnnotationsExemptsPrivateAndOverridingMembersAndRecognisesTests :: Property
 prop_theScalaProfileBindsScaladocAcrossAnnotationsExemptsPrivateAndOverridingMembersAndRecognisesTests = withTests 1 $ property $ do
@@ -462,7 +462,7 @@ prop_theScalaProfileBindsScaladocAcrossAnnotationsExemptsPrivateAndOverridingMem
         , ("size", "The canvas width.")
         , ("Ordering[Shape]", "Orders shapes by area.")
         , ("doubled", "Doubles the area.")
-        , ("squareArea", "Squares have the area of their side squared. ref:REQ-1")
+        , ("squareArea", "Squares have the area of their side squared. ref:req/1")
         ]
   [() | OrphanDocComment _ _ <- findings] === []
   [(whatName (answerValue (unitWhat u)), unitTest u) | u <- modelAllUnits model, unitTest u] === [("squareArea", True), ("uncommented", True)]
@@ -473,7 +473,7 @@ prop_theScalaProfileBindsScaladocAcrossAnnotationsExemptsPrivateAndOverridingMem
       ( T.unlines
           [ "package shapes"
           , ""
-          , "/** Shapes have the areas their formulas give. ref:REQ-1 */"
+          , "/** Shapes have the areas their formulas give. ref:req/1 */"
           , "class ShapesSuite extends munit.FunSuite:"
           , "  test(\"a unit square has unit area\") {"
           , "    assertEquals(area(Shape.Square(1)), 1.0)"
@@ -498,7 +498,7 @@ extractDialect path source = do
 -- | Scaladoc comments are tokens of the dialect, and the lexer hook must place them so optional
 -- braces read as before: every file of the sample must parse with its comments, bind each of them,
 -- and leave none attached to nothing, and the dialect must find the units, requirements, and doc
--- comments the profile finds. ref:REQ-scala-support ref:DEC-scala-dialect
+-- comments the profile finds. ref:req/scala-support ref:dec/scala-dialect
 prop_theScalaDialectParsesTheIronSampleWithItsDocCommentsAsTheProfileReadsIt :: Property
 prop_theScalaDialectParsesTheIronSampleWithItsDocCommentsAsTheProfileReadsIt = withTests 1 $ property $ do
   forM_ sampleFiles $ \file -> do
@@ -517,7 +517,7 @@ prop_theScalaDialectParsesTheIronSampleWithItsDocCommentsAsTheProfileReadsIt = w
 -- annotations and modifiers, and above an enum case, while one after an annotation or above a
 -- statement or a local definition binds to nothing and is reported; what is private needs none, an
 -- enum's cases need one when the enum does, and a comment nested in a Scaladoc comment is part of
--- it, as Scala comments nest. ref:REQ-scala-support ref:DEC-scala-dialect
+-- it, as Scala comments nest. ref:req/scala-support ref:dec/scala-dialect
 prop_theScalaDialectBindsScaladocToDefinitionsAndReportsMisplacedComments :: Property
 prop_theScalaDialectBindsScaladocToDefinitionsAndReportsMisplacedComments = withTests 1 $ property $ do
   Extraction model findings <-

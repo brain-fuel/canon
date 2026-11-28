@@ -2,7 +2,7 @@
 
 -- | The storage of one file's tree, which only the IR modules import. It is representation: the
 -- meaning of a tree is the full, uncollapsed lossless grammar tree that "Canon.IR.Tree" shows, and
--- nothing here is visible through that module's operations. ref:DEC-data-oriented-tree
+-- nothing here is visible through that module's operations. ref:dec/data-oriented-tree
 --
 -- A file's tree is a few flat unboxed arrays, after Andrew Kelley's Zig compiler and Mike Acton's
 -- data-oriented design. Nodes are numbered in pre-order. Two words are kept for every stored node:
@@ -92,7 +92,7 @@ import Data.Word (Word32)
 
 -- | What a leaf is to the semantic form: ordinary code, a name the grammar treats as an identifier,
 -- a comment, or a hidden-channel token that is not a comment, such as a pragma or a preprocessor
--- directive, which changes what the program means and so stays in the form. ref:DEC-ir-hash-encoding
+-- directive, which changes what the program means and so stays in the form. ref:dec/ir-hash-encoding
 data Role = Code | Identifier | Comment | Directive
   deriving (Eq, Ord, Show)
 
@@ -111,7 +111,7 @@ data Trivia = Trivia
   deriving (Eq, Show)
 
 -- | What the extraction labels say a node is: the unit kind, such as function, and the unit's name,
--- so that the matcher can pair units and the hash can replace the name. ref:DEC-lossless-green-tree
+-- so that the matcher can pair units and the hash can replace the name. ref:dec/lossless-green-tree
 data Unit = Unit
   { unitKind :: !Text
   , unitName :: !Text

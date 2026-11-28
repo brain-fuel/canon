@@ -21,7 +21,7 @@ options {
 }
 
 // canon: the CSharpLexerBase hook emits DOC_END, empty, where a /// doc comment ends, so the comment
-// rule has one end rather than one after each word. ref:DEC-csharp-dialect
+// rule has one end rather than one after each word. ref:dec/csharp-dialect
 tokens {
     DOC_END
 }

@@ -32,7 +32,7 @@ An ANTLR4 grammar for Golang based on [The Go Programming Language Specification
 ## Canonically commented dialect
 
 `canonically_commented/GoLexer.g4` and `GoParser.g4` are the grammar above
-with Go doc comments as canonical comments, recorded as `DEC-go-dialect` in
+with Go doc comments as canonical comments, recorded as `dec/go-dialect` in
 canon's `canonical_decisions.edn`. Each change is marked `// canon:`:
 
 - The lexer names `GoLexerBase`, which canon supplies as a hook. A comment

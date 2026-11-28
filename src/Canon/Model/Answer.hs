@@ -1,5 +1,5 @@
 -- | The six answers and their evidence, as values, so that every language yields the same shape.
--- ref:DEC-comment-vetting
+-- ref:dec/comment-vetting
 module Canon.Model.Answer
   ( Answer (..)
   , UnitKind (..)
@@ -40,7 +40,7 @@ newtype UnitKind = UnitKind {unitKindText :: Text}
   deriving (Eq, Ord, Show)
 
 -- | A name, a kind, and the signature when the language declares one apart from the body, so a
--- name and its type can be judged together. ref:DEC-binding-label
+-- name and its type can be judged together. ref:dec/binding-label
 data What = What
   { whatName :: Text
   , whatKind :: UnitKind
@@ -102,7 +102,7 @@ data When = When
 
 -- | The states of a vetted comment, pending, good, bad, or deferred, or the word of a kind that
 -- canon.edn declares, whose meaning the declaration gives rather than canon.
--- ref:DEC-comment-vetting ref:DEC-vetting-kinds
+-- ref:dec/comment-vetting ref:dec/vetting-kinds
 data Verdict = Pending | Good | Bad | Deferred | Word Text
   deriving (Eq, Ord, Show)
 
@@ -126,12 +126,12 @@ parseVerdict t = case t of
   _ -> Nothing
 
 -- | A verdict word is lower-case letters, digits, and hyphens, so it reads as one token on its
--- line. ref:DEC-vetting-kinds
+-- line. ref:dec/vetting-kinds
 isVerdictWord :: Text -> Bool
 isVerdictWord t = not (T.null t) && T.all (\c -> isAsciiLower c || isDigit c || c == '-') t
 
 -- | A verdict with the person, time, and commit that made it, read from git, and the co-authors
--- the commit names, so an assisted sign-off is visible as such. ref:DEC-comment-vetting ref:DEC-human-sign-off
+-- the commit names, so an assisted sign-off is visible as such. ref:dec/comment-vetting ref:dec/human-sign-off
 data Assessment = Assessment
   { assessmentVerdict :: Verdict
   , assessmentBy :: Maybe Person

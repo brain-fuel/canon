@@ -1,5 +1,5 @@
 -- | Each vetting file must round-trip, and verdicts, digests, and assessors must behave as rule 7
--- says. ref:DEC-comment-vetting ref:DEC-vetting-layout
+-- says. ref:dec/comment-vetting ref:dec/vetting-layout
 module Canon.VettingTest (tests) where
 
 import Canon.Git.Commit
@@ -52,7 +52,7 @@ declaredKinds = withTests 1 $ property $ do
   [k | KindPending k <- found] === [KindKey "mutant" "unreviewed"]
   [k | VerdictUnknown k _ <- found] === [KindKey "mutant" "nonsense"]
   [k | KindUndeclared k <- found] === [KindKey "other" "1"]
-  -- The name kind is known to every project without a declaration. ref:DEC-name-kind
+  -- The name kind is known to every project without a declaration. ref:dec/name-kind
   let names = Vetting (Map.singleton "name/a.hs.yaml" (Map.singleton (KindKey "name" "haskell/a.hs/function/f") (VettingEntry Pending "sha256:0123456789abcdef" Nothing Nothing Nothing)))
       withBuiltin = kindFindings (configKinds defaultConfig) names Map.empty
   [k | KindPending k <- withBuiltin] === [KindKey "name" "haskell/a.hs/function/f"]
@@ -213,7 +213,7 @@ isAsserted ev = case ev of
 -- | A pending row records no judgement, so once its material is renamed or removed it is dropped
 -- rather than reported for ever; a row with a verdict is a signed record that only a human may
 -- retire, and a row in a file whose source could not be read is unknown rather than gone.
--- ref:REQ-human-vetting ref:DEC-comment-vetting ref:DEC-human-sign-off
+-- ref:req/human-vetting ref:dec/comment-vetting ref:dec/human-sign-off
 prop_aPendingRowOfVanishedMaterialIsDroppedAndASignedOneNeverIs :: Property
 prop_aPendingRowOfVanishedMaterialIsDroppedAndASignedOneNeverIs = property $ do
   vetting <- forAll genVetting

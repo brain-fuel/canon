@@ -2,7 +2,7 @@
 {-# LANGUAGE ViewPatterns #-}
 -- | The parser interprets parser rules over tokens with memoisation, precedence climbing for left
 -- recursion, and one tree per rule and span, because the alternatives were exponential.
--- ref:DEC-precedence-climbing ref:DEC-one-tree-per-span ref:DEC-parser-generation ref:DEC-parser-memory
+-- ref:dec/precedence-climbing ref:dec/one-tree-per-span ref:dec/parser-generation ref:dec/parser-memory
 module Canon.Antlr4.Parse
   ( ParseTree (.., RuleNode)
   , ParseFailure (..)
@@ -106,7 +106,7 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import qualified Data.Vector.Unboxed.Mutable as UMV
 
 -- | A tree of rule nodes, tokens, and labeled subtrees; labels are kept because the extraction rules
--- are labels. ref:DEC-grammar-carries-extraction-rules
+-- are labels. ref:dec/grammar-carries-extraction-rules
 data ParseTree
   = RuleNodeN !Name {-# UNPACK #-} !Int [ParseTree]
   | RuleNode1 !Name {-# UNPACK #-} !Int !ParseTree
@@ -116,7 +116,7 @@ data ParseTree
 
 -- | A rule's node with its alternative and its children. A node with one child, which is most of a
 -- tree's nodes, is kept without a list, so it takes a third less; the two forms are the same tree and
--- are told apart by nothing but how many words they take. ref:DEC-event-parser
+-- are told apart by nothing but how many words they take. ref:dec/event-parser
 pattern RuleNode :: Name -> Int -> [ParseTree] -> ParseTree
 pattern RuleNode name alternative children <- (ruleView -> Just (name, alternative, children))
   where
@@ -165,7 +165,7 @@ describeFound t
   | otherwise = T.pack (show (T.unpack (tokenText t))) <> " (" <> nameText (tokenType t) <> ")"
 
 -- | What a failure expected, as the terminals the grammar would have taken at the failing token, in
--- one sentence, up to twelve of them and a count of the rest. ref:DEC-resilient-recovery
+-- one sentence, up to twelve of them and a count of the rest. ref:dec/resilient-recovery
 expectedPhrase :: [Text] -> Text
 expectedPhrase expected = case expected of
   [] -> ""
@@ -182,7 +182,7 @@ renderParseTree = TL.toStrict . renderParseTreeLazy
 
 -- | Renders a tree as lazy text, made as it is written, so a long file's rendering, which runs to
 -- hundreds of megabytes for a generated file of 30,000 lines, is never held whole.
--- ref:DEC-parser-memory
+-- ref:dec/parser-memory
 renderParseTreeLazy :: ParseTree -> TL.Text
 renderParseTreeLazy tree = TB.toLazyText (go 0 tree)
   where
@@ -195,7 +195,7 @@ renderParseTreeLazy tree = TB.toLazyText (go 0 tree)
 
 -- | Writes a tree's rendering and a newline to a handle, as UTF-8 bytes made as they are written
 -- when the handle writes UTF-8, since encoding the text a character at a time took a quarter of the
--- allocation of parsing a long file. ref:DEC-parser-memory
+-- allocation of parsing a long file. ref:dec/parser-memory
 hPutParseTree :: Handle -> ParseTree -> IO ()
 hPutParseTree h tree = do
   encoding <- hGetEncoding h
@@ -235,7 +235,7 @@ type Build = Int -> [(Children, Int)]
 
 -- | A set of small numbers, the classes of tokens an alternative admits or the rules that can start
 -- at a class of token, as a bit each in words of sixty-four, so that the compiled grammar holds an
--- eighth of the bytes a vector of booleans does. ref:DEC-parser-memory
+-- eighth of the bytes a vector of booleans does. ref:dec/parser-memory
 type ClassSet = V.Vector Word64
 
 -- | The set of the numbers below a limit that pass a test.
@@ -275,7 +275,7 @@ data TokenTest = TestType !Name | TestText !Text | TestNever
 
 -- | Whether the token at an index passes a test. An error token passes every test but the one that
 -- nothing passes, which is how the parser reads on past a span it could not read.
--- ref:DEC-resilient-recovery
+-- ref:dec/resilient-recovery
 passes :: TokenStream -> Int -> TokenTest -> Bool
 passes toks p test = case test of
   TestType name -> tokenTypeAt toks p == errorTokenName || tokenTypeAt toks p == name
@@ -320,7 +320,7 @@ data CompiledRule = CompiledRule
   }
 
 -- | A rule's operator table with its operands and operators resolved against the grammar's rules, so
--- the Pratt loop that reads the rule asks the recognizer for them by index. ref:DEC-pratt-tables
+-- the Pratt loop that reads the rule asks the recognizer for them by index. ref:dec/pratt-tables
 data PrattRule = PrattRule
   { prattSelf :: Int
   , prattTable :: PrattTable
@@ -339,7 +339,7 @@ isExtension sh = case sh of
 
 -- | A semantic predicate as a parser base class would answer it: given the predicate's text, the
 -- visible tokens, the index where the rule invoking it started, and the index the parse has reached,
--- whether the parse may go on. A predicate no base class knows holds. ref:DEC-parser-predicates
+-- whether the parse may go on. A predicate no base class knows holds. ref:dec/parser-predicates
 type PredicateHook = Text -> TokenStream -> Int -> Int -> Bool
 
 -- | Parses all tokens from a start rule, with every semantic predicate holding.
@@ -365,7 +365,7 @@ parseVisibleTokens = parseVisibleTokensWith (\_ _ _ _ -> True)
 -- table holds an entry only for the rules that can start at each token, by their first sets, so its
 -- size follows what a token can begin rather than the number of rules: a rule that cannot start at a
 -- token fails there without an entry. A failing parse runs the recognizer only.
--- ref:DEC-parser-memory ref:DEC-one-tree-per-span ref:DEC-loop-memo
+-- ref:dec/parser-memory ref:dec/one-tree-per-span ref:dec/loop-memo
 parseVisibleTokensWith :: PredicateHook -> Grammar ann -> Name -> [Token] -> Either ParseError ParseTree
 parseVisibleTokensWith hook grammar start visible = case preparedTokens prepared visible of
   Just tokens -> fst (runPrepared prepared Nothing tokens)
@@ -374,34 +374,34 @@ parseVisibleTokensWith hook grammar start visible = case preparedTokens prepared
     prepared = prepareParser hook grammar start visible
 
 -- | The recognizer's table of a parse, handed to one later parse of the same tokens with some
--- removed, which takes it over. ref:DEC-stray-comments
+-- removed, which takes it over. ref:dec/stray-comments
 newtype Recognized = Recognized Table
 
 -- | Visible tokens with the class of each, as a prepared parser classes them, and class 0 past the
--- last. ref:DEC-parser-memory
+-- last. ref:dec/parser-memory
 data Tokens = Tokens TokenStream (V.Vector Int)
 
--- | The tokens in order. ref:DEC-stray-comments
+-- | The tokens in order. ref:dec/stray-comments
 tokensList :: Tokens -> [Token]
 tokensList (Tokens toks _) = streamTokens toks
 
--- | How many tokens there are. ref:DEC-stray-comments
+-- | How many tokens there are. ref:dec/stray-comments
 tokenCount :: Tokens -> Int
 tokenCount (Tokens toks _) = streamLength toks
 
--- | The token at an index. ref:DEC-stray-comments
+-- | The token at an index. ref:dec/stray-comments
 tokenAt :: Tokens -> Int -> Maybe Token
 tokenAt (Tokens toks _) i = maybeTokenAt toks i
 
 -- | The tokens without those from the first index up to the second, as a dropped stray comment
--- leaves them. ref:DEC-stray-comments
+-- leaves them. ref:dec/stray-comments
 removeTokens :: Int -> Int -> Tokens -> Tokens
 removeTokens from to (Tokens toks classes) =
   Tokens (removeFromStream from to toks) (V.take from classes <> V.drop to classes)
 
 -- | The type of the token that stands for a span of tokens the parser could not read, or for the
 -- tokens a construct lacks, which any terminal or rule of a grammar accepts. Its text is the number
--- of the error it stands for. ref:DEC-resilient-recovery
+-- of the error it stands for. ref:dec/resilient-recovery
 errorTokenName :: Name
 errorTokenName = Name "<error>"
 
@@ -411,19 +411,19 @@ isErrorToken t = tokenType t == errorTokenName
 
 -- | The tokens with those from the first index up to the second replaced by one token, an error
 -- token, which is how a prepared parser reads on past a span it could not read; the two indices
--- may be equal, which inserts the token. ref:DEC-resilient-recovery
+-- may be equal, which inserts the token. ref:dec/resilient-recovery
 spliceTokens :: Prepared -> Int -> Int -> Token -> Tokens -> Maybe Tokens
 spliceTokens prepared from to tok (Tokens toks classes) = do
   c <- preparedClass prepared tok
   pure (Tokens (spliceIntoStream from to tok toks) (V.take from classes <> V.singleton c <> V.drop to classes))
 
--- | The given number of tokens from an index, where a stray comment is read. ref:DEC-stray-comments
+-- | The given number of tokens from an index, where a stray comment is read. ref:dec/stray-comments
 sliceTokens :: Int -> Int -> Tokens -> Tokens
 sliceTokens from len (Tokens toks classes) = Tokens (sliceStream from len toks) (V.snoc (V.slice from len classes) 0)
 
 -- | A parser grammar compiled once for a list of tokens and any list made of the same tokens: its
 -- rules, their first sets, and the classes of the tokens, which a parse that removes a stray comment
--- and tries again would otherwise make again for each comment. ref:DEC-stray-comments
+-- and tries again would otherwise make again for each comment. ref:dec/stray-comments
 data Prepared = Prepared
   { preparedClass :: Token -> Maybe Int
   , preparedClassAt :: TokenStream -> Int -> Maybe Int
@@ -435,13 +435,13 @@ data Prepared = Prepared
 
 -- | Whether a token can start one of the named rules, by their first sets: the tokens at which a
 -- declaration may begin, which a recovery does not skip over. A name that is no rule is none.
--- ref:DEC-resilient-recovery
+-- ref:dec/resilient-recovery
 declarationStart :: Prepared -> [Name] -> Token -> Bool
 declarationStart = preparedStarts
 
 -- | What a failure at a token index tells: the terminals the grammar would have taken there, and
 -- the rules active there from the outermost in, each with where it started and which tokens may
--- follow it, which is what a recovery skips to. ref:DEC-resilient-recovery
+-- follow it, which is what a recovery skips to. ref:dec/resilient-recovery
 data Diagnosis = Diagnosis
   { diagnosisExpected :: [Text]
   , diagnosisFrames :: [Frame]
@@ -455,7 +455,7 @@ data Frame = Frame
   }
 
 -- | Tokens with the classes a prepared parser gives them, if it knows every token's class: it knows
--- those of the list it was prepared for. ref:DEC-stray-comments
+-- those of the list it was prepared for. ref:dec/stray-comments
 preparedTokens :: Prepared -> [Token] -> Maybe Tokens
 preparedTokens prepared toks = do
   classes <- mapM (preparedClass prepared) toks
@@ -473,7 +473,7 @@ tokensStream (Tokens toks _) = toks
 
 -- | How far past the token a predicate is asked at it may read: the token after it. A predicate
 -- also looks past doc comment tokens, as the JavaScript and TypeScript ones do, which a removed
--- stray comment is. ref:DEC-stray-comments ref:DEC-parser-predicates
+-- stray comment is. ref:dec/stray-comments ref:dec/parser-predicates
 predicateReach :: Int
 predicateReach = 2
 
@@ -483,12 +483,12 @@ predicateReach = 2
 -- predicateReach tokens to the index: an entry is what the tokens it read make it, so those are the
 -- entries this parse would make, and only the entries that read the changed part are made again. A
 -- parse that removes a stray comment and tries again then costs the rules around the comment and
--- the rest of the file rather than the whole file. ref:DEC-stray-comments ref:DEC-parser-memory
+-- the rest of the file rather than the whole file. ref:dec/stray-comments ref:dec/parser-memory
 runPrepared :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized)
 runPrepared = preparedRun
 
 -- | The same, with the tree as a stream of events, made as the tree is built, so the tree is never
--- held whole and the recognizer's table is free when the call returns. ref:DEC-event-parser
+-- held whole and the recognizer's table is free when the call returns. ref:dec/event-parser
 runPreparedEvents :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError Events, Recognized)
 runPreparedEvents = preparedRunEvents
 
@@ -497,16 +497,16 @@ tokensVector :: Tokens -> BV.Vector Token
 tokensVector (Tokens toks _) = streamVector toks
 
 -- | The same, with a function that says what a failure at an index expected and which rules it was
--- in, made from the table of this parse. ref:DEC-resilient-recovery
+-- in, made from the table of this parse. ref:dec/resilient-recovery
 runPreparedDiagnosing :: Prepared -> Maybe (Recognized, Int) -> Tokens -> (Either ParseError ParseTree, Recognized, Int -> Diagnosis)
 runPreparedDiagnosing = preparedRunDiagnosing
 
--- | Compiles a parser grammar for a start rule and a list of visible tokens. ref:DEC-parser-memory
--- ref:DEC-stray-comments
+-- | Compiles a parser grammar for a start rule and a list of visible tokens. ref:dec/parser-memory
+-- ref:dec/stray-comments
 prepareParser :: PredicateHook -> Grammar ann -> Name -> [Token] -> Prepared
 prepareParser hook grammar start visible = prepareParserOver hook grammar start (streamOfVector (BV.fromList visible))
 
--- | The same, for the visible tokens as a stream. ref:DEC-parser-memory
+-- | The same, for the visible tokens as a stream. ref:dec/parser-memory
 prepareParserOver :: PredicateHook -> Grammar ann -> Name -> TokenStream -> Prepared
 prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (classKeyOf (tokenType tok) (tokenText tok)) classIndex) (\toks i -> Map.lookup (classKeyAt toks i) classIndex) (\e t -> let (r, m, _) = run False e t in (r, m)) (run False) startsOf (\e t -> let (r, m, _) = run True e t in (fmap treeEvents r, m))
   where
@@ -525,7 +525,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
     (_, numbered) = numberLoops (map (withTable . compileRule admitsOf ruleIndex firstTable) sourceRules)
     -- A rule with a declared operator table that is not left recursive is read as a Pratt loop, with
     -- the fixities the file declares for itself, and then those its imports bring, over the table's.
-    -- ref:DEC-pratt-tables
+    -- ref:dec/pratt-tables
     imported = importedFixitiesOf grammar
     tables = Map.fromList [(prattRule t, withTable' t) | t <- prattTablesOf grammar]
     withTable' t =
@@ -627,7 +627,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
           Just shapes -> leftRecursiveR r shapes prec p
 
         -- A rule with a table is read as a Pratt loop unless it is part of a left-recursive group,
-        -- which the fixpoint reads. ref:DEC-pratt-tables
+        -- which the fixpoint reads. ref:dec/pratt-tables
         activePratt r = case rulePratt (compiled BV.! r) of
           Just pr | not (Map.member r groupOf) -> Just pr
           _ -> Nothing
@@ -639,7 +639,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
         -- What the Pratt loop asks of the parser: the operands and operators at a position, read
         -- from the entries of the rules that name them, and the expression after an operator, which
         -- is this rule at a context. The recognizer's results are nothing but ends and the builder's
-        -- are trees, so one loop serves both. ref:DEC-pratt-tables
+        -- are trees, so one loop serves both. ref:dec/pratt-tables
         prattOps :: PrattRule -> (Int -> Int -> Int -> Int -> a) -> (Token -> a) -> ([a] -> a) -> PrattOps a
         prattOps pr treeOf tokenOf join = PrattOps operandsAt operatorsAt recurse join offsetAt
           where
@@ -718,7 +718,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
 
         -- A loop outside a left-recursive group's fixpoint is read through its memo table, which holds
         -- the linear walk of the loop from each position it is entered at, so a loop re-entered at a
-        -- position by another alternative is not walked again. ref:DEC-loop-memo ref:DEC-parser-memory
+        -- position by another alternative is not walked again. ref:dec/loop-memo ref:dec/parser-memory
         repeatedR cached loop suffix m
           | cached && loop >= 0 = case suffix of
               Just (EbnfSuffix OneOrMore _) -> seqR m (loopR loop)
@@ -738,7 +738,7 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
           _ -> if atomTakes atom p then ([p + 1], p + 1) else ([], p)
 
         -- Each loop's walks, one per position it is entered at, in a table kept like the rules' memo:
-        -- a map per position, holding only what was asked for. ref:DEC-loop-memo
+        -- a map per position, holding only what was asked for. ref:dec/loop-memo
         -- A loop whose element cannot start at a position ends where it starts without a walk or an
         -- entry, as most operator loops of an expression grammar do after each operand.
         loopR i p
@@ -796,9 +796,9 @@ prepareParserOver hook grammar start visible = Prepared (\tok -> Map.lookup (cla
         -- What a failure at an index expected, and the rules it was inside, found by walking the rules
         -- from the start rule over the table: a rule whose entry reached the failing index is walked,
         -- element by element, through the positions its elements reach, and each terminal asked at
-        -- the failing index is an expected one. ref:DEC-resilient-recovery
+        -- the failing index is an expected one. ref:dec/resilient-recovery
         -- A failure at an operator the Pratt loop refused says so, in place of the terminals tried
-        -- there, which are those the enclosing rules would have taken. ref:DEC-pratt-tables
+        -- there, which are those the enclosing rules would have taken. ref:dec/pratt-tables
         diagnose f = Diagnosis (Set.toList (if Set.null (walkConflicts final) then walkExpected final else walkConflicts final)) frames
           where
             final = execState (exploreRule startIndex 0) (Walk Set.empty Set.empty [] Set.empty)
@@ -998,7 +998,7 @@ data Walk = Walk
 -- | The tokens that may follow each rule, as first sets: what follows an occurrence of the rule in
 -- an alternative is what can start the rest of the alternative, and the rule's own follow set where
 -- the rest can be empty, and a repeated element is followed by itself again. The start rule is
--- followed by the end of the file. ref:DEC-resilient-recovery
+-- followed by the end of the file. ref:dec/resilient-recovery
 computeFollow :: [ParserRule ()] -> Map Name Int -> BV.Vector (FirstSet, Bool) -> Int -> BV.Vector FirstSet
 computeFollow rules ruleIndex firstTable startIndex = go initial
   where
@@ -1175,7 +1175,7 @@ compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName ru
       AtomNotSet (NotSet elements) -> CompiledNotSet [terminalPredicate t | SetTerminal t <- toList elements]
       AtomWildcard _ -> CompiledAny
     -- An error token stands for any one terminal or rule, so a parse can go on past an error.
-    -- ref:DEC-resilient-recovery
+    -- ref:dec/resilient-recovery
     terminalPredicate t = case t of
       TerminalToken name _ -> TestType name
       TerminalLiteral lit _ -> TestText (literalText lit)
@@ -1186,7 +1186,7 @@ compileRule admitsOf ruleIndex firstTable rule = CompiledRule (parserRuleName ru
 
 -- | A rule node with its children built now, so that a memo entry holds the tree rather than the
 -- closures that would build it, which kept the intermediate results of every step alive.
--- ref:DEC-parser-memory
+-- ref:dec/parser-memory
 node :: Name -> Int -> [ParseTree] -> ParseTree
 node name i children = foldr seq () children `seq` RuleNode name i children
 
@@ -1196,7 +1196,7 @@ noLoop = -1
 
 -- | Numbers every starred or plussed element of every rule, shapes included, so that each loop
 -- has a memo table of its own: a loop re-entered at the same position is then read once, which
--- keeps a failing parse from re-reading every way a loop can split its input. ref:DEC-loop-memo
+-- keeps a failing parse from re-reading every way a loop can split its input. ref:dec/loop-memo
 numberLoops :: [CompiledRule] -> (Int, [CompiledRule])
 numberLoops = mapAccumL rule 0
   where
@@ -1306,8 +1306,8 @@ suffixedR suffix m = case suffix of
 -- the order, and with one tree per end the trees, that the loop written as a recursion of
 -- alternatives gives, since a position reached again only repeats ends already emitted; but the
 -- recursion built a result for every pair of an iteration and a later end, so a list of n items
--- cost n squared, and a 13,000-line C# initializer ran out of memory. ref:DEC-one-tree-per-span
--- ref:DEC-parser-memory
+-- cost n squared, and a 13,000-line C# initializer ran out of memory. ref:dec/one-tree-per-span
+-- ref:dec/parser-memory
 manyR :: Bool -> Step -> Step
 manyR greedy m start =
   let (out, _, furthest) = visit (IntSet.singleton start) start
@@ -1362,7 +1362,7 @@ manyB greedy m start = fst (visit (IntSet.singleton start) id start) []
 -- token is read (its index among the tokens, which a tree lists in order), and a label marks the
 -- next element. It is a vector of 32-bit words, eight bytes for a rule and four for a token where
 -- the tree is about fifty a node, with the names and labels in two small tables.
--- ref:DEC-event-parser
+-- ref:dec/event-parser
 data Events = Events
   { eventWords :: !(V.Vector Int32)
   , eventNames :: !(BV.Vector Name)
@@ -1370,7 +1370,7 @@ data Events = Events
   }
 
 -- | The events of a tree, made as the tree is read, so a tree whose children are built when read is
--- freed as it is turned into events. ref:DEC-event-parser
+-- freed as it is turned into events. ref:dec/event-parser
 treeEvents :: ParseTree -> Events
 treeEvents tree = runST $ do
   buffer0 <- UMV.new 4096
@@ -1431,12 +1431,12 @@ eventsTreeOfTokens :: Events -> [Token] -> ParseTree
 eventsTreeOfTokens events = eventsTree events . BV.fromList
 
 -- | The tree of some events over the tokens they were made from, each node built when it is read.
--- ref:DEC-event-parser
+-- ref:dec/event-parser
 eventsTree :: Events -> BV.Vector Token -> ParseTree
 eventsTree events = eventsTreeOver events . streamOfVector
 
 -- | The tree of some events over a stream of the tokens they were made from, each node built when
--- it is read. ref:DEC-event-parser
+-- it is read. ref:dec/event-parser
 eventsTreeOver :: Events -> TokenStream -> ParseTree
 eventsTreeOver (Events ws names labels) toks = nodeAt 0
   where
@@ -1454,7 +1454,7 @@ eventsTreeOver (Events ws names labels) toks = nodeAt 0
 
 -- | Some events with the tokens they were made from, to be read in place: a node is named by where
 -- it starts, and what it holds is read from the events when asked, so nothing but the events and the
--- tokens is held while a reader walks them. ref:DEC-event-parser
+-- tokens is held while a reader walks them. ref:dec/event-parser
 data EventTree = EventTree !Events !TokenStream
 
 -- | A node of an event stream, named by the position of its first event.
@@ -1508,7 +1508,7 @@ wordAt ws i = fromIntegral (V.unsafeIndex ws i)
 -- alternative too large for the word is written after the extent, and the word then holds
 -- ones in both fields. A token is a word of its index among the tokens, from bit 2, and a label a
 -- word of its number from bit 2, with the tag in bits 0 and 1 (0 a rule, 1 a token, 2 a label), so a
--- rule that is a chain of one child takes eight bytes. ref:DEC-event-parser
+-- rule that is a chain of one child takes eight bytes. ref:dec/event-parser
 nameLimit :: Int
 nameLimit = 0x3FFF
 

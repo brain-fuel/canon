@@ -5,7 +5,7 @@ title: The ledgers, their keys and their citations
 ---
 # The ledgers
 
-A project's decisions, its registry of references, its exemptions and its verdicts are EDN files, from canon 0.4.0. canon reads them from its own lossless tree, so a mistake is reported as `file:line:column: message`, with the nearest key suggested when one is close. From canon 0.4.0 canon reads no YAML ledger in the working tree: a project with `canonical_decisions.yaml` is told to run `canon migrate --ledgers`. An earlier revision of the repository, which a check since the last release compares with, and the history the replay reads, may still hold YAML, and canon reads it as it was written. ref:DEC-edn-ledgers
+A project's decisions, its registry of references, its exemptions and its verdicts are EDN files, from canon 0.4.0. canon reads them from its own lossless tree, so a mistake is reported as `file:line:column: message`, with the nearest key suggested when one is close. From canon 0.4.0 canon reads no YAML ledger in the working tree: a project with `canonical_decisions.yaml` is told to run `canon migrate --ledgers`. An earlier revision of the repository, which a check since the last release compares with, and the history the replay reads, may still hold YAML, and canon reads it as it was written. ref:dec/edn-ledgers
 
 ## The files
 
@@ -16,13 +16,13 @@ A project's decisions, its registry of references, its exemptions and its verdic
 | `canonical_exemptions.edn` | the subjects not owed until a version | a string, the subject |
 | `canonical_vetting/<kind>/<path>.edn` | the verdicts of one subject | a string, the key of the material |
 
-The names are the defaults of `:decisions`, `:registry` and `:exemptions` in [`canon.edn`](config.md). Each file is one map, and its entries stay in the order they are written. ref:DEC-edn-ledgers
+The names are the defaults of `:decisions`, `:registry` and `:exemptions` in [`canon.edn`](config.md). Each file is one map, and its entries stay in the order they are written. ref:dec/edn-ledgers
 
 ## Keys and citations
 
-A decision or a requirement was named with a prefix, `DEC-` or `REQ-`, and is now named by the same prefix in lower case as the namespace of a keyword, with a slash. Every other key of the registry, a paper, a package, a license, is in the `ref` namespace. A comment cites an entry by its key without the colon, and without the `ref` namespace: the form `ref:` followed by `dec/name` cites a decision, followed by `req/name` a requirement, and followed by `name` any other entry. So only the ledger-prefixed citations changed; a citation of a paper is what it was. The prefixes are `DEC` and `REQ`: a key that happens to start with capitals, such as the license `BSD-3-Clause`, is a name, and is `:ref/BSD-3-Clause`. ref:DEC-edn-ledgers
+A decision or a requirement was named with a prefix, `DEC-` or `REQ-`, and is now named by the same prefix in lower case as the namespace of a keyword, with a slash. Every other key of the registry, a paper, a package, a license, is in the `ref` namespace. A comment cites an entry by its key without the colon, and without the `ref` namespace: the form `ref:` followed by `dec/name` cites a decision, followed by `req/name` a requirement, and followed by `name` any other entry. So only the ledger-prefixed citations changed; a citation of a paper is what it was. The prefixes are `DEC` and `REQ`: a key that happens to start with capitals, such as the license `BSD-3-Clause`, is a name, and is `:ref/BSD-3-Clause`. ref:dec/edn-ledgers
 
-canon reads the old form, `DEC-name`, as the new one wherever it reads a citation or a key, so a revision from before 0.4.0 and the working tree have the same keys. `canon migrate --ledgers` rewrites the old form everywhere in a project. The digests of verdicts are taken of the text with its ids in the old form, so a verdict signed before the migration still applies after it. ref:DEC-edn-ledgers
+canon reads the old form, `DEC-name`, as the new one wherever it reads a citation or a key, so a revision from before 0.4.0 and the working tree have the same keys. `canon migrate --ledgers` rewrites the old form everywhere in a project. The digests of verdicts are taken of the text with its ids in the old form, so a verdict signed before the migration still applies after it. ref:dec/edn-ledgers
 
 ## A decision
 
@@ -43,7 +43,7 @@ A paragraph of the answer, as prose, with its line breaks as they are.
 }
 ```
 
-The fields are `:status` (`:open`, `:decided` or `:superseded`), `:by` (the key that supersedes it, as `:dec/other`), `:question`, `:answer`, `:opened`, `:revisit`, `:decided`, `:refs` (a vector of keys) and `:units` (a vector of unit ids, as strings). An open decision needs a `:revisit`, a decided one an `:answer` and `:decided`, a superseded one `:by`; versions are strings. Prose is a literal multi-line string, written by canon's printer in its one layout. The `:answer` is the entry's Why, as [the EDN grammar](../explanation/repository-ir.md) says; `canon check` leaves the comments of a project's own ledger files out of its comment checks, since an entry is signed once, as ledger material. ref:DEC-edn-ledgers
+The fields are `:status` (`:open`, `:decided` or `:superseded`), `:by` (the key that supersedes it, as `:dec/other`), `:question`, `:answer`, `:opened`, `:revisit`, `:decided`, `:refs` (a vector of keys) and `:units` (a vector of unit ids, as strings). An open decision needs a `:revisit`, a decided one an `:answer` and `:decided`, a superseded one `:by`; versions are strings. Prose is a literal multi-line string, written by canon's printer in its one layout. The `:answer` is the entry's Why, as [the EDN grammar](../explanation/repository-ir.md) says; `canon check` leaves the comments of a project's own ledger files out of its comment checks, since an entry is signed once, as ledger material. ref:dec/edn-ledgers
 
 ## A reference
 
@@ -64,7 +64,7 @@ The fields are `:status` (`:open`, `:decided` or `:superseded`), `:by` (the key 
 }
 ```
 
-A `:kind` is `:article`, `:paper`, `:ticket`, `:requirement`, `:package`, `:discussion`, `:license`, `:video`, `:code` or `:documentation`. ref:DEC-edn-ledgers
+A `:kind` is `:article`, `:paper`, `:ticket`, `:requirement`, `:package`, `:discussion`, `:license`, `:video`, `:code` or `:documentation`. ref:dec/edn-ledgers
 
 ## An exemption
 
@@ -79,7 +79,7 @@ A `:kind` is `:article`, `:paper`, `:ticket`, `:requirement`, `:package`, `:disc
 }
 ```
 
-The key is a path pattern in gitignore form, or a ledger or registry key written in full, as `ledger/dec/name`. `:kinds` may be left out for all kinds. ref:DEC-edn-ledgers
+The key is a path pattern in gitignore form, or a ledger or registry key written in full, as `ledger/dec/name`. `:kinds` may be left out for all kinds. ref:dec/edn-ledgers
 
 ## A verdict
 
@@ -89,7 +89,7 @@ The key is a path pattern in gitignore form, or a ledger or registry key written
 }
 ```
 
-The key is the key of the material: a decision id for a comment, `ledger/` and the key of a ledger entry, `registry/` and the key of a reference, `doc/` and a page's path, or a kind and a name for the rows other tools raise. A verdict is a keyword, `:pending`, `:good`, `:bad`, `:deferred` or a word the project's kind declares; `:note`, `:revisit` and `:run` are optional. canon prints each record on one line where it fits, so `git blame` names who wrote the verdict on that line. ref:DEC-edn-ledgers
+The key is the key of the material: a decision id for a comment, `ledger/` and the key of a ledger entry, `registry/` and the key of a reference, `doc/` and a page's path, or a kind and a name for the rows other tools raise. A verdict is a keyword, `:pending`, `:good`, `:bad`, `:deferred` or a word the project's kind declares; `:note`, `:revisit` and `:run` are optional. canon prints each record on one line where it fits, so `git blame` names who wrote the verdict on that line. ref:dec/edn-ledgers
 
 ## Moving from YAML
 
@@ -99,4 +99,4 @@ The key is the key of the material: a decision id for a comment, `ledger/` and t
 - An id after `ref:` is rewritten whether or not a ledger has it. An id written without it is rewritten only when it is the key of an entry of the ledgers, so an example of a key in prose is left alone. A binary file, a symbolic link, a submodule and a file a `--skip` pattern matches are not read; a pattern is in gitignore form, relative to the directory.
 - A second run changes nothing, and `--check` writes nothing, says what would change and exits with failure if anything would. A branch rebased onto a migrated one runs the command again to carry what it added.
 
-ref:DEC-edn-ledgers
+ref:dec/edn-ledgers

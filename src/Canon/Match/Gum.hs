@@ -4,8 +4,8 @@
 -- The second maps a container to the container holding the partners of most of its mapped
 -- descendants, found from the partners upwards. The third aligns what is left under each mapped
 -- pair by a longest common subsequence. The passes ask a 'Forest' about 'NodeId's and make their
--- pairs in a 'Builder'; neither says how nodes or pairs are held. ref:DEC-matcher-node-passes
--- ref:DEC-matcher-forest
+-- pairs in a 'Builder'; neither says how nodes or pairs are held. ref:dec/matcher-node-passes
+-- ref:dec/matcher-forest
 module Canon.Match.Gum
   ( Mapping
   , Revision (..)
@@ -35,7 +35,7 @@ import qualified Data.Text as T
 import qualified Data.Vector as V
 
 -- | The similarity threshold T and the margin epsilon within which a second candidate makes a
--- match ambiguous. ref:DEC-matcher-node-passes
+-- match ambiguous. ref:dec/matcher-node-passes
 data Thresholds = Thresholds
   { thresholdSimilarity :: Double
   , thresholdMargin :: Double

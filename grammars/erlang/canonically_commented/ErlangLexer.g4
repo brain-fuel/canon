@@ -493,12 +493,12 @@ SpecAttrName
     : '-' 'spec'
     ;
 
-/** -doc false, which hides the function below it. ref:DEC-hidden-label */
+/** -doc false, which hides the function below it. ref:dec/hidden-label */
 DocHidden
     : '-' [ \t]* 'doc' [ \t]* ('false' | '(' [ \t]* 'false' [ \t]* ')')
     ;
 
-/** -moduledoc false, which hides the module. ref:DEC-hidden-label */
+/** -moduledoc false, which hides the module. ref:dec/hidden-label */
 ModuledocHidden
     : '-' [ \t]* 'moduledoc' [ \t]* ('false' | '(' [ \t]* 'false' [ \t]* ')')
     ;
@@ -518,12 +518,12 @@ ModuledocAttrName
     : '-' [ \t]* 'moduledoc'
     ;
 
-/** Opens a -doc string of four quotes, which may hold three, typed as DOC_OPEN. ref:DEC-erlang-dialect */
+/** Opens a -doc string of four quotes, which may hold three, typed as DOC_OPEN. ref:dec/erlang-dialect */
 DOC_QUAD_OPEN
     : '-' [ \t]* 'doc' [ \t]* '('? [ \t]* ('~' [bBsS]?)? '\"\"\"\"' -> type(DOC_OPEN), pushMode(DocQuad)
     ;
 
-/** Opens a -moduledoc string of four quotes, typed as MODULEDOC_OPEN. ref:DEC-erlang-dialect */
+/** Opens a -moduledoc string of four quotes, typed as MODULEDOC_OPEN. ref:dec/erlang-dialect */
 MODULEDOC_QUAD_OPEN
     : '-' [ \t]* 'moduledoc' [ \t]* '('? [ \t]* ('~' [bBsS]?)? '\"\"\"\"' -> type(MODULEDOC_OPEN), pushMode(DocQuad)
     ;
@@ -533,37 +533,37 @@ ExportAttrName
     : '-' [ \t]* 'export' [ \t]* '(' | '-' [ \t]* 'export_type' [ \t]* '('
     ;
 
-/** Opens a -doc string, a canonical comment, and enters the DocTriple mode for a triple-quoted string. ref:DEC-erlang-dialect */
+/** Opens a -doc string, a canonical comment, and enters the DocTriple mode for a triple-quoted string. ref:dec/erlang-dialect */
 DOC_OPEN
     : '-' [ \t]* 'doc' [ \t]* '('? [ \t]* ('~' [bBsS]?)? '"""' -> pushMode(DocTriple)
     ;
 
-/** Opens a -doc string on one line, typed as DOC_OPEN. ref:DEC-erlang-dialect */
+/** Opens a -doc string on one line, typed as DOC_OPEN. ref:dec/erlang-dialect */
 DOC_STRING_OPEN
     : '-' [ \t]* 'doc' [ \t]* '('? [ \t]* ('~' [bBsS]?)? '"' -> type(DOC_OPEN), pushMode(DocString)
     ;
 
-/** Opens a -moduledoc string, the documentation of the module. ref:DEC-erlang-dialect */
+/** Opens a -moduledoc string, the documentation of the module. ref:dec/erlang-dialect */
 MODULEDOC_OPEN
     : '-' [ \t]* 'moduledoc' [ \t]* '('? [ \t]* ('~' [bBsS]?)? '"""' -> pushMode(DocTriple)
     ;
 
-/** Opens a -moduledoc string on one line, typed as MODULEDOC_OPEN. ref:DEC-erlang-dialect */
+/** Opens a -moduledoc string on one line, typed as MODULEDOC_OPEN. ref:dec/erlang-dialect */
 MODULEDOC_STRING_OPEN
     : '-' [ \t]* 'moduledoc' [ \t]* '('? [ \t]* ('~' [bBsS]?)? '"' -> type(MODULEDOC_OPEN), pushMode(DocString)
     ;
 
-/** Opens an EDoc comment whose first tag is @private or @hidden, which hides what it documents. ref:DEC-erlang-dialect ref:DEC-hidden-label */
+/** Opens an EDoc comment whose first tag is @private or @hidden, which hides what it documents. ref:dec/erlang-dialect ref:dec/hidden-label */
 EDOC_HIDDEN_OPEN
     : '%'+ [ \t]* '@' ('private' | 'hidden') -> pushMode(Edoc)
     ;
 
-/** Opens an EDoc comment, a comment whose first line starts with a tag such as @doc, and enters the Edoc mode. ref:DEC-erlang-dialect */
+/** Opens an EDoc comment, a comment whose first line starts with a tag such as @doc, and enters the Edoc mode. ref:dec/erlang-dialect */
 EDOC_OPEN
     : '%'+ [ \t]* '@' [a-z]+ -> pushMode(Edoc)
     ;
 
-/** A comment that is no EDoc comment, skipped. ref:DEC-erlang-dialect */
+/** A comment that is no EDoc comment, skipped. ref:dec/erlang-dialect */
 Comment
     : '%'+ [ \t]* (~[@% \t\r\n] ~[\r\n]*)? -> skip
     ;
@@ -580,17 +580,17 @@ WS
 
 mode DocTriple;
 
-/** Closes a documentation string, with the parenthesis of the attribute. ref:DEC-erlang-dialect */
+/** Closes a documentation string, with the parenthesis of the attribute. ref:dec/erlang-dialect */
 DOC_CLOSE
     : '"""' [ \t]* ')'? -> popMode
     ;
 
-/** A citation of a registry reference inside documentation. ref:DEC-erlang-dialect */
+/** A citation of a registry reference inside documentation. ref:dec/erlang-dialect */
 DOC_REF
     : 'ref:' DocKey
     ;
 
-/** A citation of a registry license inside documentation. ref:DEC-erlang-dialect */
+/** A citation of a registry license inside documentation. ref:dec/erlang-dialect */
 DOC_LICENSE
     : 'license:' DocKey
     ;
@@ -686,12 +686,12 @@ EDOC_CONTINUE
     : '\r'? '\n' [ \t]* '%'+ -> skip
     ;
 
-/** A line break followed by anything but a comment, which ends the EDoc comment. ref:DEC-erlang-dialect */
+/** A line break followed by anything but a comment, which ends the EDoc comment. ref:dec/erlang-dialect */
 EDOC_CLOSE
     : '\r'? '\n' -> popMode
     ;
 
-/** The @private or @hidden tag inside an EDoc comment, which hides what it documents. ref:DEC-hidden-label */
+/** The @private or @hidden tag inside an EDoc comment, which hides what it documents. ref:dec/hidden-label */
 EDOC_HIDDEN
     : '@' ('private' | 'hidden')
     ;

@@ -10,7 +10,7 @@
 under the BSD license in its header (Copyright (c) 2013 Terence Parr). As
 vendored it parsed 6 of the 16 files of recon. canon changed it where Erlang
 or canon requires. Every change is marked `// canon:` in the grammar and
-recorded as `DEC-erlang-grammar` in canon's `canonical_decisions.edn`:
+recorded as `dec/erlang-grammar` in canon's `canonical_decisions.edn`:
 
 - A number has no sign, so `X-1` is a subtraction. Digits may be grouped with
   underscores, and a float may have a base, as in `2#1.0#e-53`. A character may be a control escape such as `$\^A` or a
@@ -67,7 +67,7 @@ recorded as `DEC-erlang-grammar` in canon's `canonical_decisions.edn`:
   `??Arg` becomes a string of the argument as written.
 
 canon reads a source file that is not valid UTF-8 as Latin-1, as Erlang reads
-a file that declares `coding: latin-1` (`DEC-source-encoding`).
+a file that declares `coding: latin-1` (`dec/source-encoding`).
 
 ## Profile
 
@@ -95,14 +95,14 @@ a header, which has no `-module`; any other module exports only what its
 export lists name, and nothing when it has none. An EDoc comment the grammar
 does not accept where it stands, as inside a function, is read out of the
 file and reported as an `orphan`, since the parser's `strayComment` options
-name the comment rules (`DEC-stray-comments`). An EDoc comment between two
+name the comment rules (`dec/stray-comments`). An EDoc comment between two
 clauses of a function, as gen_server callbacks often carry above each clause,
 is read there as an `orphan`, and its `@private` hides neither the function
 nor the file. A record is tried before the other units and takes the
 attributes above it lazily, since an untyped record such as
 `-record(r, {a, b}).` also reads as an attribute, which a record or type below
 would otherwise take as one of its markers. The ledger records it as
-`DEC-erlang-dialect`.
+`dec/erlang-dialect`.
 
 ## Corpus
 
@@ -155,7 +155,7 @@ and `?MODULE/0` in an export list, and five by running out of time in the
 stray-comment recovery, which parsed the file once more for each EDoc comment
 it could not place and read the rest of the file for each candidate. The
 dialect now reads an EDoc comment between clauses in place, and the recovery
-reads a candidate from a bounded span (`DEC-stray-comments`).
+reads a candidate from a bounded span (`dec/stray-comments`).
 
 To rerun, build canon and run `tools/corpus/erlang.sh [directory]`; `JOBS`
 sets the parallel parses and `TIMEOUT` the CPU seconds a file may take. It

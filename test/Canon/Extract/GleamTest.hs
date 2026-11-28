@@ -1,6 +1,6 @@
 -- | Gleam is read through canon's own Gleam grammar and the profile the Gleam sample ships, so these
 -- properties check both against what a Gleam author means by an item and its documentation.
--- ref:DEC-gleam-grammar ref:REQ-gleam-support
+-- ref:dec/gleam-grammar ref:req/gleam-support
 module Canon.Extract.GleamTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -64,7 +64,7 @@ sampleProfile = do
 
 -- | Real stdlib modules must parse whole, with every function, external function, type, and
 -- constructor found where the Gleam compiler finds them, or a Gleam project's check would report
--- parse failures instead of findings. ref:REQ-gleam-support ref:DEC-gleam-grammar
+-- parse failures instead of findings. ref:req/gleam-support ref:dec/gleam-grammar
 prop_gleamGrammarParsesTheStdlibSampleIntoItsItems :: Property
 prop_gleamGrammarParsesTheStdlibSampleIntoItsItems = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -113,7 +113,7 @@ fixture =
     , "  case shape { Circle(r) -> 2.0 *. r Square(w) -> 4.0 *. w }"
     , "}"
     , ""
-    , "/// Squares have the area of their side squared. ref:REQ-1"
+    , "/// Squares have the area of their side squared. ref:req/1"
     , "pub fn square_area_test() { area(Square(2.0)) }"
     , ""
     , "pub fn uncommented_test() { Nil }"
@@ -122,7 +122,7 @@ fixture =
 -- | In Gleam /// documents the item below its attributes, across blank lines, //// documents the
 -- module, a plain // comment documents nothing, and gleeunit runs the public functions named _test,
 -- so the profile must bind and recognise each that way for the Why of a Gleam item to be its documentation.
--- ref:REQ-gleam-support ref:DEC-gleam-grammar
+-- ref:req/gleam-support ref:dec/gleam-grammar
 prop_gleamProfileBindsItemAndModuleDocCommentsAndRecognisesTests :: Property
 prop_gleamProfileBindsItemAndModuleDocCommentsAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -165,8 +165,8 @@ prop_gleamProfileBindsItemAndModuleDocCommentsAndRecognisesTests = withTests 1 $
 -- | Gleam code written before 1.0 declares external functions and types with the external keyword
 -- and groups items by target with if erlang { ... }, and @internal hides a public item from the
 -- documentation, so an older project must parse into the same units as a current one, and an
--- internal item must be marked hidden rather than missing its comment. ref:REQ-gleam-support
--- ref:DEC-gleam-grammar ref:DEC-hidden-label
+-- internal item must be marked hidden rather than missing its comment. ref:req/gleam-support
+-- ref:dec/gleam-grammar ref:dec/hidden-label
 prop_gleamProfileReadsPre10SyntaxAndHidesInternalItems :: Property
 prop_gleamProfileReadsPre10SyntaxAndHidesInternalItems = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -231,7 +231,7 @@ dialectProfile = Profile [".gleam"] (SplitGrammarFiles "grammars/gleam/canonical
 -- canon.edn, and say it as the Gleam compiler does: every /// line since the previous item documents
 -- the item below its attributes, blank lines and plain comments included, every //// comment joins
 -- the documentation of the module, @internal hides an item, a /// before an import documents nothing,
--- and the stdlib sample parses whole. ref:REQ-gleam-support ref:DEC-gleam-dialect ref:DEC-hidden-label
+-- and the stdlib sample parses whole. ref:req/gleam-support ref:dec/gleam-dialect ref:dec/hidden-label
 prop_gleamDialectReadsDocAndModuleCommentsAsCanonicalCommentsAsGleamJoinsThem :: Property
 prop_gleamDialectReadsDocAndModuleCommentsAsCanonicalCommentsAsGleamJoinsThem = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -301,7 +301,7 @@ prop_gleamDialectReadsDocAndModuleCommentsAsCanonicalCommentsAsGleamJoinsThem = 
 -- | The Gleam compiler parses a file whatever /// lines it holds, so canon must read a file with one
 -- inside an expression, among the arguments of a call, before a case clause, after an attribute, or
 -- at the end of a block, keep the Whys of its items, and report each one that documents nothing as
--- an orphan. ref:REQ-gleam-support ref:DEC-gleam-dialect ref:DEC-stray-comments
+-- an orphan. ref:req/gleam-support ref:dec/gleam-dialect ref:dec/stray-comments
 prop_aGleamDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_aGleamDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -340,7 +340,7 @@ prop_aGleamDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan =
 
 -- | Gleam wrote a tuple type as tuple(A, B) before v0.15 made it #(A, B), and packages of that age
 -- are still published, so their modules must parse through the grammar and the dialect.
--- ref:REQ-gleam-support ref:DEC-gleam-grammar
+-- ref:req/gleam-support ref:dec/gleam-grammar
 prop_aGleamTupleTypeWrittenBeforeV015ParsesThroughTheGrammarAndTheDialect :: Property
 prop_aGleamTupleTypeWrittenBeforeV015ParsesThroughTheGrammarAndTheDialect = withTests 1 $ property $ do
   let source = "pub const pair: tuple(Int, Int) = tuple(1, 2)\npub fn swap(x: tuple(a, b)) -> tuple(b, a) { let tuple(a, b) = x tuple(b, a) }\n"

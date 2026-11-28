@@ -1,0 +1,15 @@
+{
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli" {:digest "sha256:caadd375cd1c8d86" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/data/Options" {:digest "sha256:d10ecb0a81aae5f5" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/checkSkipping" {:digest "sha256:065cf514b4d346a9" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/defaultRepositories" {:digest "sha256:bc222353722b13af" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/explainCommand" {:digest "sha256:a0cae157d02ebf86" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/judgeTruths" {:digest "sha256:bde1701f484cce10" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/missingRepositories" {:digest "sha256:070214148033591a" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/parseOptions" {:digest "sha256:a3a2e7c88430fbe6" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/renderMissing" {:digest "sha256:4eaa59ac83a1ec08" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/runReplay" {:digest "sha256:e028bc34cca5c0e1" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/unitsCommand" {:digest "sha256:aea188907af5b081" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/withIdenticalRenames" {:digest "sha256:6efee62488a02e06" :verdict :pending}
+  "decision/haskell/src/Canon/Replay/Cli.hs/module/Canon.Replay.Cli/function/workerCommand" {:digest "sha256:e83eb3d9b2479490" :verdict :pending}
+}

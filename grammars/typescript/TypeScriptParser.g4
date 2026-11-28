@@ -837,7 +837,7 @@ singleExpression
     | generatorBlock                                                  # GeneratorsExpression         // ECMAScript 6
     | generatorFunctionDeclaration                                    # GeneratorsFunctionExpression // ECMAScript 6
     | yieldStatement                                                  # YieldExpression              // ECMAScript 6
-    | jsxElement # JsxExpression // canon: a JSX element, ref:DEC-javascript-jsx
+    | jsxElement # JsxExpression // canon: a JSX element, ref:dec/javascript-jsx
     | This                                                            # ThisExpression
     | identifierName singleExpression?                                # IdentifierExpression
     | Super                                                           # SuperExpression
@@ -906,7 +906,7 @@ assignmentOperator
 
 // canon: a JSX element, a fragment, or a self-closing tag, whose name is namespaced, as a:b, or a
 // member, as A.B, with attributes, spread attributes, and children: text, expression containers,
-// which may be empty or hold only a comment, spread children, and nested elements. ref:DEC-javascript-jsx
+// which may be empty or hold only a comment, spread children, and nested elements. ref:dec/javascript-jsx
 jsxElement
     : JsxTagOpen jsxElementName? jsxTypeArguments? jsxAttribute* JsxSelfClose
     | JsxTagOpen jsxElementName? jsxTypeArguments? jsxAttribute* JsxTagClose jsxChild* JsxCloseOpen jsxElementName? JsxCloseEnd

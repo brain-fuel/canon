@@ -25,13 +25,13 @@ parser grammar GleamParser;
 
 // canon: a doc comment may stand between any two tokens, as inside an expression; where the grammar
 // does not accept one, canon reads the file without it and reports it as an orphan, as the strayComment
-// options say. ref:DEC-stray-comments
+// options say. ref:dec/stray-comments
 options {
     tokenVocab = GleamLexer;
     strayComment = canonicalComment;
 }
 
-/** A Gleam module: its items, its //// comments, labeled file because Gleam joins them all into the documentation of the module, and /// comments that document nothing, labeled orphan. ref:DEC-gleam-dialect */
+/** A Gleam module: its items, its //// comments, labeled file because Gleam joins them all into the documentation of the module, and /// comments that document nothing, labeled orphan. ref:dec/gleam-dialect */
 module
     : (file = moduleComment | item | orphan = canonicalComment)* EOF
     ;
@@ -48,12 +48,12 @@ item
     | targetGroup
     ;
 
-/** A group of items compiled for one target only, as Gleam wrote it before 1.0. ref:DEC-gleam-grammar */
+/** A group of items compiled for one target only, as Gleam wrote it before 1.0. ref:dec/gleam-grammar */
 targetGroup
     : IF name OPEN_BRACE (item | file = moduleComment | orphan = canonicalComment)* CLOSE_BRACE
     ;
 
-/** An attribute of the item below it. @internal hides the item from the documentation and is labeled hidden. ref:DEC-hidden-label */
+/** An attribute of the item below it. @internal hides the item from the documentation and is labeled hidden. ref:dec/hidden-label */
 attribute
     : AT hidden = INTERNAL
     | AT name arguments?
@@ -76,25 +76,25 @@ modulePath
     : name (OPERATOR name)*
     ;
 
-/** A public function, a unit whose /// comment, above its attributes, is required; one without a body is external. ref:DEC-gleam-dialect */
+/** A public function, a unit whose /// comment, above its attributes, is required; one without a body is external. ref:dec/gleam-dialect */
 publicFunction
     : why = canonicalComment? (marker += attribute)* required = PUB FN what = definitionName arguments (ARROW_RIGHT type_)? how = body? # function
     | why = canonicalComment? (marker += attribute)* required = PUB EXTERNAL FN what = definitionName arguments ARROW_RIGHT type_ EQUALS STRING STRING # function
     ;
 
-/** A private function, whose comment is optional. ref:DEC-gleam-dialect */
+/** A private function, whose comment is optional. ref:dec/gleam-dialect */
 privateFunction
     : why = canonicalComment? (marker += attribute)* FN what = definitionName arguments (ARROW_RIGHT type_)? how = body? # function
     | why = canonicalComment? (marker += attribute)* EXTERNAL FN what = definitionName arguments ARROW_RIGHT type_ EQUALS STRING STRING # function
     ;
 
-/** A public type, custom or alias or external, whose comment is required. ref:DEC-gleam-dialect */
+/** A public type, custom or alias or external, whose comment is required. ref:dec/gleam-dialect */
 publicType
     : why = canonicalComment? (marker += attribute)* required = PUB OPAQUE? TYPE what = typeName typeParameters? how = typeBody? # type
     | why = canonicalComment? (marker += attribute)* required = PUB EXTERNAL TYPE what = typeName typeParameters? # type
     ;
 
-/** A private type, whose comment is optional. ref:DEC-gleam-dialect */
+/** A private type, whose comment is optional. ref:dec/gleam-dialect */
 privateType
     : why = canonicalComment? (marker += attribute)* TYPE what = typeName typeParameters? how = typeBody? # type
     | why = canonicalComment? (marker += attribute)* EXTERNAL TYPE what = typeName typeParameters? # type
@@ -106,7 +106,7 @@ typeBody
     | EQUALS type_
     ;
 
-/** A constructor of a custom type, whose comment is optional. ref:DEC-gleam-dialect */
+/** A constructor of a custom type, whose comment is optional. ref:dec/gleam-dialect */
 constructor
     : why = canonicalComment? (marker += attribute)* what = constructorName fields? # constructor
     ;
@@ -116,7 +116,7 @@ fields
     : OPEN_PAREN (field (COMMA field)* COMMA?)? orphan = canonicalComment? CLOSE_PAREN
     ;
 
-/** A field of a constructor: a labelled one is a unit whose comment is optional; an unlabelled one has no name, so a comment above it is an orphan. ref:DEC-gleam-dialect */
+/** A field of a constructor: a labelled one is a unit whose comment is optional; an unlabelled one has no name, so a comment above it is an orphan. ref:dec/gleam-dialect */
 field
     : why = canonicalComment? what = fieldName COLON type_ # field
     | orphan = canonicalComment? type_ # unlabelledField
@@ -127,12 +127,12 @@ fieldName
     : name
     ;
 
-/** A public constant, whose comment is required. ref:DEC-gleam-dialect */
+/** A public constant, whose comment is required. ref:dec/gleam-dialect */
 publicConstant
     : why = canonicalComment? (marker += attribute)* required = PUB CONST what = definitionName (COLON type_)? EQUALS how = constantValue # const
     ;
 
-/** A private constant, whose comment is optional. ref:DEC-gleam-dialect */
+/** A private constant, whose comment is optional. ref:dec/gleam-dialect */
 privateConstant
     : why = canonicalComment? (marker += attribute)* CONST what = definitionName (COLON type_)? EQUALS how = constantValue # const
     ;
@@ -157,7 +157,7 @@ typeParameters
     : OPEN_PAREN balanced* CLOSE_PAREN
     ;
 
-/** A type annotation, or a tuple type in the syntax before v0.15. ref:DEC-gleam-grammar */
+/** A type annotation, or a tuple type in the syntax before v0.15. ref:dec/gleam-grammar */
 // canon: tuple(A, B) is the tuple type written before Gleam v0.15 replaced it with #(A, B).
 type_
     : FN OPEN_PAREN typeList? CLOSE_PAREN ARROW_RIGHT type_
@@ -205,7 +205,7 @@ body
     : OPEN_BRACE balanced* CLOSE_BRACE
     ;
 
-/** Any token, a bracketed sequence of them, so a body is read without its expressions, or /// lines inside it, which document nothing there and are labeled orphan. ref:DEC-gleam-dialect ref:DEC-stray-comments */
+/** Any token, a bracketed sequence of them, so a body is read without its expressions, or /// lines inside it, which document nothing there and are labeled orphan. ref:dec/gleam-dialect ref:dec/stray-comments */
 // canon: /// lines inside brackets are a canonical comment, an orphan, rather than tokens of the body.
 balanced
     : orphan = canonicalComment
@@ -215,12 +215,12 @@ balanced
     | OPEN_BRACE balanced* CLOSE_BRACE
     ;
 
-/** Consecutive /// lines, the canonical comment of the item below them. Gleam joins every /// line since the previous item, so blank lines do not part them. ref:DEC-gleam-dialect ref:DEC-grammar-carries-extraction-rules */
+/** Consecutive /// lines, the canonical comment of the item below them. Gleam joins every /// line since the previous item, so blank lines do not part them. ref:dec/gleam-dialect ref:dec/grammar-carries-extraction-rules */
 canonicalComment
     : (DOC_OPEN docPart* DOC_CLOSE)+
     ;
 
-/** Consecutive //// lines, documentation of the module. ref:DEC-gleam-dialect */
+/** Consecutive //// lines, documentation of the module. ref:dec/gleam-dialect */
 moduleComment
     : (MODULE_DOC_OPEN docPart* DOC_CLOSE)+
     ;

@@ -2,7 +2,7 @@
 # Builds canon-replay at -O0, -O1 and -O2, each in a work directory of its own, replays the fixed set
 # of commits in test/replay/determinism.yaml with each and fails if the three answers differ by a
 # single byte. A pure matcher answers the same however it is compiled: a difference means a bug in
-# the code or in the compiler. ref:DEC-matcher-determinism
+# the code or in the compiler. ref:dec/matcher-determinism
 #
 #   tools/determinism-check.sh            matches from the trees cached in .canon-cache
 #   tools/determinism-check.sh --fresh    also parses every file again, with a cache of its own per level

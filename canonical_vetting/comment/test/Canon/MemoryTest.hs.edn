@@ -1,0 +1,5 @@
+{
+  "decision/haskell/test/Canon/MemoryTest.hs/module/Canon.MemoryTest" {:digest "sha256:d4711570915ec8e9" :verdict :pending}
+  "decision/haskell/test/Canon/MemoryTest.hs/module/Canon.MemoryTest/function/probe" {:digest "sha256:ecee176f9a6bd1f7" :verdict :pending}
+  "decision/haskell/test/Canon/MemoryTest.hs/module/Canon.MemoryTest/function/tests" {:digest "sha256:1b696bdd90d4f5c2" :verdict :pending}
+}

@@ -1,6 +1,6 @@
 # canon's front door: the Stack commands the README names, so a person types make and a verb.
 # Every target runs natively, since canon is a library and a binary and nothing more, and each is
-# canonically commented like every other unit of the project. ref:DEC-make-dialect
+# canonically commented like every other unit of the project. ref:dec/make-dialect
 
 # | Where Stack put the binary, read once so every target runs the build it just made.
 BIN = $$(stack path --local-install-root)/bin/canon
@@ -15,41 +15,41 @@ OUT ?= _site
 help: ## what you can ask for
 	@grep -hE '^[a-z-]+:.*##' $(MAKEFILE_LIST) | sed 's/:.*##/\t/' | awk -F'\t' '{ printf "  %-12s %s\n", $$1, $$2 }'
 
-# | Build the library and the binary. ref:DEC-parser-foundation
+# | Build the library and the binary. ref:dec/parser-foundation
 build: ## build the library and the binary
 	stack build --no-terminal
 
 # | Run the suite: the interpreter against the meta-grammar, the dialects, the extraction, the
-# vetting, the tangler. ref:DEC-parser-foundation
+# vetting, the tangler. ref:dec/parser-foundation
 test: ## run the test suite
 	stack test --no-terminal
 
 # | Check canon itself: its sources, its grammars, and its pages, failing on any failing finding.
-# ref:DEC-comment-vetting
+# ref:dec/comment-vetting
 check: build ## check the project with canon
 	$(BIN) check
 
-# | Record every piece of canonical material without a verdict as pending. ref:DEC-comment-vetting
+# | Record every piece of canonical material without a verdict as pending. ref:dec/comment-vetting
 ingest: build ## record new canonical material as pending
 	$(BIN) ingest
 
-# | List what needs a human verdict, with its text. ref:DEC-human-sign-off
+# | List what needs a human verdict, with its text. ref:dec/human-sign-off
 vet: build ## list the material that needs a verdict
 	$(BIN) vet
 
-# | The decision ledger, open decisions first. ref:DEC-decision-ledger
+# | The decision ledger, open decisions first. ref:dec/decision-ledger
 decisions: build ## list the decision ledger
 	$(BIN) decisions
 
-# | Write every source the pages tangle to. ref:DEC-tangle-in-canon
+# | Write every source the pages tangle to. ref:dec/tangle-in-canon
 tangle: build ## write the sources the pages tangle to
 	$(BIN) tangle
 
-# | Report the tangled sources that differ from their pages, without writing. ref:DEC-tangle-in-canon
+# | Report the tangled sources that differ from their pages, without writing. ref:dec/tangle-in-canon
 tangle-check: build ## report stale tangled sources
 	$(BIN) tangle --check
 
-# | Render the pages to a static site under OUT. ref:DEC-site-renderer
+# | Render the pages to a static site under OUT. ref:dec/site-renderer
 site: build ## render docs/ to a static site
 	$(BIN) site $(OUT)
 

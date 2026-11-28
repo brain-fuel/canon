@@ -1,7 +1,7 @@
 -- | Decoders for the located values of "Canon.Edn.Value", which say where what they read is wrong:
 -- every error has the line and column of the value at fault and a plain message, so a person can
 -- fix a file from the message alone. A record is a map whose keys are keywords, and a key the
--- record does not have is an error with a suggestion where one is close. ref:DEC-canon-edn-config
+-- record does not have is an error with a suggestion where one is close. ref:dec/canon-edn-config
 module Canon.Edn.Decode
   ( DecodeError (..)
   , renderDecodeError

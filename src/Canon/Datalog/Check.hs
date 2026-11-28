@@ -1,7 +1,7 @@
 -- | The static checks every program passes before it runs: consistent arity, range restriction,
 -- declared and inferred column types, and stratification. They are separate from evaluation so a
 -- rules block that cannot be evaluated is reported with a position instead of silently giving a
--- different answer. ref:DEC-datalog-stratification
+-- different answer. ref:dec/datalog-stratification
 module Canon.Datalog.Check
   ( Analysis (..)
   , analyse
@@ -90,7 +90,7 @@ checkArity prog = foldM step Map.empty occurrences
 
 -- | Range restriction: every variable of a head, a negated atom, or a comparison must occur in a
 -- positive body atom, as in Abiteboul, Hull and Vianu's safe rules, because otherwise the rule
--- ranges over values no relation holds and has no finite answer. ref:DEC-datalog-stratification
+-- ranges over values no relation holds and has no finite answer. ref:dec/datalog-stratification
 checkSafety :: Program -> Either DatalogError ()
 checkSafety prog = forM_ (programRules prog) $ \(Rule h body) -> do
   let bound =
@@ -123,7 +123,7 @@ data Constraint = Constraint
 
 -- | Infers each column's type by unifying columns, variables, and constants that must agree, and
 -- rejects a program where two of them cannot. A declared type is a constraint like any other, so
--- undeclared predicates are typed from how they are used. ref:DEC-datalog-syntax
+-- undeclared predicates are typed from how they are used. ref:dec/datalog-syntax
 inferTypes :: Program -> Map Predicate Int -> Either DatalogError (Map Predicate [Maybe ValueType])
 inferTypes prog arities = do
   let Constraint edges known = evalState collect 0
@@ -212,7 +212,7 @@ inferTypes prog arities = do
 -- | Splits the predicates that have rules into strata, lowest first, so each can be computed to
 -- completion before anything that negates it reads it. A program with recursion through negation
 -- has no stratification, as Apt, Blair and Walker showed it must not, and is rejected with the
--- cycle named. ref:DEC-datalog-stratification
+-- cycle named. ref:dec/datalog-stratification
 stratify :: Program -> Either DatalogError [[Predicate]]
 stratify prog = do
   let deps =

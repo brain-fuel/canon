@@ -48,14 +48,14 @@ parser grammar ANTLRv4Parser;
 
 // canon: a canonical comment may stand between any two tokens, as inside a rule's alternatives or
 // after the last rule; where the grammar does not accept one, canon reads the file without it and
-// reports it as an orphan, as the strayComment option says. ref:DEC-stray-comments
+// reports it as an orphan, as the strayComment option says. ref:dec/stray-comments
 options {
     tokenVocab = ANTLRv4Lexer;
     strayComment = canonicalComment;
 }
 
 // The main entry point for parsing a v4 grammar.
-/** A grammar file is an optional file-level canonical comment, one declaration, any prequel constructs, the rules, then any lexer modes, up to end of input. The grammar is a unit whose What is its name and whose Why is the file-level comment, where a license lives; of several comments in a row the last binds and the others are orphans. ref:grammars-v4 ref:DEC-grammar-carries-extraction-rules */
+/** A grammar file is an optional file-level canonical comment, one declaration, any prequel constructs, the rules, then any lexer modes, up to end of input. The grammar is a unit whose What is its name and whose Why is the file-level comment, where a license lives; of several comments in a row the last binds and the others are orphans. ref:grammars-v4 ref:dec/grammar-carries-extraction-rules */
 grammarSpec
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) grammarDecl prequelConstruct* rules modeSpec* EOF # grammarDefinition
     ;
@@ -180,7 +180,7 @@ ruleSpec
     | lexerRuleSpec
     ;
 
-/** A parser rule: modifiers, name, arguments, returns, throws, locals, prequels, the alternatives, and exception handlers. The canonically commented dialect requires a canonical comment before every parser rule through the empty rule documentedRule, labeled required, so a rule without one parses and is reported rather than failing the file; of several comments in a row the last binds and the others are orphans. ref:DEC-grammar-carries-extraction-rules */
+/** A parser rule: modifiers, name, arguments, returns, throws, locals, prequels, the alternatives, and exception handlers. The canonically commented dialect requires a canonical comment before every parser rule through the empty rule documentedRule, labeled required, so a rule without one parses and is reported rather than failing the file; of several comments in a row the last binds and the others are orphans. ref:dec/grammar-carries-extraction-rules */
 parserRuleSpec
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) required = documentedRule ruleModifiers? what = RULE_REF argActionBlock? ruleReturns? throwsSpec? localsSpec? rulePrequel* COLON how = ruleBlock SEMI
         exceptionGroup # parserRule
@@ -267,7 +267,7 @@ labeledAlt
 // --------------------
 // Lexer rules
 
-/** A lexer rule: an optional fragment marker, the name, options, and the alternatives. The canonically commented dialect requires a canonical comment before every non-fragment lexer rule, through the empty rule documentedRule labeled required, and allows one before a fragment; of several comments in a row the last binds and the others are orphans. ref:DEC-grammar-carries-extraction-rules */
+/** A lexer rule: an optional fragment marker, the name, options, and the alternatives. The canonically commented dialect requires a canonical comment before every non-fragment lexer rule, through the empty rule documentedRule labeled required, and allows one before a fragment; of several comments in a row the last binds and the others are orphans. ref:dec/grammar-carries-extraction-rules */
 lexerRuleSpec
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) FRAGMENT what = TOKEN_REF optionsSpec? COLON how = lexerRuleBlock SEMI # fragmentRule
     | ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) required = documentedRule what = TOKEN_REF optionsSpec? COLON how = lexerRuleBlock SEMI # lexerRule
@@ -488,17 +488,17 @@ qualifiedIdentifier
     : identifier (DOT identifier)*
     ;
 
-/** Matches nothing. A parser rule and a non-fragment lexer rule hold it, labeled required, so each requires a canonical comment while a rule without one still parses and is reported as missing its comment. ref:DEC-grammar-carries-extraction-rules */
+/** Matches nothing. A parser rule and a non-fragment lexer rule hold it, labeled required, so each requires a canonical comment while a rule without one still parses and is reported as missing its comment. ref:dec/grammar-carries-extraction-rules */
 documentedRule
     :
     ;
 
-/** A canonical comment: the Why of the unit it precedes, holding prose, reference citations, and license citations between its delimiters. ref:DEC-comment-reasons ref:DEC-grammar-carries-extraction-rules */
+/** A canonical comment: the Why of the unit it precedes, holding prose, reference citations, and license citations between its delimiters. ref:dec/comment-reasons ref:dec/grammar-carries-extraction-rules */
 canonicalComment
     : DocOpen docPart* DocClose
     ;
 
-/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:DEC-grammar-carries-extraction-rules */
+/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:dec/grammar-carries-extraction-rules */
 docPart
     : ref = DocRef
     | license = DocLicense

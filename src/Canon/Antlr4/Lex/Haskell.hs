@@ -3,7 +3,7 @@
 -- It also reads the C preprocessor's conditionals, as GHC's CPP extension runs them before the
 -- lexer: a directive line is a hidden token, and the tokens of a branch the build does not read are
 -- hidden from the parser and from the layout algorithm, as Canon.Preprocessor chooses the branches.
--- ref:DEC-haskell-dialect ref:DEC-haskell-grammar-fixes ref:DEC-preprocessor-builds
+-- ref:dec/haskell-dialect ref:dec/haskell-grammar-fixes ref:dec/preprocessor-builds
 module Canon.Antlr4.Lex.Haskell
   ( HaskellLayout (..)
   , haskellLayoutHooks
@@ -24,7 +24,7 @@ import qualified Data.Text as T
 -- | The layout state: pending indentation, the stack of open blocks, the last layout keyword, and
 -- doc tokens held back. Every field is strict, because a lazy field kept a thunk naming the state
 -- it was made from, so a file's states were all live at once, a fifth of the memory of reading a
--- 2 MB module. ref:DEC-parser-memory
+-- 2 MB module. ref:dec/parser-memory
 data HaskellLayout = HaskellLayout
   { pendingDent :: !Bool
   , indentCount :: !Int
@@ -71,7 +71,7 @@ data HaskellLayout = HaskellLayout
 -- with no guard, in a body after its type annotation, guarded or not, in a type signature, or in a
 -- multi-way if's guards. A bar after a body with no guard, or a comma, an equals sign, or an arrow after any body,
 -- cannot continue the block, so the parse-error rule closes it there.
--- ref:DEC-layout-parse-error-rule ref:DEC-layout-bars-commas-and-of
+-- ref:dec/layout-parse-error-rule ref:dec/layout-bars-commas-and-of
 data Rhs = Lhs | Signature | Guarded | GuardedRhs | Unguarded | TypedRhs Bool | MultiIf
   deriving (Eq, Show)
 
@@ -84,14 +84,14 @@ initialLayout :: Choice -> HaskellLayout
 initialLayout choice = HaskellLayout True 0 [] Nothing "" False False False False False False (-1) 0 [] [] [] [] Nothing Nothing Nothing Nothing Nothing [] Map.empty choice 0 False False [] [] "" False [] Nothing False [] False
 
 -- | The hooks for the Haskell grammar, reading the conditional branches a build selects.
--- ref:DEC-preprocessor-builds
+-- ref:dec/preprocessor-builds
 haskellLayoutHooks :: Choice -> LexerHooks HaskellLayout
 haskellLayoutHooks choice = LexerHooks (initialLayout choice) onAction onPredicate onEmit
 
 -- | The predicates the grammar asks: whether a token starts a line, as a preprocessor directive
 -- must; and whether a bracket, a name, and a bar open a quasi-quotation, which they do when a pragma
 -- has enabled QuasiQuotes and the name is not one of Template Haskell's own brackets.
--- ref:DEC-haskell-grammar-fixes
+-- ref:dec/haskell-grammar-fixes
 onPredicate :: Name -> ActionText -> Text -> Int -> HaskellLayout -> Bool
 onPredicate _ predicate matched start s
   | "atLineStart" `T.isInfixOf` raw = start == lineStart s
@@ -117,20 +117,20 @@ onAction _ action matched _ s
 type Layout = State HaskellLayout
 
 -- | The tokens that open an implicit layout block. A declaration quotation's [d| is one, as in GHC,
--- so the declarations it holds lay out as a module's do. ref:DEC-haskell-grammar-fixes
+-- so the declarations it holds lay out as a module's do. ref:dec/haskell-grammar-fixes
 layoutKeywords :: [Text]
 layoutKeywords = ["WHERE", "LET", "DO", "MDO", "OF", "LCASE", "REC", "TopenDecQoute"]
 
 -- | Lays out a token. A directive line updates the branches read, a token of a branch not read is
 -- hidden, and a hidden token other than whitespace, such as a pragma, passes through without touching
--- the layout, as a comment does. ref:DEC-haskell-grammar-fixes
+-- the layout, as a comment does. ref:dec/haskell-grammar-fixes
 onEmit :: Token -> HaskellLayout -> ([Token], HaskellLayout)
 onEmit next s0
   | ty == "CPP_DIRECTIVE" = ([next], s {cppBranches = branches', cppKnown = known'})
   | not (reading (cppBranches s)) && ty /= "EOF" = ([next {tokenChannel = hiddenChannelName}], s)
   -- A pragma that starts a line, as an SCC before a statement, is a lexeme as GHC reads it, so the
   -- line is indented to the pragma rather than to the token after it.
-  -- ref:DEC-layout-bars-commas-and-of
+  -- ref:dec/layout-bars-commas-and-of
   | tokenChannel next == hiddenChannelName && ty `notElem` ["NEWLINE", "WS", "TAB"] =
       ([next], s {pragmaIndent = pragmaIndent s || (ty == "PRAGMA" && pendingDent s && indentCount s == column next), quasiQuotes = quasiQuotes s || enables "QuasiQuotes", recursiveDo = recursiveDo s || enables "RecursiveDo" || enables "Arrows"})
   | otherwise = runState (step next) s
@@ -251,7 +251,7 @@ step :: Token -> Layout [Token]
 step next = do
   before <- takeQueue
   -- rec and mdo open a layout block only where RecursiveDo or Arrows makes them keywords; elsewhere
-  -- rec is a name, as GHC reads it. ref:DEC-haskell-grammar-fixes
+  -- rec is a name, as GHC reads it. ref:dec/haskell-grammar-fixes
   keywords <- gets recursiveDo
   let ty0 = nameText (tokenType next)
       ty = if ty0 `elem` ["REC", "MDO"] && not keywords then "VARID" else ty0
@@ -275,7 +275,7 @@ stepCode before ty next = do
       -- An equals sign or arrow that touches another operator character is part of an operator, as
       -- the equals sign of /= or ==, and neither ends a guard nor a binding; the lexer reads such an
       -- operator as several tokens, so the hook looks at the token before and undoes what the token
-      -- after shows was an operator. ref:DEC-haskell-grammar-fixes
+      -- after shows was an operator. ref:dec/haskell-grammar-fixes
       touchesOperator <- gets (\x -> case lastCode x of Just (end, True) -> end == tokenStart next; _ -> False)
       undo <- gets undoEquals
       case undo of
@@ -306,12 +306,12 @@ stepCode before ty next = do
       s3b <- get
       -- A closing brace that starts a line closes the implicit blocks above it only when it closes
       -- an explicit layout block; a record's closing brace, written level with the statements of
-      -- the do around it, closes nothing. ref:DEC-haskell-grammar-fixes
+      -- the do around it, closes nothing. ref:dec/haskell-grammar-fixes
       let recordBrace = case bracketLayouts s3b of
             (RecordBrace, _) : _ -> True
             _ -> False
           -- A brace closing a layout keyword's explicit brace closes only the blocks opened inside
-          -- it, which its own rule below does. ref:DEC-layout-bars-commas-and-of
+          -- it, which its own rule below does. ref:dec/layout-bars-commas-and-of
           layoutClose = case delimiterLayouts s3b of
             (LayoutBrace _, _) : _ -> True
             _ -> False
@@ -322,12 +322,12 @@ stepCode before ty next = do
       -- No statement, binding, or alternative starts with a guard's bar, so a bar that starts a line
       -- level with the innermost block closes the block, as the parse-error rule of the layout
       -- algorithm does, rather than parting a statement there: a case alternative's second guard
-      -- after a do in its first. ref:DEC-haskell-grammar-fixes ref:DEC-layout-parse-error-rule
+      -- after a do in its first. ref:dec/haskell-grammar-fixes ref:dec/layout-parse-error-rule
       sBar <- get
       when (ty == "Pipe" && pendingDent sBar && prevWasEndl sBar && not (ignoreIndent sBar)) $ closeLevel next
       -- No statement starts with an infix operator, so one that starts a line level with a do
       -- block ends the block and applies to it, as in a do block's last statement followed by <|>
-      -- and another. ref:DEC-layout-bars-commas-and-of
+      -- and another. ref:dec/layout-bars-commas-and-of
       sOp <- get
       when (ty `elem` ["VARSYM", "CONSYM"] && tokenText next `notElem` ["-", "!", "~", "$", "$$"] && pendingDent sOp && prevWasEndl sOp && not (ignoreIndent sOp) && indentCount sOp == savedIndent sOp && blockDepth sOp > braceFloor sOp) $
         case indentStack sOp of
@@ -336,7 +336,7 @@ stepCode before ty next = do
             closeWith next
           _ -> pure ()
       -- A deriving clause cannot stand among a GADT's constructors, so it closes their block and
-      -- derives for the data type. ref:DEC-layout-bars-commas-and-of
+      -- derives for the data type. ref:dec/layout-bars-commas-and-of
       when (ty == "DERIVING") $ do
         sDer <- get
         when (take 1 (gadtBlocks sDer) == [blockDepth sDer] && atBlockLevel sDer) $ do
@@ -350,7 +350,7 @@ stepCode before ty next = do
             && indentCount s4 <= savedIndent s4
             && not (prevWasKeyWord s4 && blockDepth s4 <= braceFloor s4)
             -- A do, mdo, rec, or \\case that starts a line level with a block starts a statement or
-            -- binding there, as any expression does. ref:DEC-layout-bars-commas-and-of
+            -- binding there, as any expression does. ref:dec/layout-bars-commas-and-of
             && ty `notElem` ["NEWLINE", "WS", "WHERE", "IN", "OF", "CCURLY", "EOF"]
         )
         $ do
@@ -377,7 +377,7 @@ stepCode before ty next = do
       -- a body ends the block, as a let in a guard before the guard's next condition; and an of ends
       -- the blocks opened since its case, as a do block that is a case's scrutinee. A bar right
       -- after if starts a multi-way if's guards, which hold bars and commas of their own.
-      -- ref:DEC-layout-parse-error-rule ref:DEC-layout-bars-commas-and-of
+      -- ref:dec/layout-parse-error-rule ref:dec/layout-bars-commas-and-of
       when (ty == "Pipe" && not touchesOperator) $
         if previousType == "IF"
           then modify (\x -> if atBlockLevel x then setRhs MultiIf x else x)
@@ -399,7 +399,7 @@ stepCode before ty next = do
       when (ty == "CASE") $ modify (\x -> x {caseLayouts = blockDepth x : caseLayouts x})
       -- An equals sign, or an arrow other than a lambda's, after the body of a let's binding or a
       -- case's alternative ends the block, as a let in a guard ends at the guard's own equals sign
-      -- or arrow. ref:DEC-layout-bars-commas-and-of
+      -- or arrow. ref:dec/layout-bars-commas-and-of
       lambdaArrow <- gets (\x -> ty == "Arrow" && atBlockLevel x && take 1 (lambdaDepths x) == [blockDepth x])
       when lambdaArrow $ modify (\x -> x {lambdaDepths = drop 1 (lambdaDepths x)})
       when (equalsSign && not lambdaArrow) $ do
@@ -426,14 +426,14 @@ stepCode before ty next = do
       when (ty `elem` layoutKeywords) $ do
         modify (\x -> x {nestedLevel = nestedLevel x + 1, prevWasKeyWord = True, prevWasEndl = False, lastKeyWord = tokenText next})
         -- A where cannot stand in a do block, so it closes every do block it is inside, as the
-        -- parse-error rule does, and attaches to the binding around them. ref:DEC-haskell-grammar-fixes
+        -- parse-error rule does, and attaches to the binding around them. ref:dec/haskell-grammar-fixes
         when (ty == "WHERE") $ closeDoBlocks next
       when (ty == "OCURLY") $ do
         -- A brace no layout keyword opened is a record's, whose fields a comma parts.
         s11 <- get
         put s11 {delimiterLayouts = (if afterKeyword then LayoutBrace (lastKeyWord s11) else RecordBrace, length (indentStack s11)) : delimiterLayouts s11, pendingGadt = pendingGadt s11 && not afterKeyword}
         modify (\x -> x {prevWasKeyWord = False})
-      -- An unboxed tuple's brackets and a quotation's are brackets too. ref:DEC-haskell-grammar-fixes
+      -- An unboxed tuple's brackets and a quotation's are brackets too. ref:dec/haskell-grammar-fixes
       when (ty `elem` openingBrackets) $
         modify (\x -> x {delimiterLayouts = (Bracket, length (indentStack x)) : delimiterLayouts x})
       when (ty `elem` closingBrackets) $ do
@@ -446,12 +446,12 @@ stepCode before ty next = do
       when (ty == "CCURLY") $ do
         saved <- gets delimiterLayouts
         -- An explicit brace of a layout keyword closes the implicit blocks opened inside it, and
-        -- one of a let leaves the in after it nothing to close. ref:DEC-layout-parse-error-rule
+        -- one of a let leaves the in after it nothing to close. ref:dec/layout-parse-error-rule
         case saved of
           (RecordBrace, depth) : rest -> do
             closeDelimited next depth
             -- A record's brace that starts a line is that line's first token, so the token after it
-            -- continues the line rather than starting an item. ref:DEC-layout-bars-commas-and-of
+            -- continues the line rather than starting an item. ref:dec/layout-bars-commas-and-of
             modify (\x -> x {delimiterLayouts = rest, prevWasEndl = False})
           (LayoutBrace kw, depth) : rest -> do
             closeDelimited next depth
@@ -461,14 +461,14 @@ stepCode before ty next = do
       -- cannot hold. Two such tokens are known here: a comma of the brackets around the block, as
       -- after a case in a tuple or a let in a comprehension, and the then or else of an if around
       -- it. A comma after a guard's bar in the block is the guard's own, until its arrow or equals
-      -- sign. ref:DEC-haskell-grammar-fixes ref:DEC-layout-parse-error-rule
+      -- sign. ref:dec/haskell-grammar-fixes ref:dec/layout-parse-error-rule
       when (ty == "Pipe") $ do
         s12 <- get
         case bracketLayouts s12 of
           (_, depth) : _ | length (indentStack s12) > depth -> put s12 {guardBlock = Just (length (indentStack s12))}
           _ -> pure ()
       -- Only the guard's own arrow or equals sign ends it, not one of a let inside the guard, so a
-      -- comma after the let's bindings still parts the guard. ref:DEC-haskell-grammar-fixes
+      -- comma after the let's bindings still parts the guard. ref:dec/haskell-grammar-fixes
       when equalsSign $ modify (\x -> if maybe True (>= length (indentStack x)) (guardBlock x) then x {guardBlock = Nothing} else x)
       when (ty == "Comma") $ do
         s13 <- get
@@ -476,7 +476,7 @@ stepCode before ty next = do
           (_, depth) : _ | guardBlock s13 /= Just (length (indentStack s13)) -> closeDelimited next depth
           _ -> pure ()
       -- A let in a guard is closed by the equals sign that ends the guard, the second one at the
-      -- level of its bindings since the binding began. ref:DEC-layout-parse-error-rule
+      -- level of its bindings since the binding began. ref:dec/layout-parse-error-rule
       -- A bar directly inside brackets is a comprehension's, not a guard's.
       when (ty == "Pipe") $ modify (\x -> case bracketLayouts x of
         (kind, depth) : _ | not (layoutBrace kind), depth == length (indentStack x) -> x
@@ -532,7 +532,7 @@ stepCode before ty next = do
                   put st {lastKeyWord = "", prevWasKeyWord = False, nestedLevel = 0, moduleStartIndent = False, prevWasEndl = False, startIndent = column next}
                   open <- createToken "VOCURLY" next
                   -- A module whose body is empty, as module Lib where and nothing else, closes the
-                  -- block it opens at the end of the file. ref:DEC-haskell-grammar-fixes
+                  -- block it opens at the end of the file. ref:dec/haskell-grammar-fixes
                   if kind == "EOF"
                     then do
                       close <- createToken "VCCURLY" next
@@ -552,7 +552,7 @@ bracketLayouts = filter (not . layoutBrace . fst) . delimiterLayouts
 
 -- | How many implicit blocks were open when the innermost explicit brace opened, a layout
 -- keyword's or a record's: inside the brace, indentation neither closes those blocks nor parts their
--- items, as the layout algorithm suspends them there. ref:DEC-layout-bars-commas-and-of
+-- items, as the layout algorithm suspends them there. ref:dec/layout-bars-commas-and-of
 braceFloor :: HaskellLayout -> Int
 braceFloor s = case [d | (kind, d) <- delimiterLayouts s, kind /= Bracket] of
   d : _ -> d
@@ -659,7 +659,7 @@ closeDoBlocks next = do
 
 -- | Ends each held doc comment with an empty DOC_END token, so the comment rule of the dialect has
 -- one end rather than one per word, which the parser would otherwise try at every word of every
--- comment. ref:DEC-haskell-dialect
+-- comment. ref:dec/haskell-dialect
 closeDocs :: [Token] -> [Token]
 closeDocs toks = case toks of
   [] -> []
@@ -678,7 +678,7 @@ closeDocs toks = case toks of
 -- parenthesis and is not immediately after a token that could end an operand, which is GHC's
 -- prefix occurrence. So @f $ g x@, @f$g@ and @($ x)@ have the operator, and @$(g)@, @f $g@ and
 -- @f $ $(g)@ have a splice where the dollar is tight to its argument. Only the type changes, not
--- the text, so every byte is where it was. ref:DEC-haskell-grammar-fixes
+-- the text, so every byte is where it was. ref:dec/haskell-grammar-fixes
 retagSplices :: [Token] -> [Token]
 retagSplices tokens
   | not (any isDollar tokens) = tokens

@@ -2,7 +2,7 @@
 -- | Counting loops over the places of an array, written as loops. A loop over a list of the numbers from
 -- zero to the length of a column is, where the compiler cannot fuse it, a list of millions of boxed
 -- numbers, and one that does not depend on the data it is over is floated out and shared, so that the
--- whole list is kept alive between two uses of it. These hold nothing. ref:DEC-data-oriented-tree
+-- whole list is kept alive between two uses of it. These hold nothing. ref:dec/data-oriented-tree
 module Canon.Match.Loop
   ( forRange_
   , foldRange

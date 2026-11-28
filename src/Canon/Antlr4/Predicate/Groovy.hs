@@ -4,7 +4,7 @@
 -- declaration or a command expression, and whether a command expression may take arguments after a
 -- call; this is that superclass as a predicate hook, with the one predicate canon adds,
 -- isConstructorName, which tells a constructor from a method as upstream's AST builder did.
--- ref:DEC-parser-predicates ref:DEC-groovy-grammar
+-- ref:dec/parser-predicates ref:dec/groovy-grammar
 module Canon.Antlr4.Predicate.Groovy
   ( groovyPredicates
   ) where
@@ -24,7 +24,7 @@ import qualified Data.Text as T
 -- predicates hold, which admits a yield or defer statement where upstream reads a call. In the
 -- canonically commented dialect a Groovydoc comment may start the declaration a predicate looks at,
 -- and the predicates that read the next tokens look past it, as upstream's parser never saw it.
--- ref:DEC-groovy-dialect
+-- ref:dec/groovy-dialect
 groovyPredicates :: PredicateHook
 groovyPredicates predicate toks from at
   | calls "isInvalidMethodDeclaration" = negated (typeAt 1 `elem` ["Identifier", "CapitalizedIdentifier", "StringLiteral", "YIELD"] && typeAt 2 == "LPAREN")

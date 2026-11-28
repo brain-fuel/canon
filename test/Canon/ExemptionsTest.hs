@@ -1,5 +1,5 @@
 -- | An exemption covers a path by pattern and a key by name, for its kinds, and comes due at its
--- revisit version. ref:DEC-exemptions
+-- revisit version. ref:dec/exemptions
 module Canon.ExemptionsTest (tests) where
 
 import Canon.Edn.Print (printEdn)

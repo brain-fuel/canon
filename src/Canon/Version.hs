@@ -1,5 +1,5 @@
 -- | Versions follow Semantic Versioning 2.0.0 exactly, including precedence, because the ledger
--- compares them. ref:DEC-decision-ledger
+-- compares them. ref:dec/decision-ledger
 module Canon.Version
   ( Version (..)
   , PreReleaseIdentifier (..)
@@ -96,13 +96,13 @@ instance FromJSON Version where
 -- | canon's own version, part of every cache key so a new canon never reads an old extraction,
 -- and the version a project's canon.edn names under canon, so a tool built on canon and the
 -- project it reads agree on ids, digests, and vetting files; it changes whenever any of them do.
--- ref:DEC-extraction-cache ref:DEC-canon-lockstep
+-- ref:dec/extraction-cache ref:dec/canon-lockstep
 canonVersion :: String
 canonVersion = "0.3.0"
 
 -- | Whether a canon version a project or a tool names reads with another: any patch of the same
 -- minor, since a canon patch never changes ids, digests, or vetting files, written as a version or as
--- major.minor.x for the whole line. ref:DEC-canon-patch-compatibility
+-- major.minor.x for the whole line. ref:dec/canon-patch-compatibility
 patchCompatible :: Text -> Text -> Bool
 patchCompatible named running = case (line named, line running) of
   (Just a, Just b) -> a == b

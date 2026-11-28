@@ -2,8 +2,8 @@
 -- Programming Language and the Swift compiler's parser, whose lexer hook emits a NEWLINE where a
 -- line break ends a statement and reads #if compilation conditions, and the profile the Swift
 -- Argument Parser sample ships, so these properties check both against what the compiler and a
--- Swift author mean by a declaration and its doc comment. ref:DEC-swift-grammar ref:DEC-swift-dialect
--- ref:REQ-swift-support
+-- Swift author mean by a declaration and its doc comment. ref:dec/swift-grammar ref:dec/swift-dialect
+-- ref:req/swift-support
 module Canon.Extract.SwiftTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, loadInterpreter, renderInterpretError)
@@ -100,7 +100,7 @@ sampleProfile = do
 -- not inside parentheses or brackets, before a binary operator, a dot, a closing bracket, an opening
 -- brace, else, catch, or where, after a binary operator, an opening bracket, a comma, or a keyword
 -- that something must follow, or between a generic clause and its parameters; a keyword after a dot
--- or a declaration's introducer is a name. ref:REQ-swift-support ref:DEC-swift-grammar
+-- or a declaration's introducer is a name. ref:req/swift-support ref:dec/swift-grammar
 -- ref:swift-statements
 prop_theSwiftLexerHookEndsStatementsWhereTheCompilerDoes :: Property
 prop_theSwiftLexerHookEndsStatementsWhereTheCompilerDoes = withTests 1 $ property $ do
@@ -134,7 +134,7 @@ prop_theSwiftLexerHookEndsStatementsWhereTheCompilerDoes = withTests 1 $ propert
 
 -- | Strings with interpolations, multi-line and raw strings, regex literals, nested comments, and
 -- backquoted names must each lex whole, or a quote, a bracket, or a comment marker inside one would
--- be read as code. ref:REQ-swift-support ref:DEC-swift-grammar ref:swift-lexical-structure
+-- be read as code. ref:req/swift-support ref:dec/swift-grammar ref:swift-lexical-structure
 -- ref:swift-regex-literals
 prop_theSwiftLexerReadsStringsRegexLiteralsAndCommentsWhole :: Property
 prop_theSwiftLexerReadsStringsRegexLiteralsAndCommentsWhole = withTests 1 $ property $ do
@@ -153,7 +153,7 @@ prop_theSwiftLexerReadsStringsRegexLiteralsAndCommentsWhole = withTests 1 $ prop
 -- | Swift compiles one branch of each #if, chosen by its compilation conditions, so canon must read
 -- the first branch some build compiles by default, every branch some build compiles across the
 -- builds it reads, and hide the others from the parser; a condition such as os(Linux) is decided as
--- a whole. ref:REQ-swift-support ref:DEC-swift-grammar ref:DEC-preprocessor-builds
+-- a whole. ref:req/swift-support ref:dec/swift-grammar ref:dec/preprocessor-builds
 -- ref:swift-compiler-control
 prop_theSwiftLexerHookReadsTheBranchesOfIfABuildCompiles :: Property
 prop_theSwiftLexerHookReadsTheBranchesOfIfABuildCompiles = withTests 1 $ property $ do
@@ -178,7 +178,7 @@ prop_theSwiftLexerHookReadsTheBranchesOfIfABuildCompiles = withTests 1 $ propert
 
 -- | Real Swift must parse whole, with every type, member, and extension a file declares found where
 -- the compiler finds it, or a Swift project's check would report parse failures instead of findings.
--- ref:REQ-swift-support ref:DEC-swift-grammar
+-- ref:req/swift-support ref:dec/swift-grammar
 prop_theSwiftGrammarParsesEveryFileOfTheArgumentParserSampleIntoItsDeclarations :: Property
 prop_theSwiftGrammarParsesEveryFileOfTheArgumentParserSampleIntoItsDeclarations = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -201,7 +201,7 @@ prop_theSwiftGrammarParsesEveryFileOfTheArgumentParserSampleIntoItsDeclarations 
 -- property wrappers, value generics, ~Copyable, attribute generics, operators and precedence groups,
 -- protocols and their requirements, enums and their cases, extensions named by the type they
 -- extend, initializers and subscripts, and declarations inside #if, with no declaration read as an
--- expression. ref:REQ-swift-support ref:DEC-swift-grammar ref:swift-grammar-summary
+-- expression. ref:req/swift-support ref:dec/swift-grammar ref:swift-grammar-summary
 prop_theSwiftProfileReadsSwift6ConstructsIntoTheirDeclarations :: Property
 prop_theSwiftProfileReadsSwift6ConstructsIntoTheirDeclarations = withTests 1 $ property $ do
   let idsOf path model = [T.drop (T.length ("swift/" <> T.pack path <> "/")) (renderUnitId (unitId u)) | u <- modelAllUnits model, unitKindText (whatKind (answerValue (unitWhat u))) /= "file"]
@@ -389,8 +389,8 @@ whysOf model = [(whatName (answerValue (unitWhat u)), whyText (answerValue (deci
 -- fileprivate, or @_spi is left out of the documentation as DocC leaves it out, with the members of
 -- a hidden type; an enum's cases, a protocol's requirements, and the members of a public extension
 -- take the access of the declaration around them. An XCTest test is a test* method in a test
--- target, and a Swift Testing test or suite is marked @Test or @Suite. ref:REQ-swift-support
--- ref:DEC-swift-grammar ref:swift-access-control ref:docc
+-- target, and a Swift Testing test or suite is marked @Test or @Suite. ref:req/swift-support
+-- ref:dec/swift-grammar ref:swift-access-control ref:docc
 prop_theSwiftProfileRequiresPublicApiHidesPrivateAndRecognisesTests :: Property
 prop_theSwiftProfileRequiresPublicApiHidesPrivateAndRecognisesTests = withTests 1 $ property $ do
   Extraction model findings <- extractAt "Sources/Shapes/Shapes.swift" profileFixture
@@ -432,7 +432,7 @@ prop_theSwiftProfileRequiresPublicApiHidesPrivateAndRecognisesTests = withTests 
         , ("init", "Makes a canvas.")
         , ("Drawable", "Things that can be drawn.")
         ]
-  -- the doc comment on the private count binds to nothing, as DEC-hidden-label has it
+  -- the doc comment on the private count binds to nothing, as dec/hidden-label has it
   length [() | OrphanDocComment _ _ <- findings] === 1
   Extraction xctest _ <-
     extractAt
@@ -440,7 +440,7 @@ prop_theSwiftProfileRequiresPublicApiHidesPrivateAndRecognisesTests = withTests 
       ( T.unlines
           [ "import XCTest"
           , "final class ShapeTests: XCTestCase {"
-          , "  /// Squares have the area of their side squared. ref:REQ-1"
+          , "  /// Squares have the area of their side squared. ref:req/1"
           , "  func testSquareArea() { XCTAssertEqual(area(of: .square(side: 2)), 4) }"
           , "  func helper() {}"
           , "}"
@@ -483,8 +483,8 @@ extractDialect path source = do
 -- | Doc comments are tokens of the dialect, and the lexer hook must place them so statements end as
 -- before: every file of the sample must parse with its comments, and the dialect must find the units
 -- and requirements the profile finds and bind the doc comments the profile binds, and also those on
--- hidden declarations, which the profile reports as orphans under DEC-hidden-label.
--- ref:REQ-swift-support ref:DEC-swift-dialect ref:DEC-hidden-label
+-- hidden declarations, which the profile reports as orphans under dec/hidden-label.
+-- ref:req/swift-support ref:dec/swift-dialect ref:dec/hidden-label
 prop_theSwiftDialectParsesTheArgumentParserSampleWithItsDocCommentsAsTheProfileReadsIt :: Property
 prop_theSwiftDialectParsesTheArgumentParserSampleWithItsDocCommentsAsTheProfileReadsIt = withTests 1 $ property $ do
   forM_ sampleFiles $ \file -> do
@@ -505,7 +505,7 @@ prop_theSwiftDialectParsesTheArgumentParserSampleWithItsDocCommentsAsTheProfileR
 -- and modifiers, while one after an attribute, above an import or a statement, inside a body's
 -- statements, or at the end of a body binds to nothing and is reported; a comment nested in a /**
 -- comment is part of it, as Swift comments nest, and //// is a plain comment.
--- ref:REQ-swift-support ref:DEC-swift-dialect
+-- ref:req/swift-support ref:dec/swift-dialect
 prop_theSwiftDialectBindsDocCommentsToDeclarationsAndReportsMisplacedComments :: Property
 prop_theSwiftDialectBindsDocCommentsToDeclarationsAndReportsMisplacedComments = withTests 1 $ property $ do
   Extraction model findings <-

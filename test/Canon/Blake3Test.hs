@@ -1,5 +1,5 @@
 -- | BLAKE3 is the hash of every node of the lossless tree, so it must agree with the official
--- vectors and with goforge's blake3sum wherever the build runs. ref:DEC-blake3-port
+-- vectors and with goforge's blake3sum wherever the build runs. ref:dec/blake3-port
 module Canon.Blake3Test (tests) where
 
 import Canon.Blake3 (blake3Hex, hashMany, hexOf)

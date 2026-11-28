@@ -1,5 +1,5 @@
 -- | ANTLR's own meta-grammar delegates its argument and action bookkeeping to a Java LexerAdaptor,
--- and this is that adaptor as a hook. ref:DEC-parser-generation
+-- and this is that adaptor as a hook. ref:dec/parser-generation
 module Canon.Antlr4.Lex.Adaptor
   ( AdaptorState (..)
   , antlrLexerHooks
@@ -76,15 +76,15 @@ antlrLexerHooks = LexerHooks OutsideRule onAction (\_ _ _ _ _ -> True) onEmit
 -- | Selects the hook port named by a grammar's superClass option, so a grammar declares its base
 -- lexer and canon supplies it: ANTLR's own adaptor, Haskell layout, the JavaScript and TypeScript
 -- regex and template tracking, Python indentation, and where a Go doc comment may stand.
--- ref:DEC-more-languages ref:DEC-go-dialect
--- TypeScriptJsxLexerBase is the TypeScript port reading JSX, for a .tsx file. ref:DEC-javascript-jsx
--- ScalaLexerBase supplies Scala 3's optional braces. ref:DEC-scala-indentation
--- RustLexerBase ends each Rust line doc comment with a token. ref:DEC-rust-dialect
+-- ref:dec/more-languages ref:dec/go-dialect
+-- TypeScriptJsxLexerBase is the TypeScript port reading JSX, for a .tsx file. ref:dec/javascript-jsx
+-- ScalaLexerBase supplies Scala 3's optional braces. ref:dec/scala-indentation
+-- RustLexerBase ends each Rust line doc comment with a token. ref:dec/rust-dialect
 hooksForGrammar :: Grammar ann -> SomeHooks
 hooksForGrammar = hooksForGrammarWith Nothing
 
 -- | The hook port a grammar selects, reading the conditional branches a build selects where the port
--- preprocesses. ref:DEC-preprocessor-builds
+-- preprocesses. ref:dec/preprocessor-builds
 hooksForGrammarWith :: Choice -> Grammar ann -> SomeHooks
 hooksForGrammarWith choice grammar =
   case superClassOf grammar of
@@ -117,7 +117,7 @@ preprocesses grammar = case superClassOf grammar of
   _ -> False
 
 -- | How the conditional directives of the language a grammar reads are written: as Swift writes
--- them for the Swift grammar, and as the C preprocessor does for the others. ref:DEC-swift-grammar
+-- them for the Swift grammar, and as the C preprocessor does for the others. ref:dec/swift-grammar
 directiveSyntax :: Grammar ann -> DirectiveSyntax
 directiveSyntax grammar = case superClassOf grammar of
   (Name "SwiftLexerBase" : _) -> SwiftDirectives
@@ -127,7 +127,7 @@ superClassOf :: Grammar ann -> [Name]
 superClassOf grammar = [NonEmpty.last v | Option (Name "superClass") (OptionValueName (QualifiedName v)) <- grammarOptions grammar]
 
 -- | What a grammar's base lexer does to the tokens after lexing, for what its lexer rules cannot
--- tell apart: Haskell's splice opener from the operator. ref:DEC-haskell-grammar-fixes
+-- tell apart: Haskell's splice opener from the operator. ref:dec/haskell-grammar-fixes
 retokenizerFor :: Grammar ann -> [Token] -> [Token]
 retokenizerFor grammar = case superClassOf grammar of
   (Name "HaskellBaseLexer" : _) -> retagSplices

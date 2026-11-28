@@ -1,0 +1,37 @@
+{
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout" {:digest "sha256:f360e9d584cced60" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Aux" {:digest "sha256:10c78af9682aa400" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Edits" {:digest "sha256:73395dc930cddeba" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/FB" {:digest "sha256:82a2f35601f93349" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Flat" {:digest "sha256:7ab8bbc830dca0be" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/H" {:digest "sha256:edc9bd60ac8affb0" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Layout" {:digest "sha256:0d4cb78463732f87" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Role" {:digest "sha256:daf614a06074fd57" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Trivia" {:digest "sha256:2b7d703b483c5527" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/TriviaKind" {:digest "sha256:c695a4293da107bd" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/data/Unit" {:digest "sha256:f8dc855309f38a2a" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/closeNode" {:digest "sha256:38e9abf37c410e5c" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/emitFlat" {:digest "sha256:310cf8f604d51b8d" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/errorKindName" {:digest "sha256:ae8e2183a6a8ccb6" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/extrasFlag" {:digest "sha256:ae7edff13179cbe2" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/finishFlat" {:digest "sha256:b5f9553c47abd660" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/flatKids" {:digest "sha256:fab8b8beab3f5e09" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/freezeGrow" {:digest "sha256:2ba3b13fab15546d" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/leafFlag" {:digest "sha256:cdca3c66b6c8966e" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/leafNode" {:digest "sha256:f79bfb48f537e4c6" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/lookupExtra" {:digest "sha256:6e809fa1abc5a758" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/newFB" {:digest "sha256:6a6e081861d2269d" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/newInterner" {:digest "sha256:f4409b70a8273493" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/nextLeaf" {:digest "sha256:b867c925e5b81401" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/openBranch" {:digest "sha256:8579aaf2aa78f66b" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/openError" {:digest "sha256:8354f0d2b42945e3" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/packType" {:digest "sha256:15e83421fec5a05f" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/payloadOf" {:digest "sha256:f4dfdd99a40e981c" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/pushGrow" {:digest "sha256:37db9960a10d5f10" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/pushToken" {:digest "sha256:3e7be03f8cf53028" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/roleOf" {:digest "sha256:ba70fde2d4e9433a" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/rootKindId" {:digest "sha256:38bd042dcae03de0" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/sliceGrow" {:digest "sha256:a992a3bd50e87f52" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/splitTrivia" {:digest "sha256:fb96edd37901d7cb" :verdict :pending}
+  "decision/haskell/src/Canon/IR/Layout.hs/module/Canon.IR.Layout/function/typeOf" {:digest "sha256:2e7100ce401f0704" :verdict :pending}
+}

@@ -4,7 +4,7 @@
 -- keys the two sides share come out as groups, each the nodes of one side and the nodes of the other.
 -- A map of lists of nodes costs about a hundred bytes a node, and a commit that rewrites most of its
 -- files has millions of them. Like Canon.Match.NodeMap, it is a module of dense arrays that holds
--- nodes by their place; no pass sees one. ref:DEC-matcher-forest
+-- nodes by their place; no pass sees one. ref:dec/matcher-forest
 module Canon.Match.Index
   ( Index
   , indexNodes
@@ -60,7 +60,7 @@ indexNodes forest wanted keyOf = uncurry Index (sortPairs keys picked)
 -- old nodes of the key and the new ones. The old side is an index, sorted by key, and the new side is not
 -- sorted at all: each new node that is wanted is looked up among the old keys and counted under the old
 -- run it belongs to, and then put in its place among the nodes of the groups, so that the new side costs
--- the nodes that are shared and not a sorted copy of every node that is wanted. ref:DEC-data-oriented-tree
+-- the nodes that are shared and not a sorted copy of every node that is wanted. ref:dec/data-oriented-tree
 data Groups = Groups
   { gOldNodes :: !(UV.Vector Word32)
   , gOldRunStarts :: !(UV.Vector Word32)
@@ -193,13 +193,13 @@ data Owned = Owned
   , ownedNames :: !(UV.Vector Word32)
   , ownedExtra :: !F.Extra
   -- ^ What the unit owns inside the subtrees that were collapsed to a node each: they are in the count, and their hashes and
-  -- names are not in the columns above. ref:DEC-memory-target
+  -- names are not in the columns above. ref:dec/memory-target
   }
 
 -- | What every unit of a forest owns, in the order of 'F.units', each worked out when it is asked for and
 -- held by nothing here, so that a caller that takes the units one at a time holds the hashes of one unit and
 -- not of every node of the forest, which for a commit of tens of millions of nodes is hundreds of megabytes
--- on a side. ref:DEC-data-oriented-tree
+-- on a side. ref:dec/data-oriented-tree
 ownedByUnit :: Forest -> [Owned]
 ownedByUnit f = map (ownedOf f) (F.units f)
 
@@ -234,7 +234,7 @@ ownedOf f u = runST $ do
 -- from hash to the list of units costs a hundred and thirty bytes for, a pair of them costs twelve. A hash that
 -- is in more than 'commonUnits' units is not held at all, since 'nearOf' counts it for none: the hashes are
 -- sorted alone first, eight bytes each, to find the common ones, and the pairs of the rest, which are the
--- larger part of what an index costs while it is made, are made after. ref:DEC-memory-target
+-- larger part of what an index costs while it is made, are made after. ref:dec/memory-target
 data Postings = Postings !(UV.Vector Word64) !(UV.Vector Word32)
 
 -- | The most units a hash may be in for a unit that has it to be found by it.
@@ -315,7 +315,7 @@ nearOf (Postings keys units) bag =
 -- | The units, one of each forest, that stand in one place: in the same file, of the same kind and with the
 -- same name, the only one of its place on its side. Each side's units are put in the order of their places
 -- by three stable passes of the radix sort, the name, the kind and the file in turn, and the two sides
--- are walked together, so that no map from a place to a list of units is made. ref:DEC-data-oriented-tree
+-- are walked together, so that no map from a place to a list of units is made. ref:dec/data-oriented-tree
 samePlaces :: Forest -> Forest -> Pairs.PairSet
 samePlaces fo fn = Pairs.setFromColumn (UV.unfoldr step (0, 0))
   where

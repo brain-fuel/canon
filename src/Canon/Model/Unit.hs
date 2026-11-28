@@ -17,7 +17,7 @@ import qualified Data.Text as T
 -- | Required or optional, decided by the language at extraction so checks stay language-independent.
 -- A hidden unit is one its language hides from its documentation on purpose, as Elixir's @doc false,
 -- Erlang's -doc false, and Gleam's @internal do, so it requires no comment either; the model says so
--- rather than calling it optional, because the author decided it. ref:DEC-hidden-label
+-- rather than calling it optional, because the author decided it. ref:dec/hidden-label
 data CommentRequirement = Required | Optional | Hidden
   deriving (Eq, Ord, Show, Enum, Bounded)
 

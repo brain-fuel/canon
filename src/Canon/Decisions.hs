@@ -1,5 +1,5 @@
 -- | The decision ledger keeps every decision, open or closed, with a version by which an open one
--- must be revisited, so the list of open decisions cannot go stale. ref:DEC-decision-ledger
+-- must be revisited, so the list of open decisions cannot go stale. ref:dec/decision-ledger
 module Canon.Decisions
   ( DecisionStatus (..)
   , DecisionEntry (..)
@@ -73,7 +73,7 @@ lookupDecision key = Map.lookup key . ledgerEntries
 -- | Reads a ledger file, which is EDN: a map whose keys are the keywords of the decisions, as
 -- :dec/lossless-green-tree, read from the lossless tree, so a mistake is reported at its line and
 -- column. A YAML ledger is an error that names the command that converts it.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 readLedgerFile :: FilePath -> IO (Either LedgerError Ledger)
 readLedgerFile path
   | isLegacyFile path = pure (Left (LedgerUnreadable path legacyMessage))
@@ -83,7 +83,7 @@ readLedgerFile path
 
 -- | Reads a YAML ledger, as canon read it before 0.4.0, with its keys in the form they have now.
 -- Only canon migrate and the reading of an earlier revision of a repository use it.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 readLegacyLedgerFile :: FilePath -> IO (Either LedgerError Ledger)
 readLegacyLedgerFile path = do
   result <- Yaml.decodeFileEither path
@@ -144,7 +144,7 @@ entryToValue e =
 -- | A decision as canon wrote it before 0.4.0: its ids in the old form, DEC-x for dec/x, in its
 -- keys and wherever its prose cites them. It is what a digest is taken of, so that a verdict signed
 -- then still applies, and what a migration compares to be sure it changed no more than the ids.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 legacyDecision :: DecisionEntry -> DecisionEntry
 legacyDecision e =
   e

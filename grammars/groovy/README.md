@@ -18,7 +18,7 @@ those classes, so the lexer's members are ported as the
 `Canon.Antlr4.Lex.Groovy` hook, the parser's predicates as the
 `Canon.Antlr4.Predicate.Groovy` hook, and what neither can express is rewritten in
 the grammar. Every change is marked `// canon:` in the grammar and recorded as
-`DEC-groovy-grammar` in canon's `canonical_decisions.edn`:
+`dec/groovy-grammar` in canon's `canonical_decisions.edn`:
 
 - The superclasses are renamed `GroovyLexerBase` and `GroovyParserBase`, the
   names that select the two hooks, since another grammar whose superclass has
@@ -110,7 +110,7 @@ Known limits of the port, none of which the spock-genesis sources meet:
 
 `canonically_commented/GroovyLexer.g4` and `GroovyParser.g4` are the grammar
 above with Groovydoc comments as canonical comments, recorded as
-`DEC-groovy-dialect`. Each change is marked `// canon:`:
+`dec/groovy-dialect`. Each change is marked `// canon:`:
 
 - `/**` opens a Groovydoc comment on the default channel, in the `DocBlock`
   mode, which tokenizes prose, punctuation, `ref:KEY`, and `license:KEY`, and
@@ -142,7 +142,7 @@ above with Groovydoc comments as canonical comments, recorded as
 - The option `strayComment = canonicalComment` lets a Groovydoc comment stand
   anywhere else, as inside an expression or between brackets: where the parse
   fails at such a comment or just after it, canon reads the file without it
-  and reports it as an orphan, under `DEC-stray-comments`. Where the grammar
+  and reports it as an orphan, under `dec/stray-comments`. Where the grammar
   accepts the comment in one reading, as before a statement, and the parse
   then fails further on, as before a case label or a closure's parameters, the
   grammar names the place instead; a place of that kind not yet named still

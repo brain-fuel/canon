@@ -1,5 +1,5 @@
 -- | Reading a grammar file yields both its grammar and its comments, because the comments carry the
--- Why and ANTLR would throw them away. ref:DEC-comment-reasons
+-- Why and ANTLR would throw them away. ref:dec/comment-reasons
 module Canon.Antlr4.Read
   ( ReadResult (..)
   , ReadError (..)

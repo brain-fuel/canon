@@ -1,5 +1,5 @@
 -- | The ledger must read and order as the specification says, and the repository's own ledger must
--- load. ref:DEC-decision-ledger
+-- load. ref:dec/decision-ledger
 module Canon.DecisionsTest (tests) where
 
 import Canon.Decisions

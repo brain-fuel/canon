@@ -1,9 +1,9 @@
 # Clojure grammar
 
 `Clojure.g4` is the grammars-v4 Clojure grammar, a reader of s-expressions, with the changes marked
-`// canon:` in it and recorded as `DEC-clojure-grammar-fixes`. `canonically_commented/Clojure.g4` is
+`// canon:` in it and recorded as `dec/clojure-grammar-fixes`. `canonically_commented/Clojure.g4` is
 its canonically commented dialect, the same grammar with definition forms as labeled units
-(`DEC-clojure-dialect`). Every change to the plain grammar is mirrored in the dialect.
+(`dec/clojure-dialect`). Every change to the plain grammar is mirrored in the dialect.
 
 ## Changes from grammars-v4
 

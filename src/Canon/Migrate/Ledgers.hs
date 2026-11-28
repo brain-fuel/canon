@@ -15,7 +15,7 @@
 -- no more changed than its ids, which is what makes the conversion a change of how a ledger is
 -- written and nothing it says; the YAML is removed last. A second run finds nothing to do, so a
 -- branch that was rebased on a migrated one can run it again to carry what it added.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 module Canon.Migrate.Ledgers
   ( LedgersMigration (..)
   , Rewrite (..)
@@ -105,7 +105,7 @@ isKeyChar c = isAscii c && isAlphaNum c || c `elem` ("._-" :: String)
 -- | A text with its ids written the new way, and the ids it rewrote. An id is DEC- or REQ- and a
 -- name, standing as a word, not at the end of a longer name or path. After ref: every such id is
 -- rewritten, whether or not a ledger has it, as DEC-x is dec/x; elsewhere only an id of the known
--- set is, so that an example in prose is left alone. ref:DEC-edn-ledgers
+-- set is, so that an example in prose is left alone. ref:dec/edn-ledgers
 rewriteText :: Set Text -> Text -> (Text, [Rewrite])
 rewriteText known text
   | not (any (`T.isInfixOf` text) markers) = (text, [])

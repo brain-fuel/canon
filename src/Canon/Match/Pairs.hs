@@ -4,7 +4,7 @@
 -- as sorted unboxed columns: eight bytes for a pair, and four more for its count, where a map keyed by a
 -- pair of boxed nodes costs about a hundred. The matcher keeps the units that stand in one place on both
 -- sides, and the votes of the mapped nodes for the units that hold them. Like Canon.Match.NodeMap, it
--- writes a pair as a pair of 'NodeId' and never shows a place. ref:DEC-matcher-forest
+-- writes a pair as a pair of 'NodeId' and never shows a place. ref:dec/matcher-forest
 module Canon.Match.Pairs
   ( PairSet
   , setFromColumn

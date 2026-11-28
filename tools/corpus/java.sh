@@ -3,7 +3,7 @@
 # commented dialect, and report per repository how many files each parses and the slowest.
 # Usage: tools/corpus/java.sh [CORPUS_DIR]   (default /tmp/corpus/java; JOBS and TIMEOUT
 # may be set in the environment). Run from anywhere; the clones never enter the repository.
-# ref:DEC-java-grammar
+# ref:dec/java-grammar
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 

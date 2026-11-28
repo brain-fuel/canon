@@ -1,7 +1,7 @@
 -- | Python is read through the vendored grammars-v4 Python grammar, the profile the itsdangerous
 -- sample ships, and the canonically commented dialect, so these properties check all three against
--- what a Python author means by a definition and its docstring. ref:DEC-more-languages
--- ref:DEC-python-dialect ref:REQ-python-support
+-- what a Python author means by a definition and its docstring. ref:dec/more-languages
+-- ref:dec/python-dialect ref:req/python-support
 module Canon.Extract.PythonTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
@@ -90,7 +90,7 @@ unitsBelowFile model = [u | u <- modelAllUnits model, unitKindText (whatKind (an
 
 -- | A real package must parse whole, with every function and class it defines found where Python
 -- finds them, or a Python project's check would report parse failures instead of findings.
--- ref:REQ-python-support ref:DEC-more-languages
+-- ref:req/python-support ref:dec/more-languages
 prop_thePythonGrammarAndProfileParseEveryFileOfTheItsdangerousSampleIntoItsDefinitions :: Property
 prop_thePythonGrammarAndProfileParseEveryFileOfTheItsdangerousSampleIntoItsDefinitions = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -101,8 +101,8 @@ prop_thePythonGrammarAndProfileParseEveryFileOfTheItsdangerousSampleIntoItsDefin
 
 -- | In Python a docstring is the string that opens a body, a # comment documents nothing, and pytest
 -- runs functions named test_ and classes named Test, so the profile must bind and recognise each that
--- way for the Why of a Python definition to be its docstring. ref:REQ-python-support
--- ref:DEC-more-languages
+-- way for the Why of a Python definition to be its docstring. ref:req/python-support
+-- ref:dec/more-languages
 prop_thePythonProfileBindsDocstringsToDefinitionsAndRecognisesTests :: Property
 prop_thePythonProfileBindsDocstringsToDefinitionsAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -122,7 +122,7 @@ prop_thePythonProfileBindsDocstringsToDefinitionsAndRecognisesTests = withTests 
           , ""
           , "class TestShape:"
           , "    def test_area_is_zero(self):"
-          , "        \"\"\"A bare shape has no area. ref:REQ-1\"\"\""
+          , "        \"\"\"A bare shape has no area. ref:req/1\"\"\""
           , "        assert Shape().area() == 0"
           , ""
           , "def helper():"
@@ -137,13 +137,13 @@ prop_thePythonProfileBindsDocstringsToDefinitionsAndRecognisesTests = withTests 
   whyOf "test_shapes.py" === ["Shapes exercise the Python profile."]
   whyOf "Shape" === ["A shape has an area."]
   whyOf "area" === ["The area of the shape."]
-  whyOf "test_area_is_zero" === ["A bare shape has no area. ref:REQ-1"]
+  whyOf "test_area_is_zero" === ["A bare shape has no area. ref:req/1"]
   whyOf "helper" === []
   [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "areas" "here"))) model] === []
 
 -- | Docstrings are strings the dialect places, so real Python must still parse whole with every
 -- module, class, and function body read for one, and find the definitions the profile finds.
--- ref:REQ-python-support ref:DEC-python-dialect
+-- ref:req/python-support ref:dec/python-dialect
 prop_thePythonDialectParsesEveryFileOfTheItsdangerousSampleWithItsDocstrings :: Property
 prop_thePythonDialectParsesEveryFileOfTheItsdangerousSampleWithItsDocstrings = withTests 1 $ property $ do
   extractions <- extractSample dialectProfile
@@ -158,7 +158,7 @@ prop_thePythonDialectParsesEveryFileOfTheItsdangerousSampleWithItsDocstrings = w
 -- or function body, while a string elsewhere, a # comment, and an f-string are no documentation. A
 -- public top-level name requires one, and so does a public method of a public class, __init__
 -- included, while a private or dunder name, an @overload stub, and a nested function need none.
--- ref:REQ-python-support ref:DEC-python-dialect
+-- ref:req/python-support ref:dec/python-dialect
 prop_thePythonDialectBindsDocstringsThatOpenABodyAndRequiresThemOnPublicNames :: Property
 prop_thePythonDialectBindsDocstringsThatOpenABodyAndRequiresThemOnPublicNames = withTests 1 $ property $ do
   Extraction model findings <-
@@ -222,7 +222,7 @@ prop_thePythonDialectBindsDocstringsThatOpenABodyAndRequiresThemOnPublicNames = 
           , ""
           , "class TestShape:"
           , "    def test_area_is_zero(self):"
-          , "        \"\"\"A bare shape has no area. ref:REQ-1\"\"\""
+          , "        \"\"\"A bare shape has no area. ref:req/1\"\"\""
           , ""
           , "    def test_uncommented(self):"
           , "        pass"
@@ -236,7 +236,7 @@ prop_thePythonDialectBindsDocstringsThatOpenABodyAndRequiresThemOnPublicNames = 
         , ("python/shapes.py/class/Shape", "A shape has an area.")
         , ("python/shapes.py/class/Shape/function/area", "The area of the shape.")
         , ("python/shapes.py/function/one_liner", "A docstring on the def line.")
-        , ("python/shapes.py/class/TestShape/function/test_area_is_zero", "A bare shape has no area. ref:REQ-1")
+        , ("python/shapes.py/class/TestShape/function/test_area_is_zero", "A bare shape has no area. ref:req/1")
         ]
   [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model, NonEmpty.head (decisionUnits d) == UnitId ("python" NonEmpty.:| ["shapes.py"])] === [[ReferenceKey "some-key"]]
   length [() | OrphanDocComment _ _ <- findings] === 0
@@ -251,8 +251,8 @@ prop_thePythonDialectBindsDocstringsThatOpenABodyAndRequiresThemOnPublicNames = 
 
 -- | A module exports what it defines outside every def and class, inside a module-level if, try, or
 -- with block as much as at its first column, so such a definition requires a docstring, while a
--- definition in a function or class body is no export of the module. ref:REQ-python-support
--- ref:DEC-python-dialect ref:pep-257
+-- definition in a function or class body is no export of the module. ref:req/python-support
+-- ref:dec/python-dialect ref:pep-257
 prop_thePythonDialectKnowsTheTopLevelByNestingNotByColumn :: Property
 prop_thePythonDialectKnowsTheTopLevelByNestingNotByColumn = withTests 1 $ property $ do
   Extraction model _ <-
@@ -302,8 +302,8 @@ prop_thePythonDialectKnowsTheTopLevelByNestingNotByColumn = withTests 1 $ proper
         ]
 
 -- | Python joins adjacent string literals into one string, so a docstring written as several strings
--- side by side is one docstring, read whole with its citations. ref:REQ-python-support
--- ref:DEC-python-dialect ref:pep-257
+-- side by side is one docstring, read whole with its citations. ref:req/python-support
+-- ref:dec/python-dialect ref:pep-257
 prop_thePythonDialectReadsAdjacentStringsAsOneDocstring :: Property
 prop_thePythonDialectReadsAdjacentStringsAsOneDocstring = withTests 1 $ property $ do
   Extraction model findings <-
@@ -328,8 +328,8 @@ prop_thePythonDialectReadsAdjacentStringsAsOneDocstring = withTests 1 $ property
 -- expression as a decorator, parenthesized context managers, starred items in a return, a for, and a
 -- subscript, match on a tuple with case as a soft keyword, except*, except without parentheses, type
 -- parameters and type aliases, lazy imports, digits grouped by underscores, f-strings whose fields
--- hold strings in the same quotes, and t-strings, which are no docstring. ref:REQ-python-support
--- ref:DEC-python-grammar ref:DEC-python-dialect
+-- hold strings in the same quotes, and t-strings, which are no docstring. ref:req/python-support
+-- ref:dec/python-grammar ref:dec/python-dialect
 prop_thePythonGrammarsParseTheSyntaxOfPython38Through315 :: Property
 prop_thePythonGrammarsParseTheSyntaxOfPython38Through315 = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -397,8 +397,8 @@ prop_thePythonGrammarsParseTheSyntaxOfPython38Through315 = withTests 1 $ propert
 -- | A backslash in a string escapes one character. The upstream lexer also let it escape a NEWLINE
 -- token, which at the start of a file matched the spaces after a backslash a second way, so a module
 -- docstring drawing a diagram in backslashes took seconds to lex and longer with each backslash; it
--- must lex at once, as the corpus requires of every file. ref:REQ-python-support
--- ref:DEC-python-grammar
+-- must lex at once, as the corpus requires of every file. ref:req/python-support
+-- ref:dec/python-grammar
 prop_aModuleDocstringFullOfBackslashesLexesAtOnce :: Property
 prop_aModuleDocstringFullOfBackslashesLexesAtOnce = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -410,7 +410,7 @@ prop_aModuleDocstringFullOfBackslashesLexesAtOnce = withTests 1 $ property $ do
 -- of a display, a call, and a subscript are read in the rule that holds their brackets. An f-string
 -- field read in two ways, as one long string or as short ones, went on through every later string of
 -- the file in each reading when one did not close; three quotes now always open a long string, so a
--- field has one reading. ref:REQ-python-support ref:DEC-python-grammar
+-- field has one reading. ref:req/python-support ref:dec/python-grammar
 prop_thePythonGrammarsParseATableOfManyItemsAndALongFStringRunInLinearTime :: Property
 prop_thePythonGrammarsParseATableOfManyItemsAndALongFStringRunInLinearTime = withTests 1 $ property $ do
   profile <- sampleProfile

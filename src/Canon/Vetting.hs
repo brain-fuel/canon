@@ -3,7 +3,7 @@
 -- wrote the verdict line, read from git blame, together with the co-authors of that commit. The
 -- verdicts live in a directory with a file per kind and subject, so a record sits beside the path
 -- it judges and any review tool reads and rewrites the same files canon checks.
--- ref:DEC-comment-vetting ref:DEC-human-sign-off ref:DEC-vetting-layout
+-- ref:dec/comment-vetting ref:dec/human-sign-off ref:dec/vetting-layout
 module Canon.Vetting
   ( VettingEntry (..)
   , Vetting (..)
@@ -85,7 +85,7 @@ import System.FilePath (makeRelative, normalise, takeDirectory, takeExtension, t
 
 -- | A verdict with the digest of the material it applies to, an optional revisit version, a
 -- note, and for a row another tool raises the run it was decided against, which canon carries
--- and does not read. ref:DEC-vetting-kinds ref:DEC-vetting-run-field
+-- and does not read. ref:dec/vetting-kinds ref:dec/vetting-run-field
 data VettingEntry = VettingEntry
   { entryVerdict :: Verdict
   , entryDigest :: Text
@@ -96,19 +96,19 @@ data VettingEntry = VettingEntry
   deriving (Eq, Show)
 
 -- | The entries of each file in the vetting directory, keyed by the file's path within it, so a
--- verdict is written back to the file it was read from and blamed there. ref:DEC-vetting-layout
+-- verdict is written back to the file it was read from and blamed there. ref:dec/vetting-layout
 newtype Vetting = Vetting {vettingFiles :: Map FilePath (Map VettingKey VettingEntry)}
   deriving (Eq, Show)
 
 -- | An unreadable vetting file is an error, and so is the single file of the old layout, which
--- must be regenerated rather than read. ref:DEC-vetting-layout
+-- must be regenerated rather than read. ref:dec/vetting-layout
 data VettingError
   = VettingUnreadable FilePath Text
   | VettingIsFile FilePath
   deriving (Eq, Show)
 
 -- | One piece of canonical material as the vetting sees it: its key, the file its verdict belongs
--- in, the digest of what it says, and the text a reviewer reads. ref:DEC-human-sign-off
+-- in, the digest of what it says, and the text a reviewer reads. ref:dec/human-sign-off
 data Material = Material
   { materialKey :: VettingKey
   , materialFile :: FilePath
@@ -144,7 +144,7 @@ renderVettingError e = case e of
 -- | Reads every file under the vetting directory, each keyed by its path within it. The files
 -- are EDN; with a revision from before canon 0.4.0, which holds YAML, they may be YAML, and in a
 -- working tree a YAML file is an error that names the command that converts it. The files are read
--- and parsed at once, as many at a time as there are cores. ref:DEC-edn-ledgers
+-- and parsed at once, as many at a time as there are cores. ref:dec/edn-ledgers
 readVettingDirectory :: Bool -> FilePath -> IO (Either VettingError Vetting)
 readVettingDirectory legacyAllowed dir = do
   paths <- verdictFilesUnder dir ""
@@ -232,14 +232,14 @@ digestOf :: Text -> Text
 digestOf t = "sha256:" <> T.take 16 (TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 t))))
 
 -- | The digest of a comment is the digest of its Why, with its ids in the form they had before
--- canon 0.4.0, so that rewriting the ids does not make a verdict stale. ref:DEC-edn-ledgers
+-- canon 0.4.0, so that rewriting the ids does not make a verdict stale. ref:dec/edn-ledgers
 commentDigest :: Why -> Text
 commentDigest = digestOf . legacyCitations . whyText
 
 -- | The digest of a ledger entry covers everything it says, in a fixed key order, so any edit
 -- makes its verdict stale. It is taken of the entry as canon wrote it before 0.4.0, as sorted YAML
 -- with the ids in their old form, which is a form only a digest is made of, so that a verdict
--- signed then still applies. ref:DEC-edn-ledgers
+-- signed then still applies. ref:dec/edn-ledgers
 ledgerDigest :: DecisionEntry -> Text
 ledgerDigest = digestOf . TE.decodeUtf8 . encodeSorted . legacyDecision
 
@@ -248,17 +248,17 @@ registryDigest :: Reference -> Text
 registryDigest = digestOf . TE.decodeUtf8 . encodeSorted . legacyReference
 
 -- | A comment's verdicts mirror the source tree under comment/, so a record sits beside the path
--- it judges and a rename of the source moves its record. ref:DEC-vetting-layout
+-- it judges and a rename of the source moves its record. ref:dec/vetting-layout
 commentFile :: FilePath -> FilePath
 commentFile source = "comment" </> makeRelative "/" (normalise source) <.> "edn"
 
 -- | A page's verdicts sit under doc/ at the page's path, as a comment's sit under comment/.
--- ref:DEC-doc-kind
+-- ref:dec/doc-kind
 docFile :: FilePath -> FilePath
 docFile path = "doc" </> makeRelative "/" (normalise path) <.> "edn"
 
 -- | The key a decision's verdict is filed under: a page's is its path under doc, since the page
--- is the material; any other decision's is its id under comment. ref:DEC-doc-kind
+-- is the material; any other decision's is its id under comment. ref:dec/doc-kind
 decisionKey :: Decision ev -> VettingKey
 decisionKey d = case decisionUnits d of
   (u :| _) | isDocUnit u -> DocKey (wherePath (decisionWhere d))
@@ -269,12 +269,12 @@ decisionKey d = case decisionUnits d of
       _ -> False
 
 -- | The ledger is its own subject, so its verdicts sit in one file named after it.
--- ref:DEC-vetting-layout
+-- ref:dec/vetting-layout
 ledgerFile :: FilePath -> FilePath
 ledgerFile name = "ledger" </> takeFileName name
 
 -- | The registry is its own subject, so its verdicts sit in one file named after it.
--- ref:DEC-vetting-layout
+-- ref:dec/vetting-layout
 registryFile :: FilePath -> FilePath
 registryFile name = "registry" </> takeFileName name
 
@@ -310,7 +310,7 @@ ingest vetting@(Vetting files) items = (Vetting (Map.unionWith Map.union files f
 -- since a pending row records no judgement and would otherwise be reported for ever after its
 -- material is renamed or removed. A row with a verdict is never dropped: it is a signed record, and
 -- its finding asks a human to retire it. Rows of declared kinds are the business of the tool that
--- raises them. Returns the vetting and the keys dropped. ref:DEC-comment-vetting
+-- raises them. Returns the vetting and the keys dropped. ref:dec/comment-vetting
 pruneVanished :: (FilePath -> Bool) -> Set.Set VettingKey -> Vetting -> (Vetting, [VettingKey])
 pruneVanished readWhole present (Vetting files) =
   (Vetting (Map.filter (not . Map.null) kept), concat [Map.keys d | d <- Map.elems dropped])
@@ -441,7 +441,7 @@ uncommitted k assessments = case Map.lookup k assessments of
   _ -> []
 
 -- | Pending, stale, bad, and deferred ledger and registry entries as findings, decided once per
--- project. ref:DEC-human-sign-off
+-- project. ref:dec/human-sign-off
 materialFindings :: Maybe Text -> Vetting -> Map VettingKey (Answer Assessment ev) -> Ledger -> Registry -> [Finding]
 materialFindings version vetting assessments ledger registry = concatMap check (materials "" "" [] ledger registry)
   where
@@ -468,7 +468,7 @@ materialFindings version vetting assessments ledger registry = concatMap check (
 
 -- | Rows of the kinds canon.edn declares, which another tool raises and keeps fresh: canon
 -- counts a row whose word is open as pending, records the signer of the rest, and reports a kind
--- or a word the declaration does not know. ref:DEC-vetting-kinds
+-- or a word the declaration does not know. ref:dec/vetting-kinds
 kindFindings :: Map Text (Map Text Disposition) -> Vetting -> Map VettingKey (Answer Assessment ev) -> [Finding]
 kindFindings kinds vetting assessments = concatMap check (Map.toList (vettingEntries vetting))
   where
@@ -482,7 +482,7 @@ kindFindings kinds vetting assessments = concatMap check (Map.toList (vettingEnt
       _ -> []
 
 -- | Verdicts whose material no longer exists; rows of declared kinds are left to the tool that
--- raises them, since canon cannot know whether a mutant still exists. ref:DEC-vetting-kinds
+-- raises them, since canon cannot know whether a mutant still exists. ref:dec/vetting-kinds
 orphanVerdictFindings :: Vetting -> Set.Set VettingKey -> [Finding]
 orphanVerdictFindings vetting seen = [VerdictOrphan k | k <- Map.keys (vettingEntries vetting), not (Set.member k seen), not (isKind k)]
   where

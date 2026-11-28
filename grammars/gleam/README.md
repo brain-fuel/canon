@@ -14,7 +14,7 @@ Both files were written for canon, under canon's MIT license (Copyright (c)
 [Gleam language tour](https://tour.gleam.run/) and the parser of the
 [Gleam compiler](https://github.com/gleam-lang/gleam/tree/v1.19.0/compiler-core/src/parse)
 at v1.19.0. No ANTLR grammar for Gleam existed to vendor, so no line is marked
-as changed. The decision is recorded as `DEC-gleam-grammar` in canon's
+as changed. The decision is recorded as `dec/gleam-grammar` in canon's
 `canonical_decisions.edn`.
 
 ## Design
@@ -53,8 +53,8 @@ bracketed part is an `orphan` too, although the Gleam compiler would join it
 into the documentation of the next item: where it stands, it documents
 nothing. The parser's `strayComment` option names `canonicalComment`, so one
 the grammar does not accept where it stands is read out of the file and
-reported as an `orphan` (`DEC-stray-comments`). The ledger records it as
-`DEC-gleam-dialect`.
+reported as an `orphan` (`dec/stray-comments`). The ledger records it as
+`dec/gleam-dialect`.
 
 ## Corpus
 

@@ -53,7 +53,7 @@ parser grammar SwiftParser;
 
 // canon: a doc comment may stand anywhere a comment may, and where this grammar does not accept one,
 // canon reads the file without it and reports it as an orphan, as the strayComment option says.
-// ref:DEC-stray-comments
+// ref:dec/stray-comments
 options {
     tokenVocab = SwiftLexer;
     strayComment = canonicalComment;

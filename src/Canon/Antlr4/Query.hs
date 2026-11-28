@@ -1,5 +1,5 @@
 -- | The questions ANTLR's Grammar object answers about a grammar, answered over the value the reader
--- produces, so tools need no Java to ask them. ref:DEC-parser-foundation
+-- produces, so tools need no Java to ask them. ref:dec/parser-foundation
 module Canon.Antlr4.Query
   ( ruleName
   , ruleAnn
@@ -234,7 +234,7 @@ actionsOfForm wanted g = concatMap ruleActions (allRules g)
       RuleLexer l -> [(lexerRuleName l, t) | LexerElementAction _ form t <- lexerRuleElements l, form == wanted]
 
 -- | The alternatives with a hash label, which are the unit alternatives of a dialect.
--- ref:DEC-grammar-carries-extraction-rules
+-- ref:dec/grammar-carries-extraction-rules
 labeledAlternatives :: ParserRule ann -> [(Name, Alternative ann)]
 labeledAlternatives p = [(l, a) | LabeledAlternative a (Just l) <- NonEmpty.toList (parserRuleAlternatives p)]
 

@@ -1,7 +1,7 @@
 -- | canon migrate --ledgers must change how the ledgers are written and which ids name their
 -- entries, and nothing else: the ledgers decode to the same values, the citations before and after
 -- are as many, a second run changes nothing, and what it must not touch is untouched.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 module Canon.MigrateLedgersTest (tests) where
 
 import Canon.Git.Shell (GitSide (..))

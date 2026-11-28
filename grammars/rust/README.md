@@ -26,7 +26,7 @@ their headers (Copyright (c) 2010 The Rust Project Developers, Copyright (c)
 2020-2022 Student Main). The README above is upstream's. canon interprets the
 grammar itself and has no port of the `RustLexerBase` and `RustParserBase`
 classes, so every change is marked `// canon:` in the grammar and recorded as
-`DEC-rust-grammar` in canon's `canonical_decisions.edn`:
+`dec/rust-grammar` in canon's `canonical_decisions.edn`:
 
 - `SHEBANG` loses its start-of-file predicate and may not continue with `[`,
   so `#![no_std]` stays an inner attribute.
@@ -52,7 +52,7 @@ classes, so every change is marked `// canon:` in the grammar and recorded as
   and `pub(in path)` are not. `#[macro_export]` is labeled `required`. The
   items of a trait and the variants of an enum are labeled `inherited`, so they
   need a comment when their trait or enum does. This is what rustc's
-  `missing_docs` lint asks for, recorded as `DEC-rust-visibility`.
+  `missing_docs` lint asks for, recorded as `dec/rust-visibility`.
 - A trait impl's trait and self type are one rule, `traitImplTarget`, which
   names the impl, so `impl Deref for Guard<T>` is `Deref-for-Guard<T>`.
 - `async`, `try`, and `dyn` are identifiers too, as they are in the 2015
@@ -102,7 +102,7 @@ not accepted.
 ## Canonically commented dialect
 
 `canonically_commented/RustLexer.g4` and `RustParser.g4` are the grammar
-above with doc comments as canonical comments, recorded as `DEC-rust-dialect`.
+above with doc comments as canonical comments, recorded as `dec/rust-dialect`.
 Each change is marked `// canon:`:
 
 - `///` and `/**` open an outer doc comment, and `//!` and `/*!` an inner one,
@@ -136,7 +136,7 @@ Each change is marked `// canon:`:
   before a closing bracket, or at the end of a block, the parser's
   `strayComment` options name `canonicalComment` and `innerComment`, so canon
   reads the file without the comment and reports it as an `orphan`
-  (`DEC-stray-comments`). A doc comment never fails the parse.
+  (`dec/stray-comments`). A doc comment never fails the parse.
 
 ## Corpus
 
@@ -187,5 +187,5 @@ not. The second holds: a carriage
 return that no line feed follows is not rejected in a doc comment or a
 string, where rustc rejects it. Rejecting it would only turn a file rustc
 refuses into a parse failure; no unit of a file rustc compiles would change,
-so canon does not check it (`DEC-rust-grammar`).
+so canon does not check it (`dec/rust-grammar`).
 

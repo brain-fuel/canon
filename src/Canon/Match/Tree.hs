@@ -3,7 +3,7 @@
 -- matcher serves the lossless green tree (Canon.IR.Green) and a tree read from the text of a unit,
 -- which is what the replay harness holds. Hashes are 64-bit mixes here, not BLAKE3, because every
 -- node of every changed file is hashed and a collision costs one wrong candidate, never an
--- identity: the registry's addresses stay the green tree's. ref:DEC-matcher-node-passes
+-- identity: the registry's addresses stay the green tree's. ref:dec/matcher-node-passes
 module Canon.Match.Tree
   ( Raw (..)
   , leafRaw
@@ -67,7 +67,7 @@ branchRaw kind kids = Raw kind T.empty False Nothing (-1) kids T.empty
 -- name already masked, so a rename or a reformat leaves it alone. The shape hash also renames
 -- every name that occurs only inside the node, given the file's counts, so an alpha-renamed
 -- subtree keeps it. The shape hash is strict, because the matcher indexes every branch by it and a
--- lazy one would hold the raw tree it is made from alive for as long as the tree. ref:DEC-parser-memory
+-- lazy one would hold the raw tree it is made from alive for as long as the tree. ref:dec/parser-memory
 data Tree = Tree
   { treeKind :: !Text
   , treeText :: !Text
@@ -97,7 +97,7 @@ tagUnit = 4
 
 -- | The name a unit calls itself by, as one identifier, with a qualifier, a slash arity and an
 -- ordinal dropped, or nothing when the name is not one identifier, as for an operator or a
--- section title. It agrees with the green tree's own-name rule. ref:DEC-ir-hash-encoding
+-- section title. It agrees with the green tree's own-name rule. ref:dec/ir-hash-encoding
 plainName :: Text -> Text
 plainName name = T.takeWhile identChar (T.takeWhileEnd (/= '.') (fst (T.breakOn "/" (fst (T.breakOn "#" name)))))
 
@@ -236,7 +236,7 @@ unescape t
 
 -- | Reads what 'renderRaw' wrote, or nothing if it is not that. Every kind, token text and unit name
 -- is read once and shared by the nodes that hold it, and none is a slice of the text read, so the
--- tree does not keep that text alive. ref:DEC-parser-memory
+-- tree does not keep that text alive. ref:dec/parser-memory
 parseRaw :: Text -> Maybe Raw
 parseRaw text = do
   rows <- rowsOf Map.empty (T.lines text)
@@ -283,7 +283,7 @@ rawSize r = 1 + sum (map rawSize (rawKids r))
 -- reformat, a comment edit and a rename of the unit leave it alone. A unit read from text, a ledger,
 -- a Folio page or a file with no green tree, has no such hash and is named by a different kind of
 -- address, the BLAKE3 of its matcher form, so the two can never be confused or compared.
--- ref:DEC-lineage-assertions
+-- ref:dec/lineage-assertions
 data Address = Semantic Text | TextForm Text
   deriving (Eq, Ord, Show)
 

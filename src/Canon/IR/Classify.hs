@@ -2,7 +2,7 @@
 -- | What a tracked file is to the repository IR, decided from its bytes alone and in this one
 -- place: text, which the IR holds, or binary, which it leaves out. A file is binary when a NUL byte
 -- stands in its first 8 KB, as git decides it, or when its bytes are not valid UTF-8, so a Latin-1
--- file is binary and nothing is read as a guess. ref:DEC-opaque-files
+-- file is binary and nothing is read as a guess. ref:dec/opaque-files
 module Canon.IR.Classify
   ( Classified (..)
   , classifyBytes

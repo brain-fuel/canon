@@ -1,6 +1,6 @@
 -- | A project just adopted owes more than anyone can pay at once, so a subject can be declared
 -- not owed until a version, with a reason, in a file signed like every other ledger; the debt is
--- still raised and counted, only not yet due. ref:DEC-exemptions
+-- still raised and counted, only not yet due. ref:dec/exemptions
 module Canon.Exemptions
   ( Exemption (..)
   , Exemptions (..)
@@ -34,7 +34,7 @@ import qualified Data.Yaml as Yaml
 
 -- | What an exemption covers: the kinds it applies to, none meaning all, why, and the version
 -- by which it must be revisited, after which the check fails as an open decision does.
--- ref:DEC-exemptions
+-- ref:dec/exemptions
 data Exemption = Exemption
   { exemptionKinds :: [Text]
   , exemptionReason :: Text
@@ -43,7 +43,7 @@ data Exemption = Exemption
   deriving (Eq, Show)
 
 -- | The exemptions file, keyed by subject: a path pattern in gitignore form, or a ledger,
--- registry, or vetting key written in full. ref:DEC-exemptions
+-- registry, or vetting key written in full. ref:dec/exemptions
 newtype Exemptions = Exemptions {exemptionEntries :: Map Text Exemption}
   deriving (Eq, Show)
 
@@ -57,7 +57,7 @@ emptyExemptions = Exemptions Map.empty
 
 -- | Reads the exemptions file, which is EDN: a map keyed by subject, each subject a string, read
 -- from the lossless tree. A YAML file is an error that names the command that converts it.
--- ref:DEC-edn-ledgers
+-- ref:dec/edn-ledgers
 readExemptionsFile :: FilePath -> IO (Either ExemptionsError Exemptions)
 readExemptionsFile path
   | isLegacyFile path = pure (Left (ExemptionsUnreadable path legacyMessage))
@@ -65,7 +65,7 @@ readExemptionsFile path
       text <- TIO.readFile path
       pure (either (Left . ExemptionsUnreadable path) Right (parseExemptions text))
 
--- | Reads a YAML exemptions file, as canon read it before 0.4.0. ref:DEC-edn-ledgers
+-- | Reads a YAML exemptions file, as canon read it before 0.4.0. ref:dec/edn-ledgers
 readLegacyExemptionsFile :: FilePath -> IO (Either ExemptionsError Exemptions)
 readLegacyExemptionsFile path = do
   result <- Yaml.decodeFileEither path
@@ -98,7 +98,7 @@ renderExemptionsError (ExemptionsUnreadable path message) = T.concat [T.pack pat
 
 -- | The exemption covering a subject for a kind, if any: a path is matched by pattern, a key by
 -- equality, and the kind must be among the exemption's kinds when it names any.
--- ref:DEC-exemptions
+-- ref:dec/exemptions
 exemptionFor :: Exemptions -> Text -> Text -> Maybe (Text, Exemption)
 exemptionFor (Exemptions entries) subject kind =
   case [(pat, e) | (pat, e) <- Map.toList entries, covers pat e] of
@@ -111,14 +111,14 @@ exemptionFor (Exemptions entries) subject kind =
       Nothing -> False
 
 -- | An exemption at or past its revisit version fails the check, so the debt comes due on the
--- version that was named for it. ref:DEC-exemptions
+-- version that was named for it. ref:dec/exemptions
 exemptionFindings :: Maybe Text -> Exemptions -> [Finding]
 exemptionFindings version (Exemptions entries) = case version >>= parseVersion of
   Nothing -> []
   Just now -> [ExemptionExpired pat (renderVersion (exemptionRevisit e)) (renderVersion now) | (pat, e) <- Map.toList entries, exemptionRevisit e <= now]
 
 -- | The line of each entry's revisit, which is what blame is asked about to name who exempted.
--- ref:DEC-exemptions
+-- ref:dec/exemptions
 revisitLines :: Text -> Map Text Int
 revisitLines source = case parseEntries source of
   Left _ -> Map.empty

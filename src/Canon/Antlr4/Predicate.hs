@@ -1,6 +1,6 @@
 -- | Semantic predicates belong to a parser's base class in the target language, and canon answers
 -- them through a hook keyed by the parser grammar's superClass option, as lexer actions are answered.
--- ref:DEC-parser-predicates ref:DEC-csharp-grammar
+-- ref:dec/parser-predicates ref:dec/csharp-grammar
 module Canon.Antlr4.Predicate
   ( predicateHookFor
   , csharpPredicates
@@ -67,7 +67,7 @@ csharpPredicates predicate toks from at
 -- an object literal starts, and methodAhead when a name, a parenthesised list, and a brace or a
 -- colon follow, as a method of an object literal starts, so a doc comment before one is read as an orphan there and not taken by
 -- a path that reads the braces as a block. A doc comment is not code, so these look past it to the
--- code on either side. ref:DEC-javascript-dialect ref:DEC-stray-comments
+-- code on either side. ref:dec/javascript-dialect ref:dec/stray-comments
 javaScriptPredicates :: PredicateHook
 javaScriptPredicates predicate toks _ at
   | Just word <- argumentOf "n" = textAt at == Just word
@@ -111,7 +111,7 @@ javaScriptPredicates predicate toks _ at
 -- as isOperand, still hold. isExported holds when the next token is an identifier with an upper-case
 -- initial, which is what makes a Go name visible outside its package, and a leading ! negates it.
 -- isCommentEnd holds when the next token is no part of a doc comment's prose, so a line comment
--- ends after its last part. ref:DEC-go-dialect ref:revive-exported
+-- ends after its last part. ref:dec/go-dialect ref:revive-exported
 goPredicates :: PredicateHook
 goPredicates predicate toks _ at
   | "isExported" `T.isInfixOf` predicate = negated predicate (maybe False (startsWith isUpper . tokenText) (toks !? at))
@@ -128,7 +128,7 @@ goPredicates predicate toks _ at
 -- the next tokens are strings, one or adjacent ones that Python joins, that are a statement alone,
 -- ended by its line, and none a bytes, an f-string, or a t-string, which Python does not take as a docstring. isOverload holds when the next tokens are
 -- an @overload decorator, bare or qualified, whose stub pydocstyle asks not to document.
--- ref:DEC-python-dialect ref:pep-257
+-- ref:dec/python-dialect ref:pep-257
 pythonPredicates :: PredicateHook
 pythonPredicates predicate toks _ at
   | "isPublicTopLevel" `T.isInfixOf` predicate = negated predicate (public && topLevel)
@@ -156,7 +156,7 @@ pythonPredicates predicate toks _ at
 -- block around it: when the line before that INDENT starts with def, class, or async def, the block
 -- is a definition's body. Reading backwards stops at the first enclosing definition, so a method is
 -- decided within its class rather than by the whole file before it, which made a long module
--- quadratic. A one-line definition opens no INDENT, so it encloses nothing. ref:DEC-python-dialect
+-- quadratic. A one-line definition opens no INDENT, so it encloses nothing. ref:dec/python-dialect
 insideDefinition :: TokenStream -> Int -> Bool
 insideDefinition toks keyword
   | maybe True ((== 1) . positionColumn . tokenPosition) (toks !? lineStart keyword) = False

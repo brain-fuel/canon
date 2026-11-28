@@ -34,7 +34,7 @@ options
 }
 
 // canon: the RustLexerBase hook emits DOC_END, empty, where a line doc comment ends, so the comment
-// rules have one end rather than one after each word. ref:DEC-rust-dialect
+// rules have one end rather than one after each word. ref:dec/rust-dialect
 tokens {
     DOC_END
 }

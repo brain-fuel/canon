@@ -33,7 +33,7 @@ grammar Clojure;
 // that takes one is a labeled unit alternative, tried before the generic list, with the docstring
 // as its Why and the name as its What. A string can be told from a docstring only by where it
 // stands, so the string itself is labeled why. A ; comment is not documentation. Every change from
-// the plain grammar is marked canon: and recorded in canon's ledger as DEC-clojure-dialect.
+// the plain grammar is marked canon: and recorded in canon's ledger as dec/clojure-dialect.
 
 // canon: the docstring of a file's leading ns form, or its :doc metadata, is the file's Why.
 file_
@@ -144,7 +144,7 @@ vector
 
 // canon: a map is any run of forms, since a discarded form, #_x, may stand among its entries and
 // the reader drops it after reading; the Clojure reader, not the grammar, checks that keys and values
-// pair. ref:DEC-clojure-grammar-fixes
+// pair. ref:dec/clojure-grammar-fixes
 map_
     : '{' form* '}'
     ;
@@ -552,7 +552,7 @@ fragment SYMBOL_HEAD
     ;
 
 // canon: a quote may follow the first character of a symbol, as x' and db' are written for the
-// next value of x and db; only its first character may not be a quote. ref:DEC-clojure-grammar-fixes
+// next value of x and db; only its first character may not be a quote. ref:dec/clojure-grammar-fixes
 fragment SYMBOL_REST
     : SYMBOL_HEAD
     | '0' ..'9'

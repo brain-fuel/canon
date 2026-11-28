@@ -2,7 +2,7 @@
 -- and the verdicts are each one map of entries, read from the located values of the lossless EDN
 -- tree, with every mistake reported at the line and column of the value at fault, and written by
 -- canon's printer. A ledger of before canon 0.4.0 is YAML, which only canon migrate and the
--- reading of an earlier revision still read. ref:DEC-edn-ledgers
+-- reading of an earlier revision still read. ref:dec/edn-ledgers
 module Canon.Ledger.Edn
   ( entriesOf
   , parseEntries

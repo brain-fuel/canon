@@ -1,7 +1,7 @@
 -- | The entry point to canon's rules engine, a pure-Haskell Datalog with recursion and stratified
 -- negation, so that rules written in documentation can run over facts derived from a repository.
 -- It re-exports the parts a caller needs so it does not depend on how they are split.
--- ref:DEC-datalog-evaluation
+-- ref:dec/datalog-evaluation
 module Canon.Datalog
   ( module Canon.Datalog.Syntax
   , module Canon.Datalog.Parser

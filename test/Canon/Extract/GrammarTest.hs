@@ -1,5 +1,5 @@
 -- | Extraction through each dialect must yield the units, decisions, requirements, and orphans the
--- grammar declares. ref:DEC-grammar-carries-extraction-rules ref:DEC-export-rule
+-- grammar declares. ref:dec/grammar-carries-extraction-rules ref:dec/export-rule
 module Canon.Extract.GrammarTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretText, loadInterpreter, renderInterpretError)
@@ -228,7 +228,7 @@ dialectPlans = withTests 1 $ property $ do
 -- | grammars-v4 holds grammars whose actions carry many comments, Python comments with apostrophes,
 -- and strings full of escapes; canon's lexer backtracks, so each must have one reading or a grammar
 -- of a thousand lines takes minutes, and an apostrophe pairs with the next across lines as the ANTLR
--- tool pairs it. ref:REQ-antlr4-support ref:DEC-grammar-carries-extraction-rules
+-- tool pairs it. ref:req/antlr4-support ref:dec/grammar-carries-extraction-rules
 prop_anActionsCommentsStringsAcrossLinesAndEscapesHaveOneReadingSoTheMetaGrammarReadsThemInTime :: Property
 prop_anActionsCommentsStringsAcrossLinesAndEscapesHaveOneReadingSoTheMetaGrammarReadsThemInTime = withTests 1 $ property $ do
   let commented i = ["    // Line " <> T.pack (show i) <> " of a note, it's {@code true}.", "    /* and a block, the parser's " <> T.pack (show i) <> " */"]
@@ -251,7 +251,7 @@ prop_anActionsCommentsStringsAcrossLinesAndEscapesHaveOneReadingSoTheMetaGrammar
 -- comments, so a rule without one parses and the check reports it as missing, as every other
 -- dialect does through a required label; of several comments in a row the last binds, one inside a
 -- rule's alternatives documents nothing, and /**/ is an empty plain comment.
--- ref:REQ-antlr4-support ref:DEC-grammar-carries-extraction-rules ref:DEC-stray-comments
+-- ref:req/antlr4-support ref:dec/grammar-carries-extraction-rules ref:dec/stray-comments
 prop_anAntlrRuleWithoutACanonicalCommentParsesAndIsReportedAndACommentThatBindsToNothingIsAnOrphan :: Property
 prop_anAntlrRuleWithoutACanonicalCommentParsesAndIsReportedAndACommentThatBindsToNothingIsAnOrphan = withTests 1 $ property $ do
   let source =
@@ -274,7 +274,7 @@ prop_anAntlrRuleWithoutACanonicalCommentParsesAndIsReportedAndACommentThatBindsT
 
 -- | A grammar may carry notes above an action, where the dialect binds no comment, and grammars-v4
 -- writes them; each is an orphan and the grammar still parses, however many stand in a row.
--- ref:REQ-antlr4-support ref:DEC-stray-comments
+-- ref:req/antlr4-support ref:dec/stray-comments
 prop_twoAntlrCommentsInARowWhereNoneBindsAreBothOrphans :: Property
 prop_twoAntlrCommentsInARowWhereNoneBindsAreBothOrphans = withTests 1 $ property $ do
   let source = T.unlines ["/** The fixture grammar. */", "grammar T;", "/** One. */", "/** Two. */", "@members { int x; }", "/** Starts. */", "start : A ;", "/** A. */", "A : 'a' ;"]
@@ -302,7 +302,7 @@ javaDialect = withTests 1 $ property $ do
           , "  @Deprecated /** Misplaced. */ public void n() {}"
           , "  /** Init. */"
           , "  static { }"
-          , "  /** Checks t. ref:REQ-1 */"
+          , "  /** Checks t. ref:req/1 */"
           , "  @Test void t() {}"
           , "  @Test(timeout = 5) public void u() {}"
           , "  @Deprecated void v() {}"
@@ -320,7 +320,7 @@ javaDialect = withTests 1 $ property $ do
   requirementOf "t" === [Required]
   requirementOf "u" === [Required]
   requirementOf "v" === [Optional]
-  whyOf "t" === ["Checks t. ref:REQ-1"]
+  whyOf "t" === ["Checks t. ref:req/1"]
   requirementOf "A" === [Required]
   requirementOf "f" === [Required]
   requirementOf "g" === [Optional]
@@ -341,7 +341,7 @@ javaDialect = withTests 1 $ property $ do
 -- | Javadoc may stand anywhere a comment may, and one inside an expression or between arguments
 -- documents nothing, so it must not stop a Java project's check: the file parses, each member keeps
 -- its own Javadoc, and each misplaced comment is reported as an orphan.
--- ref:DEC-grammar-carries-extraction-rules ref:DEC-stray-comments
+-- ref:dec/grammar-carries-extraction-rules ref:dec/stray-comments
 aJavadocCommentInsideAnExpressionOrBetweenArgumentsIsAnOrphanAndTheFileStillParses :: Property
 aJavadocCommentInsideAnExpressionOrBetweenArgumentsIsAnOrphanAndTheFileStillParses = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter javaProfile)
@@ -372,7 +372,7 @@ aJavadocCommentInsideAnExpressionOrBetweenArgumentsIsAnOrphanAndTheFileStillPars
 -- and dimensions an array creation makes, module imports, compact source files that declare methods
 -- and fields at the top level, and a module's Javadoc below its imports. The plain grammar and the
 -- dialect must read each, and the dialect bind the Javadoc of a top-level method and of a module
--- declared after imports. ref:REQ-java-support ref:DEC-java-grammar
+-- declared after imports. ref:req/java-support ref:dec/java-grammar
 prop_theJavaGrammarAndDialectReadTheJava21To25SyntaxWidelyUsedProjectsWrite :: Property
 prop_theJavaGrammarAndDialectReadTheJava21To25SyntaxWidelyUsedProjectsWrite = withTests 1 $ property $ do
   let load lexer parser = do
@@ -569,8 +569,8 @@ makeDialect = withTests 1 $ property $ do
 
 -- | A real Makefile names its targets and variables through references that hold colons, commas,
 -- equals signs, spaces, and hashes, and expands whole lines of $(eval ...) and $(foreach ...); make
--- reads the Linux and git Makefiles this way, so canon must too. ref:REQ-make-support
--- ref:DEC-make-dialect
+-- reads the Linux and git Makefiles this way, so canon must too. ref:req/make-support
+-- ref:dec/make-dialect
 prop_aMakefileReferenceKeepsItsColonsCommasSpacesAndHashesInsideOneName :: Property
 prop_aMakefileReferenceKeepsItsColonsCommasSpacesAndHashesInsideOneName = withTests 1 $ property $ do
   parsesAsMakefile $
@@ -594,8 +594,8 @@ prop_aMakefileReferenceKeepsItsColonsCommasSpacesAndHashesInsideOneName = withTe
 
 -- | Make recognises a directive only at the start of a line and reads export = 1 as an assignment
 -- to a variable named export, so GNU make's own tests and the Makefiles that use define, include,
--- or else as target names parse, as do every modifier and directive make has. ref:REQ-make-support
--- ref:DEC-make-dialect
+-- or else as target names parse, as do every modifier and directive make has. ref:req/make-support
+-- ref:dec/make-dialect
 prop_aMakefileDirectiveWordIsANameAfterTheFirstWordOfALine :: Property
 prop_aMakefileDirectiveWordIsANameAfterTheFirstWordOfALine = withTests 1 $ property $ do
   parsesAsMakefile $
@@ -631,8 +631,8 @@ prop_aMakefileDirectiveWordIsANameAfterTheFirstWordOfALine = withTests 1 $ prope
 
 -- | Make keeps reading a rule's recipe across a conditional between its lines and joins a recipe line
 -- ending in a backslash to the next whatever it starts with, so the rule's How must hold every line,
--- and a line after .RECIPEPREFIX sets another prefix must parse. ref:REQ-make-support
--- ref:DEC-make-dialect
+-- and a line after .RECIPEPREFIX sets another prefix must parse. ref:req/make-support
+-- ref:dec/make-dialect
 prop_aMakefileRuleKeepsItsRecipeAcrossConditionalsAndContinuedLines :: Property
 prop_aMakefileRuleKeepsItsRecipeAcrossConditionalsAndContinuedLines = withTests 1 $ property $ do
   model <- makeModelOf $
@@ -657,7 +657,7 @@ prop_aMakefileRuleKeepsItsRecipeAcrossConditionalsAndContinuedLines = withTests 
 
 -- | A canonical comment in a place no unit follows, between recipe lines or above an endif, binds to
 -- nothing; make ignores it, so canon must still read the file and report the comment as an orphan.
--- ref:REQ-make-support ref:DEC-make-dialect ref:DEC-stray-comments
+-- ref:req/make-support ref:dec/make-dialect ref:dec/stray-comments
 prop_aCanonicalCommentAMakefileCannotBindIsAnOrphanAndTheFileStillParses :: Property
 prop_aCanonicalCommentAMakefileCannotBindIsAnOrphanAndTheFileStillParses = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter makeProfile)
@@ -700,8 +700,8 @@ makeModelOf source = do
 -- | GHC skips a Haddock comment that documents nothing, and Haddock warns of it, so canon must read
 -- a module with one inside an expression, between the arguments of a call, before a case
 -- alternative, at the end of a do block, after a pragma, or at the end of the file, keep the Whys of
--- its declarations, and report each such comment as an orphan. ref:REQ-haskell-support
--- ref:DEC-haskell-dialect ref:DEC-stray-comments
+-- its declarations, and report each such comment as an orphan. ref:req/haskell-support
+-- ref:dec/haskell-dialect ref:dec/stray-comments
 prop_aHaskellDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_aHaskellDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter haskellProfile)
@@ -742,8 +742,8 @@ prop_aHaskellDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan
 -- the layout algorithm, so code that writes a case in a tuple, a let in a comprehension, a case
 -- between then and else, or a let in a guard on one line compiles; canon must read it through the
 -- plain grammar and the dialect, while a comma of a guard, of a comprehension's qualifiers, or of an
--- operator such as /= leaves the block open. ref:REQ-haskell-support ref:DEC-haskell-grammar-fixes
--- ref:DEC-layout-parse-error-rule
+-- operator such as /= leaves the block open. ref:req/haskell-support ref:dec/haskell-grammar-fixes
+-- ref:dec/layout-parse-error-rule
 prop_aHaskellLayoutBlockEndsAtACommaThenElseOrGuardEqualsSignItCannotHold :: Property
 prop_aHaskellLayoutBlockEndsAtACommaThenElseOrGuardEqualsSignItCannotHold = withTests 1 $ property $ do
   let source =
@@ -788,8 +788,8 @@ parsesThroughBothHaskellGrammars source =
 -- | GHC runs the C preprocessor before its lexer in a module with CPP, and ghc's base, lens, and
 -- aeson branch on compiler and package versions throughout; canon must read such a module, so it
 -- reads the first branch of each #if whose condition can hold, hides the others, an #if 0 among
--- them, and hides every directive line and a script's #! line. ref:REQ-haskell-support
--- ref:DEC-haskell-grammar-fixes ref:DEC-preprocessor-builds
+-- them, and hides every directive line and a script's #! line. ref:req/haskell-support
+-- ref:dec/haskell-grammar-fixes ref:dec/preprocessor-builds
 prop_aHaskellFileReadsTheFirstBranchOfEachIfAndHidesTheBranchesNotRead :: Property
 prop_aHaskellFileReadsTheFirstBranchOfEachIfAndHidesTheBranchesNotRead = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -819,7 +819,7 @@ prop_aHaskellFileReadsTheFirstBranchOfEachIfAndHidesTheBranchesNotRead = withTes
 
 -- | GHC ignores a pragma it does not know and reads none as syntax canon needs, while real modules put
 -- OPTIONS_HADDOCK, a lowercase Language, INLINE, and SOURCE pragmas in places the upstream grammar
--- did not take them. ref:REQ-haskell-support ref:DEC-haskell-grammar-fixes
+-- did not take them. ref:req/haskell-support ref:dec/haskell-grammar-fixes
 prop_aHaskellPragmaAnywhereIsHiddenLikeAComment :: Property
 prop_aHaskellPragmaAnywhereIsHiddenLikeAComment = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -842,7 +842,7 @@ prop_aHaskellPragmaAnywhereIsHiddenLikeAComment = withTests 1 $ property $ do
 -- | The Haskell report lexes an operator by maximal munch, so ==>, >=>, .:, $$, and the qualified
 -- Map.! and C.. are one operator each, and dashes followed by a symbol are an operator rather than a
 -- comment; the upstream grammar read operators as runs of one-character tokens that a reserved
--- operator such as =>, .., or $$ broke apart. ref:REQ-haskell-support ref:DEC-haskell-grammar-fixes
+-- operator such as =>, .., or $$ broke apart. ref:req/haskell-support ref:dec/haskell-grammar-fixes
 prop_aHaskellOperatorIsOneTokenByMaximalMunch :: Property
 prop_aHaskellOperatorIsOneTokenByMaximalMunch = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -860,8 +860,8 @@ prop_aHaskellOperatorIsOneTokenByMaximalMunch = withTests 1 $ property $ do
 
 -- | Real modules export pattern synonyms, type operators with their namespace or in parentheses with
 -- members, and members that mix the two dots with names, and import with qualified after the module
--- name, a package name, or safe; GHC accepts all of them. ref:REQ-haskell-support
--- ref:DEC-haskell-grammar-fixes
+-- name, a package name, or safe; GHC accepts all of them. ref:req/haskell-support
+-- ref:dec/haskell-grammar-fixes
 prop_haskellImportsAndExportsNamePatternSynonymsTypeOperatorsAndPackages :: Property
 prop_haskellImportsAndExportsNamePatternSynonymsTypeOperatorsAndPackages = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -883,8 +883,8 @@ prop_haskellImportsAndExportsNamePatternSynonymsTypeOperatorsAndPackages = withT
 
 -- | NumericUnderscores, binary literals, and MagicHash literals are in ghc's base, and a string of
 -- numeric escapes such as canon's own Unicode tables must lex in time linear in its length; e-1 in
--- show (e-1) is a name, a minus, and a number, not an exponent. ref:REQ-haskell-support
--- ref:DEC-haskell-grammar-fixes
+-- show (e-1) is a name, a minus, and a number, not an exponent. ref:req/haskell-support
+-- ref:dec/haskell-grammar-fixes
 prop_haskellLiteralsTakeUnderscoresBinaryDigitsMagicHashesAndManyEscapes :: Property
 prop_haskellLiteralsTakeUnderscoresBinaryDigitsMagicHashesAndManyEscapes = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -898,8 +898,8 @@ prop_haskellLiteralsTakeUnderscoresBinaryDigitsMagicHashesAndManyEscapes = withT
 
 -- | With QuasiQuotes a bracket, a quoter, and a bar open a quasi-quotation whose body the quoter
 -- reads, so its text need not be Haskell; without the extension, [x|x<-xs] is a list comprehension,
--- and [e| opens Template Haskell's own expression quotation. ref:REQ-haskell-support
--- ref:DEC-haskell-grammar-fixes
+-- and [e| opens Template Haskell's own expression quotation. ref:req/haskell-support
+-- ref:dec/haskell-grammar-fixes
 prop_aHaskellQuasiQuotationIsOneTokenOnlyWhereQuasiQuotesIsEnabled :: Property
 prop_aHaskellQuasiQuotationIsOneTokenOnlyWhereQuasiQuotesIsEnabled = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -926,8 +926,8 @@ prop_aHaskellQuasiQuotationIsOneTokenOnlyWhereQuasiQuotesIsEnabled = withTests 1
 -- empty, and real modules rely on both: an empty module or case, a record's closing brace level with
 -- the statements of a do, a second guard of a case alternative after a do, a where after nested do
 -- blocks, a let inside a guard before the guard's next comma, unboxed tuples and declaration
--- quotations as brackets, and rec as a name where RecursiveDo is off. ref:REQ-haskell-support
--- ref:DEC-haskell-grammar-fixes ref:DEC-layout-parse-error-rule
+-- quotations as brackets, and rec as a name where RecursiveDo is off. ref:req/haskell-support
+-- ref:dec/haskell-grammar-fixes ref:dec/layout-parse-error-rule
 prop_theHaskellLayoutClosesBlocksWhereGhcsParseErrorRuleDoes :: Property
 prop_theHaskellLayoutClosesBlocksWhereGhcsParseErrorRuleDoes = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars "module Lib where\n"
@@ -981,8 +981,8 @@ prop_theHaskellLayoutClosesBlocksWhereGhcsParseErrorRuleDoes = withTests 1 $ pro
 -- | GHC closes a case alternative's block at a bar that follows the alternative's body when the
 -- alternative has no guard, so a case written inside a list comprehension compiles; LawSpec had to
 -- parenthesise such cases in Core, Core.Types, Indexed, Model, Refinement, DomainModel and its typed
--- emitters until canon read them. ref:REQ-haskell-support ref:DEC-layout-parse-error-rule
--- ref:DEC-layout-bars-commas-and-of
+-- emitters until canon read them. ref:req/haskell-support ref:dec/layout-parse-error-rule
+-- ref:dec/layout-bars-commas-and-of
 prop_aCaseAlternativesBodyWithNoGuardEndsAtAComprehensionsBar :: Property
 prop_aCaseAlternativesBodyWithNoGuardEndsAtAComprehensionsBar = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1004,7 +1004,7 @@ prop_aCaseAlternativesBodyWithNoGuardEndsAtAComprehensionsBar = withTests 1 $ pr
 
 -- | GHC closes a let opened in a guard at the comma that follows its bindings, where the guard's
 -- next condition begins; LawSpec's Testing had to bind by a pattern guard instead.
--- ref:REQ-haskell-support ref:DEC-layout-parse-error-rule ref:DEC-layout-bars-commas-and-of
+-- ref:req/haskell-support ref:dec/layout-parse-error-rule ref:dec/layout-bars-commas-and-of
 prop_aLetInAGuardEndsAtTheGuardsNextComma :: Property
 prop_aLetInAGuardEndsAtTheGuardsNextComma = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1023,7 +1023,7 @@ prop_aLetInAGuardEndsAtTheGuardsNextComma = withTests 1 $ property $ do
 
 -- | GHC closes the blocks opened since a case at its of, so a do block may be the case's
 -- scrutinee; LawSpec's Core.Eval had to name the do block in a let instead.
--- ref:REQ-haskell-support ref:DEC-layout-parse-error-rule ref:DEC-layout-bars-commas-and-of
+-- ref:req/haskell-support ref:dec/layout-parse-error-rule ref:dec/layout-bars-commas-and-of
 prop_aDoBlockThatIsACasesScrutineeEndsAtTheOf :: Property
 prop_aDoBlockThatIsACasesScrutineeEndsAtTheOf = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1041,8 +1041,8 @@ prop_aDoBlockThatIsACasesScrutineeEndsAtTheOf = withTests 1 $ property $ do
 
 -- | GHC closes a do block at a bar that continues its last statement, since no statement holds a
 -- bar, so a binding's second guard may follow a do block in its first; LawSpec's RustEmit had to
--- reorder its guards. A multi-way if's bars stay in the block. ref:REQ-haskell-support
--- ref:DEC-layout-parse-error-rule ref:DEC-layout-bars-commas-and-of
+-- reorder its guards. A multi-way if's bars stay in the block. ref:req/haskell-support
+-- ref:dec/layout-parse-error-rule ref:dec/layout-bars-commas-and-of
 prop_aDoBlockEndsAtTheGuardThatFollowsIt :: Property
 prop_aDoBlockEndsAtTheGuardThatFollowsIt = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1066,7 +1066,7 @@ prop_aDoBlockEndsAtTheGuardThatFollowsIt = withTests 1 $ property $ do
 
 -- | A let with explicit braces is closed by its own brace, so the in after it closes no block
 -- around it; LawSpec's runtime had to write such lets with layout.
--- ref:REQ-haskell-support ref:DEC-layout-parse-error-rule ref:DEC-layout-bars-commas-and-of
+-- ref:req/haskell-support ref:dec/layout-parse-error-rule ref:dec/layout-bars-commas-and-of
 prop_aLetWithExplicitBracesLeavesItsInNothingToClose :: Property
 prop_aLetWithExplicitBracesLeavesItsInNothingToClose = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1087,8 +1087,8 @@ prop_aLetWithExplicitBracesLeavesItsInNothingToClose = withTests 1 $ property $ 
 
 -- | The bars and commas a block can hold leave it open: a guarded alternative's next guard, a
 -- multi-way if's guards and their commas, a binding's guard commas, and a let's signature naming
--- several bindings. ref:REQ-haskell-support ref:DEC-layout-parse-error-rule
--- ref:DEC-layout-bars-commas-and-of
+-- several bindings. ref:req/haskell-support ref:dec/layout-parse-error-rule
+-- ref:dec/layout-bars-commas-and-of
 prop_aBarOrCommaABlockCanHoldLeavesTheBlockOpen :: Property
 prop_aBarOrCommaABlockCanHoldLeavesTheBlockOpen = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1114,7 +1114,7 @@ prop_aBarOrCommaABlockCanHoldLeavesTheBlockOpen = withTests 1 $ property $ do
 -- that begin with semicolons, a case's explicit alternatives whose last opens a do block at the
 -- enclosing statements' indentation, a closing brace that starts a line below the blocks it is
 -- inside, and a record whose fields stand level with the let that binds it.
--- ref:REQ-haskell-support ref:DEC-layout-bars-commas-and-of
+-- ref:req/haskell-support ref:dec/layout-bars-commas-and-of
 prop_explicitBracesSuspendTheLayoutAroundThemAsGhcsCompilerWritesThem :: Property
 prop_explicitBracesSuspendTheLayoutAroundThemAsGhcsCompilerWritesThem = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1154,8 +1154,8 @@ prop_explicitBracesSuspendTheLayoutAroundThemAsGhcsCompilerWritesThem = withTest
 
 -- | A let in a guard ends at the guard's own equals sign, or a case alternative's arrow, even on a
 -- later line or after a record pattern spread over lines, while a let's signature and a pattern
--- binding with a signature and guards keep their arrows and bars. ref:REQ-haskell-support
--- ref:DEC-layout-bars-commas-and-of
+-- binding with a signature and guards keep their arrows and bars. ref:req/haskell-support
+-- ref:dec/layout-bars-commas-and-of
 prop_aLetInAGuardEndsAtTheGuardsOwnEqualsSignOrArrowOnALaterLine :: Property
 prop_aLetInAGuardEndsAtTheGuardsOwnEqualsSignOrArrowOnALaterLine = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1194,7 +1194,7 @@ prop_aLetInAGuardEndsAtTheGuardsOwnEqualsSignOrArrowOnALaterLine = withTests 1 $
 -- an SCC before a statement, is the line's first lexeme; a record field's pattern may be a view
 -- pattern; and \cases opens alternatives of several patterns, while a lambda of a variable spelled
 -- from case, as \cases', does not. ghc's compiler and ghcide write each, and LawSpec the last.
--- ref:REQ-haskell-support ref:DEC-layout-bars-commas-and-of
+-- ref:req/haskell-support ref:dec/layout-bars-commas-and-of
 prop_anOperatorDerivingClauseOrPragmaThatStartsALineIsReadAsGhcReadsIt :: Property
 prop_anOperatorDerivingClauseOrPragmaThatStartsALineIsReadAsGhcReadsIt = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1235,7 +1235,7 @@ prop_anOperatorDerivingClauseOrPragmaThatStartsALineIsReadAsGhcReadsIt = withTes
 
 -- | GHC accepts constructors on a data instance, a type application between arguments, a record
 -- wildcard after named fields, a type annotation in a pattern guard, nested block comments, and the
--- capi calling convention, and ghc's base and aeson use each. ref:REQ-haskell-support ref:DEC-haskell-grammar-fixes
+-- capi calling convention, and ghc's base and aeson use each. ref:req/haskell-support ref:dec/haskell-grammar-fixes
 prop_haskellDeclarationsAndExpressionsGhcAcceptsParse :: Property
 prop_haskellDeclarationsAndExpressionsGhcAcceptsParse = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1259,7 +1259,7 @@ prop_haskellDeclarationsAndExpressionsGhcAcceptsParse = withTests 1 $ property $
 -- base do so throughout; canon reads such a comment where it stands as an orphan, since a section is
 -- no unit, so a module with many of them parses once rather than once per comment. A record field's
 -- comment, read in place as an orphan before canon 0.2.3, documents its field.
--- ref:REQ-haskell-support ref:DEC-haskell-dialect ref:DEC-stray-comments ref:DEC-haskell-field-haddock
+-- ref:req/haskell-support ref:dec/haskell-dialect ref:dec/stray-comments ref:dec/haskell-field-haddock
 prop_aHaddockCommentInAnExportListIsAnOrphanReadInPlace :: Property
 prop_aHaddockCommentInAnExportListIsAnOrphanReadInPlace = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter haskellProfile)
@@ -1298,7 +1298,7 @@ prop_aHaddockCommentInAnExportListIsAnOrphanReadInPlace = withTests 1 $ property
 -- | A syntax error must fail fast and point at itself, and the dialect looks for a stray comment near
 -- it, reading each comment within reach of the failure from at most the tokens up to the failure, so
 -- documented declarations before the error neither move the report nor cost a parse of the rest of
--- the file each. ref:REQ-haskell-support ref:DEC-stray-comments
+-- the file each. ref:req/haskell-support ref:dec/stray-comments
 prop_aHaskellSyntaxErrorAfterDocCommentsIsReportedWhereItIs :: Property
 prop_aHaskellSyntaxErrorAfterDocCommentsIsReportedWhereItIs = withTests 1 $ property $ do
   loaded <- evalIO (loadInterpreter "grammars/haskell/canonically_commented/HaskellLexer.g4" "grammars/haskell/canonically_commented/HaskellParser.g4")
@@ -1320,7 +1320,7 @@ prop_aHaskellSyntaxErrorAfterDocCommentsIsReportedWhereItIs = withTests 1 $ prop
 -- constructor, prefix, infix, backticked, record, existential, or strict; an undocumented
 -- constructor is no unit, so no other unit's id, Why, or requirement changes, and a constructor
 -- needs no comment, documented ones always holding theirs. A record field's comment documents its
--- field. ref:DEC-haskell-constructor-haddock ref:DEC-haskell-field-haddock ref:REQ-haskell-support
+-- field. ref:dec/haskell-constructor-haddock ref:dec/haskell-field-haddock ref:req/haskell-support
 prop_aHaddockCommentBeforeAConstructorDocumentsItWhereverHaddockReadsIt :: Property
 prop_aHaddockCommentBeforeAConstructorDocumentsItWhereverHaddockReadsIt = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter haskellProfile)
@@ -1396,7 +1396,7 @@ prop_aHaddockCommentBeforeAConstructorDocumentsItWhereverHaddockReadsIt = withTe
 -- | The plain grammar skips comments, so it reads every placement of a constructor's Haddock, and a
 -- profile that makes the grammar's constr rule a unit binds the comment above a constructor to it,
 -- as Haddock does; one above a GADT constructor binds where the profile makes gadt_constr a unit,
--- and is an orphan here. ref:DEC-haskell-constructor-haddock ref:REQ-haskell-support
+-- and is an orphan here. ref:dec/haskell-constructor-haddock ref:req/haskell-support
 prop_constructorHaddockParsesThroughThePlainGrammarAndBindsThroughAProfilesConstructorRule :: Property
 prop_constructorHaddockParsesThroughThePlainGrammarAndBindsThroughAProfilesConstructorRule = withTests 1 $ property $ do
   let source =
@@ -1448,7 +1448,7 @@ prop_constructorHaddockParsesThroughThePlainGrammarAndBindsThroughAProfilesConst
 -- check. The dialect binds the comment to the field, a unit of kind field named by its first name;
 -- an undocumented field is no unit, so no other unit's id, Why, or requirement changes, and a field
 -- needs no comment. Of two comments the last binds, and one after the last field is an orphan read in
--- place. ref:DEC-haskell-field-haddock ref:REQ-haskell-support
+-- place. ref:dec/haskell-field-haddock ref:req/haskell-support
 prop_aHaddockCommentBeforeARecordFieldDocumentsItWhereverHaddockReadsIt :: Property
 prop_aHaddockCommentBeforeARecordFieldDocumentsItWhereverHaddockReadsIt = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter haskellProfile)
@@ -1516,7 +1516,7 @@ prop_aHaddockCommentBeforeARecordFieldDocumentsItWhereverHaddockReadsIt = withTe
 
 -- | The plain grammar skips comments, so it reads every placement of a record field's Haddock, and so
 -- does the Haskell corpus's plain reading of every file that documents a field.
--- ref:DEC-haskell-field-haddock ref:REQ-haskell-support
+-- ref:dec/haskell-field-haddock ref:req/haskell-support
 prop_recordFieldHaddockParsesThroughThePlainGrammar :: Property
 prop_recordFieldHaddockParsesThroughThePlainGrammar = withTests 1 $ property $ do
   parsesThroughBothHaskellGrammars $
@@ -1539,7 +1539,7 @@ prop_recordFieldHaddockParsesThroughThePlainGrammar = withTests 1 $ property $ d
 -- | A foreign import binds a function as a signature does, so Haddock documents it with the comment
 -- before it; canon 0.2.3 parsed no capi import and called the comment on any import an orphan, so
 -- LawSpec's native host failed canon check. An undocumented import is owed a comment, as an
--- undocumented signature is. ref:DEC-haskell-grammar-fixes ref:REQ-haskell-support
+-- undocumented signature is. ref:dec/haskell-grammar-fixes ref:req/haskell-support
 prop_aForeignImportIsAFunctionItsHaddockCommentDocuments :: Property
 prop_aForeignImportIsAFunctionItsHaddockCommentDocuments = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter haskellProfile)

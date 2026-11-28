@@ -4,7 +4,7 @@
 -- and the WebAssembly builds and need no C library. Ported from LawSpec, where it follows goforge's
 -- blake3sum: unboxed 32-bit state through an unrolled compression function, message words read
 -- straight from the input, one compression for an input of one block, and hashMany for the many
--- small nodes of content identity. ref:DEC-blake3-port
+-- small nodes of content identity. ref:dec/blake3-port
 module Canon.Blake3 (blake3, blake3Hex, blake3Text, hashMany, hexOf) where
 
 import Data.Bits (rotateR, shiftL, shiftR, xor, (.&.), (.|.), countTrailingZeros)

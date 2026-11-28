@@ -3,7 +3,7 @@
 -- children, labels and hashes is what an independent reference over plain nested data says, names
 -- are equal when their texts are, the tokens and their gaps are the file's bytes, and the nodes of
 -- one tree are not nodes of another. The reference here is the pointer-tree definition the stored
--- form replaced, kept as plain data and plain functions. ref:DEC-data-oriented-tree
+-- form replaced, kept as plain data and plain functions. ref:dec/data-oriented-tree
 module Canon.IR.TreeTest (tests) where
 
 import Canon.Blake3 (blake3)
@@ -111,7 +111,7 @@ prop_aTreeGivesBackTheViewItWasMadeFrom = withTests 300 . property $ do
         again -> again === SomeTree t
       source t === viewSource v
 
--- | The semantic hash of plain data by the definition ref:DEC-ir-hash-encoding gives, written
+-- | The semantic hash of plain data by the definition ref:dec/ir-hash-encoding gives, written
 -- over nested data and nothing else: a recursive Merkle definition, in which a node's digest is
 -- made from the digests of its children and the name of the nearest enclosing unit, which a nested
 -- unit resets.

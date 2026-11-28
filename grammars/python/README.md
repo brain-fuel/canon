@@ -22,7 +22,7 @@ another target should not have much difficulty.
 
 `canonically_commented/Python3Lexer.g4` and `Python3Parser.g4` are the
 grammar above with docstrings as canonical comments, recorded as
-`DEC-python-dialect` in canon's `canonical_decisions.edn`. Each change is
+`dec/python-dialect` in canon's `canonical_decisions.edn`. Each change is
 marked `// canon:`:
 
 - The lexer is the plain one. A docstring stays a `STRING` token, since only
@@ -77,7 +77,7 @@ package, with a sparse checkout; the other repositories are read whole.
 
 Of the 7,114 files, 95 MB, 7,111 parse with the plain grammar and with the
 dialect, the two modules in latin-1 and koi8-r among them, read as Latin-1
-(DEC-source-encoding), and 3 are excluded, each a file CPython or Django
+(dec/source-encoding), and 3 are excluded, each a file CPython or Django
 rejects:
 
 | Excluded | Reason |
@@ -131,7 +131,7 @@ each marked `canon:`:
   back only to the block around the definition.
 
 Known limits: a source in a PEP 263 encoding other than UTF-8 or Latin-1 is
-read as Latin-1 (DEC-source-encoding), so its structure parses but the text of
+read as Latin-1 (dec/source-encoding), so its structure parses but the text of
 its strings and comments is misread, as in CPython's koi8-r test module; Python 2 syntax, such as the `print`
 statement, is rejected, as Python 3 rejects it; the grammar accepts some
 programs that CPython rejects, such as a `lazy import` inside a `try`; and an

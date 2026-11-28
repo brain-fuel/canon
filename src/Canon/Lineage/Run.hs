@@ -1,7 +1,7 @@
 -- | The lineage commands as they run in a project: read the change from git and the working tree,
 -- analyse it with the registry's assertions and names, and either list the decisions or write the
 -- assertion a person asked for. Everything that touches git or the registry's files is here, so
--- Canon.Lineage stays pure. ref:DEC-lineage-assertions
+-- Canon.Lineage stays pure. ref:dec/lineage-assertions
 module Canon.Lineage.Run
   ( runLineage
   , runNameRefactor

@@ -1,5 +1,5 @@
 -- | An interpreter turns a grammar value into a running lexer and parser at run time, because a
--- Rank2 record cannot hold a rule set known only when a file is read. ref:DEC-parser-generation
+-- Rank2 record cannot hold a rule set known only when a file is read. ref:dec/parser-generation
 module Canon.Antlr4.Interpret
   ( Interpreter (..)
   , InterpretError (..)
@@ -66,18 +66,18 @@ data Interpreter = Interpreter
   , interpreterDirectives :: DirectiveSyntax
   , interpreterFixities :: FilePath -> Map.Map Text (Assoc, Int)
   -- ^ The fixities the imports of a file bring, for a grammar whose operator tables let a program
-  -- declare its own. ref:DEC-pratt-tables
+  -- declare its own. ref:dec/pratt-tables
   }
 
 -- | The interpreter with the fixities each file's imports bring, by the file's normalised path. A
--- file not in the map has none. ref:DEC-pratt-tables
+-- file not in the map has none. ref:dec/pratt-tables
 withImportedFixities :: Map.Map FilePath (Map.Map Text (Assoc, Int)) -> Interpreter -> Interpreter
 withImportedFixities byPath interpreter =
   let normalised = Map.fromList [(normalise path, fixities) | (path, fixities) <- Map.toList byPath]
    in interpreter {interpreterFixities = \path -> Map.findWithDefault Map.empty (normalise path) normalised}
 
 -- | Whether the parser grammar has an operator table that lets a program declare fixities, so
--- that the fixities a file imports are worth finding. ref:DEC-pratt-tables
+-- that the fixities a file imports are worth finding. ref:dec/pratt-tables
 interpreterDeclaresFixities :: Interpreter -> Bool
 interpreterDeclaresFixities interpreter = any (not . null . prattDeclared) (prattTablesOf (interpreterParser interpreter))
 
@@ -134,7 +134,7 @@ loadCombinedInterpreter path = do
 
 -- | Reads a grammar and the grammars it imports, found beside it as ANTLR finds them, and appends
 -- their rules and modes after its own so the importing grammar's definitions win, as ANTLR's do.
--- ref:DEC-more-languages
+-- ref:dec/more-languages
 readGrammarWithImports :: FilePath -> IO (Either InterpretError (Grammar Span))
 readGrammarWithImports path = go [] path
   where
@@ -178,13 +178,13 @@ build lexerPath lexerGrammar parserGrammar = do
 interpretText :: Interpreter -> Name -> FilePath -> Text -> Either InterpretError ParseTree
 interpretText = interpretTextWith Nothing
 
--- | Parses text reading the conditional branches a build selects. ref:DEC-preprocessor-builds
+-- | Parses text reading the conditional branches a build selects. ref:dec/preprocessor-builds
 interpretTextWith :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ParseTree
 interpretTextWith choice interpreter start path source = snd <$> interpretTextTokens choice interpreter start path source
 
 -- | Parses text as interpretTextWith does and returns the tokens the lexer made, on every channel,
 -- with the tree, so that a caller that needs the hidden tokens does not lex the file a second time,
--- which took a fifth of the time to read a file. ref:DEC-parser-memory
+-- which took a fifth of the time to read a file. ref:dec/parser-memory
 interpretTextTokens :: Choice -> Interpreter -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree)
 interpretTextTokens choice interpreter start path source = do
   toks <- either (Left . InterpretLexError path) Right (interpreterTokenizeWith interpreter choice source)
@@ -198,7 +198,7 @@ interpretTextTokens choice interpreter start path source = do
 -- errors. Source the lexer cannot read is set aside as a token of its own and becomes an error
 -- node too, so lexing does not fail either, and every file has a tree that prints its bytes back.
 -- The named rules are the grammar's declarations, which a repair does not skip over.
--- ref:DEC-resilient-recovery
+-- ref:dec/resilient-recovery
 interpretTextResilient :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError ([Token], ParseTree, [SyntaxError])
 interpretTextResilient choice interpreter declarations start path source = do
   let (toks, repairs) = interpreterTokenizeResilient interpreter choice source
@@ -221,7 +221,7 @@ interpretTextResilient choice interpreter declarations start path source = do
 
 -- | The same as interpretTextResilient, with the tree as it was made, so that a caller that reads
 -- the tree more than once, or only once, derives it each time and holds none, as the green tree's
--- builder does. ref:DEC-event-parser
+-- builder does. ref:dec/event-parser
 interpretEventsResilient :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError ([Token], TreeSource, [SyntaxError])
 interpretEventsResilient choice interpreter declarations start path source = do
   (stream, treeSource, errors) <- interpretEventsStream choice interpreter declarations start path source
@@ -229,7 +229,7 @@ interpretEventsResilient choice interpreter declarations start path source = do
 
 -- | The same, with the tokens the lexer made, on every channel, as a stream held flat over the
 -- source rather than as a list of records, which is what a file's parse and its tree read.
--- ref:DEC-event-parser ref:DEC-data-oriented-tree
+-- ref:dec/event-parser ref:dec/data-oriented-tree
 interpretEventsStream :: Choice -> Interpreter -> [Name] -> Name -> FilePath -> Text -> Either InterpretError (TokenStream, TreeSource, [SyntaxError])
 interpretEventsStream choice interpreter declarations start path source = do
   let (toks, repairs) = interpreterTokenizeResilient interpreter choice source
@@ -246,7 +246,7 @@ interpretEventsStream choice interpreter declarations start path source = do
 
 -- | The comment rules a parser grammar names in its strayComment options: rules whose matches may
 -- stand anywhere in a file, as a doc comment may, though the grammar accepts them only where they
--- document something or where it labels them orphan. ref:DEC-stray-comments
+-- document something or where it labels them orphan. ref:dec/stray-comments
 strayCommentRules :: Grammar ann -> [Name]
 strayCommentRules grammar = [NonEmpty.last v | Option (Name "strayComment") (OptionValueName (QualifiedName v)) <- grammarOptions grammar]
 
@@ -254,7 +254,7 @@ strayCommentRules grammar = [NonEmpty.last v | Option (Name "strayComment") (Opt
 strayWindow :: Int
 strayWindow = 3
 
--- | How many tokens a candidate stray comment is first read from. ref:DEC-stray-comments
+-- | How many tokens a candidate stray comment is first read from. ref:dec/stray-comments
 strayReach :: Int
 strayReach = 256
 
@@ -265,13 +265,13 @@ strayReach = 256
 -- differently, so one the grammar does not accept where it stands documents nothing. A failure no
 -- stray comment explains is reported where the parse stopped before the round that did not move
 -- it, which is where the first parse stopped when no stray comment comes shortly before it. A
--- grammar that names no strayComment rule parses as before. ref:DEC-stray-comments
+-- grammar that names no strayComment rule parses as before. ref:dec/stray-comments
 parseWithStrayComments :: PredicateHook -> Grammar ann -> Name -> [Token] -> Either ParseError ParseTree
 parseWithStrayComments hook grammar start toks = treeOfSource <$> parseWithStrayCommentsEvents hook grammar start toks
 
 -- | A parse as it was made: a stream of events over the visible tokens when the first parse read the
 -- file, from which a tree is derived each time one is asked for, or the tree a recovery made.
--- ref:DEC-event-parser
+-- ref:dec/event-parser
 data TreeSource = SourceEvents Events TokenStream | SourceTree ParseTree
 
 -- | The tree of a parse, built from its events when it came as events.
@@ -281,13 +281,13 @@ treeOfSource source = case source of
   SourceTree tree -> tree
 
 -- | The events of a parse and the tokens they index: as made when the first parse read the file, or
--- made from the tree a recovery built. ref:DEC-event-parser
+-- made from the tree a recovery built. ref:dec/event-parser
 treeSourceEvents :: TreeSource -> (Events, BV.Vector Token)
 treeSourceEvents source = case source of
   SourceEvents events toks -> (events, streamVector toks)
   SourceTree tree -> (treeEvents tree, BV.fromList (treeTokens tree))
 
--- | The same, with the tokens as a stream, which is how they are held. ref:DEC-data-oriented-tree
+-- | The same, with the tokens as a stream, which is how they are held. ref:dec/data-oriented-tree
 treeSourceStream :: TreeSource -> (Events, TokenStream)
 treeSourceStream source = case source of
   SourceEvents events toks -> (events, toks)
@@ -395,6 +395,6 @@ interpretFile interpreter start path = interpretText interpreter start path <$> 
 
 -- | Reads a source file as UTF-8. A file that is not valid UTF-8 is binary and is never walked
 -- (Canon.IR.Classify), so a stray byte here only becomes U+FFFD and never stops a read.
--- ref:DEC-opaque-files
+-- ref:dec/opaque-files
 readSourceFile :: FilePath -> IO Text
 readSourceFile path = TE.decodeUtf8With lenientDecode <$> BS.readFile path

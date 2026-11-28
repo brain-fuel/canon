@@ -4,7 +4,7 @@
 -- bytes, so it says where a value of a kind keeps its meaning (:round-trip), is changed by a rule
 -- that is written down (@{:changed "rule"}@), is declined by canon (:refused) or does not exist in the
 -- format (:not-applicable). The precedent is the fidelity table of Stardust, whose conversion between
--- formats declares per value what it keeps and what it alters. ref:DEC-fidelity-tables
+-- formats declares per value what it keeps and what it alters. ref:dec/fidelity-tables
 module Canon.Fidelity.Types
   ( CoreKind (..)
   , ValueKind (..)

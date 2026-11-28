@@ -1,7 +1,7 @@
 -- | CALM descriptions are assertions about architecture, not evidence of deployed behaviour, so
 -- canon reads one as units with stable node, relationship, and flow identities and exact source
 -- spans, each element's description its Why, for Rice's Tax to vet like code.
--- ref:DEC-calm-ingestion
+-- ref:dec/calm-ingestion
 module Canon.Extract.Calm (calmUnits) where
 
 import qualified Canon.Antlr4.Syntax
@@ -26,7 +26,7 @@ import qualified Data.Text.Encoding as TE
 
 -- | Validates the ingestion boundary and builds review units. It is not full CALM JSON Schema
 -- validation: interfaces, controls, decorators, and external references remain in the body.
--- ref:DEC-calm-ingestion
+-- ref:dec/calm-ingestion
 calmUnits :: FilePath -> FilePath -> Text -> ParseTree -> Either Text (CodeUnit Evidence, [Decision Evidence], [Span])
 calmUnits idPath path _ tree = do
   rejectDuplicateKeys tree

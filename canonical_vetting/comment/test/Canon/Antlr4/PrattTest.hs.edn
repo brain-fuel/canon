@@ -1,0 +1,17 @@
+{
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest" {:digest "sha256:7ca37d5b1cb6a10e" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/affix" {:digest "sha256:8e31479260d7b3a3" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/calc" {:digest "sha256:84f9b5b20e061b99" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/eventsKeepLargeFields" {:digest "sha256:b6b858a20a49f3ae" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/eventsRoundTrip" {:digest "sha256:de83c4d49e426c58" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/failureOf" {:digest "sha256:d21f3c915498baba" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/isNode" {:digest "sha256:ab9a24aa50f5e105" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/messageOf" {:digest "sha256:0ff338c6dee3606f" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/ordered" {:digest "sha256:14b69af53ec06209" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/programShapes" {:digest "sha256:51cd9b65fafb4b0d" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/refusalMessages" {:digest "sha256:a24f925c034a21f7" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/sections" {:digest "sha256:9f4894709731c237" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/shape" {:digest "sha256:13040a65ffdebc32" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/strict" {:digest "sha256:e5490b1017e2f077" :verdict :pending}
+  "decision/haskell/test/Canon/Antlr4/PrattTest.hs/module/Canon.Antlr4.PrattTest/function/tests" {:digest "sha256:1b696bdd90d4f5c2" :verdict :pending}
+}

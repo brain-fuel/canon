@@ -59,7 +59,7 @@ canon tangle --manifest
 With `--check` it writes nothing and reports each stale file, exiting with failure, which is what a
 build step wants. With `--manifest` it lists every block with its page, line, name, and the lines it
 occupies in the tangled file. `canon check` reports a stale tangled file as a finding of its own, so a
-project that forgets to tangle fails its check. ref:DEC-tangle-in-canon
+project that forgets to tangle fails its check. ref:dec/tangle-in-canon
 
 To publish the pages, render them to a directory:
 
@@ -68,4 +68,4 @@ canon site _site
 ```
 
 The site is one HTML page per document under its quadrant and an index of the four, written the same
-way every time, so it can be built and compared in a pipeline. ref:DEC-site-renderer
+way every time, so it can be built and compared in a pipeline. ref:dec/site-renderer

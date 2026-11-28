@@ -1,7 +1,7 @@
 -- | The lossless tree must print every file back byte for byte, and its hashes must separate what
 -- a reader changes from what a reformatter does: reformatting and renaming a unit leave the semantic
 -- hash alone, an alpha-rename of a local leaves the shape hash alone, and each changes the
--- presentation hash. ref:DEC-lossless-green-tree ref:DEC-ir-hash-encoding
+-- presentation hash. ref:dec/lossless-green-tree ref:dec/ir-hash-encoding
 module Canon.IR.GreenTest (tests, corpusProjects, Entry (..), corpusPaths, corpusEntry) where
 
 import Canon.Antlr4.Interpret (Interpreter, InterpretError, readSourceFile, renderInterpretError)
@@ -64,7 +64,7 @@ corpusProjects = do
 -- | What the corpus makes of one tracked file: a file a language profile owns, parsed, with the text
 -- it was read as and the time its tree and its hashes took; a file no profile owns, as an opaque
 -- tree; a binary file, which is the only file left out on purpose; or a file that should have had a
--- tree and did not, with the reason, which the properties fail on. ref:DEC-opaque-files
+-- tree and did not, with the reason, which the properties fail on. ref:dec/opaque-files
 data Entry
   = Parsed FilePath Text Built
   | OpaqueFile FilePath Text
@@ -121,7 +121,7 @@ readProject dir = do
 
 -- | A file that is one function is not a module that is one function: the unit sits below the
 -- module, on the innermost node holding the function's tokens, and a file of several declarations
--- has each unit over its own text only. ref:DEC-lossless-green-tree
+-- has each unit over its own text only. ref:dec/lossless-green-tree
 prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt :: Property
 prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt = withTests 1 . property $ do
   env <- haskell
@@ -154,7 +154,7 @@ prop_aUnitGoesToTheInnermostNodeThatHoldsItNotToTheModuleAboveIt = withTests 1 .
 -- and the text a file needs around it; the declaration is placed alone, with neighbours before, after
 -- and on both sides, and in a file with different neighbours, and its unit must have one semantic
 -- hash and one node kind throughout. Haskell has a unit of several nodes, a signature and two
--- equations; Go and Python have single-node units. ref:DEC-lossless-green-tree
+-- equations; Go and Python have single-node units. ref:dec/lossless-green-tree
 prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile :: Property
 prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile = withTests 1 . property $ do
   mapM_ placed cases
@@ -192,7 +192,7 @@ prop_aUnitsSemanticHashAndNodeKindDoNotDependOnWhatElseIsInTheFile = withTests 1
 
 -- | The compact tree must show what was put into it: labels, a unit, children in order, a token with its
 -- trivia and role, an error with its message, a branch of one child and a branch of none, the width
--- of each node in characters, and the text back. ref:DEC-parser-memory
+-- of each node in characters, and the text back. ref:dec/parser-memory
 prop_aTreeBuiltByHandHasTheViewTheWidthAndTheTextItsPartsGiveIt :: Property
 prop_aTreeBuiltByHandHasTheViewTheWidthAndTheTextItsPartsGiveIt = withTests 1 . property $ do
   let name = leaf ["what"] "ID" "f" [Trivia Whitespace "  "] Identifier
@@ -242,7 +242,7 @@ prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . prope
   evalIO (putStrLn ("largest files: " ++ show [(p, n, "parse+tree ms " ++ show ms, "hash ms " ++ show hs) | (p, n, _, ms, hs) <- slowest]))
   evalIO (putStrLn ("untagged: " ++ show [(p, unitKind (unitSpanUnit u), unitName (unitSpanUnit u)) | (p, _, b) <- parsed, u <- builtUntagged b]))
   evalIO (putStrLn ("round trip: " ++ show (length parsed) ++ " parsed, " ++ show (length opaque) ++ " opaque, " ++ show (length binary) ++ " binary, " ++ show (length skipped) ++ " skipped, " ++ show (length differ) ++ " differ; units tagged " ++ show taggedUnits ++ ", untagged " ++ show untagged))
-  -- A file left out for any reason but being binary is a failure, not a pass. ref:DEC-opaque-files
+  -- A file left out for any reason but being binary is a failure, not a pass. ref:dec/opaque-files
   annotate (unlines (take 20 skipped))
   skipped === []
   annotate (unlines (take 20 differ))
@@ -251,7 +251,7 @@ prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . prope
   assert (not (null opaque))
   -- Memory work must change no hash. With CANON_HASH_DIGESTS_OUT set the digest lines are written
   -- there; with CANON_HASH_DIGESTS_BASELINE set they must equal that file, which was written by an
-  -- earlier build. ref:DEC-parser-memory
+  -- earlier build. ref:dec/parser-memory
   let digests = [corpusDigest p b | (p, _, b) <- parsed]
   out <- evalIO (lookupEnv "CANON_HASH_DIGESTS_OUT")
   evalIO (maybe (pure ()) (\f -> writeFile f (unlines digests)) out)
@@ -395,7 +395,7 @@ taken source name = name `T.isInfixOf` source
 
 -- A unit with no unit nested in it: a nested unit hashes under its own name, so an outer unit's name
 -- inside it is a name and not the marker, and renaming the outer unit throughout changes the hash of
--- the unit around it (ref:DEC-ir-hash-encoding, Merkle).
+-- the unit around it (ref:dec/ir-hash-encoding, Merkle).
 prop_renamingAUnitKeepsItsSemanticHash :: Property
 prop_renamingAUnitKeepsItsSemanticHash = withTests 60 . property $ do
   language <- haskell

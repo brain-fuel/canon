@@ -176,7 +176,7 @@ ruleSpec
     | lexerRuleSpec
     ;
 
-/** A parser rule: modifiers, name, arguments, returns, throws, locals, prequels, the alternatives, and exception handlers. The canonically commented dialect requires a canonical comment before every parser rule. ref:DEC-grammar-carries-extraction-rules */
+/** A parser rule: modifiers, name, arguments, returns, throws, locals, prequels, the alternatives, and exception handlers. The canonically commented dialect requires a canonical comment before every parser rule. ref:dec/grammar-carries-extraction-rules */
 parserRuleSpec
     : ruleModifiers? RULE_REF argActionBlock? ruleReturns? throwsSpec? localsSpec? rulePrequel* COLON ruleBlock SEMI
         exceptionGroup
@@ -263,7 +263,7 @@ labeledAlt
 // --------------------
 // Lexer rules
 
-/** A lexer rule: an optional fragment marker, the name, options, and the alternatives. The canonically commented dialect requires a canonical comment before every non-fragment lexer rule and allows one before a fragment. ref:DEC-grammar-carries-extraction-rules */
+/** A lexer rule: an optional fragment marker, the name, options, and the alternatives. The canonically commented dialect requires a canonical comment before every non-fragment lexer rule and allows one before a fragment. ref:dec/grammar-carries-extraction-rules */
 lexerRuleSpec
     : FRAGMENT? TOKEN_REF optionsSpec? COLON lexerRuleBlock SEMI
     ;

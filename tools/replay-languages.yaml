@@ -1,7 +1,7 @@
 # Every language canon has a grammar for, as canon.edn profiles with paths relative to the canon
 # project directory. canon-replay adds these to the languages the project's own canon.edn configures,
 # so that a repository's history is read in every language it holds, not only in those its own
-# canon.edn lists (ref:DEC-replay-languages). Folio is not here: its embeds are the project's.
+# canon.edn lists (ref:dec/replay-languages). Folio is not here: its embeds are the project's.
 languages:
   antlr4:
     extensions:

@@ -5,9 +5,9 @@
 -- the file's characters, the live heap in bytes while the tree is held after a major collection,
 -- the bytes per character, the peak of live data, and the run's peak residency, and for the tree
 -- the size of each array. Mode phases prints the cost of each phase of the file's tree, in bytes, bytes a
--- character and bytes a node, from lexing to the node mapping, with the floor and the aims of DEC-memory-target;
--- run it with @+RTS -T -F1.05@ so that the peak of the recognizer's table is seen. ref:DEC-parser-memory
--- ref:DEC-data-oriented-tree ref:DEC-memory-target
+-- character and bytes a node, from lexing to the node mapping, with the floor and the aims of dec/memory-target;
+-- run it with @+RTS -T -F1.05@ so that the peak of the recognizer's table is seen. ref:dec/parser-memory
+-- ref:dec/data-oriented-tree ref:dec/memory-target
 module Main (main) where
 
 import Canon.Antlr4.Interpret (readSourceFile)

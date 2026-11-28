@@ -33,7 +33,7 @@ parser grammar RustParser;
 // are dropped from shl and shr below.
 // canon: a doc comment of either kind may stand between any two tokens, as inside an expression; where
 // the grammar does not accept one, canon reads the file without it and reports it as an orphan, as the
-// strayComment options say. ref:DEC-stray-comments
+// strayComment options say. ref:dec/stray-comments
 options
 {
     tokenVocab = RustLexer;

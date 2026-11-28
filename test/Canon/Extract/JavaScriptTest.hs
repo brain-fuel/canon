@@ -1,7 +1,7 @@
 -- | JavaScript is read through the grammars-v4 JavaScript grammar and the profile the chalk sample
 -- ships, and through the grammar's canonically commented dialect, so these properties check both
 -- against what a JavaScript author means by a declaration and its JSDoc comment.
--- ref:DEC-more-languages ref:DEC-javascript-dialect ref:REQ-javascript-support
+-- ref:dec/more-languages ref:dec/javascript-dialect ref:req/javascript-support
 module Canon.Extract.JavaScriptTest (tests) where
 
 import Canon.Antlr4.Interpret (interpretText, loadInterpreter, renderInterpretError)
@@ -98,7 +98,7 @@ unitsOf model = [u | u <- modelAllUnits model, unitKindText (whatKind (answerVal
 
 -- | A real package must parse whole, every function, class, and method found where the language
 -- puts them, or a JavaScript project's check would report parse failures instead of findings.
--- ref:REQ-javascript-support ref:DEC-more-languages
+-- ref:req/javascript-support ref:dec/more-languages
 prop_theJavaScriptProfileParsesEveryFileOfTheChalkSampleIntoItsUnits :: Property
 prop_theJavaScriptProfileParsesEveryFileOfTheChalkSampleIntoItsUnits = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -108,16 +108,16 @@ prop_theJavaScriptProfileParsesEveryFileOfTheChalkSampleIntoItsUnits = withTests
 
 -- | A JSDoc comment documents the declaration below it, and a test in JavaScript is a call to a test
 -- runner rather than a declaration, so every unit under a test directory is a test and needs the
--- comment that cites its requirement. ref:REQ-javascript-support ref:DEC-more-languages
+-- comment that cites its requirement. ref:req/javascript-support ref:dec/more-languages
 prop_theJavaScriptProfileBindsJsDocToTheDeclarationBelowAndTreatsTestDirectoryUnitsAsTests :: Property
 prop_theJavaScriptProfileBindsJsDocToTheDeclarationBelowAndTreatsTestDirectoryUnitsAsTests = withTests 1 $ property $ do
   profile <- sampleProfile
-  let source = T.unlines ["import chalk from 'chalk';", "", "/** Doubles a number. ref:REQ-1 */", "function double(n) { return n * 2; }", "", "class Shape {", "  /** The area. */", "  area() { return 0; }", "}"]
+  let source = T.unlines ["import chalk from 'chalk';", "", "/** Doubles a number. ref:req/1 */", "function double(n) { return n * 2; }", "", "class Shape {", "  /** The area. */", "  area() { return 0; }", "}"]
   Extraction library _ <- extractText profile "source/lib.js" source
   Extraction testFile _ <- extractText profile "test/lib.js" source
   let whys model = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- modelDecisions model, u <- NonEmpty.toList (decisionUnits d)]
   whys library
-    === [ ("javascript/source/lib.js/function/double", "Doubles a number. ref:REQ-1")
+    === [ ("javascript/source/lib.js/function/double", "Doubles a number. ref:req/1")
         , ("javascript/source/lib.js/class/Shape/method/area", "The area.")
         ]
   [(whatName (answerValue (unitWhat u)), unitTest u) | u <- unitsOf library] === [("double", False), ("Shape", False), ("area", False)]
@@ -125,7 +125,7 @@ prop_theJavaScriptProfileBindsJsDocToTheDeclarationBelowAndTreatsTestDirectoryUn
 
 -- | JSDoc comments are tokens of the dialect, so a real package must still parse whole with them,
 -- and its units, among them module-level bindings and the members of exported classes, must be
--- found. ref:REQ-javascript-support ref:DEC-javascript-dialect
+-- found. ref:req/javascript-support ref:dec/javascript-dialect
 prop_theJavaScriptDialectParsesTheChalkSampleWithItsDocComments :: Property
 prop_theJavaScriptDialectParsesTheChalkSampleWithItsDocComments = withTests 1 $ property $ do
   extractions <- extractSample dialectProfile
@@ -139,7 +139,7 @@ prop_theJavaScriptDialectParsesTheChalkSampleWithItsDocComments = withTests 1 $ 
 -- statement or after the last member binds to nothing and is reported, and a @type cast is no
 -- documentation and is neither. What
 -- a module exports requires one, the members of an exported class included, and a #private member
--- never does. ref:REQ-javascript-support ref:DEC-javascript-dialect
+-- never does. ref:req/javascript-support ref:dec/javascript-dialect
 prop_theJavaScriptDialectBindsJsDocToDeclarationsAndReportsMisplacedOnes :: Property
 prop_theJavaScriptDialectBindsJsDocToDeclarationsAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -217,8 +217,8 @@ prop_theJavaScriptDialectBindsJsDocToDeclarationsAndReportsMisplacedOnes = withT
 
 -- | A file's first JSDoc comment documents the file when JSDoc says it does, with @file, @module, or
 -- @license, or when it stands apart from the code by a blank line or above the imports; above a
--- declaration with neither it documents the declaration. ref:REQ-javascript-support
--- ref:DEC-javascript-dialect
+-- declaration with neither it documents the declaration. ref:req/javascript-support
+-- ref:dec/javascript-dialect
 prop_theFirstJsDocCommentOfAFileIsTheFilesWhyOnlyWhenItSaysSo :: Property
 prop_theFirstJsDocCommentOfAFileIsTheFilesWhyOnlyWhenItSaysSo = withTests 1 $ property $ do
   let whysOf source = do
@@ -240,7 +240,7 @@ prop_theFirstJsDocCommentOfAFileIsTheFilesWhyOnlyWhenItSaysSo = withTests 1 $ pr
 -- argument, before a property, or before a semicolon, must not fail the parse: it documents nothing and is reported as
 -- an orphan, as one above a local binding is. A comment that starts with @type or @satisfies is a
 -- type annotation that TypeScript reads as a type, not documentation, so it is neither a Why nor an
--- orphan. ref:REQ-javascript-support ref:DEC-javascript-dialect ref:DEC-stray-comments
+-- orphan. ref:req/javascript-support ref:dec/javascript-dialect ref:dec/stray-comments
 prop_aJsDocCommentAnywhereNeverFailsTheParseAndIsAnOrphanUnlessItIsATypeAnnotation :: Property
 prop_aJsDocCommentAnywhereNeverFailsTheParseAndIsAnOrphanUnlessItIsATypeAnnotation = withTests 1 $ property $ do
   Extraction model findings <-
@@ -269,7 +269,7 @@ prop_aJsDocCommentAnywhereNeverFailsTheParseAndIsAnOrphanUnlessItIsATypeAnnotati
 -- functions, so the properties, methods, and accessors of an object literal that an exported binding
 -- or export default holds directly are units, nested object literals included, and require a comment
 -- as the export does; those of an object literal that is not exported, or that is part of a larger
--- expression, are no units. ref:REQ-javascript-support ref:DEC-javascript-dialect
+-- expression, are no units. ref:req/javascript-support ref:dec/javascript-dialect
 prop_thePropertiesOfAnExportedObjectLiteralAreUnitsThatInheritItsRequirement :: Property
 prop_thePropertiesOfAnExportedObjectLiteralAreUnitsThatInheritItsRequirement = withTests 1 $ property $ do
   Extraction model findings <-
@@ -320,7 +320,7 @@ prop_thePropertiesOfAnExportedObjectLiteralAreUnitsThatInheritItsRequirement = w
 
 -- | A script starts with a hashbang line, which is no code a comment documents, so the first JSDoc
 -- comment below it is still the first of the file and may be the file's Why.
--- ref:REQ-javascript-support ref:DEC-javascript-dialect
+-- ref:req/javascript-support ref:dec/javascript-dialect
 prop_theFirstJsDocCommentBelowAHashbangLineCanBeTheFilesWhy :: Property
 prop_theFirstJsDocCommentBelowAHashbangLineCanBeTheFilesWhy = withTests 1 $ property $ do
   Extraction model findings <- extractText dialectProfile "cli.js" (T.unlines ["#!/usr/bin/env node", "/** @module cli */", "export function main() {}"])
@@ -331,7 +331,7 @@ prop_theFirstJsDocCommentBelowAHashbangLineCanBeTheFilesWhy = withTests 1 $ prop
 -- canon's predicate hook does not see; the hook tells it from the lines of the code tokens on either
 -- side, so a statement without a semicolon ends at a line break and not inside a line, and return
 -- followed by a line break returns nothing, in the plain grammar and in the dialect.
--- ref:REQ-javascript-support ref:DEC-javascript-dialect ref:DEC-parser-predicates
+-- ref:req/javascript-support ref:dec/javascript-dialect ref:dec/parser-predicates
 prop_aLineBreakBetweenTwoTokensEndsAStatementWhereJavaScriptInsertsASemicolon :: Property
 prop_aLineBreakBetweenTwoTokensEndsAStatementWhereJavaScriptInsertsASemicolon = withTests 1 $ property $ do
   let grammars = [("grammars/javascript/JavaScriptLexer.g4", "grammars/javascript/JavaScriptParser.g4"), ("grammars/javascript/canonically_commented/JavaScriptLexer.g4", "grammars/javascript/canonically_commented/JavaScriptParser.g4")]
@@ -346,7 +346,7 @@ prop_aLineBreakBetweenTwoTokensEndsAStatementWhereJavaScriptInsertsASemicolon = 
 -- grammars-v4 grammar, which node accepts: logical assignment, a trailing comma after the last
 -- parameter, a number with a dot and no fraction digits, a private brand check, and using and
 -- await using declarations. The plain grammar and the dialect read each, and a near miss without
--- the new syntax still fails. ref:REQ-javascript-support ref:DEC-more-languages ref:DEC-javascript-dialect
+-- the new syntax still fails. ref:req/javascript-support ref:dec/more-languages ref:dec/javascript-dialect
 prop_theGrammarReadsTheSyntaxNodeThreeJsAndExpressWrite :: Property
 prop_theGrammarReadsTheSyntaxNodeThreeJsAndExpressWrite = withTests 1 $ property $ do
   let grammars = [("grammars/javascript/JavaScriptLexer.g4", "grammars/javascript/JavaScriptParser.g4"), ("grammars/javascript/canonically_commented/JavaScriptLexer.g4", "grammars/javascript/canonically_commented/JavaScriptParser.g4")]
@@ -370,7 +370,7 @@ prop_theGrammarReadsTheSyntaxNodeThreeJsAndExpressWrite = withTests 1 $ property
 -- comment-only containers, text with entities, and JSX inside a template. A < where an expression
 -- may start opens a tag and anywhere else it is less-than, as after an operand or a member named
 -- default; the plain grammar and the dialect read each, and an unclosed tag fails.
--- ref:REQ-javascript-support ref:DEC-javascript-jsx
+-- ref:req/javascript-support ref:dec/javascript-jsx
 prop_theGrammarReadsJsxWhereAnExpressionMayStartAndLessThanElsewhere :: Property
 prop_theGrammarReadsJsxWhereAnExpressionMayStartAndLessThanElsewhere = withTests 1 $ property $ do
   let grammars = [("grammars/javascript/JavaScriptLexer.g4", "grammars/javascript/JavaScriptParser.g4"), ("grammars/javascript/canonically_commented/JavaScriptLexer.g4", "grammars/javascript/canonically_commented/JavaScriptParser.g4")]
@@ -391,7 +391,7 @@ prop_theGrammarReadsJsxWhereAnExpressionMayStartAndLessThanElsewhere = withTests
 
 -- | A React component is a function that returns JSX, so its JSDoc comment binds to it as to any
 -- function, and a doc comment inside an expression container documents nothing and is an orphan.
--- ref:REQ-javascript-support ref:DEC-javascript-jsx ref:DEC-javascript-dialect
+-- ref:req/javascript-support ref:dec/javascript-jsx ref:dec/javascript-dialect
 prop_theDialectDocumentsAComponentWrittenWithJsx :: Property
 prop_theDialectDocumentsAComponentWrittenWithJsx = withTests 1 $ property $ do
   Extraction model findings <-

@@ -6,7 +6,7 @@
 -- and it hides a comment that is not the first thing on its line or that sits inside brackets,
 -- and the line break between a comment line and the line directly below it, so the parser sees a
 -- comment group joined to what it documents. A file whose first token opens a brace is in
--- Terraform's JSON syntax, where line breaks mean nothing. ref:DEC-hcl-grammar
+-- Terraform's JSON syntax, where line breaks mean nothing. ref:dec/hcl-grammar
 module Canon.Antlr4.Lex.HCL
   ( HCLLexerState (..)
   , hclLexerHooks

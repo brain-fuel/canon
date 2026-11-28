@@ -270,7 +270,7 @@ instance FromJSON Finding where
 
 -- | Whether a finding is material still owed a verdict, which is what the check counts when it
 -- calls the report invalid; a tool built on canon counts with this, so its count is canon's.
--- ref:DEC-canon-lockstep
+-- ref:dec/canon-lockstep
 findingPending :: Finding -> Bool
 findingPending f = case f of
   CommentPending {} -> True
@@ -281,7 +281,7 @@ findingPending f = case f of
   _ -> False
 
 -- | The vetting row a finding is about, if it is about one, so a tool can show each row with the
--- finding canon raised on it. ref:DEC-canon-lockstep
+-- finding canon raised on it. ref:dec/canon-lockstep
 findingKey :: Finding -> Maybe VettingKey
 findingKey f = case f of
   CommentPending d _ -> Just (CommentKey d)
@@ -305,7 +305,7 @@ findingKey f = case f of
 
 -- | The file a finding is about and the lines it covers, when it is about one: the lines are
 -- absent for a finding about a whole file. A finding about the project, a ledger or a registry
--- entry, or a verdict row has no location. A diff scopes findings by it. ref:DEC-check-diff-scope
+-- entry, or a verdict row has no location. A diff scopes findings by it. ref:dec/check-diff-scope
 findingLocation :: Finding -> Maybe (FilePath, Maybe (Int, Int))
 findingLocation f = case f of
   UnresolvedReference _ w _ -> at w

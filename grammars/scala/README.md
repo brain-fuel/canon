@@ -13,8 +13,8 @@ and the indentation hook follows `Scanners.scala` and the reference's
 [Optional Braces](https://docs.scala-lang.org/scala3/reference/other-new-features/indentation.html)
 section. [PLDB's Scala entry](https://pldb.io/concepts/scala.html) was
 consulted for Scala's keywords and comment forms. The grammar is recorded as
-`DEC-scala-grammar`, the hook as `DEC-scala-indentation`, and the dialect as
-`DEC-scala-dialect` in canon's `canonical_decisions.edn`, and these sources as
+`dec/scala-grammar`, the hook as `dec/scala-indentation`, and the dialect as
+`dec/scala-dialect` in canon's `canonical_decisions.edn`, and these sources as
 `scala3-syntax`, `scala3-compiler-parser`, `scala3-compiler-scanners`,
 `scala3-indentation`, and `pldb-scala` in its registry.
 
@@ -130,7 +130,7 @@ Scala 3 ends a block where the indentation does, which no context-free grammar
 sees. The lexer's `superClass` option, `ScalaLexerBase`, selects the
 `Canon.Antlr4.Lex.Scala` hook in canon, which inserts layout tokens where the
 compiler's scanner does, by its `handleNewLine`, its regions, and its token
-sets, recorded as `DEC-scala-indentation`:
+sets, recorded as `dec/scala-indentation`:
 
 - The regions are the file's own, an indented region with its width and the
   token that opened it, braces, parentheses and brackets, interpolated
@@ -241,7 +241,7 @@ plain grammar, `KafkaApisTest.scala` (648 KB) 2.4, Scala 3's
 
 `canonically_commented/ScalaLexer.g4` and `ScalaParser.g4` are the grammar
 with Scaladoc comments as canonical comments, recorded as
-`DEC-scala-dialect`. Each change is marked `// canon:`:
+`dec/scala-dialect`. Each change is marked `// canon:`:
 
 - `/**` opens a Scaladoc comment on the default channel, in the `DocBlock`
   mode, which tokenizes prose, `ref:KEY`, and `license:KEY` and drops the stars

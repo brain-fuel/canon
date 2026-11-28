@@ -1,6 +1,6 @@
 -- | Writes programs, atoms, and facts back as source text in one fixed layout, so printed output is
 -- sorted and deterministic and a program survives a print-then-parse round trip.
--- ref:DEC-datalog-syntax
+-- ref:dec/datalog-syntax
 module Canon.Datalog.Print
   ( renderValue
   , renderTerm

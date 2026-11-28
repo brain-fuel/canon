@@ -1,6 +1,6 @@
 -- | The replay reads a repository's past through git alone, never its working tree, because other
 -- sessions edit the repositories it replays and a checkout would both disturb them and read a
--- state no commit ever held. ref:DEC-replay-tuning
+-- state no commit ever held. ref:dec/replay-tuning
 module Canon.Replay.Git
   ( CommitInfo (..)
   , Change (..)

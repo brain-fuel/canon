@@ -24,17 +24,17 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 lexer grammar GleamLexer;
 
 
-/** Opens a //// comment, which documents the module, and enters the DocLine mode. ref:DEC-gleam-dialect */
+/** Opens a //// comment, which documents the module, and enters the DocLine mode. ref:dec/gleam-dialect */
 MODULE_DOC_OPEN
     : '////' -> pushMode(DocLine)
     ;
 
-/** Opens a /// comment, which documents the item below it, and enters the DocLine mode. ref:DEC-gleam-dialect */
+/** Opens a /// comment, which documents the item below it, and enters the DocLine mode. ref:dec/gleam-dialect */
 DOC_OPEN
     : '///' -> pushMode(DocLine)
     ;
 
-/** A // comment that is not documentation, skipped. ref:DEC-gleam-dialect */
+/** A // comment that is not documentation, skipped. ref:dec/gleam-dialect */
 COMMENT
     : '//' (~[/\r\n] ~[\r\n]*)?
     -> skip
@@ -78,7 +78,7 @@ IF     : 'if';
 
 /** The word external, which before Gleam 1.0 began an external function or type; a name to Gleam 1.x. */
 EXTERNAL : 'external';
-/** The word internal, which as an attribute hides an item from the documentation; a name otherwise. ref:DEC-hidden-label */
+/** The word internal, which as an attribute hides an item from the documentation; a name otherwise. ref:dec/hidden-label */
 INTERNAL : 'internal';
 
 /** A capitalised name, of a type or a constructor. */
@@ -160,17 +160,17 @@ fragment DIGITS
 
 mode DocLine;
 
-/** The line break that ends a line of documentation and returns to the default mode. ref:DEC-gleam-dialect */
+/** The line break that ends a line of documentation and returns to the default mode. ref:dec/gleam-dialect */
 DOC_CLOSE
     : '\r'? '\n' -> popMode
     ;
 
-/** A citation of a registry reference inside documentation. ref:DEC-gleam-dialect */
+/** A citation of a registry reference inside documentation. ref:dec/gleam-dialect */
 DOC_REF
     : 'ref:' DocKey
     ;
 
-/** A citation of a registry license inside documentation. ref:DEC-gleam-dialect */
+/** A citation of a registry license inside documentation. ref:dec/gleam-dialect */
 DOC_LICENSE
     : 'license:' DocKey
     ;

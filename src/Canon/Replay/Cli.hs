@@ -1,7 +1,7 @@
 -- | The commands of the replay executable: report, mine, and promote. They live in the library so
 -- that the executable is a shim and the commands can be tested on a synthetic repository, and
 -- the executable is separate so that the replay stays out of the default test run.
--- ref:DEC-replay-tuning
+-- ref:dec/replay-tuning
 module Canon.Replay.Cli
   ( runReplay
   , Options (..)
@@ -76,7 +76,7 @@ data Options = Options
 
 -- | The repositories the harness knows by name, read-only: the six that the truth and the holdout
 -- name, so that the plain command scores them. A --repo flag points a name at another checkout, or
--- adds a repository. ref:DEC-replay-report-default
+-- adds a repository. ref:dec/replay-report-default
 defaultRepositories :: [(Text, FilePath)]
 defaultRepositories =
   [ ("canon", "/Users/mattlaine/para/projects/canon")
@@ -140,7 +140,7 @@ onUnits m d = m (deltaOld d) (deltaNew d)
 -- every one of them in memory and match each against its own copy. A file whose two sides do not
 -- have as many units is left to the matcher. Nothing that is still to be computed holds the delta, whose
 -- trees are the rows of the commit and would otherwise be held for as long as the matcher runs, beside
--- the forests built from them. ref:DEC-replay-report-default ref:DEC-data-oriented-tree
+-- the forests built from them. ref:dec/replay-report-default ref:dec/data-oriented-tree
 withIdenticalRenames :: DeltaMatcher -> DeltaMatcher
 withIdenticalRenames matcher d
   | null paired = matcher d
@@ -211,7 +211,7 @@ runReplay args = case parseOptions args of
 
 -- | Writes each candidates or truth file in the one layout their renderers write
 -- (Canon.Replay.Corpus.formatReplayFile); with --check, writes nothing and fails naming each file
--- that is not in it. ref:DEC-replay-tuning
+-- that is not in it. ref:dec/replay-tuning
 formatCommand :: [String] -> IO ExitCode
 formatCommand args = case args of
   [] -> usage
@@ -362,7 +362,7 @@ withTruthDelta trees extractor options (repo, hash) ts act =
 
 -- | Checks that leaving out the files whose tree did not change gives the matcher the same answer as reading every tree: the
 -- commit is read both ways and the node passes' matchings are compared as sets, and a difference is an error that names the
--- commit. It is for whoever runs the report with --check-skipping, since it reads each commit twice. ref:DEC-memory-target
+-- commit. It is for whoever runs the report with --check-skipping, since it reads each commit twice. ref:dec/memory-target
 checkSkipping :: Extractor -> FilePath -> CommitInfo -> IO ()
 checkSkipping extractor path commit = do
   skipped <- answerWith ChangedTrees
@@ -413,7 +413,7 @@ type Judged = ([(Text, Outcome)], Maybe Text, [Text])
 -- executable that is given the commit and the options and writes back what it judged, so that nothing a
 -- commit held, whatever the heap kept of it, is carried to the next; the answers are put together in the
 -- order of the commits, so the report is the same as when they are all judged in this process, which
--- 'optionInProcess' does. A worker that fails is an error. ref:DEC-memory-target
+-- 'optionInProcess' does. A worker that fails is an error. ref:dec/memory-target
 judgeTruths :: Extractor -> Options -> [Truth] -> IO [(Candidate, [(Text, Outcome)], Maybe Text, [Text])]
 judgeTruths extractor options truths
   | optionInProcess options = fmap concat . withTruthDeltas ChangedTrees extractor options truths $ \d ts -> do
@@ -435,7 +435,7 @@ runWorker options (repo, hash) = do
   executable <- getExecutablePath
   -- The cache is filled by a process of its own that is left when it is done, so that the tables the grammars build as they
   -- parse, hundreds of megabytes of them for a commit of many languages, are not in the process that judges the commit, which
-  -- then reads everything as a warm cache gives it. ref:DEC-memory-target
+  -- then reads everything as a warm cache gives it. ref:dec/memory-target
   when (optionCache options /= Nothing) $ do
     (prepared, _) <- readProcessStdout (setStdin nullStream (proc executable (workerArguments options (repo, hash) ++ ["--prepare"])))
     case prepared of
@@ -465,7 +465,7 @@ languagesArgument languages = case languages of
   OnlyLanguages names -> T.unpack (T.intercalate "," names)
 
 -- | The hidden command a worker runs: judges the truths of one commit and writes the answer, one entry for
--- each truth in the order of the file, as the text 'runWorker' reads. ref:DEC-memory-target
+-- each truth in the order of the file, as the text 'runWorker' reads. ref:dec/memory-target
 workerCommand :: Extractor -> Options -> IO ExitCode
 workerCommand extractor options = case optionCommit options of
   Nothing -> hPutStrLn stderr "worker: --commit REPO=HASH is required" >> pure (ExitFailure 2)
@@ -499,7 +499,7 @@ prepareCommit extractor options (repo, hash) = case lookup repo (optionRepositor
 
 -- Says on standard error what the commit cost in memory: the heap the run reached and the most it held live, as
 -- the runtime counts them, and the process's resident size as the system reports it just before it exits. It is
--- for whoever reads the log and is never part of the report. ref:DEC-memory-target
+-- for whoever reads the log and is never part of the report. ref:dec/memory-target
 reportMemory :: Text -> IO ()
 reportMemory hash = do
   enabled <- getRTSStatsEnabled
@@ -522,7 +522,7 @@ judgeDelta options d ts = do
   -- The units and the hash are taken out of the delta first, the matcher on the trees runs before the
   -- others, which read only units, and nothing else holds the delta's trees, so that they are garbage
   -- as soon as that matcher has run and the commit never holds them beside the forests built from
-  -- them. ref:DEC-parser-memory
+  -- them. ref:dec/parser-memory
   olds <- evaluate (deltaOld d)
   news <- evaluate (deltaNew d)
   hash <- evaluate (commitHash (deltaCommit d))
@@ -562,7 +562,7 @@ sweepTruths extractor options truths = do
 
 -- | For each truth entry, what the matcher derived about its old unit: where it continues, what it is
 -- ambiguous between, the edges from it, and the best scores of the candidates it was weighed against.
--- It is how a miss is traced to its cause. ref:DEC-replay-tuning
+-- It is how a miss is traced to its cause. ref:dec/replay-tuning
 explainCommand :: Extractor -> Options -> IO ExitCode
 explainCommand extractor options = do
   truths <- readTruths (optionTruth options)

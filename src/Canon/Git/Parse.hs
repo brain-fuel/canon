@@ -136,7 +136,7 @@ parseBlamePorcelain output = go (T.lines output)
     required name = maybe (Left (GitParseError ("blame entry missing " <> name))) Right
 
 -- | The people a commit message names in Co-Authored-By trailers, so a sign-off records who
--- assisted it. ref:DEC-human-sign-off
+-- assisted it. ref:dec/human-sign-off
 trailerPersons :: Text -> [Person]
 trailerPersons message = [p | line <- T.lines message, Just p <- [trailer line]]
   where

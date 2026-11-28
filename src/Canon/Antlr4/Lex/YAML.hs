@@ -10,7 +10,7 @@
 -- into its quotes and its text, and a plain scalar that starts with the colon of a JSON-like pair
 -- into that colon and the rest. It decides whether a line indented past a plain scalar's parent
 -- continues that scalar, whatever indicators the line holds, and reads a document marker that does
--- not start its line as a plain scalar. ref:DEC-pulumi-yaml-grammar
+-- not start its line as a plain scalar. ref:dec/pulumi-yaml-grammar
 module Canon.Antlr4.Lex.YAML
   ( YAMLLayout (..)
   , yamlLexerHooks

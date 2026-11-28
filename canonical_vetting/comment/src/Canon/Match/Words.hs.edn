@@ -1,0 +1,11 @@
+{
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words" {:digest "sha256:df22647ddcf3c72f" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/empty" {:digest "sha256:c725f4b0f599d3a3" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/fromColumn" {:digest "sha256:1c028dc0aeeb46a6" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/mapKeys" {:digest "sha256:54c6af2c465d44ba" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/overlap" {:digest "sha256:2b33e80793bf59cb" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/size" {:digest "sha256:b13d74f6779dc45a" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/toKeys" {:digest "sha256:7a05108c5749e923" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/function/union" {:digest "sha256:ef9a26e37eb6e4d5" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Words.hs/module/Canon.Match.Words/newtype/Words" {:digest "sha256:a812ea7b8aa38668" :verdict :pending}
+}

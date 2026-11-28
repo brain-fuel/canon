@@ -1,7 +1,7 @@
 -- | The tangler must find what a page's blocks declare, carry each section's address, write the
 -- prose as a documentation comment within the width, keep the pages' order, and map every tangled
 -- line back to its page; and the Folio grammar must decide its line-level ties as the lexer's
--- rule order says. ref:DEC-tangle-in-canon ref:DEC-folio-language
+-- rule order says. ref:dec/tangle-in-canon ref:dec/folio-language
 module Canon.TangleTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter, interpretText, renderInterpretError)

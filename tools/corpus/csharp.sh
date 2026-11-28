@@ -3,7 +3,7 @@
 # commented dialect, and report per repository how many files each parses and the slowest.
 # Usage: tools/corpus/csharp.sh [CORPUS_DIR]   (default /tmp/corpus/csharp; JOBS, TIMEOUT, and ONLY,
 # one repository's name, may be set in the environment). Run from anywhere; the clones never
-# enter the repository. ref:DEC-csharp-grammar
+# enter the repository. ref:dec/csharp-grammar
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 

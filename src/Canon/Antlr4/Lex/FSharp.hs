@@ -3,7 +3,7 @@
 -- and NEWLINE outside brackets as Python's tokenizer does, BRNL at each new line inside brackets,
 -- and reads the branches of each #if that a build selects, as Canon.Preprocessor chooses them,
 -- hiding the others.
--- ref:DEC-fsharp-grammar
+-- ref:dec/fsharp-grammar
 module Canon.Antlr4.Lex.FSharp
   ( FSharpLayout (..)
   , Held (..)
@@ -47,7 +47,7 @@ data Held = Held
   }
   deriving (Eq, Show)
 
--- | The hooks for the F# grammar, reading the branches a build selects. ref:DEC-preprocessor-builds
+-- | The hooks for the F# grammar, reading the branches a build selects. ref:dec/preprocessor-builds
 fsharpLexerHooks :: Choice -> LexerHooks FSharpLayout
 fsharpLexerHooks choice = LexerHooks (FSharpLayout [] [] 0 Nothing "" choice Nothing [] 0) (\_ _ _ _ s -> (s, [])) (\_ _ _ _ _ -> True) onEmit
 
@@ -55,7 +55,7 @@ fsharpLexerHooks choice = LexerHooks (FSharpLayout [] [] 0 Nothing "" choice Not
 -- f< ^a when ... > or List<int>, whose angle brackets F# lets span lines like any brackets. The hook
 -- holds the tokens from it until its closing greater-than sign, and then lays them out as inside
 -- brackets; a token no type application holds, such as an equals sign outside parentheses or a let,
--- shows it was a comparison, and the held tokens are laid out as usual. ref:DEC-fsharp-grammar
+-- shows it was a comparison, and the held tokens are laid out as usual. ref:dec/fsharp-grammar
 onEmit :: Token -> FSharpLayout -> ([Token], FSharpLayout)
 onEmit token s = case held s of
   Just h
@@ -110,7 +110,7 @@ replay angles toks s0 = go toks (0 :: Int) s0 []
 -- | The tokens of a doc comment in the canonically commented dialect. The hook holds them until the
 -- next code token has produced its layout tokens, and emits them just before it, so a doc comment is
 -- never the first token of a line and sits right before the declaration it documents, as the Haskell
--- port does. ref:DEC-fsharp-dialect
+-- port does. ref:dec/fsharp-dialect
 docTypes :: [Text]
 docTypes = ["DOC_OPEN", "DOC_WORD", "DOC_PUNCT", "DOC_REF", "DOC_LICENSE"]
 
@@ -123,7 +123,7 @@ docOpen s = case reverse (docs s) of
 -- | The empty token that closes a line doc comment, placed where its last token ends, so the
 -- comment rule ends at one token instead of after any of its words: a rule that may end anywhere
 -- makes the parser keep a tree per possible end, quadratic in the comment's length.
--- ref:DEC-fsharp-dialect
+-- ref:dec/fsharp-dialect
 docEnd :: FSharpLayout -> Token
 docEnd s = case reverse (docs s) of
   (t : _) -> Token (Name "DOC_END") "" (tokenEnd t) (tokenEnd t) defaultChannelName (endPosition t)

@@ -113,7 +113,7 @@ profileExtraction = withTests 1 $ property $ do
 
 -- | git refuses to blame a file with no lines, so a file with no text, such as an empty Python
 -- __init__.py, must not be blamed, or every such file is reported as git being unavailable.
--- ref:REQ-python-support ref:DEC-git-runner
+-- ref:req/python-support ref:dec/git-runner
 prop_anEmptyFileIsNotBlamedAndRaisesNoGitFinding :: Property
 prop_anEmptyFileIsNotBlamedAndRaisesNoGitFinding = withTests 1 $ property $ do
   let refusing = (staticGitProvider []) {blameOf = \_ _ -> pure (Left (GitFailed 128 "fatal: file has only 0 lines"))}
@@ -143,7 +143,7 @@ nestedProjects = withTests 1 $ property $ do
   found === (["a/x.g4"], ["inner"], ["inner/source/deep/z.g4"])
 
 -- | Paths git ignores are skipped wherever the .gitignore that ignores them sits, while an ignored
--- file git tracks is still the project's own. ref:DEC-honour-gitignore
+-- file git tracks is still the project's own. ref:dec/honour-gitignore
 gitIgnoreHonoured :: Property
 gitIgnoreHonoured = withTests 1 $ property $ do
   found <- evalIO $ withScratch "gitignore" $ \root -> do
@@ -242,7 +242,7 @@ materialPending = withTests 1 $ property $ do
 
 -- | Ids and digests are only comparable within one canon version, so a project that names the
 -- version its rows were written with fails the check under any other, and passes the lockstep
--- under its own or when it names none. ref:REQ-human-vetting ref:DEC-canon-lockstep
+-- under its own or when it names none. ref:req/human-vetting ref:dec/canon-lockstep
 prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck :: Property
 prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck = withTests 1 $ property $ do
   found <- evalIO $ withScratch "lockstep" $ \root -> do
@@ -263,8 +263,8 @@ prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck = withTests 1 $ property $ 
 
 -- | A canon patch never changes ids, digests, or vetting files, so a project naming any patch of the
 -- running canon's minor, earlier or later, or the line as major.minor.x, passes the lockstep, while a
--- project naming another minor or major fails it. ref:REQ-human-vetting ref:DEC-canon-lockstep
--- ref:DEC-canon-patch-compatibility
+-- project naming another minor or major fails it. ref:req/human-vetting ref:dec/canon-lockstep
+-- ref:dec/canon-patch-compatibility
 prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep :: Property
 prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep = withTests 1 $ property $ do
   running <- maybe failure pure (parseVersion (T.pack canonVersion))
@@ -289,7 +289,7 @@ prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep = withTests 1 $ propert
 
 -- | A tool built on canon shows the survey's materials and counts with findingPending, so every
 -- pending finding of the check must name a material of the survey by the key ingest writes, with
--- the digest ingest records. ref:REQ-human-vetting ref:DEC-canon-lockstep
+-- the digest ingest records. ref:req/human-vetting ref:dec/canon-lockstep
 prop_everyPendingRowIsASurveyMaterialIngestRecords :: Property
 prop_everyPendingRowIsASurveyMaterialIngestRecords = withTests 1 $ property $ do
   here <- evalIO getCurrentDirectory
@@ -320,7 +320,7 @@ prop_everyPendingRowIsASurveyMaterialIngestRecords = withTests 1 $ property $ do
     checkProjectOf project survey = surveyReport project survey
 
 -- Opting out of the sign-off tax leaves pending material counted but not failing, and changes
--- nothing else; paying it fails pending material as before. ref:DEC-tax-opt-out
+-- nothing else; paying it fails pending material as before. ref:dec/tax-opt-out
 taxOptOut :: Property
 taxOptOut = property $ do
   f <- forAll genFinding

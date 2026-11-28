@@ -3,7 +3,7 @@
 -- and which characters may start an identifier; this is that superclass as a hook. The predicates
 -- that looked ahead in the character stream are written as characters in the vendored grammar,
 -- since canon's lexer predicates see what has been matched, and NOT_IN, which upstream gated on the
--- character after it, is split here when letters follow. ref:DEC-groovy-grammar
+-- character after it, is split here when letters follow. ref:dec/groovy-grammar
 module Canon.Antlr4.Lex.Groovy
   ( GroovyLexerState (..)
   , groovyLexerHooks
@@ -27,7 +27,7 @@ data GroovyLexerState = GroovyLexerState
   deriving (Eq, Show)
 
 -- | The hooks for the superclass of GroovyLexer, upstream's AbstractLexer, named GroovyLexerBase in
--- the vendored grammar. ref:DEC-groovy-grammar
+-- the vendored grammar. ref:dec/groovy-grammar
 groovyLexerHooks :: LexerHooks GroovyLexerState
 groovyLexerHooks = LexerHooks (GroovyLexerState Nothing []) onAction onPredicate onEmit
 

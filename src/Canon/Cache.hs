@@ -5,7 +5,7 @@
 -- decoding them is most of a warm check and JSON decodes several times faster than YAML. An entry
 -- names its file as the working project names it, from `./`, whichever side it was read from, so
 -- a snapshot of a commit reads and writes the entries the working tree's check made.
--- ref:DEC-extraction-cache
+-- ref:dec/extraction-cache
 module Canon.Cache
   ( CacheKey (..)
   , cacheDirectoryName
@@ -63,7 +63,7 @@ cachePath :: FilePath -> CacheKey -> FilePath
 cachePath directory (CacheKey key) = directory </> cacheDirectoryName </> (T.unpack key ++ ".json")
 
 -- | The path a file has in an entry and its key: from `./`, as a check of the working project
--- run there names it. ref:DEC-extraction-cache
+-- run there names it. ref:dec/extraction-cache
 sharedPath :: FilePath -> FilePath -> FilePath
 sharedPath root path
   | atHere root = path

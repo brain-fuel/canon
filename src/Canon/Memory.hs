@@ -2,13 +2,13 @@
 -- | What one file costs in memory, phase by phase, as `canon-memory phases` prints it and as the
 -- floor test checks it. Every figure is the live heap in bytes after a major collection that
 -- finds the phase's result held and the results of the phases before it released, so a phase is
--- measured by what it leaves, as DEC-parser-memory measures; the one figure that is a peak, the
+-- measured by what it leaves, as dec/parser-memory measures; the one figure that is a peak, the
 -- recognizer's table, is the highest live heap of the parse above what the parse leaves, and needs
 -- the runtime to collect often, which is what @-F1.05@ asks of it (a collection each time the old
 -- generation has grown by a twentieth). The run needs @+RTS -T@. The phases are the ones of the
--- plan of DEC-memory-target: lexing, the recognizer's table, the events, the green columns, the
--- hashes, the matcher's forest and the node mapping. ref:DEC-memory-target ref:DEC-parser-memory
--- ref:DEC-data-oriented-tree
+-- plan of dec/memory-target: lexing, the recognizer's table, the events, the green columns, the
+-- hashes, the matcher's forest and the node mapping. ref:dec/memory-target ref:dec/parser-memory
+-- ref:dec/data-oriented-tree
 module Canon.Memory
   ( Breakdown (..)
   , Row (..)
@@ -284,7 +284,7 @@ parsedOf interpreter profile path source = case interpretEventsStream Nothing in
 {-# NOINLINE parsedOf #-}
 
 -- | The highest live heap of the parse, above the heap before it, and what it is to be compared with: the
--- grammar's own tables and a hundred bytes for each character, which is what the floor of DEC-memory-target allows.
+-- grammar's own tables and a hundred bytes for each character, which is what the floor of dec/memory-target allows.
 parsePeak :: Breakdown -> Integer
 parsePeak = bdPeak
 

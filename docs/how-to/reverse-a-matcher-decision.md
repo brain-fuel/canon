@@ -8,7 +8,7 @@ title: Reverse a decision the matcher made about a change
 canon derives which units continue, end or are new between two revisions. When it guesses wrong, or
 refuses to guess, you say so once and the answer is kept in the repository. This page shows how to
 list the decisions, reverse one from the command line, reverse one by editing a file, and take the
-answer back. ref:DEC-lineage-assertions
+answer back. ref:dec/lineage-assertions
 
 ## List the decisions
 

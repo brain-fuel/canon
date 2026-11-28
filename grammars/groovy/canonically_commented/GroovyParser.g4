@@ -44,7 +44,7 @@ parser grammar GroovyParser;
 // selects by that name cannot be chosen by another grammar whose superclass has the generic name.
 // canon: a Groovydoc comment may stand between any two tokens, as inside an expression or between
 // brackets; where the grammar does not accept one, canon reads the file without it and reports it as
-// an orphan, as the strayComment option says. ref:DEC-stray-comments
+// an orphan, as the strayComment option says. ref:dec/stray-comments
 options {
     strayComment = canonicalComment;
     tokenVocab = GroovyLexer;

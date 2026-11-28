@@ -1,7 +1,7 @@
 -- | Go is read through the vendored grammars-v4 Go grammar, the profile the google/uuid sample ships,
 -- and the canonically commented dialect, so these properties check all three against what a Go author
--- means by a declaration and its documentation. ref:DEC-more-languages ref:DEC-go-dialect
--- ref:REQ-go-support
+-- means by a declaration and its documentation. ref:dec/more-languages ref:dec/go-dialect
+-- ref:req/go-support
 module Canon.Extract.GoTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
@@ -86,7 +86,7 @@ unitsBelowFile model = [u | u <- modelAllUnits model, unitKindText (whatKind (an
 
 -- | A real module must parse whole, with every function, method, and type it declares found where the
 -- Go compiler finds them, or a Go project's check would report parse failures instead of findings.
--- ref:REQ-go-support ref:DEC-more-languages
+-- ref:req/go-support ref:dec/more-languages
 prop_theGoGrammarAndProfileParseEveryFileOfTheUuidSampleIntoItsDeclarations :: Property
 prop_theGoGrammarAndProfileParseEveryFileOfTheUuidSampleIntoItsDeclarations = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -97,8 +97,8 @@ prop_theGoGrammarAndProfileParseEveryFileOfTheUuidSampleIntoItsDeclarations = wi
 
 -- | In Go a doc comment is the comment directly above a declaration, and a function named Test,
 -- Benchmark, Example, or Fuzz in a _test.go file is a test, so the profile must bind and recognise
--- each that way for the Why of a Go declaration to be its documentation. ref:REQ-go-support
--- ref:DEC-more-languages
+-- each that way for the Why of a Go declaration to be its documentation. ref:req/go-support
+-- ref:dec/more-languages
 prop_theGoProfileBindsCommentsToDeclarationsAndRecognisesTests :: Property
 prop_theGoProfileBindsCommentsToDeclarationsAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -117,7 +117,7 @@ prop_theGoProfileBindsCommentsToDeclarationsAndRecognisesTests = withTests 1 $ p
           , "// Area is pi r squared."
           , "func (c circle) Area() float64 { return 3 * c.r * c.r }"
           , ""
-          , "// Squares have the area of their side squared. ref:REQ-1"
+          , "// Squares have the area of their side squared. ref:req/1"
           , "func TestSquareArea(t *testing.T) {}"
           , ""
           , "func BenchmarkArea(b *testing.B) {}"
@@ -132,12 +132,12 @@ prop_theGoProfileBindsCommentsToDeclarationsAndRecognisesTests = withTests 1 $ p
     === [("type", "Shape", False), ("type", "circle", False), ("method", "Area", False), ("function", "TestSquareArea", True), ("function", "BenchmarkArea", True), ("function", "helper", False)]
   whyOf "Shape" === ["Shape is anything with an area."]
   whyOf "Area" === ["Area is pi r squared."]
-  whyOf "TestSquareArea" === ["Squares have the area of their side squared. ref:REQ-1"]
+  whyOf "TestSquareArea" === ["Squares have the area of their side squared. ref:req/1"]
   [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | Doc comments are tokens of the dialect, so real Go must still parse whole with them wherever go/doc
 -- reads them, and a license header or build constraint parted from the package clause by a blank line
--- must stay a plain comment rather than an orphan. ref:REQ-go-support ref:DEC-go-dialect
+-- must stay a plain comment rather than an orphan. ref:req/go-support ref:dec/go-dialect
 prop_theGoDialectParsesEveryFileOfTheUuidSampleWithItsDocComments :: Property
 prop_theGoDialectParsesEveryFileOfTheUuidSampleWithItsDocComments = withTests 1 $ property $ do
   extractions <- extractSample dialectProfile
@@ -157,7 +157,7 @@ prop_theGoDialectParsesEveryFileOfTheUuidSampleWithItsDocComments = withTests 1 
 -- a group, a field, or an interface method, while a comment parted from what follows by a blank line
 -- or inside a function body is a plain comment, and one above an import or after the last field binds
 -- to nothing and is reported. An exported name requires a comment, unless it is a method of an
--- unexported type or a spec of a documented group. ref:REQ-go-support ref:DEC-go-dialect
+-- unexported type or a spec of a documented group. ref:req/go-support ref:dec/go-dialect
 prop_theGoDialectBindsDocCommentsDirectlyAboveDeclarationsAndRequiresThemOnExportedNames :: Property
 prop_theGoDialectBindsDocCommentsDirectlyAboveDeclarationsAndRequiresThemOnExportedNames = withTests 1 $ property $ do
   Extraction model findings <-
@@ -237,7 +237,7 @@ prop_theGoDialectBindsDocCommentsDirectlyAboveDeclarationsAndRequiresThemOnExpor
 -- | go/doc reads the comments above a declaration with no blank line between them as one comment,
 -- a block comment followed by a line comment included, and leaves directive lines such as
 -- //go:generate, //nolint, and // +build out of its text, so the Why is that comment without them
--- and nothing of it is an orphan. ref:REQ-go-support ref:DEC-go-dialect
+-- and nothing of it is an orphan. ref:req/go-support ref:dec/go-dialect
 prop_theGoDialectReadsADocCommentAsGoDocGroupsItWithoutItsDirectives :: Property
 prop_theGoDialectReadsADocCommentAsGoDocGroupsItWithoutItsDirectives = withTests 1 $ property $ do
   Extraction model findings <-
@@ -269,7 +269,7 @@ prop_theGoDialectReadsADocCommentAsGoDocGroupsItWithoutItsDirectives = withTests
 
 -- | Every name of a const or var spec is exported or not by its own initial, so a spec that exports
 -- any of its names is part of the package's API and needs a comment, whichever name comes first.
--- ref:REQ-go-support ref:DEC-go-dialect ref:revive-exported
+-- ref:req/go-support ref:dec/go-dialect ref:revive-exported
 prop_theGoDialectRequiresACommentOnASpecWhenAnyOfItsNamesIsExported :: Property
 prop_theGoDialectRequiresACommentOnASpecWhenAnyOfItsNamesIsExported = withTests 1 $ property $ do
   Extraction model _ <-
@@ -294,7 +294,7 @@ prop_theGoDialectRequiresACommentOnASpecWhenAnyOfItsNamesIsExported = withTests 
 -- | A declaration can start only where the code before it has ended a statement or opened its
 -- group, so a comment on a line of its own after a + or a comma, inside a value that goes on over
 -- several lines, documents nothing and must not break the parse; terraform's regsrc package writes
--- its regular expressions this way. ref:REQ-go-support ref:DEC-go-grammar ref:DEC-go-dialect
+-- its regular expressions this way. ref:req/go-support ref:dec/go-grammar ref:dec/go-dialect
 prop_theGoDialectReadsACommentInsideAContinuedExpressionAsNoDocComment :: Property
 prop_theGoDialectReadsACommentInsideAContinuedExpressionAsNoDocComment = withTests 1 $ property $ do
   Extraction model findings <-
@@ -327,8 +327,8 @@ prop_theGoDialectReadsACommentInsideAContinuedExpressionAsNoDocComment = withTes
 -- | The Go of the standard library is what Go projects copy, so both grammars must read what its
 -- parser accepts: nil declared as a name, as the builtin package does, since nil is a predeclared
 -- identifier and no keyword; a method with type parameters, as math/rand/v2 has; and a literal
--- value in braces whose type is elided, as cmd/go returns one. ref:REQ-go-support ref:DEC-go-grammar
--- ref:DEC-go-dialect
+-- value in braces whose type is elided, as cmd/go returns one. ref:req/go-support ref:dec/go-grammar
+-- ref:dec/go-dialect
 prop_theGoGrammarsParseTheSyntaxTheGoParserAcceptsSince2026 :: Property
 prop_theGoGrammarsParseTheSyntaxTheGoParserAcceptsSince2026 = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -374,7 +374,7 @@ prop_theGoGrammarsParseTheSyntaxTheGoParserAcceptsSince2026 = withTests 1 $ prop
 -- end, so a generated table of n elements, or a generated function of n statements, took time in n
 -- squared and the largest files of the standard library and Kubernetes ran past any timeout; the
 -- runs are read in the rule that holds their brackets, so these parse in time linear in their
--- length. ref:REQ-go-support ref:DEC-go-grammar
+-- length. ref:req/go-support ref:dec/go-grammar
 prop_theGoGrammarsParseATableOfManyElementsAndALongFunctionInLinearTime :: Property
 prop_theGoGrammarsParseATableOfManyElementsAndALongFunctionInLinearTime = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -396,7 +396,7 @@ prop_theGoGrammarsParseATableOfManyElementsAndALongFunctionInLinearTime = withTe
 -- however long, and a group with nothing below it as documenting nothing. cmd/go's package comment
 -- runs to thousands of lines, which the dialect read in a minute when a line comment could end
 -- after any word; and a block comment joined by a line comment at the end of a file was released
--- half visible, failing the parse. ref:REQ-go-support ref:DEC-go-dialect ref:DEC-go-grammar
+-- half visible, failing the parse. ref:req/go-support ref:dec/go-dialect ref:dec/go-grammar
 prop_theGoDialectReadsALongPackageCommentAndATrailingCommentGroupAtOnce :: Property
 prop_theGoDialectReadsALongPackageCommentAndATrailingCommentGroupAtOnce = withTests 1 $ property $ do
   Extraction model findings <-

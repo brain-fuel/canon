@@ -1,6 +1,6 @@
 -- | Erlang is read through the grammars-v4 Erlang grammar, changed for canon, and the profile the
 -- recon sample ships, so these properties check both against what an Erlang author means by a
--- function and its documentation. ref:DEC-erlang-grammar ref:REQ-erlang-support
+-- function and its documentation. ref:dec/erlang-grammar ref:req/erlang-support
 module Canon.Extract.ErlangTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretText, readSourceFile, renderInterpretError)
@@ -77,8 +77,8 @@ interpreterOrFail = do
 -- defines may stand for part of a form, escripts start with
 -- a #! line, and code written for OTP 24 to 28 uses maybe expressions, map comprehensions, and zip
 -- and strict generators, so the grammar must read each, or ten of recon's sixteen files and most of
--- OTP's own would be reported as parse failures instead of findings. ref:REQ-erlang-support
--- ref:DEC-erlang-grammar
+-- OTP's own would be reported as parse failures instead of findings. ref:req/erlang-support
+-- ref:dec/erlang-grammar
 prop_erlangGrammarReadsMacrosDirectivesAndTheSyntaxOfOtp24To28 :: Property
 prop_erlangGrammarReadsMacrosDirectivesAndTheSyntaxOfOtp24To28 = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -139,7 +139,7 @@ prop_erlangGrammarReadsMacrosDirectivesAndTheSyntaxOfOtp24To28 = withTests 1 $ p
 -- | Erlang reads X-1 as a subtraction, OTP 27 adds triple-quoted strings and sigils that may hold
 -- quotes and span lines, and -doc false hides a function, so the lexer must keep each whole, or a
 -- documented OTP 27 module would not parse and a hidden function would be reported as missing its
--- comment. ref:REQ-erlang-support ref:DEC-erlang-grammar
+-- comment. ref:req/erlang-support ref:dec/erlang-grammar
 prop_erlangLexerReadsSubtractionTripleQuotedStringsSigilsAndHiddenDocs :: Property
 prop_erlangLexerReadsSubtractionTripleQuotedStringsSigilsAndHiddenDocs = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -193,7 +193,7 @@ fixture =
     , ""
     , "helper() -> ok."
     , ""
-    , "%% Squares have the area of their side squared. ref:REQ-1"
+    , "%% Squares have the area of their side squared. ref:req/1"
     , "square_area_test() -> 4.0 = area({square, 2.0})."
     , ""
     , "uncommented_test() -> ok."
@@ -204,8 +204,8 @@ fixture =
 -- module, -doc false and EDoc's @private hide a function, -doc false overrides an earlier -doc, a
 -- function is known by its name and arity, and EUnit runs the functions named _test, so the profile
 -- must bind, hide, name, and recognise each that way for the Why of an Erlang function to be its
--- documentation. ref:REQ-erlang-support ref:DEC-erlang-grammar
--- ref:DEC-hidden-label
+-- documentation. ref:req/erlang-support ref:dec/erlang-grammar
+-- ref:dec/hidden-label
 prop_erlangProfileBindsEdocCommentsAndDocAttributesAcrossSpecsAndHidesWhatDocFalseHides :: Property
 prop_erlangProfileBindsEdocCommentsAndDocAttributesAcrossSpecsAndHidesWhatDocFalseHides = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -247,8 +247,8 @@ dialectProfile = Profile [".erl", ".hrl"] (SplitGrammarFiles "grammars/erlang/ca
 -- EDoc comment or an OTP 27 -doc string documents the next function, type, record, or callback
 -- whatever attributes come between, the EDoc comment above -module and -moduledoc document the module,
 -- -doc false and @private hide, and only what -export lists is public API, so an exported function
--- requires its comment and a private one may have one. ref:REQ-erlang-support ref:DEC-erlang-dialect
--- ref:DEC-hidden-label ref:DEC-export-rule
+-- requires its comment and a private one may have one. ref:req/erlang-support ref:dec/erlang-dialect
+-- ref:dec/hidden-label ref:dec/export-rule
 prop_erlangDialectReadsDocStringsAndEdocCommentsAndRequiresThemOnExportedUnits :: Property
 prop_erlangDialectReadsDocStringsAndEdocCommentsAndRequiresThemOnExportedUnits = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -325,8 +325,8 @@ prop_erlangDialectReadsDocStringsAndEdocCommentsAndRequiresThemOnExportedUnits =
 -- | An EDoc comment is a comment, which the compiler skips wherever it stands, so canon must read a
 -- file with one inside an expression, among the arguments of a call, before a case clause, or at the
 -- end of a block, keep the Whys of its functions, among them an EDoc comment after a -spec, which
--- EDoc binds, and report each one that documents nothing as an orphan. ref:REQ-erlang-support
--- ref:DEC-erlang-dialect ref:DEC-stray-comments
+-- EDoc binds, and report each one that documents nothing as an orphan. ref:req/erlang-support
+-- ref:dec/erlang-dialect ref:dec/stray-comments
 prop_anErlangDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_anErlangDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -365,7 +365,7 @@ prop_anErlangDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan
 -- export_all, while a header has no exports and is included where its definitions are used; so a
 -- module without an export list has no public API to document, and the dialect must require a
 -- comment on its functions only when it compiles with export_all, and on everything in a header.
--- ref:REQ-erlang-support ref:DEC-erlang-dialect ref:DEC-export-rule
+-- ref:req/erlang-support ref:dec/erlang-dialect ref:dec/export-rule
 prop_anErlangModuleExportsNothingWithoutAnExportListUnlessItCompilesWithExportAll :: Property
 prop_anErlangModuleExportsNothingWithoutAnExportListUnlessItCompilesWithExportAll = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -384,8 +384,8 @@ prop_anErlangModuleExportsNothingWithoutAnExportListUnlessItCompilesWithExportAl
 -- | OTP's own sources, compiled by the OTP that ships them, use native records, calls of calls,
 -- comprehensions of several values, catch as an operand, functions named by a macro, macro arguments
 -- with guards, and quotes of any count, so the plain grammar and the dialect must read each, or
--- those files of the corpus in tools/corpus/erlang.sh would fail to parse. ref:REQ-erlang-support
--- ref:DEC-erlang-grammar ref:DEC-erlang-dialect
+-- those files of the corpus in tools/corpus/erlang.sh would fail to parse. ref:req/erlang-support
+-- ref:dec/erlang-grammar ref:dec/erlang-dialect
 prop_theErlangGrammarAndDialectReadNativeRecordsCallsOfCallsAndTheOtherSyntaxOfOtp29 :: Property
 prop_theErlangGrammarAndDialectReadNativeRecordsCallsOfCallsAndTheOtherSyntaxOfOtp29 = withTests 1 $ property $ do
   let source =
@@ -430,7 +430,7 @@ prop_theErlangGrammarAndDialectReadNativeRecordsCallsOfCallsAndTheOtherSyntaxOfO
 -- argument as written, so canon's preprocessor hook must do the same: -define(A, ?A + ?A) would
 -- otherwise double at every level, as OTP's epp test data does, and a stringified binary would leave
 -- tokens no expression holds. A definition of the same name and another arity still expands, as
--- RabbitMQ's ?ASSERT_EFF/2 calls ?ASSERT_EFF/3. ref:REQ-erlang-support ref:DEC-erlang-grammar
+-- RabbitMQ's ?ASSERT_EFF/2 calls ?ASSERT_EFF/3. ref:req/erlang-support ref:dec/erlang-grammar
 prop_anErlangMacroIsNotExpandedInsideItselfAndStringifiedArgumentsExpandToAString :: Property
 prop_anErlangMacroIsNotExpandedInsideItselfAndStringifiedArgumentsExpandToAString = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -446,7 +446,7 @@ prop_anErlangMacroIsNotExpandedInsideItselfAndStringifiedArgumentsExpandToAStrin
 -- a %% @private above every clause, so a comment between clauses documents nothing: the dialect must
 -- read it as an orphan, without the stray-comment recovery that parses the file once more per
 -- comment, and its @private must hide neither the function nor, as it did when recovered, the whole
--- file. ref:REQ-erlang-support ref:DEC-erlang-dialect ref:DEC-stray-comments ref:DEC-hidden-label
+-- file. ref:req/erlang-support ref:dec/erlang-dialect ref:dec/stray-comments ref:dec/hidden-label
 prop_anEdocCommentBetweenErlangClausesIsAnOrphanThatHidesNeitherTheFunctionNorTheFile :: Property
 prop_anEdocCommentBetweenErlangClausesIsAnOrphanThatHidesNeitherTheFunctionNorTheFile = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -475,7 +475,7 @@ prop_anEdocCommentBetweenErlangClausesIsAnOrphanThatHidesNeitherTheFunctionNorTh
 
 -- | A file that is not UTF-8 is binary, whatever it declares: canon does not guess Latin-1, so an
 -- Erlang file with coding: latin-1 and such a byte is left out of the walk and has no tree.
--- ref:REQ-erlang-support ref:DEC-opaque-files
+-- ref:req/erlang-support ref:dec/opaque-files
 prop_anErlangFileInLatin1IsBinary :: Property
 prop_anErlangFileInLatin1IsBinary = withTests 1 $ property $ do
   let bytes = BS.pack (map (fromIntegral . fromEnum) "%% -*- coding: latin-1 -*-\n-module(latin).\nf() -> \"\229\".\n")
@@ -485,7 +485,7 @@ prop_anErlangFileInLatin1IsBinary = withTests 1 $ property $ do
 -- | An untyped record, -record(r, {a, b})., reads as an ordinary attribute too, which a unit below
 -- takes as one of its markers, so the dialect lost such a record as a unit, and its EDoc comment to
 -- the unit below, whenever another record or a type followed it; a record must be a unit of its own
--- whatever follows it. ref:REQ-erlang-support ref:DEC-erlang-dialect
+-- whatever follows it. ref:req/erlang-support ref:dec/erlang-dialect
 prop_anUntypedErlangRecordIsAUnitOfItsOwnInTheDialectWhateverFollowsIt :: Property
 prop_anUntypedErlangRecordIsAUnitOfItsOwnInTheDialectWhateverFollowsIt = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)

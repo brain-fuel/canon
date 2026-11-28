@@ -1,6 +1,6 @@
 -- | A file no language profile reads is one opaque node, and a file that is not text is left out: the
 -- rule that tells the two apart is one pure function, tested at its edges, and the opaque tree prints
--- the file back exactly with hashes that tell any two different texts apart. ref:DEC-opaque-files
+-- the file back exactly with hashes that tell any two different texts apart. ref:dec/opaque-files
 module Canon.IR.OpaqueTest (tests) where
 
 import Canon.Blake3 (blake3)
@@ -158,7 +158,7 @@ prop_theReplayFindsAMovedOpaqueFileContinuedAndAnEditedOneEndedAndStarted = with
   found === Right [OpaqueContinued "notes.zzz" "moved.zzz", OpaqueEnded "edit.zzz", OpaqueStarted "edit.zzz"]
 
 -- | A Haskell file that is Latin-1 is not walked, and is named with its language and the reason, so
--- that it does not drop out silently. ref:DEC-opaque-files
+-- that it does not drop out silently. ref:dec/opaque-files
 prop_aBinaryFileAProfileOwnsIsReportedAsSkippedAndLeftOutOfTheWalk :: Property
 prop_aBinaryFileAProfileOwnsIsReportedAsSkippedAndLeftOutOfTheWalk = withTests 1 . property $ do
   loaded <- evalIO (loadProject ".")

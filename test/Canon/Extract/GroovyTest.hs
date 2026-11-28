@@ -1,6 +1,6 @@
 -- | Groovy is read through Apache Groovy's own ANTLR grammar, as changed for canon, and the profile the
 -- Groovy sample ships, so these properties check both against what a Groovy author means by a
--- declaration and its Groovydoc. ref:DEC-groovy-grammar ref:REQ-groovy-support
+-- declaration and its Groovydoc. ref:dec/groovy-grammar ref:req/groovy-support
 module Canon.Extract.GroovyTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -92,7 +92,7 @@ declarationCounts tree =
 -- | Real Groovy must parse whole, with every class, constructor, method, and field a file declares
 -- found where the compiler finds it, Spock feature methods named by strings and the methods of
 -- anonymous classes included, or a Groovy project's check would report parse failures instead of
--- findings. ref:REQ-groovy-support ref:DEC-groovy-grammar
+-- findings. ref:req/groovy-support ref:dec/groovy-grammar
 prop_theGroovyGrammarParsesTheSpockGenesisSampleIntoItsDeclarations :: Property
 prop_theGroovyGrammarParsesTheSpockGenesisSampleIntoItsDeclarations = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -117,7 +117,7 @@ prop_theGroovyGrammarParsesTheSpockGenesisSampleIntoItsDeclarations = withTests 
 -- | Upstream's lexer decided with its base class whether a slash starts a slashy string, which
 -- brackets make newlines insignificant, and whether !in is an operator, and looked ahead for the end
 -- of a GString value; the hook and the grammar's replacements must lex each as Groovy does.
--- ref:REQ-groovy-support ref:DEC-groovy-grammar
+-- ref:req/groovy-support ref:dec/groovy-grammar
 prop_theGroovyLexerTellsSlashyStringsFromDivisionAndReadsGStrings :: Property
 prop_theGroovyLexerTellsSlashyStringsFromDivisionAndReadsGStrings = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -149,7 +149,7 @@ prop_theGroovyLexerTellsSlashyStringsFromDivisionAndReadsGStrings = withTests 1 
 -- | GroovyParser asks its base class whether a line at the top of a script declares a method or calls
 -- one, whether a b declares b or calls a, and whether a command may take arguments after a call, and
 -- canon asks whether a member without a return type is a constructor; reading any of them the other
--- way finds units that are not there. ref:REQ-groovy-support ref:DEC-groovy-grammar
+-- way finds units that are not there. ref:req/groovy-support ref:dec/groovy-grammar
 prop_theGroovyParserAnswersThePredicatesOfItsBaseClass :: Property
 prop_theGroovyParserAnswersThePredicatesOfItsBaseClass = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -206,7 +206,7 @@ fixture =
     , "}"
     , ""
     , "class ShapeSpec extends Specification {"
-    , "    /** Squares have the area of their side squared. ref:REQ-1 */"
+    , "    /** Squares have the area of their side squared. ref:req/1 */"
     , "    def 'a square has the area of its side squared'() {"
     , "        expect:"
     , "        2 * 2 == 4"
@@ -223,7 +223,7 @@ fixture =
 -- so what is not private is the API the documentation is for, and a JUnit annotation or a Spock
 -- feature method named by a string makes a method a test, so the profile must bind, require, and
 -- recognise each that way for the Why of a Groovy declaration to be its Groovydoc.
--- ref:REQ-groovy-support ref:DEC-groovy-grammar
+-- ref:req/groovy-support ref:dec/groovy-grammar
 prop_theGroovyProfileBindsGroovydocAboveAnnotationsRequiresItOnPublicDeclarationsAndRecognisesTests :: Property
 prop_theGroovyProfileBindsGroovydocAboveAnnotationsRequiresItOnPublicDeclarationsAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -289,7 +289,7 @@ extractDialect path source = do
 
 -- | Groovydoc comments are tokens of the dialect, so real Groovy must still parse whole with them
 -- above classes, methods, and annotated members, and each must bind to the declaration below it.
--- ref:REQ-groovy-support ref:DEC-groovy-dialect
+-- ref:req/groovy-support ref:dec/groovy-dialect
 prop_theGroovyDialectParsesTheSpockGenesisSampleWithItsGroovydoc :: Property
 prop_theGroovyDialectParsesTheSpockGenesisSampleWithItsGroovydoc = withTests 1 $ property $ do
   counts <-
@@ -305,7 +305,7 @@ prop_theGroovyDialectParsesTheSpockGenesisSampleWithItsGroovydoc = withTests 1 $
 -- | In the dialect the grammar says where Groovydoc binds: above a declaration and its annotations,
 -- while one after an annotation, before a statement, or after the last member binds to nothing and
 -- is reported; a declaration that is not private requires one, an interface's methods included.
--- ref:REQ-groovy-support ref:DEC-groovy-dialect
+-- ref:req/groovy-support ref:dec/groovy-dialect
 prop_theGroovyDialectBindsGroovydocToDeclarationsAndReportsMisplacedOnes :: Property
 prop_theGroovyDialectBindsGroovydocToDeclarationsAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -357,7 +357,7 @@ prop_theGroovyDialectBindsGroovydocToDeclarationsAndReportsMisplacedOnes = withT
 -- | Groovydoc may stand anywhere a comment may, and one inside an expression or between brackets
 -- documents nothing, so it must not stop a Groovy project's check: the file parses, each declaration
 -- keeps its own Groovydoc, and each misplaced comment is reported as an orphan.
--- ref:REQ-groovy-support ref:DEC-groovy-dialect ref:DEC-stray-comments
+-- ref:req/groovy-support ref:dec/groovy-dialect ref:dec/stray-comments
 prop_aGroovydocCommentInsideAnExpressionOrBetweenBracketsIsAnOrphanAndTheFileStillParses :: Property
 prop_aGroovydocCommentInsideAnExpressionOrBetweenBracketsIsAnOrphanAndTheFileStillParses = withTests 1 $ property $ do
   Extraction model findings <-
@@ -386,7 +386,7 @@ prop_aGroovydocCommentInsideAnExpressionOrBetweenBracketsIsAnOrphanAndTheFileSti
 -- | A Groovy field declaration may declare several names, each a property of its class, and the
 -- Groovydoc above it documents every one, as Javadoc documents each name of a Java field; so each
 -- name is a field unit, a destructuring declaration's included, and the one comment is the Why of
--- all of them. ref:REQ-groovy-support ref:DEC-groovy-dialect ref:DEC-declarator-label
+-- all of them. ref:req/groovy-support ref:dec/groovy-dialect ref:dec/declarator-label
 prop_eachNameAGroovyFieldDeclaresIsAFieldThatSharesItsGroovydoc :: Property
 prop_eachNameAGroovyFieldDeclaresIsAFieldThatSharesItsGroovydoc = withTests 1 $ property $ do
   Extraction model _ <-
@@ -422,7 +422,7 @@ prop_eachNameAGroovyFieldDeclaresIsAFieldThatSharesItsGroovydoc = withTests 1 $ 
 
 -- | Spock names a feature method by a string, and the unit's name is what a reader calls the feature,
 -- not its quotes, while a slash in it would split the unit id into more segments than the unit has;
--- the method must still be recognised as a test. ref:REQ-groovy-support ref:DEC-groovy-dialect
+-- the method must still be recognised as a test. ref:req/groovy-support ref:dec/groovy-dialect
 prop_aSpockFeatureMethodIsNamedByItsStringWithoutQuotesItsSlashesMadeSafe :: Property
 prop_aSpockFeatureMethodIsNamedByItsStringWithoutQuotesItsSlashesMadeSafe = withTests 1 $ property $ do
   Extraction model _ <-
@@ -430,7 +430,7 @@ prop_aSpockFeatureMethodIsNamedByItsStringWithoutQuotesItsSlashesMadeSafe = with
       "src/test/groovy/MathSpec.groovy"
       ( T.unlines
           [ "class MathSpec extends Specification {"
-          , "    /** Division is exact here. ref:REQ-1 */"
+          , "    /** Division is exact here. ref:req/1 */"
           , "    def 'divides 4 / 2 into 2'() { expect: 4 / 2 == 2 }"
           , "    def \"it's \\\"quoted\\\"\"() { expect: true }"
           , "}"
@@ -442,7 +442,7 @@ prop_aSpockFeatureMethodIsNamedByItsStringWithoutQuotesItsSlashesMadeSafe = with
 
 -- | A decision's span is where its comment is, so a reviewer is shown the comment and nothing after
 -- it; the newlines Groovy reads as separators after a Groovydoc comment are not part of it.
--- ref:REQ-groovy-support ref:DEC-groovy-dialect
+-- ref:req/groovy-support ref:dec/groovy-dialect
 prop_aGroovydocDecisionEndsWhereItsCommentEnds :: Property
 prop_aGroovydocDecisionEndsWhereItsCommentEnds = withTests 1 $ property $ do
   Extraction model _ <- extractDialect "Tidy.groovy" (T.unlines ["/** Tidy. */", "", "class Tidy { }"])
@@ -450,8 +450,8 @@ prop_aGroovydocDecisionEndsWhereItsCommentEnds = withTests 1 $ property $ do
 
 -- | Groovy compiles a member without a return type named for its class as a constructor, def
 -- included, since def is a modifier, and a member with a return type as a method, as Groovy 4.0.24's
--- reflection on such a class shows, so the units must say the same. ref:REQ-groovy-support
--- ref:DEC-groovy-grammar
+-- reflection on such a class shows, so the units must say the same. ref:req/groovy-support
+-- ref:dec/groovy-grammar
 prop_aMemberNamedForItsClassWithoutAReturnTypeIsAConstructorDefIncluded :: Property
 prop_aMemberNamedForItsClassWithoutAReturnTypeIsAConstructorDefIncluded = withTests 1 $ property $ do
   Extraction model _ <-
@@ -468,7 +468,7 @@ prop_aMemberNamedForItsClassWithoutAReturnTypeIsAConstructorDefIncluded = withTe
 -- | Upstream's lexer decided with lookahead whether a dollar in a slashy or dollar slashy string
 -- starts a value; the characters the vendored grammar matches instead must read the edges the same
 -- way, each expectation here being the tokens Groovy 4.0.24's own lexer produces.
--- ref:REQ-groovy-support ref:DEC-groovy-grammar
+-- ref:req/groovy-support ref:dec/groovy-grammar
 prop_theGroovyLexerReadsDollarsAtTheEdgesOfSlashyStringsAsGroovyDoes :: Property
 prop_theGroovyLexerReadsDollarsAtTheEdgesOfSlashyStringsAsGroovyDoes = withTests 1 $ property $ do
   plain <- interpreterOrFail

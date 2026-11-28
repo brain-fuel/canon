@@ -3,7 +3,7 @@
 -- ties kept in their place. The matcher's indexes of nodes by hash are made with it where a map of
 -- lists cost about a hundred bytes for each node. It is an LSD radix sort of sixteen-bit digits, four
 -- passes over two buffers; a pass whose digit is the same in every key is skipped. A test checks it
--- against 'Data.List.sortOn'. ref:DEC-matcher-forest
+-- against 'Data.List.sortOn'. ref:dec/matcher-forest
 module Canon.Match.Radix
   ( sortOrder
   , sortPairs
@@ -25,7 +25,7 @@ sortOrder keys = snd (sortPairs (UV.force keys) (UV.generate (UV.length keys) fr
 -- | The keys in ascending order with the number each had beside it, those with equal keys in their own
 -- order. The two columns are taken over and sorted in place, so they must be held by nothing else; the
 -- sorted columns are the buffers the sort ended in, and no third column of the same size is made, which
--- is what an index of millions of nodes can afford. ref:DEC-data-oriented-tree
+-- is what an index of millions of nodes can afford. ref:dec/data-oriented-tree
 sortPairs :: UV.Vector Word64 -> UV.Vector Word32 -> (UV.Vector Word64, UV.Vector Word32)
 sortPairs keys values = runST $ do
   let n = UV.length keys
@@ -76,7 +76,7 @@ sortPairs keys values = runST $ do
       (x : rest) -> f z x >>= \z' -> foldlM' f z' rest
 
 -- | The keys in ascending order. The column is taken over and sorted in place, so it must be held by
--- nothing else, and no more than a second column of the same size is made. ref:DEC-data-oriented-tree
+-- nothing else, and no more than a second column of the same size is made. ref:dec/data-oriented-tree
 sortKeys :: UV.Vector Word64 -> UV.Vector Word64
 sortKeys keys = runST $ do
   let n = UV.length keys

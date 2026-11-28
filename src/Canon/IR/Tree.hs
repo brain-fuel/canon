@@ -8,17 +8,17 @@
 -- the file back unchanged. A node has no position and no parent of its own; the tree answers where
 -- a node stands and what is above it when asked. Whitespace and the comments the lexer skipped are
 -- trivia on the token that follows them, as in Roslyn, and the end of the file's trivia is on the
--- end-of-file token. ref:DEC-lossless-green-tree
+-- end-of-file token. ref:dec/lossless-green-tree
 --
 -- A 'NodeId' names a node of one tree, and the tree's type variable is part of it, as the state
 -- token of 'Control.Monad.ST.ST' is: a node of one tree cannot be given to another, and the
 -- compiler says so. Equal subtrees are equal by value ('toView'), wherever they stand and however
 -- they are held. Nothing in this module's operations depends on how a tree is stored.
--- ref:DEC-data-oriented-tree
+-- ref:dec/data-oriented-tree
 --
 -- Each node has three hashes, all BLAKE3-256 (Canon.Blake3). The presentation hash is of the node's
 -- exact bytes. The semantic hash and the shape hash are of a canonical serialisation of the node's
--- form, which ref:DEC-ir-hash-encoding records: it drops trivia and comments but keeps pragmas,
+-- form, which ref:dec/ir-hash-encoding records: it drops trivia and comments but keeps pragmas,
 -- replaces a unit's own name by a marker, and for the shape hash renames the identifiers that occur
 -- only inside the node, so that the matcher can tell a rename or a reformat from an edit. The
 -- semantic hash is a Merkle hash, made for every node in one bottom-up pass into a column of 64-bit
@@ -198,7 +198,7 @@ data Tree s = Tree
 -- for: a parallel column of 64-bit prefixes beside the nodes, with the full 256-bit digest kept only
 -- for the root and the units, which are the nodes whose digests are addresses. A node's place in the
 -- column is the start of its stored node's chain plus its depth in the chain. A node the form leaves
--- out, and every node below one, has prefix 0. ref:DEC-ir-hash-encoding ref:DEC-data-oriented-tree
+-- out, and every node below one, has prefix 0. ref:dec/ir-hash-encoding ref:dec/data-oriented-tree
 data Sem = Sem
   { semOff :: !(U.Vector Word32)
   , semPrefix :: !(U.Vector Word64)
@@ -513,7 +513,7 @@ units t n = [(u, n) | Just u <- [nodeUnit t n]] ++ concatMap (units t) (children
 
 -- | The grammar labels whose subtrees are canonical comments: the Why of a unit, an orphan comment
 -- and the file's own comment. They are documentation that canon vets apart from the code, so the
--- semantic form leaves them out. ref:DEC-ir-hash-encoding
+-- semantic form leaves them out. ref:dec/ir-hash-encoding
 commentLabels :: [Text]
 commentLabels = ["why", "orphan", "file"]
 
@@ -545,7 +545,7 @@ firstOccurrences t n = go Map.empty (identifierOccurrences t n)
 -- | The token a unit calls itself by: the first identifier in the unit, outside comments, whose
 -- text is the unit's name with its qualifier, arity and ordinal dropped. A unit whose name is not
 -- one identifier, such as an operator or an instance head, has none, and its name stays in the
--- hash. ref:DEC-ir-hash-encoding
+-- hash. ref:dec/ir-hash-encoding
 ownName :: Tree s -> NodeId s -> Maybe (Text, Text)
 ownName t n = case nodeUnit t n of
   Just u | wanted <- plainName (unitName u), not (T.null wanted) -> listToMaybe [key | key@(_, text) <- identifierOccurrences t n, text == wanted]
@@ -564,7 +564,7 @@ presentationHash t n = Hash (blake3 (TE.encodeUtf8 (render t n)))
 -- stands in the unit as the first identifier's text, is replaced by a marker in the hash of every
 -- node of that unit, a nested unit resetting it to its own name, so a rename of the unit leaves the
 -- hash of its body alone. The root's and the units' digests are held; any other node's is made
--- from its subtree when asked. ref:DEC-ir-hash-encoding
+-- from its subtree when asked. ref:dec/ir-hash-encoding
 semanticHash :: Tree s -> NodeId s -> Hash
 semanticHash t n@(NodeId i d) = case IntMap.lookup i (semFull (treeSem t)) of
   Just h | d == 0 -> h
@@ -711,7 +711,7 @@ tagDirective = 7
 -- text, and a name the caller replaces as the caller says. A token that is only whitespace, as a
 -- layout token such as a newline is, is left out like trivia, and so is a branch left empty by that. A subtree read as a comment is left
 -- out whole. Every string is its UTF-8 length as a LEB128 integer, then the bytes, so no two
--- different forms serialise alike. ref:DEC-ir-hash-encoding
+-- different forms serialise alike. ref:dec/ir-hash-encoding
 encode :: Tree s -> (Text -> Text -> Role -> BB.Builder) -> NodeId s -> BB.Builder
 encode t leafOf g = maybe mempty id (form g)
   where

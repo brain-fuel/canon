@@ -1,5 +1,5 @@
 -- | The representation of an ANTLR grammar, annotated at every node, so that reading, printing,
--- querying, and interpreting all share one value. ref:DEC-parser-foundation
+-- querying, and interpreting all share one value. ref:dec/parser-foundation
 module Canon.Antlr4.Syntax
   ( Name (..)
   , QualifiedName (..)

@@ -4,7 +4,7 @@
 # given, parses every file of the language with the plain grammar under a per-file timeout, prints
 # per repository the files, the files parsed, the deliberate exclusions, the failures, and the
 # slowest files, and parses every file the plain grammar parsed with the canonically commented
-# dialect, which must parse them all. ref:DEC-more-languages
+# dialect, which must parse them all. ref:dec/more-languages
 #
 # The caller sets ROOT, START, REPOS (name, https URL, commit, then sparse-checkout patterns),
 # EXTENSIONS (find -name patterns), SKIPPED (find -path patterns of files that are never the

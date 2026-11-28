@@ -21,7 +21,7 @@ lexer, at forms such as the `~c'...'` sigil, and 190 in the parser, most at
 a newline (87), such as one before a leading `|>` (20 more stopped at the
 `|>` itself), or at a quoted keyword key such as `"bench.encode": [...]`.
 Its strings have no interpolation, so a quote inside `#{...}` ends them.
-The decision is recorded as `DEC-elixir-grammar` in canon's
+The decision is recorded as `dec/elixir-grammar` in canon's
 `canonical_decisions.edn`.
 
 ## Design
@@ -100,8 +100,8 @@ profile. A documentation attribute is an expression, so it may be an operand,
 as in `x + @doc "text"`, where it is an `orphan`, and the parser's
 `strayComment` options name the three comment rules, so one the grammar does
 not accept where it stands is read out of the file and reported as an
-`orphan` (`DEC-stray-comments`): documentation never fails the parse. The
-ledger records it as `DEC-elixir-dialect`.
+`orphan` (`dec/stray-comments`): documentation never fails the parse. The
+ledger records it as `dec/elixir-dialect`.
 
 ## Corpus
 
@@ -140,7 +140,7 @@ file fails that no exclusion names.
 
 - Every limitation listed before this version is fixed: computed and
   operator names, `@doc false`, blank lines, sigil interpolation, and test
-  names. The ledger records the fixes in `DEC-elixir-grammar`.
+  names. The ledger records the fixes in `dec/elixir-grammar`.
 - Operator precedence is not modelled, by design.
 - In the dialect, `@doc("text")` written with parentheses is an attribute
   call, not documentation; Elixir code writes `@doc "text"`.

@@ -1,7 +1,7 @@
 -- | canon reads every language LawSpec targets, now or by plan, so the root canon.edn pins that
 -- list and these properties hold the repository to it: each listed language has a grammar, a
 -- profile, a canonically commented dialect, and a sample, and no grammar is outside the list.
--- ref:DEC-lawspec-parity ref:REQ-lawspec-parity
+-- ref:dec/lawspec-parity ref:req/lawspec-parity
 module Canon.ParityTest (tests) where
 
 import Canon.Config.Read (readConfigFile)
@@ -83,7 +83,7 @@ holdsGrammar dir = do
 -- by its own conventions, or show on real code is a gap in what LawSpec can rely on. A language a
 -- branch still to be merged completes names the pieces it still lacks under pending, and a pending
 -- piece that exists is reported too, so the list never claims less than the repository holds.
--- ref:REQ-lawspec-parity ref:DEC-lawspec-parity
+-- ref:req/lawspec-parity ref:dec/lawspec-parity
 prop_everyLawSpecTargetHasAGrammarAProfileADialectAndASample :: Property
 prop_everyLawSpecTargetHasAGrammarAProfileADialectAndASample = withTests 1 $ property $ do
   parity <- readParity
@@ -109,7 +109,7 @@ prop_everyLawSpecTargetHasAGrammarAProfileADialectAndASample = withTests 1 $ pro
 -- target missing from the list; either way the list and the repository have drifted. A language
 -- canon reads for its own files, as it reads EDN for its configuration and ledgers, is listed under
 -- internal, which names a grammar directory without making the language a LawSpec target.
--- ref:REQ-lawspec-parity ref:DEC-lawspec-parity
+-- ref:req/lawspec-parity ref:dec/lawspec-parity
 prop_everyGrammarDirectoryBelongsToALawSpecTarget :: Property
 prop_everyGrammarDirectoryBelongsToALawSpecTarget = withTests 1 $ property $ do
   parity <- readParity

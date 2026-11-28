@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Haskell grammar (REQ-haskell-support, DEC-haskell-grammar).
+# Corpus check for canon's Haskell grammar (req/haskell-support, DEC-haskell-grammar).
 # Clones widely used Haskell projects, each pinned to a commit, shallow and blob-filtered, and
 # sparse where a repository is large; parses every .hs file with the plain grammar
 # (grammars/haskell) under a per-file CPU-time limit; prints per repository the files parsed out of the
@@ -27,9 +27,9 @@ DIALECT=("$G/canonically_commented/HaskellLexer.g4" "$G/canonically_commented/Ha
 # which writes case, let, and do inside comprehensions, guards, and scrutinees, and explicit braces
 # with leading semicolons, throughout; haskell-language-server is sampled to ghcide, its core.
 # lawspec is pinned to the commit before it reshaped valid Haskell canon could not read
-# (DEC-layout-bars-commas-and-of).
+# (dec/layout-bars-commas-and-of).
 # ormolu is formatted by itself, so it writes a record field's Haddock after the field's comma
-# throughout, as ironframe, which canon 0.2.2 could not check, does (DEC-haskell-field-haddock);
+# throughout, as ironframe, which canon 0.2.2 could not check, does (dec/haskell-field-haddock);
 # it is sampled to the formatter, its executable, its tests, and its Hackage extractor, leaving out
 # data/, the formatter's inputs, many of them extensions canon does not read (LinearTypes, type
 # data, UnicodeSyntax, RequiredTypeArguments) or deliberate parse failures, and ormolu-live, its
@@ -73,7 +73,7 @@ files_of() { # files_of DIR: the files of the language under DIR
 # compiler, megaparsec, and servant do (containers and text write -- ^ after a constructor, a plain
 # comment to canon): a -- | or {-| comment directly above a line that starts with the bar or equals
 # sign of a constructor, or one that follows that bar or equals sign on its line, as ormolu writes
-# it. The dialect binds each to its constructor (DEC-haskell-constructor-haddock), so these files
+# it. The dialect binds each to its constructor (dec/haskell-constructor-haddock), so these files
 # must read through it.
 ctor_haddock() {
   awk '
@@ -93,7 +93,7 @@ export -f ctor_haddock
 # a -- | or {-| comment after a line's opening brace or comma, as ormolu writes it, or directly
 # above a line that starts with a brace or comma, then a field's names and its ::, and the line
 # after the comment declaring the field. The dialect binds each to its field
-# (DEC-haskell-field-haddock), so these files must read through it.
+# (dec/haskell-field-haddock), so these files must read through it.
 field_haddock() {
   awk '
     FNR == 1 { doc = 0; block = 0; after = 0 }

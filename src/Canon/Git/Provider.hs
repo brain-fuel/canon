@@ -28,7 +28,7 @@ data GitError
 -- | The questions canon asks git: history, blame, tags, the described version, a commit's
 -- message, and whether a file is in the commit its lines are blamed against. A file that is not,
 -- such as an untracked or newly staged one, has no committed line, so it is not blamed.
--- ref:DEC-human-sign-off ref:DEC-uncommitted-provenance
+-- ref:dec/human-sign-off ref:dec/uncommitted-provenance
 data GitProvider = GitProvider
   { historyOf :: FilePath -> Span -> IO (Either GitError [Commit])
   , committedIn :: FilePath -> IO (Either GitError Bool)

@@ -1,14 +1,14 @@
 -- | The grammars-v4 JavaScript and TypeScript lexers decide with a base class whether a slash
 -- starts a regular expression, whether a closing brace ends a template expression, and whether
 -- strict mode is on; this is that base class as a hook, in both its JavaScript and TypeScript
--- forms, which differ in how they count template nesting. ref:DEC-more-languages
+-- forms, which differ in how they count template nesting. ref:dec/more-languages
 --
 -- In the canonically commented dialects the hook also hides a JSDoc or TSDoc comment that starts
 -- with @type or @satisfies: it is a type cast or a type annotation, which TypeScript reads as a
 -- type and no reader as documentation, so it is neither a Why nor an orphan. Every other doc comment
 -- stays on the default channel, and one the grammar does not accept where it stands is reported as
--- an orphan through the parser's strayComment option. ref:DEC-javascript-dialect
--- ref:DEC-typescript-dialect ref:DEC-stray-comments
+-- an orphan through the parser's strayComment option. ref:dec/javascript-dialect
+-- ref:dec/typescript-dialect ref:dec/stray-comments
 module Canon.Antlr4.Lex.JavaScript
   ( JavaScriptState (..)
   , javaScriptHooks
@@ -57,7 +57,7 @@ initial :: Bool -> Bool -> JavaScriptState
 initial ts jsx = JavaScriptState Nothing 0 [] 0 0 [] False ts False Nothing False [] jsx [] Nothing [] Nothing Nothing False
 
 -- | The hooks for JavaScriptLexerBase, which reads JSX, as Babel and every JSX toolchain read it in
--- a .js or .jsx file. ref:DEC-javascript-jsx
+-- a .js or .jsx file. ref:dec/javascript-jsx
 javaScriptHooks :: LexerHooks JavaScriptState
 javaScriptHooks = LexerHooks (initial False True) onAction onPredicate onEmit
 
@@ -67,7 +67,7 @@ typeScriptHooks :: LexerHooks JavaScriptState
 typeScriptHooks = LexerHooks (initial True False) onAction onPredicate onEmit
 
 -- | The hooks for TypeScriptJsxLexerBase, the TypeScript lexer of a .tsx file, which reads JSX.
--- ref:DEC-javascript-jsx
+-- ref:dec/javascript-jsx
 typeScriptJsxHooks :: LexerHooks JavaScriptState
 typeScriptJsxHooks = LexerHooks (initial True True) onAction onPredicate onEmit
 
@@ -206,7 +206,7 @@ onEmit token s = case jsHeld s of
 
 -- | The tokens a type parameter list's opening holds, which the lexer matched as one so that a <
 -- before them is no JSX tag: <, the name, whitespace, and the comma, extends, =, or the > and ( of a
--- generic function type. ref:DEC-javascript-jsx
+-- generic function type. ref:dec/javascript-jsx
 splitTypeParameters :: Token -> [Token]
 splitTypeParameters token = go (tokenStart token) (tokenPosition token) (T.unpack (tokenText token))
   where

@@ -1,6 +1,6 @@
 -- | The shell provider runs git as a process, the only place canon starts one, through a runner
 -- a host can replace when it has no processes of its own, as a WebAssembly runtime has not.
--- ref:DEC-git-runner
+-- ref:dec/git-runner
 module Canon.Git.Shell
   ( shellGitProvider
   , GitSide (..)
@@ -33,16 +33,16 @@ import System.FilePath (makeRelative, takeDirectory, takeFileName)
 import System.Process.Typed (proc, readProcess)
 
 -- | What runs a git command: a directory and arguments in, the output or an error out.
--- ref:DEC-git-runner
+-- ref:dec/git-runner
 type GitRunner = FilePath -> [String] -> IO (Either GitError Text)
 
 -- | The runner in use, a process by default. A host with no processes installs its own before
--- the first call, and every provider function goes through it. ref:DEC-git-runner
+-- the first call, and every provider function goes through it. ref:dec/git-runner
 gitRunner :: IORef GitRunner
 gitRunner = unsafePerformIO (newIORef processRunner)
 {-# NOINLINE gitRunner #-}
 
--- | Replaces the runner every git call goes through. ref:DEC-git-runner
+-- | Replaces the runner every git call goes through. ref:dec/git-runner
 setGitRunner :: GitRunner -> IO ()
 setGitRunner = writeIORef gitRunner
 
@@ -54,7 +54,7 @@ runGit directory arguments = do
 
 -- | Runs one git command and returns its output as the bytes git wrote, for a blob whose bytes decide
 -- whether it is text. It always starts a process: a host with none has no replay.
--- ref:DEC-opaque-files
+-- ref:dec/opaque-files
 runGitBytes :: FilePath -> [String] -> IO (Either GitError B.ByteString)
 runGitBytes directory arguments = do
   result <- try (readProcess (proc "git" ("-C" : directory : arguments)))
@@ -66,7 +66,7 @@ runGitBytes directory arguments = do
 -- | The paths under a directory that git ignores and does not track, as segments from that
 -- directory, a wholly ignored directory as one entry. Git answers from every .gitignore, the
 -- repository's exclude file, and the user's excludes, so canon reads gitignore as git does. Outside
--- a repository, or with no git, nothing is ignored this way. ref:DEC-honour-gitignore
+-- a repository, or with no git, nothing is ignored this way. ref:dec/honour-gitignore
 gitIgnoredPaths :: FilePath -> IO (Set [Text])
 gitIgnoredPaths directory = do
   result <- runGit directory ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"]
@@ -99,7 +99,7 @@ lineRange (Span start end) =
 -- | Which state of a repository a provider answers for. The working tree is read where it lies;
 -- the index and a commit are read from a snapshot canon writes outside the repository, so each
 -- names the repository's top level and the snapshot's, and a path in the snapshot is asked of git
--- as the same path in the repository. ref:DEC-check-sides
+-- as the same path in the repository. ref:dec/check-sides
 data GitSide
   = WorkTreeSide
   | IndexSide FilePath FilePath
@@ -114,7 +114,7 @@ shellGitProvider = sideGitProvider WorkTreeSide
 -- the working tree and the index, the commit itself for a commit. The index's content is given to
 -- blame with --contents, so a staged line is not committed even if the working tree has moved on.
 -- A file that commit does not hold is not blamed at all: none of its lines is committed.
--- ref:DEC-uncommitted-provenance ref:DEC-check-sides
+-- ref:dec/uncommitted-provenance ref:dec/check-sides
 sideGitProvider :: GitSide -> GitProvider
 sideGitProvider side =
   GitProvider

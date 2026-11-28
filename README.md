@@ -1394,7 +1394,7 @@ The Prolog sample is marelle, read through the grammars-v4 Prolog grammar with
 a profile that makes each clause and directive a unit. The grammar admits any
 character outside ASCII inside quotes, as SWI-Prolog does, which marelle's check
 mark needs; the change is marked `canon:` and recorded as
-`DEC-prolog-grammar-fixes`. The canonically commented dialect under
+`dec/prolog-grammar-fixes`. The canonically commented dialect under
 `grammars/prolog/canonically_commented/` reads PlDoc: a `%!` or `%%` comment at
 the start of a line, with the `%` lines that continue it, or a `/**` comment,
 documents the clauses directly below it, and a `/** <module>` comment documents
@@ -1411,7 +1411,7 @@ module directive's export list labels each predicate indicator `export`, and
 what it exports, and a file without a module directive on every predicate, as
 all of them are visible; a PlDoc comment where no predicate follows is an
 orphan. A head written with an operator is no unit, since the grammar has no
-operator table (`DEC-prolog-dialect`). marelle writes plain `%` comments,
+operator table (`dec/prolog-dialect`). marelle writes plain `%` comments,
 so through the dialect it has 197 units, every one required, and no canonical
 comment.
 
@@ -1813,7 +1813,7 @@ the members of a `public extension` and the requirements of a public protocol
 need a comment unless they say otherwise. Declarations inside a function or a
 closure are not units. An initializer is named `init`, a subscript
 `subscript`, an operator function by its operator, and an extension by the
-type it extends, qualified as written. Under `DEC-hidden-label` a doc comment
+type it extends, qualified as written. Under `dec/hidden-label` a doc comment
 above a hidden declaration binds to nothing in the profile, which reports it
 as an orphan, as it does the doc comments of the private initializers of
 `Flag.swift`; the dialect keeps it as the declaration's Why. Each file is read
@@ -2004,7 +2004,7 @@ which a profile names under a language of its own, `tsx`, since a `.ts` file's
 `<T>x` is a type assertion; the lexer hook decides whether a `<` opens a tag
 from the token before it, as TypeScript's scanner does. Flow is read by that
 `.tsx` pair, which a Flow project such as React names for its `.js` files.
-`DEC-javascript-jsx` records how, and `grammars/javascript/README.md` and
+`dec/javascript-jsx` records how, and `grammars/javascript/README.md` and
 `grammars/typescript/README.md` list what each reads.
 
 Go and Python also have canonically commented dialects. A Go doc comment is an
@@ -2049,7 +2049,7 @@ How; a special target, a pattern rule, and a variable are units whose comment
 is optional; the `## text` after a rule's prerequisites stays as the one-line
 What the `help` target prints. canon, Rice's Tax, and wavelet each have a
 Makefile as their front door, checked like any other source, and `make` alone
-lists what each can do (`DEC-make-dialect`). The dialect is the only Makefile
+lists what each can do (`dec/make-dialect`). The dialect is the only Makefile
 grammar and reads any makefile, a `# |` comment that binds to nothing being an
 orphan; `tools/corpus/make.sh` checks it against Linux, CPython, git, and GNU
 make's own tests (`grammars/make/README.md`).
@@ -2076,9 +2076,9 @@ is one too. `canon site <dir>` renders `docs/` to a static site with canon's
 own renderer, deterministically, its fenced blocks highlighted by the
 language's own lexer: tokens are classified from the grammar's shape, and a
 profile's `highlight` key names, per class, the token names the shape does not
-classify (`DEC-highlight-by-lexer`). This repository's own pages are
+classify (`dec/highlight-by-lexer`). This repository's own pages are
 `docs/explanation/folio.md` and `docs/how-to/tangle.md`; its sources stay
-hand-written Haskell until `DEC-canon-self-folio` is decided.
+hand-written Haskell until `dec/canon-self-folio` is decided.
 
 `grammars/folio/canonically_commented/` is a dialect of the Folio that reads a
 page as units by labels, as every dialect reads its language: a page's front
@@ -2089,7 +2089,7 @@ its Why all of its prose, before and after its fenced blocks, and its How the
 blocks; and a `---` line below the top of a page is a thematic break, as in
 Markdown. A thematic break inside a section's prose stays in the Why's text. The root
 `canon.edn` keeps reading `docs/` through the plain grammar, whose line tokens
-the page extraction, the tangler, and the site read (`DEC-folio-dialect`).
+the page extraction, the tangler, and the site read (`dec/folio-dialect`).
 
 Haskell is checked through its dialect in this repository's own `canon.edn`,
 so `canon check` at the root checks canon itself: `src`, `app`, `test`, and
@@ -2245,24 +2245,24 @@ with both (`grammars/antlr4/README.md`).
 
 `grammars/haskell/` holds the Haskell grammar from grammars-v4 with a
 canonical comment on every rule and the fixes the ledger cites in
-`DEC-haskell-grammar-fixes`: standard character and string literals with
+`dec/haskell-grammar-fixes`: standard character and string literals with
 escapes, contextual keywords and pragma names accepted as identifiers, hidden
 pragmas and C preprocessor directives with each `#if` read by build as for C#,
 operators by maximal munch, and the layout cases above. `tools/corpus/haskell.sh`
 reads GHC's base library and compiler, containers, text, bytestring,
 megaparsec, servant, haskell-language-server's ghcide, pandoc, aeson, lens,
 stack, xmonad, and LawSpec before it reshaped code for canon with it
-(`grammars/haskell/README.md`, `DEC-layout-bars-commas-and-of`). Under
+(`grammars/haskell/README.md`, `dec/layout-bars-commas-and-of`). Under
 `canonically_commented/` the dialect sends `-- |` and `{-|` into `DocLine`
 and `DocBlock` lexer modes, keeps the line break that ends a doc line as a
 `NEWLINE` carrying the layout action, inlines each unit-bearing top-level
 form as a labeled alternative, labels export-list entries `export`, makes a
 constructor with a Haddock comment above its bar or equals sign, after it, or
 above a GADT constructor a unit of kind `constructor` whose Why is that
-comment (`DEC-haskell-constructor-haddock`), makes a record field with a
+comment (`dec/haskell-constructor-haddock`), makes a record field with a
 Haddock comment after the record's brace, above its comma, or after that comma
 a unit of kind `field` whose Why is that comment
-(`DEC-haskell-field-haddock`), and absorbs a doc comment on a local binding or
+(`dec/haskell-field-haddock`), and absorbs a doc comment on a local binding or
 instance method as an `orphan`. A doc comment anywhere else the grammar takes none, as inside
 an expression, is read out of the file and reported as an `orphan`, since the
 parser's `strayComment` option names `canonicalComment`. Two `-- |` comments
@@ -2285,7 +2285,7 @@ and both are checked at the root like the meta-grammar. Both read Java 21 to 25:
 record patterns with `var` and `_`, annotated array creation, `import module`,
 and compact source files; `tools/corpus/java.sh` checks them against Spring,
 Guava, Elasticsearch, the JDK's `java.base`, and Commons Lang
-(`grammars/java/README.md`, `DEC-java-grammar`).
+(`grammars/java/README.md`, `dec/java-grammar`).
 
 `grammars/rust/` holds the Rust grammar from grammars-v4 and its dialect. canon has no port of its base classes, so the
 predicates that called into them are replaced in the grammar itself; outer
@@ -2347,11 +2347,11 @@ rule `publicByDefault`, labeled `required`, class bodies are `inherited`, and
 API that explicit API mode and Dokka document. A KDoc comment after an
 annotation, before a statement, on a parameter, or on an accessor is an
 `orphan`. What it reads is listed in `grammars/kotlin/README.md` and recorded
-in the ledger as `DEC-kotlin-dialect`. `kotlinFile` reads a Kotlin script, a
+in the ledger as `dec/kotlin-dialect`. `kotlinFile` reads a Kotlin script, a
 `.kts` file such as a Gradle build script, whose top level holds statements,
 so one start rule reads `.kt` and `.kts` files; a script's declarations are
-units that require no comment (`DEC-kotlin-script`). Both read Kotlin through
-2.4, the syntax since 1.4 added as `DEC-kotlin-grammar` records, and
+units that require no comment (`dec/kotlin-script`). Both read Kotlin through
+2.4, the syntax since 1.4 added as `dec/kotlin-grammar` records, and
 `tools/corpus/kotlin.sh` checks them against kotlinx.coroutines, ktor, OkHttp,
 Compose Multiplatform, the standard library, and the Kotlin scripts of Gradle,
 ktor, and Spring Boot.
@@ -2359,7 +2359,7 @@ ktor, and Spring Boot.
 `grammars/clojure/` holds the Clojure grammar from grammars-v4, which read a
 keyword as a colon and a symbol and so failed on `:1.8` and `:div#id`; a
 keyword is one token there, as the reader reads it, and a backslash in a
-string always escapes (`DEC-clojure-grammar-fixes`). Under
+string always escapes (`dec/clojure-grammar-fixes`). Under
 `canonically_commented/` the dialect tries a definition form before the
 generic list: `defn`, `defn-`, `defmacro`, `defmulti`, `defprotocol` and its
 method signatures, `defrecord`, `deftype`, `def`, and `deftest` are unit
@@ -2376,12 +2376,12 @@ of kind `def` with an optional docstring, except `default`, `defer`, their
 longer forms, and `defproject`; a `defmethod` is a unit of kind `method` named
 by its multimethod and dispatch value, as `render.:circle`; and a definition
 inside `(comment ...)` is no unit. A `;` comment is not documentation
-(`DEC-clojure-dialect`).
+(`dec/clojure-dialect`).
 
 The Rust, C#, F#, Kotlin, and Clojure samples keep the profiles above, and the
 test suite reads their sources through the dialects too. The dialects bind a doc comment across
 a blank line and read no plain comment as a file's Why, as every dialect does
-under the open `DEC-comment-attachment`, while the profiles part a doc comment
+under the open `dec/comment-attachment`, while the profiles part a doc comment
 from its unit at a blank line and bind a plain comment on a file's first line
 to the file.
 
@@ -2467,22 +2467,22 @@ balanced brackets. Both parse every file of their test corpora: the 308
 Elixir files, and the 116 modules of the Gleam stdlib, gleam_json, gleam_otp,
 and wisp, plus 182 pre-1.0 Gleam stdlib modules. Each directory's `README.md`
 gives the design, the dialect, and the known limitations, and the ledger
-records them as `DEC-elixir-grammar`, `DEC-gleam-grammar`,
-`DEC-elixir-dialect`, and `DEC-gleam-dialect`. In the dialects `@doc` and
+records them as `dec/elixir-grammar`, `dec/gleam-grammar`,
+`dec/elixir-dialect`, and `dec/gleam-dialect`. In the dialects `@doc` and
 `@moduledoc` strings, and `///` and `////` lines, are tokenized as canonical
 comments, and the last `@doc` before an Elixir definition wins.
 
 `grammars/erlang/` holds the grammars-v4 Erlang grammar, changed for OTP 24 to
 28 and for the preprocessor, which it reads without running, and its dialect.
 Each change is marked `// canon:` and listed in `grammars/erlang/README.md`,
-and the ledger records them as `DEC-erlang-grammar`. Every file of recon and of
+and the ledger records them as `dec/erlang-grammar`. Every file of recon and of
 OTP's stdlib, kernel, and eunit parses. The dialect, split into a lexer and a
 parser, reads `-doc` strings and EDoc comments as canonical comments and labels
 export entries `export`, so an exported unit requires a comment
-(`DEC-erlang-dialect`).
+(`dec/erlang-dialect`).
 
 `grammars/prolog/` holds the grammars-v4 Prolog grammar, `prolog.g4`, with
-the changes marked `canon:` that `DEC-prolog-grammar-fixes` records: a term is
+the changes marked `canon:` that `dec/prolog-grammar-fixes` records: a term is
 a flat run of primaries and operator atoms, so operators a file declares parse,
 a clause ends at ISO's end token, and the lexer reads SWI-Prolog's extensions;
 and under `canonically_commented/` its dialect,
@@ -2493,12 +2493,12 @@ a line break leaves, so a `%%` inside a clause body stays plain. `/**` opens a
 `DocBlock` mode. A comma is no operator in the dialect, so the arguments of a
 head are counted right, and each clause, declaration, DCG rule, and plunit test
 is a labeled unit alternative. The marelle sample keeps its profile, and
-the test suite reads it through the dialect too (`DEC-prolog-dialect`).
+the test suite reads it through the dialect too (`dec/prolog-dialect`).
 
 `grammars/folio/canonically_commented/` holds a dialect of the Folio grammar
 whose every rule carries a canonical comment, as the plain grammar's do, so the
 root `canon.edn` checks it; the root profile still reads `docs/` through the
-plain grammar (`DEC-folio-dialect`).
+plain grammar (`dec/folio-dialect`).
 
 `grammars/hcl/` holds an HCL grammar written for canon from the HCL native
 syntax specification, since the grammars-v4 Terraform grammar parsed 344 of
@@ -2513,7 +2513,7 @@ dialect labels each top-level block a unit, joins its labels into its What,
 reads the `description` of a variable or an output as a Why, and labels
 `variable` and `output` `required`. A file in Terraform's JSON syntax gives the
 same units, with its `//` properties as Whys. `grammars/hcl/README.md` gives the design
-and the known limitations, and the ledger records them as `DEC-hcl-grammar`.
+and the known limitations, and the ledger records them as `dec/hcl-grammar`.
 
 `grammars/yaml/` holds a grammar of the block structure of YAML 1.2 written
 for canon, since grammars-v4 has none. A lexer hook turns indentation into
@@ -2525,7 +2525,7 @@ each comment just before the code directly below it, and each entry of the
 `template` section's `config`, is a unit with that comment, or a config key's
 `description`, as its Why.
 `grammars/yaml/README.md` gives the design and the known limitations, and the
-ledger records them as `DEC-pulumi-yaml-grammar`.
+ledger records them as `dec/pulumi-yaml-grammar`.
 
 ### `to_be_removed/`
 
