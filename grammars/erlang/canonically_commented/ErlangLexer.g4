@@ -723,4 +723,5 @@ EDOC_WORD
 
 fragment DocKey
     : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
     ;

@@ -191,7 +191,10 @@ DOC_BLOCK_PUNCT : [,.;:()!?[\]{}"'`<>=+|#*/] -> type(DOC_PUNCT);
 /** A word of prose inside a block comment, typed as DOC_WORD. */
 DOC_BLOCK_WORD : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|#*/]+ -> type(DOC_WORD);
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;
 
 mode Template;
 

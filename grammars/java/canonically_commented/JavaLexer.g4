@@ -379,4 +379,7 @@ DOC_PUNCT   : [,.;:()!?[\]{}"'`<>=+];
 /** A word of prose inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
 DOC_WORD    : ~[ \t\r\n*,.;:()!?[\]{}"'`<>=+]+;
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;

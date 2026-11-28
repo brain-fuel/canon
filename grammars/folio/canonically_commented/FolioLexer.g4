@@ -8,7 +8,10 @@ FRONT_OPEN : '---' [ \t]* -> mode(LineStart), pushMode(FrontMatter) ;
 PAGE_START : -> mode(LineStart), channel(HIDDEN) ;
 
 /** A registry key: letters and digits, with dots, underscores, and hyphens inside. */
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])? ;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;
 
 /** The start of a line below the first. */
 mode LineStart;
