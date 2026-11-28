@@ -4,6 +4,7 @@
 -- ref:DEC-replay-tuning
 module Canon.Replay
   ( Delta (..)
+  , OpaqueOutcome (..)
   , Trees (..)
   , replayCommit
   , replayCommitWith
@@ -26,6 +27,7 @@ import Canon.Replay.Extract
 import Canon.Profile (profileOwns)
 import Canon.Config (Config (..))
 import Canon.Replay.Git
+import Canon.Replay.Opaque (OpaqueOutcome (..), opaqueDelta)
 import System.Directory (createDirectoryIfMissing, doesFileExist)
 import Text.Read (readMaybe)
 import Canon.Replay.Match (Unit (..))
@@ -63,6 +65,9 @@ data Delta = Delta
   , deltaUnchanged :: [(FilePath, Unchanged)]
   -- ^ The files whose tree is the same on both sides, which have no piece in either list: only the kind and name of
   -- each unit is kept of them, in pre-order, with the kind and hash of each. ref:DEC-memory-target
+  , deltaOpaque :: [OpaqueOutcome]
+  -- ^ How the opaque files, those no profile reads, map from before to after, by presentation hash alone. They have
+  -- no units, so no matcher reads this; it is read when it is asked for. ref:DEC-opaque-files
   , deltaSkipping :: Bool
   -- ^ Whether the delta was read to leave out what the matcher need not hold: the files whose tree did not change, and, when
   -- the matcher builds its forests, the subtrees of the others that did not. ref:DEC-memory-target
@@ -157,7 +162,8 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
   let oldUnits = if trees == PrepareTrees then [] else pick False
       newUnits' = if trees == PrepareTrees then [] else pick True
   _ <- evaluate (length oldUnits + length newUnits' + length failed + length oldTrees + length newTrees + length unchanged)
-  pure (Delta commit changes oldUnits newUnits' failed oldTrees newTrees unchanged (trees == ChangedTrees))
+  opaque <- unsafeInterleaveIO (opaqueDelta (opaquePath extractor) repository worktree changes)
+  pure (Delta commit changes oldUnits newUnits' failed oldTrees newTrees unchanged opaque (trees == ChangedTrees))
   where
     withTrees = trees /= NoTrees
     -- The blob's text is read when something needs it, once, and a warm cache never does.

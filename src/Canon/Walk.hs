@@ -5,10 +5,12 @@ module Canon.Walk
   , findSupportedFiles
   , walkProject
   , walkProjectExcluding
+  , withoutBinary
   , grammarExtension
   ) where
 
 import Canon.Config (configFileName)
+import Canon.IR.Classify (isBinaryFile)
 import Canon.Ignore (IgnorePattern, isIgnored)
 import Data.Set (Set)
 import qualified Data.Set as Set
@@ -28,6 +30,13 @@ data Walked = Walked
 -- | The extension of grammar files, which every project supports.
 grammarExtension :: String
 grammarExtension = ".g4"
+
+-- | The walk without its binary files, which the repository IR leaves out whatever their names say:
+-- a NUL byte in the first 8 KB, or bytes that are not UTF-8. ref:DEC-opaque-files
+withoutBinary :: Walked -> IO Walked
+withoutBinary walked = do
+  keep <- mapM (fmap not . isBinaryFile) (walkedFiles walked)
+  pure walked {walkedFiles = [f | (f, True) <- zip (walkedFiles walked) keep]}
 
 -- | Finds files by extension under a directory, honouring ignores.
 findSupportedFiles :: [IgnorePattern] -> FilePath -> IO [FilePath]

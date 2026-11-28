@@ -48,22 +48,22 @@ data Value
 -- | The version of the view's shape, written into every document so that a reader can refuse a
 -- shape it does not know.
 formatVersion :: Int
-formatVersion = 1
+formatVersion = 2
 
 -- | A tree as canonical EDN: fixed key order, fixed indentation, canonical string escapes, and a
 -- final newline. Whatever it prints, reading it gives the same tree back.
-printIr :: Encoding -> Green -> Text
-printIr encoding = printValue . irValue encoding
+printIr :: Green -> Text
+printIr = printValue . irValue
 
 -- | Reads a document back into a tree. It fails, with the position or the node, if the text is not
 -- EDN of the view's shape, or if a stored hash is not the one the rebuilt tree has.
-readIr :: Text -> Either Text (Encoding, Green)
+readIr :: Text -> Either Text Green
 readIr text = readValue text >>= irFromValue
 
--- | The EDN value of a tree, wrapped as a document with the format version and the encoding that
--- turns the tree's text back into the file's bytes.
-irValue :: Encoding -> Green -> Value
-irValue encoding (Green t n) = VTag "canon/ir" (VMap [("version", VInt formatVersion), ("encoding", VKw (encodingName encoding)), ("root", nodeValue t (Tree.identifierCounts t n) True n)])
+-- | The EDN value of a tree, wrapped as a document with the format version. The text is the file's
+-- UTF-8 bytes, since a file that is not UTF-8 is binary and has no tree. ref:DEC-opaque-files
+irValue :: Green -> Value
+irValue (Green t n) = VTag "canon/ir" (VMap [("version", VInt formatVersion), ("root", nodeValue t (Tree.identifierCounts t n) True n)])
 
 -- The value of a node, read through the tree's operations: a branch, an error or a token, with the
 -- hashes where the format puts them.
@@ -96,11 +96,6 @@ nodeValue t counts isRoot n
 triviaValue :: Trivia -> Value
 triviaValue (Trivia kind text) = VTag "canon/trivia" (VMap [("kind", VKw (triviaName kind)), ("text", VStr text)])
 
-encodingName :: Encoding -> Text
-encodingName encoding = case encoding of
-  Utf8 -> "utf-8"
-  Latin1 -> "latin-1"
-
 roleName :: Role -> Text
 roleName role = case role of
   Code -> "code"
@@ -116,21 +111,15 @@ triviaName kind = case kind of
 -- | Rebuilds a tree from a document's value, then prints the rebuilt tree again and compares it
 -- with the value, so every hash and every field the reader did not use must be the one the tree
 -- has. The first difference is reported by its path.
-irFromValue :: Value -> Either Text (Encoding, Green)
+irFromValue :: Value -> Either Text Green
 irFromValue value = do
-  fields <- tagged "canon/ir" value >>= mapOf >>= exactly ["version", "encoding", "root"]
+  fields <- tagged "canon/ir" value >>= mapOf >>= exactly ["version", "root"]
   case lookup "version" fields of
     Just (VInt v) | v == formatVersion -> pure ()
     other -> Left ("unsupported format version " <> maybe "missing" (T.pack . show) other)
-  encoding <- case lookup "encoding" fields of
-    Just (VKw "utf-8") -> Right Utf8
-    Just (VKw "latin-1") -> Right Latin1
-    _ -> Left "unknown :encoding"
   green <- greenOfView <$> maybe (Left "missing :root") decodeNode (lookup "root" fields)
   case mismatch "root" (fromMaybe (VStr "") (lookup "root" fields)) (irNode green) of
-    Nothing
-      | encoding == Latin1 && T.any (> '\xff') (render green) -> Left "a Latin-1 document holds a character above U+00FF"
-      | otherwise -> Right (encoding, green)
+    Nothing -> Right green
     Just why -> Left why
 
 decodeNode :: Value -> Either Text View

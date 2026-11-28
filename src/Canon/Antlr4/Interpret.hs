@@ -8,7 +8,6 @@ module Canon.Antlr4.Interpret
   , interpreterFromSources
   , interpretFile
   , readSourceFile
-  , readSourceFileEncoded
   , withImportedFixities
   , interpreterDeclaresFixities
   , interpretText
@@ -39,7 +38,6 @@ import Canon.Antlr4.Query (grammarOptions, lookupRule, tokenReferences)
 import Canon.Antlr4.Syntax
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
 import Canon.Antlr4.TokenStream (TokenStream, streamOfTokens, streamOfVector, streamOnChannel, streamLength, streamTokens, streamVector)
-import Canon.IR.Green (Encoding (..))
 import Canon.Preprocessor (Choice, DirectiveSyntax)
 import Data.Foldable (toList)
 import Data.List.NonEmpty (NonEmpty (..))
@@ -52,6 +50,7 @@ import qualified Data.ByteString as BS
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
+import Data.Text.Encoding.Error (lenientDecode)
 import qualified Data.Text.IO as TIO
 
 -- | Holds the compiled lexer and parser for one grammar pair, so that a language is loaded once and
@@ -394,15 +393,8 @@ parseStreamWithStrayComments hook grammar start visible = case runPreparedEvents
 interpretFile :: Interpreter -> Name -> FilePath -> IO (Either InterpretError ParseTree)
 interpretFile interpreter start path = interpretText interpreter start path <$> readSourceFile path
 
--- | Reads a source file as UTF-8, or as Latin-1 when it is not valid UTF-8, since a language may
--- allow Latin-1 sources, as Erlang does for a file that declares coding: latin-1, and every byte
--- sequence is Latin-1. ref:DEC-source-encoding
+-- | Reads a source file as UTF-8. A file that is not valid UTF-8 is binary and is never walked
+-- (Canon.IR.Classify), so a stray byte here only becomes U+FFFD and never stops a read.
+-- ref:DEC-opaque-files
 readSourceFile :: FilePath -> IO Text
-readSourceFile path = snd <$> readSourceFileEncoded path
-
--- | Reads a source file as readSourceFile does and says which encoding it was read as, so that a
--- tool that prints the file back can write the same bytes. ref:DEC-source-encoding
-readSourceFileEncoded :: FilePath -> IO (Encoding, Text)
-readSourceFileEncoded path = do
-  bytes <- BS.readFile path
-  pure (either (const (Latin1, TE.decodeLatin1 bytes)) (Utf8,) (TE.decodeUtf8' bytes))
+readSourceFile path = TE.decodeUtf8With lenientDecode <$> BS.readFile path

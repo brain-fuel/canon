@@ -7,9 +7,6 @@ decision/haskell/test/Canon/IR/EdnTest.hs/module/Canon.IR.EdnTest/function/check
 decision/haskell/test/Canon/IR/EdnTest.hs/module/Canon.IR.EdnTest/function/genText:
   digest: sha256:6b8701877a41847b
   verdict: pending
-decision/haskell/test/Canon/IR/EdnTest.hs/module/Canon.IR.EdnTest/function/prop_aLatin1FileKeepsItsBytes:
-  digest: sha256:5386b8cb05aa32f7
-  verdict: pending
 decision/haskell/test/Canon/IR/EdnTest.hs/module/Canon.IR.EdnTest/function/tests:
   digest: sha256:1b696bdd90d4f5c2
   verdict: pending

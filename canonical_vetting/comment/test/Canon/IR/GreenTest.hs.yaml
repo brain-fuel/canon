@@ -4,9 +4,6 @@ decision/haskell/test/Canon/IR/GreenTest.hs/module/Canon.IR.GreenTest:
 decision/haskell/test/Canon/IR/GreenTest.hs/module/Canon.IR.GreenTest/data/Edit:
   digest: sha256:601d2dda2b909cde
   verdict: pending
-"decision/haskell/test/Canon/IR/GreenTest.hs/module/Canon.IR.GreenTest/data/Read'":
-  digest: sha256:1443b65b85c3c23c
-  verdict: pending
 decision/haskell/test/Canon/IR/GreenTest.hs/module/Canon.IR.GreenTest/function/applyEdits:
   digest: sha256:c19fc64f8ca5aa5a
   verdict: pending

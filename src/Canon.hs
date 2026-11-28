@@ -33,7 +33,7 @@ import Canon.Registry (Reference (..), Registry (..))
 import Canon.IR.Edn (printIr, readIr)
 import Canon.Lineage (LineageCommand, parseLineage)
 import Canon.Lineage.Run (runLineage, runNameRefactor)
-import Canon.IR.Green (encodeText, render)
+import Canon.IR.Green (render)
 import Canon.Highlight (classifierFor, highlightLines, plainLines)
 import Canon.Profile (Embedding (..), Profile (..))
 import Canon.Weave (Highlight, pagePath, renderIndex, renderPage)
@@ -238,7 +238,8 @@ runCommand command = case command of
     result <- greenOfProjectFile project path
     case result of
       Left err -> report err >> pure (ExitFailure 1)
-      Right (encoding, green) -> BS.putStr (TE.encodeUtf8 (printIr encoding green)) >> pure ExitSuccess
+      Right Nothing -> report (T.pack path <> ": binary file, not part of the IR") >> pure (ExitFailure 1)
+      Right (Just green) -> BS.putStr (TE.encodeUtf8 (printIr green)) >> pure ExitSuccess
   CommandFmt _ targets -> withProject $ \project -> do
     -- Formatting families are not adopted yet, so this is the path that reads each file and says
     -- where and why it does not parse; --check changes nothing because nothing is written.
@@ -259,7 +260,7 @@ runCommand command = case command of
       Left err -> report (T.pack (path ++ ": not UTF-8: " ++ show err)) >> pure (ExitFailure 1)
       Right text -> case readIr text of
         Left err -> report (T.pack path <> ": " <> err) >> pure (ExitFailure 1)
-        Right (encoding, green) -> BS.putStr (encodeText encoding (render green)) >> pure ExitSuccess
+        Right green -> BS.putStr (TE.encodeUtf8 (render green)) >> pure ExitSuccess
   CommandLineage c -> runLineage c
   CommandNameRefactor signature name -> runNameRefactor signature name
   CommandSite out -> withProject $ \project -> do

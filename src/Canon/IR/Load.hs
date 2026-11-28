@@ -6,10 +6,14 @@
 module Canon.IR.Load
   ( greenOfText
   , greenOfFile
+  , opaqueOfFile
+  , Classified (..)
+  , classifyBytes
   ) where
 
+import qualified Data.ByteString as BS
 import qualified Data.Vector as BV
-import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsStream, treeSourceStream, readSourceFileEncoded, renderInterpretError)
+import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsStream, treeSourceStream, renderInterpretError)
 import Canon.Antlr4.Parse (Events, eventTreeOver)
 import Canon.Antlr4.TokenStream (TokenStream, streamOffChannel, streamTokens)
 import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
@@ -18,7 +22,8 @@ import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
 import Canon.CommentScan (scanCommentsWith)
 import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromEventsOver)
 import Canon.IR.Build
-import Canon.IR.Green (Encoding, Unit (..))
+import Canon.IR.Classify (Classified (..), classifyBytes)
+import Canon.IR.Green (Green, Unit (..), opaqueGreen)
 import Canon.Model
 import Canon.Profile (Profile (..), UnitRule (..))
 import qualified Data.Text as T
@@ -50,13 +55,23 @@ errorMessage errors i = case drop i errors of
   (e : _) -> T.drop 1 (renderSyntaxError "" e)
   [] -> "syntax error"
 
--- | Reads a file and builds its green tree, returning the encoding the file was read with and the
--- source it was read as, since a file that is not UTF-8 is read as Latin-1 and the tree prints that
--- text; the encoding turns the text back into the file's bytes.
-greenOfFile :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> IO (Either Text (Encoding, Text, Built))
+-- | Reads a file and builds its green tree, returning the source it was read as, none for a binary
+-- file, which has no tree. ref:DEC-opaque-files
+greenOfFile :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> IO (Either Text (Maybe (Text, Built)))
 greenOfFile interpreter language profile idPath path = do
-  (encoding, source) <- readSourceFileEncoded path
-  pure (fmap (encoding,source,) (greenOfText interpreter language profile idPath path source))
+  bytes <- BS.readFile path
+  pure $ case classifyBytes bytes of
+    Binary -> Right Nothing
+    Textual source -> fmap (\built -> Just (source, built)) (greenOfText interpreter language profile idPath path source)
+
+-- | The tree of a file no language profile reads: one opaque node holding its text, none for a
+-- binary file. ref:DEC-opaque-files
+opaqueOfFile :: FilePath -> IO (Maybe Green)
+opaqueOfFile path = do
+  bytes <- BS.readFile path
+  pure $ case classifyBytes bytes of
+    Binary -> Nothing
+    Textual source -> Just (opaqueGreen source)
 
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens

@@ -2,14 +2,17 @@
 -- a reader changes from what a reformatter does: reformatting and renaming a unit leave the semantic
 -- hash alone, an alpha-rename of a local leaves the shape hash alone, and each changes the
 -- presentation hash. ref:DEC-lossless-green-tree ref:DEC-ir-hash-encoding
-module Canon.IR.GreenTest (tests, corpusProjects) where
+module Canon.IR.GreenTest (tests, corpusProjects, Entry (..), corpusPaths, corpusEntry) where
 
-import Canon.Antlr4.Interpret (Interpreter, readSourceFile)
+import Canon.Antlr4.Interpret (Interpreter, InterpretError, readSourceFile, renderInterpretError)
 import Canon.Config (Config (..))
 import Canon.IR.Build (Built (..), UnitSpan (..))
 import Canon.IR.Edn (printIr)
 import Canon.IR.Green
+import Canon.IR.Classify (Classified (..), classifyBytes)
 import Canon.IR.Load (greenOfText)
+import Canon.Git.Shell (runGit)
+import qualified Data.ByteString as BS
 import Canon.IR.Red
 import Canon.Project (Project (..), loadProject, projectFiles, projectInterpreters)
 import Canon.Profile (Profile, profileForPath)
@@ -58,40 +61,63 @@ corpusProjects = do
   withConfig <- filterM (\d -> doesFileExist (d </> "canon.edn")) ["lang_samples" </> s | s <- samples]
   pure ("." : withConfig)
 
--- | A file the corpus read: its path, the text it was read as, and its tree or the reason it was not
--- parsed.
-data Read' = Read' FilePath Text (Either Text Built) Integer Integer
+-- | What the corpus makes of one tracked file: a file a language profile owns, parsed, with the text
+-- it was read as and the time its tree and its hashes took; a file no profile owns, as an opaque
+-- tree; a binary file, which is the only file left out on purpose; or a file that should have had a
+-- tree and did not, with the reason, which the properties fail on. ref:DEC-opaque-files
+data Entry
+  = Parsed FilePath Text Built
+  | OpaqueFile FilePath Text
+  | BinaryFile FilePath
+  | LeftOut FilePath Text
 
 -- | Picoseconds between two clock readings as milliseconds.
 picos :: Integer -> Integer -> Integer
 picos from to = (to - from) `div` 1000000000
 
--- | Every file of a project that a language profile owns, parsed. A project's walk skips its ignored
--- files, so canon's own grammars are added whole.
-readProject :: FilePath -> IO [Read']
+-- | The files of a project the corpus reads: every file git tracks there, the files a profile owns
+-- that the walk finds, and, for canon itself, its grammars. A tracked file the working tree no
+-- longer has is not a file.
+corpusPaths :: FilePath -> Project -> IO [FilePath]
+corpusPaths dir project = do
+  walked <- projectFiles project Nothing
+  grammars <- if dir == "." then findSupportedFiles [] "grammars" else pure []
+  listed <- runGit dir ["ls-files", "-z"]
+  let tracked = either (const []) (\out -> [dir </> T.unpack p | p <- T.splitOn "\0" out, not (T.null p)]) listed
+  present <- filterM doesFileExist tracked
+  pure (nub (map normalise (walkedFiles walked ++ grammars ++ present)))
+
+-- | One file of the corpus, through the profile that owns it, or as an opaque file, or binary. A file
+-- the walk found that has no interpreter, or that does not parse, is skipped with the reason.
+corpusEntry :: FilePath -> Project -> Map.Map Text (Either InterpretError Interpreter) -> FilePath -> IO Entry
+corpusEntry dir project interpreters path = do
+  bytes <- BS.readFile path
+  pure $ case classifyBytes bytes of
+    Binary -> BinaryFile path
+    Textual source -> case profileForPath (configLanguages (projectConfig project)) path of
+      Nothing -> OpaqueFile path source
+      Just (lang, profile) -> case Map.lookup lang interpreters of
+        Just (Right interpreter) -> either (LeftOut path) (Parsed path source) (greenOfText interpreter lang profile (makeRelative (normalise dir) (normalise path)) path source)
+        Just (Left err) -> LeftOut path (renderInterpretError err)
+        Nothing -> LeftOut path ("no interpreter for " <> lang)
+
+-- | Every file of a project, as an entry. A project that does not load is a failure of its own.
+readProject :: FilePath -> IO [(Entry, Integer, Integer)]
 readProject dir = do
   loaded <- loadProject dir
   case loaded of
-    Left _ -> pure []
+    Left err -> pure [(LeftOut dir ("the project does not load: " <> T.pack (show err)), 0, 0)]
     Right project -> do
       interpreters <- projectInterpreters project
-      walked <- projectFiles project Nothing
-      grammars <- if dir == "." then findSupportedFiles [] "grammars" else pure []
-      let config = projectConfig project
-      fmap concat . forM (nub (walkedFiles walked ++ grammars)) $ \path -> case profileForPath (configLanguages config) path of
-        Nothing -> pure []
-        Just (lang, profile) -> case Map.lookup lang interpreters of
-          Just (Right interpreter) -> do
-            source <- readSourceFile path
-            t0 <- getCPUTime
-            let built = greenOfText interpreter lang profile (makeRelative (normalise dir) (normalise path)) path source
-            _ <- evaluate (either (const 0) (T.length . render . builtGreen) built)
-            t1 <- getCPUTime
-            _ <- evaluate (either (const 0) (length . show . semanticHash . builtGreen) built)
-            _ <- evaluate (either (const 0) (length . show . presentationHash . builtGreen) built)
-            t2 <- getCPUTime
-            pure [Read' path source built (picos t0 t1) (picos t1 t2)]
-          _ -> pure []
+      paths <- corpusPaths dir project
+      forM paths $ \path -> do
+        t0 <- getCPUTime
+        entry <- corpusEntry dir project interpreters path
+        _ <- evaluate (case entry of Parsed _ _ b -> T.length (render (builtGreen b)); _ -> 0)
+        t1 <- getCPUTime
+        _ <- evaluate (case entry of Parsed _ _ b -> length (show (semanticHash (builtGreen b))) + length (show (presentationHash (builtGreen b))); _ -> 0)
+        t2 <- getCPUTime
+        pure (entry, picos t0 t1, picos t1 t2)
 
 -- | A file that is one function is not a module that is one function: the unit sits below the
 -- module, on the innermost node holding the function's tokens, and a file of several declarations
@@ -205,18 +231,24 @@ prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte :: Property
 prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . property $ do
   projects <- evalIO corpusProjects
   results <- evalIO (concat <$> mapM readProject projects)
-  let parsed = [(p, s, b) | Read' p s (Right b) _ _ <- results]
-      unparsed = [p | Read' p _ (Left _) _ _ <- results]
-      differ = [p | (p, s, b) <- parsed, render (builtGreen b) /= s]
+  let parsed = [(p, s, b) | (Parsed p s b, _, _) <- results]
+      opaque = [(p, s) | (OpaqueFile p s, _, _) <- results]
+      binary = [p | (BinaryFile p, _, _) <- results]
+      skipped = [T.unpack (T.pack p <> ": " <> why) | (LeftOut p why, _, _) <- results]
+      differ = [p | (p, s, b) <- parsed, render (builtGreen b) /= s] ++ [p | (p, s) <- opaque, render (opaqueGreen s) /= s]
       untagged = sum [length (builtUntagged b) | (_, _, b) <- parsed]
       taggedUnits = sum [length (units (builtGreen b)) | (_, _, b) <- parsed]
-  let slowest = take 3 (reverse (sortOn (\(_, n, _, _, _) -> n) [(p, T.length s, ms, ms, hs) | Read' p s (Right _) ms hs <- results]))
+  let slowest = take 3 (reverse (sortOn (\(_, n, _, _, _) -> n) [(p, T.length s, ms, ms, hs) | (Parsed p s _, ms, hs) <- results]))
   evalIO (putStrLn ("largest files: " ++ show [(p, n, "parse+tree ms " ++ show ms, "hash ms " ++ show hs) | (p, n, _, ms, hs) <- slowest]))
   evalIO (putStrLn ("untagged: " ++ show [(p, unitKind (unitSpanUnit u), unitName (unitSpanUnit u)) | (p, _, b) <- parsed, u <- builtUntagged b]))
-  evalIO (putStrLn ("round trip: " ++ show (length parsed) ++ " parsed, " ++ show (length unparsed) ++ " not parsed, " ++ show (length differ) ++ " differ; units tagged " ++ show taggedUnits ++ ", untagged " ++ show untagged))
+  evalIO (putStrLn ("round trip: " ++ show (length parsed) ++ " parsed, " ++ show (length opaque) ++ " opaque, " ++ show (length binary) ++ " binary, " ++ show (length skipped) ++ " skipped, " ++ show (length differ) ++ " differ; units tagged " ++ show taggedUnits ++ ", untagged " ++ show untagged))
+  -- A file left out for any reason but being binary is a failure, not a pass. ref:DEC-opaque-files
+  annotate (unlines (take 20 skipped))
+  skipped === []
   annotate (unlines (take 20 differ))
   differ === []
   assert (length parsed > 100)
+  assert (not (null opaque))
   -- Memory work must change no hash. With CANON_HASH_DIGESTS_OUT set the digest lines are written
   -- there; with CANON_HASH_DIGESTS_BASELINE set they must equal that file, which was written by an
   -- earlier build. ref:DEC-parser-memory
@@ -232,7 +264,7 @@ prop_theGreenTreePrintsEveryFileCanonParsesBackByteForByte = withTests 1 . prope
 -- EDN view, which holds every node's semantic and presentation hash and every unit's shape hash, so
 -- that any change to a hash or to the tree's shape changes the line.
 corpusDigest :: FilePath -> Built -> String
-corpusDigest path built = unwords [path, hashHex (semanticHash g), hashHex (presentationHash g), hashHex (shapeHash (identifierCounts g) g), hexOf (blake3 (TE.encodeUtf8 (printIr Utf8 g)))]
+corpusDigest path built = unwords [path, hashHex (semanticHash g), hashHex (presentationHash g), hashHex (shapeHash (identifierCounts g) g), hexOf (blake3 (TE.encodeUtf8 (printIr g)))]
   where
     g = builtGreen built
 

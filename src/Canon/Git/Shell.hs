@@ -6,6 +6,7 @@ module Canon.Git.Shell
   , GitSide (..)
   , sideGitProvider
   , runGit
+  , runGitBytes
   , gitIgnoredPaths
   , GitRunner
   , setGitRunner
@@ -21,6 +22,7 @@ import Data.IORef (IORef, newIORef, readIORef, writeIORef)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import System.IO.Unsafe (unsafePerformIO)
+import qualified Data.ByteString as B
 import qualified Data.ByteString.Lazy as LBS
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -49,6 +51,17 @@ runGit :: FilePath -> [String] -> IO (Either GitError Text)
 runGit directory arguments = do
   runner <- readIORef gitRunner
   runner directory arguments
+
+-- | Runs one git command and returns its output as the bytes git wrote, for a blob whose bytes decide
+-- whether it is text. It always starts a process: a host with none has no replay.
+-- ref:DEC-opaque-files
+runGitBytes :: FilePath -> [String] -> IO (Either GitError B.ByteString)
+runGitBytes directory arguments = do
+  result <- try (readProcess (proc "git" ("-C" : directory : arguments)))
+  pure $ case result of
+    Left (_ :: IOException) -> Left GitNotFound
+    Right (ExitSuccess, out, _) -> Right (LBS.toStrict out)
+    Right (ExitFailure code, _, err) -> Left (GitFailed code (TE.decodeUtf8With lenientDecode (LBS.toStrict err)))
 
 -- | The paths under a directory that git ignores and does not track, as segments from that
 -- directory, a wholly ignored directory as one entry. Git answers from every .gitignore, the
