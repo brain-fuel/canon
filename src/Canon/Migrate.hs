@@ -4,12 +4,13 @@
 -- YAML deleted, only once the written canon.edn has been read back, with the reader every canon
 -- command uses, into the same configuration the old reader gave, so a migration changes how the
 -- configuration is written and nothing it says. A second run finds no canon.yaml and changes
--- nothing. ref:DEC-canon-edn-config
+-- nothing. ref:dec/canon-edn-config
 module Canon.Migrate
   ( Migration (..)
   , migrateDirectory
   , renderMigration
   , yamlToEdn
+  , yamlComments
   ) where
 
 import Canon.Config (configFileName, legacyConfigFileName, readLegacyConfigFile, renderConfigError)

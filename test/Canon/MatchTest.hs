@@ -2,7 +2,7 @@
 -- derivation alone, and must do so deterministically and in time that grows near-linearly:
 -- a rename, a move across files and a reformat continue a unit, extracting a function and changing a
 -- signature leave an edge to the helper, input order changes nothing, and a large file is matched
--- within a bound. ref:DEC-matcher-node-passes ref:DEC-matcher-normal-form
+-- within a bound. ref:dec/matcher-node-passes ref:dec/matcher-normal-form
 module Canon.MatchTest (tests) where
 
 import Canon.Antlr4.Interpret (readSourceFile)
@@ -220,7 +220,7 @@ prop_greenReader = withTests 1 $ property $ do
 
 -- | The forest made of raw trees directly has the nodes, hashes, numbers and files of the model, the
 -- tree of hashes numbered the plain way, and each node's children are the nodes the numbers give.
--- ref:DEC-parser-memory
+-- ref:dec/parser-memory
 prop_forestOfRaw :: Property
 prop_forestOfRaw = withTests 1 $ property $ do
   let tok ty text = leaf [] ty text [] Code
@@ -256,7 +256,7 @@ prop_forestOfRaw = withTests 1 $ property $ do
   assert (F.bytesPerNode <= 49)
 
 -- | What a stored raw tree reads back as is what was written, with tokens that hold the characters the
--- text format escapes and a unit with its address. ref:DEC-parser-memory
+-- text format escapes and a unit with its address. ref:dec/parser-memory
 prop_rawRoundTrip :: Property
 prop_rawRoundTrip = withTests 1 $ property $ do
   let raw =
@@ -281,7 +281,7 @@ prop_distinct = withTests 1 $ property $ do
 
 -- | The matcher on trees read from real files of this repository : each file,
 -- matched against itself, continues every unit it has and has no edge, and the same file with one
--- unit's name replaced throughout continues that unit too. ref:DEC-matcher-node-passes
+-- unit's name replaced throughout continues that unit too. ref:dec/matcher-node-passes
 prop_realFiles :: Property
 prop_realFiles = withTests 1 $ property $ do
   loaded <- evalIO (loadProject ".")
@@ -323,7 +323,7 @@ prop_realFiles = withTests 1 $ property $ do
 
 -- | Several units renamed in one commit, beside a rewrite that adds a variant of each: the old unit
 -- that calls the others continues as the new one that calls the renamed ones, not as the variant that
--- calls new units of its own, though the two are as like it. ref:DEC-matcher-renames
+-- calls new units of its own, though the two are as like it. ref:dec/matcher-renames
 prop_renamesTogether :: Property
 prop_renamesTogether = withTests 1 $ property $ do
   let old =
@@ -354,7 +354,7 @@ prop_renamesTogether = withTests 1 $ property $ do
 
 -- | A unit that is only a call to what used to be its body continues as itself; the helper that now
 -- holds the body is an edge from it, and a unit that merely calls the helper beside it is not a
--- rival. ref:DEC-matcher-normal-form
+-- rival. ref:dec/matcher-normal-form
 prop_extractLeavesCall :: Property
 prop_extractLeavesCall = withTests 1 $ property $ do
   let big = "collect types = unlines $" : ["  block" <> T.pack (show i) <> " types ++ table" <> T.pack (show i) <> " (size" <> T.pack (show i) <> " types) ++" | i <- [1 .. 40 :: Int]] ++ ["  audit types"]
@@ -371,7 +371,7 @@ prop_extractLeavesCall = withTests 1 $ property $ do
 
 -- | Units no tree could pair, because a file was read from text on one side and from its green tree on
 -- the other, pair by their text once whitespace and their own names are masked, if exactly one on
--- each side has it; two of one text are left alone. ref:DEC-matcher-text-identity
+-- each side has it; two of one text are left alone. ref:dec/matcher-text-identity
 prop_textIdentity :: Property
 prop_textIdentity = withTests 1 $ property $ do
   let sealFrame path = fn path "sealFrame" ["sealFrame key session = do", "  nonce <- secureRandom 12", "  pure (seal key nonce)"] 1
@@ -387,7 +387,7 @@ prop_textIdentity = withTests 1 $ property $ do
 
 -- | The parameters of a function are counted from the groups its grammar makes, so a signature change
 -- is seen in Rust, Go, Python, Java, Kotlin, TypeScript and C#, and a function with none has none.
--- ref:DEC-matcher-normal-form
+-- ref:dec/matcher-normal-form
 prop_parameterCounts :: Property
 prop_parameterCounts = withTests 1 $ property $ do
   loaded <- evalIO (loadExtractorWith AllLanguages "." Nothing)
@@ -426,7 +426,7 @@ prop_parameterCounts = withTests 1 $ property $ do
 -- replaces says: kinds, tokens, names, units, tags, both hashes, sizes, heights, parents, children,
 -- descendants, enclosing units and files; and a mapping of a file against a renamed copy of itself
 -- answers partnerOf the same way from either side and agrees with the list of its pairs.
--- ref:DEC-matcher-forest
+-- ref:dec/matcher-forest
 prop_forestQuestions :: Property
 prop_forestQuestions = withTests 1 $ property $ do
   loaded <- evalIO (loadProject ".")
@@ -479,7 +479,7 @@ prop_forestQuestions = withTests 1 $ property $ do
 -- many pairs the node mapping holds. A pure function of its input gives it however it is compiled; it
 -- failed when the module of the mapping was compiled with full laziness and common-subexpression
 -- elimination off, where GHC 9.10.3's float-in pass made a lookup answer with the wrong variable.
--- ref:DEC-matcher-determinism
+-- ref:dec/matcher-determinism
 prop_fixedMapping :: Property
 prop_fixedMapping = withTests 1 $ property $ do
   let unitOf i name =
@@ -512,7 +512,7 @@ prop_fixedMapping = withTests 1 $ property $ do
 -- semantic hashes of the nodes it owns, can say it is the old function. It does, and the pair is at
 -- its place, so it is the continuation and the sibling is a new unit. Without the rule that scores
 -- a unit that stays at its place by its bag, the function that stayed is not a candidate for the old
--- one. ref:DEC-matcher-determinism
+-- one. ref:dec/matcher-determinism
 prop_stayerKeepsItsBag :: Property
 prop_stayerKeepsItsBag = withTests 1 $ property $ do
   let statement :: Int -> Raw

@@ -109,7 +109,7 @@ Error will show in terminal, correspond code located in `gen/temp.js`
 
 `canonically_commented/JavaScriptLexer.g4` and `JavaScriptParser.g4` are the
 grammar above with JSDoc comments as canonical comments, recorded as
-`DEC-javascript-dialect`. Each change is marked `// canon:`:
+`dec/javascript-dialect`. Each change is marked `// canon:`:
 
 - `/**` opens a doc comment on the default channel, in the `DocBlock` mode,
   which tokenizes prose, `ref:KEY`, and `license:KEY`, drops the stars that
@@ -158,7 +158,7 @@ grammar above with JSDoc comments as canonical comments, recorded as
   the grammar reads too, since both are common. Anywhere else the grammar
   does not take one, as above another statement, inside an expression, before
   an argument, or before a parameter, the parser's `strayComment` option reads
-  the file without it and reports it as an orphan (`DEC-stray-comments`). A named function expression
+  the file without it and reports it as an orphan (`dec/stray-comments`). A named function expression
   is an expression and no unit, and `exportStatement` keeps only lists of
   exports and `export default`.
 - `JavaScriptParserBase`'s predicates are answered by canon's parser hook:
@@ -182,7 +182,7 @@ Known limitations:
 
 ## JSX
 
-canon reads JSX, recorded as `DEC-javascript-jsx`, in the plain grammar and the
+canon reads JSX, recorded as `dec/javascript-jsx`, in the plain grammar and the
 dialect, in `.js`, `.jsx`, `.mjs`, and `.cjs` files, as Babel and every React
 toolchain read it. Each change is marked `// canon:`:
 

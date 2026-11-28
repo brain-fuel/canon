@@ -1,5 +1,5 @@
 -- | Reading a printed grammar must give the value that was printed, over generated grammars.
--- ref:DEC-parser-foundation
+-- ref:dec/parser-foundation
 module Canon.Antlr4.RoundTripTest (tests) where
 
 import Canon.Antlr4.Gen (genGrammar)

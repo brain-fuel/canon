@@ -101,7 +101,7 @@ channels {
 // -------------------------
 // Comments
 
-/** A comment opened with a slash and two stars, on the comment channel like every other comment. The canonically commented dialect tokenizes its contents instead. ref:DEC-grammar-carries-extraction-rules */
+/** A comment opened with a slash and two stars, on the comment channel like every other comment. The canonically commented dialect tokenizes its contents instead. ref:dec/grammar-carries-extraction-rules */
 DOC_COMMENT
     : '/**' .*? ('*/' | EOF) -> channel (COMMENT)
     ;

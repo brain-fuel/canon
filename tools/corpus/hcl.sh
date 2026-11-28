@@ -5,7 +5,7 @@
 # timeout, prints per repository the files parsed, the failures, and the slowest files, and then
 # parses every file the plain grammar parsed with the canonically commented dialect, which must
 # parse them all. Large repositories are sampled by subdirectory with a sparse checkout; the
-# sampled paths are the patterns after the commit below. ref:DEC-hcl-grammar
+# sampled paths are the patterns after the commit below. ref:dec/hcl-grammar
 #
 # Environment: CORPUS_TIMEOUT (seconds per file, default 10), CORPUS_JOBS (parallel parses,
 # default 8), CORPUS_SKIP_FETCH=1 to reuse the clones as they are.

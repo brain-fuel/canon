@@ -1,7 +1,7 @@
 -- | A check tells the truth in any state of the repository, and a check scoped to a diff reports
 -- what changed between two sides of it, with files added, deleted and renamed. Each test builds a
 -- small repository in a scratch directory and asks git for real, since the rules are about what git
--- answers. ref:DEC-uncommitted-provenance ref:DEC-check-sides ref:DEC-check-diff-scope
+-- answers. ref:dec/uncommitted-provenance ref:dec/check-sides ref:dec/check-diff-scope
 module Canon.DiffTest (tests) where
 
 import Canon.Diff
@@ -39,7 +39,7 @@ tests =
     "diff"
     [ -- These run at once. On GHC 9.10.3 that wedged the runtime about one run in six on an
       -- 18-core machine: threads blocked on a black hole (the shared TMPDIR string) were never
-      -- woken, GHC #26324, fixed in 9.14.1. ref:DEC-ghc-9-14
+      -- woken, GHC #26324, fixed in 9.14.1. ref:dec/ghc-9-14
       testGroup "repositories" repositories
     , testProperty "a line blame marks as not committed is never an author" zeroHashNeverAuthors
     , testProperty "name-status output with renames, copies, additions and deletions parses" nameStatus
@@ -307,7 +307,7 @@ hunkHeaders = withTests 1 $ property $ do
 
 -- | Blame gives a line not yet committed the all-zero hash and the author "Not Committed Yet". Such a
 -- line is no commit: a unit made only of them has no Who or When, and a unit that mixes them with
--- committed lines takes its Who from the committed ones alone. ref:DEC-uncommitted-provenance
+-- committed lines takes its Who from the committed ones alone. ref:dec/uncommitted-provenance
 zeroHashNeverAuthors :: Property
 zeroHashNeverAuthors = withTests 1 $ property $ do
   let at seconds = posixSecondsToUTCTime (fromInteger seconds)
@@ -341,7 +341,7 @@ zeroHashNeverAuthors = withTests 1 $ property $ do
 
 -- | A model read from the cache is stamped with the side as it stands, so a tag made after the
 -- entry was written still names the release that introduced a unit, and the described version is
--- git's. Lightweight and annotated tags both count. ref:DEC-repository-facts
+-- git's. Lightweight and annotated tags both count. ref:dec/repository-facts
 releasesStamped :: Property
 releasesStamped = withTests 1 $ property $ do
   found <- evalIO $ withScratch "diff-releases" $ \root -> do
@@ -397,7 +397,7 @@ applyEdit root e = case e of
 
 -- | Every side reads and writes one cache, each entry under paths from the project root, so a
 -- scoped check over a random history must find the same whether the cache starts empty, holds
--- only what the working tree's check wrote, or holds everything. ref:DEC-extraction-cache
+-- only what the working tree's check wrote, or holds everything. ref:dec/extraction-cache
 sharedCacheChangesNothing :: Property
 sharedCacheChangesNothing = withTests 4 $ property $ do
   released <- forAll genEdits

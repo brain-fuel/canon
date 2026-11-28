@@ -54,7 +54,7 @@ vector
 
 // canon: a map is any run of forms, since a discarded form, #_x, may stand among its entries and
 // the reader drops it after reading; the Clojure reader, not the grammar, checks that keys and values
-// pair. ref:DEC-clojure-grammar-fixes
+// pair. ref:dec/clojure-grammar-fixes
 map_
     : '{' form* '}'
     ;
@@ -369,7 +369,7 @@ fragment SYMBOL_HEAD
     ;
 
 // canon: a quote may follow the first character of a symbol, as x' and db' are written for the
-// next value of x and db; only its first character may not be a quote. ref:DEC-clojure-grammar-fixes
+// next value of x and db; only its first character may not be a quote. ref:dec/clojure-grammar-fixes
 fragment SYMBOL_REST
     : SYMBOL_HEAD
     | '0' ..'9'

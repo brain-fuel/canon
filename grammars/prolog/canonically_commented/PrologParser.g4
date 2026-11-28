@@ -34,7 +34,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // comments on the default channel; the clauses of a predicate, a DCG rule, and a plunit test are
 // labeled unit alternatives with their Why and their What, and a canonical comment the grammar
 // accepts but binds to nothing is an orphan. Every change from the plain grammar is marked canon: and
-// recorded as DEC-prolog-dialect.
+// recorded as dec/prolog-dialect.
 
 // $antlr-format alignTrailingComments true, columnLimit 150, minEmptyLines 1, maxEmptyLinesToKeep 1, reflowComments false, useTab false
 // $antlr-format allowShortRulesOnASingleLine false, allowShortBlocksOnASingleLine true, alignSemicolons hanging, alignColons hanging
@@ -148,7 +148,7 @@ neck
     ;
 
 // canon: a directive and a clause read a conjunction, a bodylist, since a comma is no operator, and
-// end with the END token. ref:DEC-prolog-grammar-fixes
+// end with the END token. ref:dec/prolog-grammar-fixes
 directive
     : ':-' bodylist END
     ; // also 3.58
@@ -171,7 +171,7 @@ bodylist
 
 // canon: a term is a sequence of primaries and operator atoms, read flat, since operators are
 // user-definable and no fixed table of priorities reads real Prolog; a comma is no operator, so the
-// arguments of a compound term are counted right. ref:DEC-prolog-grammar-fixes
+// arguments of a compound term are counted right. ref:dec/prolog-grammar-fixes
 term
     : termPart+
     ;

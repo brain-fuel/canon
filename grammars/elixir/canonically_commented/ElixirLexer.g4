@@ -24,7 +24,7 @@ OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 lexer grammar ElixirLexer;
 
 
-/** A line break, which ends a statement unless an operator continues it. Comment-only lines below it belong to it, so a comment does not part an attribute from its definition, while a blank line is another NL. ref:DEC-elixir-dialect */
+/** A line break, which ends a statement unless an operator continues it. Comment-only lines below it belong to it, so a comment does not part an attribute from its definition, while a blank line is another NL. ref:dec/elixir-dialect */
 NL
     : '\r'? '\n' ([ \t]* '#' ~[\r\n]* '\r'? '\n')*
     ;
@@ -34,14 +34,14 @@ WS
     : ([ \t\f] | '\\' '\r'? '\n')+ -> skip
     ;
 
-/** A # comment, skipped, since Elixir documents with attributes and a comment documents nothing. ref:DEC-elixir-dialect */
+/** A # comment, skipped, since Elixir documents with attributes and a comment documents nothing. ref:dec/elixir-dialect */
 COMMENT
     : '#' ~[\r\n]* -> skip
     ;
 
 /** The literal true. */
 TRUE  : 'true';
-/** The literal false, which after @doc or @moduledoc hides what it documents. ref:DEC-elixir-dialect */
+/** The literal false, which after @doc or @moduledoc hides what it documents. ref:dec/elixir-dialect */
 FALSE : 'false';
 /** The literal nil. */
 NIL   : 'nil';
@@ -97,98 +97,98 @@ DEF          : 'def';
 /** The macro that injects a computed value, which may name a definition. */
 UNQUOTE      : 'unquote';
 
-/** The ExUnit and StreamData macros that define a test, test and property, which are a token of their own so the parser can make a test a unit. ref:DEC-elixir-dialect */
+/** The ExUnit and StreamData macros that define a test, test and property, which are a token of their own so the parser can make a test a unit. ref:dec/elixir-dialect */
 TEST_MACRO
     : 'test'
     | 'property'
     ;
 
-/** The ExUnit macro that groups tests, describe. ref:DEC-elixir-dialect */
+/** The ExUnit macro that groups tests, describe. ref:dec/elixir-dialect */
 DESCRIBE_MACRO
     : 'describe'
     ;
 
-/** Opens a @doc heredoc, a canonical comment, whose contents the DocHeredoc mode tokenizes; a lowercase sigil may come before it. ref:DEC-elixir-dialect */
+/** Opens a @doc heredoc, a canonical comment, whose contents the DocHeredoc mode tokenizes; a lowercase sigil may come before it. ref:dec/elixir-dialect */
 DOC_OPEN
     : '@' 'doc' [ \t]+ ('~' [a-z])? '"""' -> pushMode(DocHeredoc)
     ;
 
-/** Opens a @doc heredoc behind an uppercase sigil, which does not interpolate, typed as DOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @doc heredoc behind an uppercase sigil, which does not interpolate, typed as DOC_OPEN. ref:dec/elixir-dialect */
 DOC_RAW_OPEN
     : '@' 'doc' [ \t]+ '~' [A-Z] '"""' -> type(DOC_OPEN), pushMode(DocRawHeredoc)
     ;
 
-/** Opens a @doc string on one line, typed as DOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @doc string on one line, typed as DOC_OPEN. ref:dec/elixir-dialect */
 DOC_STRING_OPEN
     : '@' 'doc' [ \t]+ ('~' [a-z])? '"' -> type(DOC_OPEN), pushMode(DocString)
     ;
 
-/** Opens a @doc string behind an uppercase sigil, typed as DOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @doc string behind an uppercase sigil, typed as DOC_OPEN. ref:dec/elixir-dialect */
 DOC_RAW_STRING_OPEN
     : '@' 'doc' [ \t]+ '~' [A-Z] '"' -> type(DOC_OPEN), pushMode(DocRawString)
     ;
 
-/** Opens a @doc heredoc of apostrophes behind a sigil, read without interpolation, typed as DOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @doc heredoc of apostrophes behind a sigil, read without interpolation, typed as DOC_OPEN. ref:dec/elixir-dialect */
 DOC_CHARLIST_OPEN
     : '@' 'doc' [ \t]+ '~' [a-zA-Z] '\'\'\'' -> type(DOC_OPEN), pushMode(DocCharlistHeredoc)
     ;
 
-/** Opens a @moduledoc heredoc, the canonical comment of the module around it. ref:DEC-elixir-dialect */
+/** Opens a @moduledoc heredoc, the canonical comment of the module around it. ref:dec/elixir-dialect */
 MODULEDOC_OPEN
     : '@moduledoc' [ \t]+ ('~' [a-z])? '"""' -> pushMode(DocHeredoc)
     ;
 
-/** Opens a @moduledoc heredoc of apostrophes behind a sigil, typed as MODULEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @moduledoc heredoc of apostrophes behind a sigil, typed as MODULEDOC_OPEN. ref:dec/elixir-dialect */
 MODULEDOC_CHARLIST_OPEN
     : '@moduledoc' [ \t]+ '~' [a-zA-Z] '\'\'\'' -> type(MODULEDOC_OPEN), pushMode(DocCharlistHeredoc)
     ;
 
-/** Opens a @moduledoc heredoc behind an uppercase sigil, typed as MODULEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @moduledoc heredoc behind an uppercase sigil, typed as MODULEDOC_OPEN. ref:dec/elixir-dialect */
 MODULEDOC_RAW_OPEN
     : '@moduledoc' [ \t]+ '~' [A-Z] '"""' -> type(MODULEDOC_OPEN), pushMode(DocRawHeredoc)
     ;
 
-/** Opens a @moduledoc string on one line, typed as MODULEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @moduledoc string on one line, typed as MODULEDOC_OPEN. ref:dec/elixir-dialect */
 MODULEDOC_STRING_OPEN
     : '@moduledoc' [ \t]+ ('~' [a-z])? '"' -> type(MODULEDOC_OPEN), pushMode(DocString)
     ;
 
-/** Opens a @moduledoc string behind an uppercase sigil, typed as MODULEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @moduledoc string behind an uppercase sigil, typed as MODULEDOC_OPEN. ref:dec/elixir-dialect */
 MODULEDOC_RAW_STRING_OPEN
     : '@moduledoc' [ \t]+ '~' [A-Z] '"' -> type(MODULEDOC_OPEN), pushMode(DocRawString)
     ;
 
-/** Opens a @typedoc heredoc, the canonical comment of the type below it and of nothing else. ref:DEC-elixir-dialect */
+/** Opens a @typedoc heredoc, the canonical comment of the type below it and of nothing else. ref:dec/elixir-dialect */
 TYPEDOC_OPEN
     : '@typedoc' [ \t]+ ('~' [a-z])? '"""' -> pushMode(DocHeredoc)
     ;
 
-/** Opens a @typedoc heredoc behind an uppercase sigil, typed as TYPEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @typedoc heredoc behind an uppercase sigil, typed as TYPEDOC_OPEN. ref:dec/elixir-dialect */
 TYPEDOC_RAW_OPEN
     : '@typedoc' [ \t]+ '~' [A-Z] '"""' -> type(TYPEDOC_OPEN), pushMode(DocRawHeredoc)
     ;
 
-/** Opens a @typedoc string on one line, typed as TYPEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @typedoc string on one line, typed as TYPEDOC_OPEN. ref:dec/elixir-dialect */
 TYPEDOC_STRING_OPEN
     : '@typedoc' [ \t]+ ('~' [a-z])? '"' -> type(TYPEDOC_OPEN), pushMode(DocString)
     ;
 
-/** Opens a @typedoc string behind an uppercase sigil, typed as TYPEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @typedoc string behind an uppercase sigil, typed as TYPEDOC_OPEN. ref:dec/elixir-dialect */
 TYPEDOC_RAW_STRING_OPEN
     : '@typedoc' [ \t]+ '~' [A-Z] '"' -> type(TYPEDOC_OPEN), pushMode(DocRawString)
     ;
 
-/** Opens a @typedoc heredoc of apostrophes behind a sigil, typed as TYPEDOC_OPEN. ref:DEC-elixir-dialect */
+/** Opens a @typedoc heredoc of apostrophes behind a sigil, typed as TYPEDOC_OPEN. ref:dec/elixir-dialect */
 TYPEDOC_CHARLIST_OPEN
     : '@typedoc' [ \t]+ '~' [a-zA-Z] '\'\'\'' -> type(TYPEDOC_OPEN), pushMode(DocCharlistHeredoc)
     ;
 
-/** The @moduledoc attribute without a string, as in @moduledoc false, which hides the module. ref:DEC-elixir-dialect */
+/** The @moduledoc attribute without a string, as in @moduledoc false, which hides the module. ref:dec/elixir-dialect */
 MODULEDOC_ATTRIBUTE
     : '@moduledoc'
     ;
 
-/** The @doc or @typedoc attribute without a string, as in @doc false, which hides the definition below. ref:DEC-elixir-dialect */
+/** The @doc or @typedoc attribute without a string, as in @doc false, which hides the definition below. ref:dec/elixir-dialect */
 DOC_ATTRIBUTE
     : '@' ('doc' | 'typedoc')
     ;
@@ -592,22 +592,22 @@ SIGIL_ANGLE_HASH          : '#' -> type(SIGIL_TEXT);
 
 mode DocHeredoc;
 
-/** Closes a documentation heredoc and returns to the enclosing mode. ref:DEC-elixir-dialect */
+/** Closes a documentation heredoc and returns to the enclosing mode. ref:dec/elixir-dialect */
 DOC_CLOSE
     : '"""' -> popMode
     ;
 
-/** Opens an interpolation inside documentation, pushing the default mode, so the code inside it, strings and heredocs included, is read as code. ref:DEC-elixir-dialect */
+/** Opens an interpolation inside documentation, pushing the default mode, so the code inside it, strings and heredocs included, is read as code. ref:dec/elixir-dialect */
 DOC_INTERPOLATION
     : '#{' -> pushMode(DEFAULT_MODE)
     ;
 
-/** A citation of a registry reference inside documentation. ref:DEC-elixir-dialect */
+/** A citation of a registry reference inside documentation. ref:dec/elixir-dialect */
 DOC_REF
     : 'ref:' DocKey
     ;
 
-/** A citation of a registry license inside documentation. ref:DEC-elixir-dialect */
+/** A citation of a registry license inside documentation. ref:dec/elixir-dialect */
 DOC_LICENSE
     : 'license:' DocKey
     ;
@@ -622,12 +622,12 @@ DOC_ESCAPE
     : '\\' . -> type(DOC_WORD)
     ;
 
-/** Punctuation inside documentation, kept apart so a citation followed by a comma is still a citation. ref:DEC-elixir-dialect */
+/** Punctuation inside documentation, kept apart so a citation followed by a comma is still a citation. ref:dec/elixir-dialect */
 DOC_PUNCT
     : [,.;:()!?[\]{}"'`<>=+*#|/-]
     ;
 
-/** A word of prose inside documentation. ref:DEC-elixir-dialect */
+/** A word of prose inside documentation. ref:dec/elixir-dialect */
 DOC_WORD
     : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+*#|/\\-]+
     ;
@@ -772,4 +772,5 @@ DOC_RAW_STRING_WORD
 
 fragment DocKey
     : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
     ;

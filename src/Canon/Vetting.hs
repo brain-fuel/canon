@@ -3,7 +3,7 @@
 -- wrote the verdict line, read from git blame, together with the co-authors of that commit. The
 -- verdicts live in a directory with a file per kind and subject, so a record sits beside the path
 -- it judges and any review tool reads and rewrites the same files canon checks.
--- ref:DEC-comment-vetting ref:DEC-human-sign-off ref:DEC-vetting-layout
+-- ref:dec/comment-vetting ref:dec/human-sign-off ref:dec/vetting-layout
 module Canon.Vetting
   ( VettingEntry (..)
   , Vetting (..)
@@ -15,6 +15,9 @@ module Canon.Vetting
   , mapEntries
   , readVettingDirectory
   , readVettingFile
+  , readLegacyVettingFile
+  , parseVetting
+  , vettingToValue
   , writeVettingDirectory
   , renderVetting
   , renderVettingError
@@ -31,6 +34,7 @@ module Canon.Vetting
   , ingest
   , pruneVanished
   , verdictLines
+  , legacyVerdictLines
   , assess
   , applyAssessments
   , vettingFindings
@@ -41,14 +45,18 @@ module Canon.Vetting
   ) where
 
 import Canon.Config (Disposition (..))
-import Canon.Decisions (DecisionEntry (entryQuestion), Ledger (..))
+import Canon.Decisions (DecisionEntry, Ledger (..), legacyDecision, entryQuestion)
+import Canon.Edn.Decode
+import Canon.Edn.Print (printEdn)
+import Canon.Edn.Value (Loc (..), Value (..))
+import Canon.Ledger.Edn
 import Canon.Git.Commit (BlameLine (..), uncommittedHash)
 import Canon.Git.Parse (trailerPersons)
 import Canon.Git.Provider
 import Canon.Model
 import Canon.Model.Finding (Finding (..))
 import Canon.Model.Yaml (encodeSorted)
-import Canon.Registry (Reference (..), Registry (..))
+import Canon.Registry (Reference (..), Registry (..), legacyReference)
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (Version, parseVersion, renderVersion)
 import Control.Concurrent (getNumCapabilities)
@@ -77,7 +85,7 @@ import System.FilePath (makeRelative, normalise, takeDirectory, takeExtension, t
 
 -- | A verdict with the digest of the material it applies to, an optional revisit version, a
 -- note, and for a row another tool raises the run it was decided against, which canon carries
--- and does not read. ref:DEC-vetting-kinds ref:DEC-vetting-run-field
+-- and does not read. ref:dec/vetting-kinds ref:dec/vetting-run-field
 data VettingEntry = VettingEntry
   { entryVerdict :: Verdict
   , entryDigest :: Text
@@ -88,19 +96,19 @@ data VettingEntry = VettingEntry
   deriving (Eq, Show)
 
 -- | The entries of each file in the vetting directory, keyed by the file's path within it, so a
--- verdict is written back to the file it was read from and blamed there. ref:DEC-vetting-layout
+-- verdict is written back to the file it was read from and blamed there. ref:dec/vetting-layout
 newtype Vetting = Vetting {vettingFiles :: Map FilePath (Map VettingKey VettingEntry)}
   deriving (Eq, Show)
 
 -- | An unreadable vetting file is an error, and so is the single file of the old layout, which
--- must be regenerated rather than read. ref:DEC-vetting-layout
+-- must be regenerated rather than read. ref:dec/vetting-layout
 data VettingError
   = VettingUnreadable FilePath Text
   | VettingIsFile FilePath
   deriving (Eq, Show)
 
 -- | One piece of canonical material as the vetting sees it: its key, the file its verdict belongs
--- in, the digest of what it says, and the text a reviewer reads. ref:DEC-human-sign-off
+-- in, the digest of what it says, and the text a reviewer reads. ref:dec/human-sign-off
 data Material = Material
   { materialKey :: VettingKey
   , materialFile :: FilePath
@@ -133,20 +141,22 @@ renderVettingError e = case e of
   VettingUnreadable path message -> T.concat [T.pack path, ": ", message]
   VettingIsFile path -> T.concat [T.pack path, ": the vetting ledger is a directory with a file per kind and subject; delete this file and run canon ingest"]
 
--- | Reads every YAML file under the vetting directory, each keyed by its path within it. The files
--- are read and parsed at once, as many at a time as there are cores.
-readVettingDirectory :: FilePath -> IO (Either VettingError Vetting)
-readVettingDirectory dir = do
-  paths <- yamlFilesUnder dir ""
+-- | Reads every file under the vetting directory, each keyed by its path within it. The files
+-- are EDN; with a revision from before canon 0.4.0, which holds YAML, they may be YAML, and in a
+-- working tree a YAML file is an error that names the command that converts it. The files are read
+-- and parsed at once, as many at a time as there are cores. ref:dec/edn-ledgers
+readVettingDirectory :: Bool -> FilePath -> IO (Either VettingError Vetting)
+readVettingDirectory legacyAllowed dir = do
+  paths <- verdictFilesUnder dir ""
   workers <- getNumCapabilities
   slots <- newQSem (max 1 workers)
   results <- forConcurrently paths $ \p -> bracket_ (waitQSem slots) (signalQSem slots) $ do
-    read' <- fmap ((,) p) <$> readVettingFile (dir </> p)
+    read' <- fmap ((,) p) <$> (if isLegacyFile p then (if legacyAllowed then readLegacyVettingFile else pure . Left . flip VettingUnreadable legacyMessage) else readVettingFile) (dir </> p)
     either (const (pure read')) (\(_, v) -> Map.size v `seq` pure read') read'
   pure (Vetting . Map.fromList <$> sequence results)
 
-yamlFilesUnder :: FilePath -> FilePath -> IO [FilePath]
-yamlFilesUnder dir rel = do
+verdictFilesUnder :: FilePath -> FilePath -> IO [FilePath]
+verdictFilesUnder dir rel = do
   names <- sort <$> listDirectory (dir </> rel)
   concat
     <$> forM
@@ -155,15 +165,41 @@ yamlFilesUnder dir rel = do
           let here = if null rel then name else rel </> name
           isDirectory <- doesDirectoryExist (dir </> here)
           if isDirectory
-            then yamlFilesUnder dir here
-            else pure [here | takeExtension name == ".yaml"]
+            then verdictFilesUnder dir here
+            else pure [here | takeExtension name `elem` [".edn", ".yaml"]]
       )
 
--- | Reads one vetting file.
+-- | Reads one vetting file, which is EDN: a map keyed by the string of each verdict's key, each
+-- value the record of its digest and verdict.
 readVettingFile :: FilePath -> IO (Either VettingError (Map VettingKey VettingEntry))
 readVettingFile path = do
+  text <- TIO.readFile path
+  pure (either (Left . VettingUnreadable path) Right (parseVetting text))
+
+-- | Reads one YAML vetting file, as canon read it before 0.4.0, with its keys in the form they
+-- have now.
+readLegacyVettingFile :: FilePath -> IO (Either VettingError (Map VettingKey VettingEntry))
+readLegacyVettingFile path = do
   result <- Yaml.decodeFileEither path
-  pure (either (Left . VettingUnreadable path . T.pack . Yaml.prettyPrintParseException) Right result)
+  pure (either (Left . VettingUnreadable path . T.pack . ("1:1: " ++) . Yaml.prettyPrintParseException) Right result)
+
+-- | The verdicts a text of EDN holds, or the place and the reason it cannot be read.
+parseVetting :: Text -> Either Text (Map VettingKey VettingEntry)
+parseVetting text = Map.fromList <$> entriesOf keyOf decodeVerdict text
+  where
+    keyOf loc = do
+      t <- string loc
+      maybe (failAt loc ("not a vetting key: " <> t)) Right (parseVettingKey t)
+
+decodeVerdict :: Loc -> Either DecodeError VettingEntry
+decodeVerdict loc = do
+  r <- record ["digest", "verdict", "revisit", "note", "run"] loc
+  verdict <- required r "verdict" (\l -> wordAt l >>= \w -> maybe (failAt l ("not a verdict word: " <> w)) Right (parseVerdict w))
+  digest <- required r "digest" string
+  revisit <- optional r "revisit" versionAt
+  note <- optional r "note" string
+  run <- optional r "run" string
+  pure (VettingEntry verdict digest revisit note run)
 
 -- | Writes every file of the vetting directory in the fixed form the line scanner reads, creating
 -- the directories a file needs.
@@ -172,56 +208,57 @@ writeVettingDirectory dir (Vetting files) = forM_ (Map.toList files) $ \(p, entr
   createDirectoryIfMissing True (takeDirectory (dir </> p))
   TIO.writeFile (dir </> p) (renderVetting entries)
 
--- | Renders entries one key per line so git blame attributes each verdict line to its author.
+-- | Renders entries as EDN, the key of each a string and its record a map the printer lays out, on
+-- one line where it fits, so git blame attributes each verdict to the commit that wrote its line.
 renderVetting :: Map VettingKey VettingEntry -> Text
-renderVetting entries
-  | Map.null entries = "{}\n"
-  | otherwise = T.concat (map render (Map.toList entries))
-  where
-    render (k, e) =
-      T.concat
-        ( [keyText (renderVettingKey k), ":\n", "  digest: ", digestText (entryDigest e), "\n"]
-            ++ maybe [] (\n -> ["  note: ", quoted n, "\n"]) (entryNote e)
-            ++ maybe [] (\r -> ["  revisit: ", renderVersion r, "\n"]) (entryRevisit e)
-            ++ maybe [] (\r -> ["  run: ", quoted r, "\n"]) (entryRun e)
-            ++ ["  verdict: ", verdictText (entryVerdict e), "\n"]
-        )
-    keyText k = if T.all plain k then k else quoted k
-    -- A digest of hex digits alone can read as a YAML number, so it is quoted; canon's own carry
-    -- the algorithm as a prefix and cannot.
-    digestText d = if T.all isHexDigit d then quoted d else d
-    plain c = isAlphaNum c || c `elem` ("/._-#+~@" :: String)
-    quoted t = TE.decodeUtf8 (LBS.toStrict (encode t))
+renderVetting = printEdn . vettingToValue
+
+-- | The verdicts as the EDN map of their entries, in key order.
+vettingToValue :: Map VettingKey VettingEntry -> Value
+vettingToValue entries = EMap [(EStr (renderVettingKey k), verdictToValue e) | (k, e) <- Map.toList entries]
+
+verdictToValue :: VettingEntry -> Value
+verdictToValue e =
+  EMap . concat $
+    [ [(EKeyword "digest", EStr (entryDigest e))]
+    , maybe [] (\n -> [(EKeyword "note", EStr n)]) (entryNote e)
+    , maybe [] (\r -> [(EKeyword "revisit", versionValue r)]) (entryRevisit e)
+    , maybe [] (\r -> [(EKeyword "run", EStr r)]) (entryRun e)
+    , [(EKeyword "verdict", wordValue (verdictText (entryVerdict e)))]
+    ]
 
 -- | A short digest of text, so a verdict applies to exactly the material that was read.
 digestOf :: Text -> Text
 digestOf t = "sha256:" <> T.take 16 (TE.decodeUtf8 (Base16.encode (hash (TE.encodeUtf8 t))))
 
--- | The digest of a comment is the digest of its Why.
+-- | The digest of a comment is the digest of its Why, with its ids in the form they had before
+-- canon 0.4.0, so that rewriting the ids does not make a verdict stale. ref:dec/edn-ledgers
 commentDigest :: Why -> Text
-commentDigest = digestOf . whyText
+commentDigest = digestOf . legacyCitations . whyText
 
 -- | The digest of a ledger entry covers everything it says, in a fixed key order, so any edit
--- makes its verdict stale.
+-- makes its verdict stale. It is taken of the entry as canon wrote it before 0.4.0, as sorted YAML
+-- with the ids in their old form, which is a form only a digest is made of, so that a verdict
+-- signed then still applies. ref:dec/edn-ledgers
 ledgerDigest :: DecisionEntry -> Text
-ledgerDigest = digestOf . TE.decodeUtf8 . encodeSorted
+ledgerDigest = digestOf . TE.decodeUtf8 . encodeSorted . legacyDecision
 
--- | The digest of a registry entry covers its kind, title, and locator.
+-- | The digest of a registry entry covers its kind, title, and locator, in the same old form.
 registryDigest :: Reference -> Text
-registryDigest = digestOf . TE.decodeUtf8 . encodeSorted
+registryDigest = digestOf . TE.decodeUtf8 . encodeSorted . legacyReference
 
 -- | A comment's verdicts mirror the source tree under comment/, so a record sits beside the path
--- it judges and a rename of the source moves its record. ref:DEC-vetting-layout
+-- it judges and a rename of the source moves its record. ref:dec/vetting-layout
 commentFile :: FilePath -> FilePath
-commentFile source = "comment" </> makeRelative "/" (normalise source) <.> "yaml"
+commentFile source = "comment" </> makeRelative "/" (normalise source) <.> "edn"
 
 -- | A page's verdicts sit under doc/ at the page's path, as a comment's sit under comment/.
--- ref:DEC-doc-kind
+-- ref:dec/doc-kind
 docFile :: FilePath -> FilePath
-docFile path = "doc" </> makeRelative "/" (normalise path) <.> "yaml"
+docFile path = "doc" </> makeRelative "/" (normalise path) <.> "edn"
 
 -- | The key a decision's verdict is filed under: a page's is its path under doc, since the page
--- is the material; any other decision's is its id under comment. ref:DEC-doc-kind
+-- is the material; any other decision's is its id under comment. ref:dec/doc-kind
 decisionKey :: Decision ev -> VettingKey
 decisionKey d = case decisionUnits d of
   (u :| _) | isDocUnit u -> DocKey (wherePath (decisionWhere d))
@@ -232,12 +269,12 @@ decisionKey d = case decisionUnits d of
       _ -> False
 
 -- | The ledger is its own subject, so its verdicts sit in one file named after it.
--- ref:DEC-vetting-layout
+-- ref:dec/vetting-layout
 ledgerFile :: FilePath -> FilePath
 ledgerFile name = "ledger" </> takeFileName name
 
 -- | The registry is its own subject, so its verdicts sit in one file named after it.
--- ref:DEC-vetting-layout
+-- ref:dec/vetting-layout
 registryFile :: FilePath -> FilePath
 registryFile name = "registry" </> takeFileName name
 
@@ -273,7 +310,7 @@ ingest vetting@(Vetting files) items = (Vetting (Map.unionWith Map.union files f
 -- since a pending row records no judgement and would otherwise be reported for ever after its
 -- material is renamed or removed. A row with a verdict is never dropped: it is a signed record, and
 -- its finding asks a human to retire it. Rows of declared kinds are the business of the tool that
--- raises them. Returns the vetting and the keys dropped. ref:DEC-comment-vetting
+-- raises them. Returns the vetting and the keys dropped. ref:dec/comment-vetting
 pruneVanished :: (FilePath -> Bool) -> Set.Set VettingKey -> Vetting -> (Vetting, [VettingKey])
 pruneVanished readWhole present (Vetting files) =
   (Vetting (Map.filter (not . Map.null) kept), concat [Map.keys d | d <- Map.elems dropped])
@@ -289,9 +326,16 @@ pruneVanished readWhole present (Vetting files) =
       KindKey _ _ -> True
       _ -> False
 
--- | The line of each verdict in a file, which is what blame is asked about.
+-- | The line of each verdict in a file, which is what blame is asked about: the line of the value of
+-- its :verdict, which is the line of the whole record where the printer laid it out on one.
 verdictLines :: Text -> Map VettingKey Int
-verdictLines source = go Nothing (zip [1 ..] (T.lines source))
+verdictLines source = case parseEntries source of
+  Left _ -> Map.empty
+  Right entries -> Map.fromList [(key, locLine at) | (k, v) <- entries, Right t <- [string k], Just key <- [parseVettingKey t], Right r <- [record ["digest", "verdict", "revisit", "note", "run"] v], Just at <- [fieldLoc r "verdict"]]
+
+-- | The same for a YAML file of before canon 0.4.0, which a revision from then holds.
+legacyVerdictLines :: Text -> Map VettingKey Int
+legacyVerdictLines source = go Nothing (zip [1 ..] (T.lines source))
   where
     go _ [] = Map.empty
     go current ((n, line) : rest)
@@ -320,7 +364,7 @@ assess provider dir sources (Vetting files) = do
         count = max 1 (length (T.lines source))
     blamed <- blameOf provider path (Span (Position 1 1) (Position count 1))
     let byLine = either (const Map.empty) (\ls -> Map.fromList [(blameFinalLine l, l) | l <- ls]) blamed
-    pure (path, entries, verdictLines source, byLine)
+    pure (path, entries, (if isLegacyFile p then legacyVerdictLines else verdictLines) source, byLine)
   let signing = Map.fromList [(blameHash l, ()) | (_, _, _, byLine) <- blamedFiles, l <- Map.elems byLine, not (unsigned l)]
   coAuthors <- Map.fromList <$> forConcurrently (Map.keys signing) (\h -> bounded ((,) h . either (const []) trailerPersons <$> messageOf provider h))
   pure
@@ -397,7 +441,7 @@ uncommitted k assessments = case Map.lookup k assessments of
   _ -> []
 
 -- | Pending, stale, bad, and deferred ledger and registry entries as findings, decided once per
--- project. ref:DEC-human-sign-off
+-- project. ref:dec/human-sign-off
 materialFindings :: Maybe Text -> Vetting -> Map VettingKey (Answer Assessment ev) -> Ledger -> Registry -> [Finding]
 materialFindings version vetting assessments ledger registry = concatMap check (materials "" "" [] ledger registry)
   where
@@ -424,7 +468,7 @@ materialFindings version vetting assessments ledger registry = concatMap check (
 
 -- | Rows of the kinds canon.edn declares, which another tool raises and keeps fresh: canon
 -- counts a row whose word is open as pending, records the signer of the rest, and reports a kind
--- or a word the declaration does not know. ref:DEC-vetting-kinds
+-- or a word the declaration does not know. ref:dec/vetting-kinds
 kindFindings :: Map Text (Map Text Disposition) -> Vetting -> Map VettingKey (Answer Assessment ev) -> [Finding]
 kindFindings kinds vetting assessments = concatMap check (Map.toList (vettingEntries vetting))
   where
@@ -438,7 +482,7 @@ kindFindings kinds vetting assessments = concatMap check (Map.toList (vettingEnt
       _ -> []
 
 -- | Verdicts whose material no longer exists; rows of declared kinds are left to the tool that
--- raises them, since canon cannot know whether a mutant still exists. ref:DEC-vetting-kinds
+-- raises them, since canon cannot know whether a mutant still exists. ref:dec/vetting-kinds
 orphanVerdictFindings :: Vetting -> Set.Set VettingKey -> [Finding]
 orphanVerdictFindings vetting seen = [VerdictOrphan k | k <- Map.keys (vettingEntries vetting), not (Set.member k seen), not (isKind k)]
   where

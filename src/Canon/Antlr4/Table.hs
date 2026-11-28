@@ -11,7 +11,7 @@
 -- holds three 32-bit words: where its block is, how many entries it has and how large the block is,
 -- and the furthest index any of them reached. So an entry costs about eight bytes, where the three
 -- boxed machine integers a row of triples held cost twenty-four before the slack of their growth.
--- ref:DEC-parser-memory ref:DEC-data-oriented-tree
+-- ref:dec/parser-memory ref:dec/data-oriented-tree
 module Canon.Antlr4.Table
   ( Entry (..)
   , toEntry
@@ -37,7 +37,7 @@ import System.IO.Unsafe (unsafePerformIO)
 -- order, and the furthest index it reached. No tree is kept: the trees are built afterwards, along
 -- the one parse that is returned, so a long file's table holds a few words per entry rather than
 -- every tree of every rule tried at every token. Most entries reach one end or none, so those take
--- no vector. ref:DEC-parser-memory ref:DEC-one-tree-per-span
+-- no vector. ref:dec/parser-memory ref:dec/one-tree-per-span
 data Entry
   = Failed {-# UNPACK #-} !Int
   | Ended {-# UNPACK #-} !Int {-# UNPACK #-} !Int
@@ -177,7 +177,7 @@ newTable size = unsafePerformIO $ do
 -- reached no further than the index is kept, and the rest are dropped. Only the positions that
 -- reached the index are read, by the furthest index each keeps, so taking a table over costs the
 -- entries around the change and one pass over the positions. A table is taken over once; a second
--- taking is a misuse and fails. ref:DEC-stray-comments
+-- taking is a misuse and fails. ref:dec/stray-comments
 seededTable :: Table -> Int -> Int -> Table
 {-# NOINLINE seededTable #-}
 seededTable old cut size = unsafePerformIO $ do

@@ -40,7 +40,7 @@ grammar prolog;
 // canon: a clause and a directive end with END, a full stop followed by layout, a % comment, or the
 // end of the file, as ISO 6.4.8 defines the end token; a full stop followed by anything else is a
 // graphic atom, so SWI-Prolog's dict access X.key stays inside its clause. A clause's body is a
-// bodylist, whose terms a comma or a bar separates. ref:DEC-prolog-grammar-fixes
+// bodylist, whose terms a comma or a bar separates. ref:dec/prolog-grammar-fixes
 p_text
     : (directive | clause)* EOF
     ;
@@ -72,7 +72,7 @@ bodylist
 // extent is fixed by its end token, and a compound term's arguments by its commas. The flat reading
 // is linear where the left-recursive binary_operator alternative was exponential on long bodies.
 // Juxtaposed primaries, as SWI-Prolog's dicts write Tag{k: V}, parse as a sequence too.
-// ref:DEC-prolog-grammar-fixes
+// ref:dec/prolog-grammar-fixes
 term
     : termPart+
     ;
@@ -214,7 +214,7 @@ FLOAT
 
 // canon: the end token of ISO 6.4.8, a full stop followed by layout, a % comment, or the end of the
 // file, listed before GRAPHIC_TOKEN so that a lone full stop at the end of a file is END too. A full
-// stop followed by anything else is a graphic atom. ref:DEC-prolog-grammar-fixes
+// stop followed by anything else is a graphic atom. ref:dec/prolog-grammar-fixes
 END
     : '.' ([ \t\r\n] | '%' ~[\r\n]* | EOF)
     ;

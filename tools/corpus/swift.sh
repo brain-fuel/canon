@@ -4,7 +4,7 @@
 # Usage: tools/corpus/swift.sh [CORPUS_DIR]   (default /tmp/corpus/swift; JOBS, TIMEOUT, and ONLY,
 # one repository's name, may be set in the environment). Run from anywhere after `stack build`; the
 # clones never enter the repository. Each file is parsed in the build canon reads by default, the
-# first branch of each #if whose condition some build satisfies. ref:DEC-swift-grammar
+# first branch of each #if whose condition some build satisfies. ref:dec/swift-grammar
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 

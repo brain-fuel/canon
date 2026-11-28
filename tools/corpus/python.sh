@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Python grammar (REQ-python-support, DEC-python-grammar).
+# Corpus check for canon's Python grammar (req/python-support, dec/python-grammar).
 # Clones widely used Python projects, each pinned to a commit, shallow and blob-filtered, and
 # sparse where a repository is large; parses every .py file with the plain grammar
 # (grammars/python) under a per-file timeout; prints per repository the files parsed out of the

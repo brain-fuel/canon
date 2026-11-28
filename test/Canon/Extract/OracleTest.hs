@@ -1,7 +1,7 @@
 -- | The extraction of units over events must find exactly the units the extraction over a parse
 -- tree found: every file of the corpus, canon's own sources and the Haskell sources of LawSpec are
 -- read both ways, and the unit tree, the decisions, the unbound spans and the hidden ids must be
--- equal. ref:DEC-event-parser
+-- equal. ref:dec/event-parser
 module Canon.Extract.OracleTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretEventsResilient, readSourceFile, treeOfSource, treeSourceEvents)

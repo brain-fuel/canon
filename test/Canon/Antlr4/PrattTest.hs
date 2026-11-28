@@ -1,7 +1,7 @@
 -- | A rule with a declared operator table is read as a Pratt loop over the table's binding powers,
 -- with associativity and non-associativity checked as the Haskell Report checks them, with
 -- fixities a program declares for itself, and a grammar without a table reads as before.
--- ref:DEC-pratt-tables
+-- ref:dec/pratt-tables
 module Canon.Antlr4.PrattTest (tests) where
 
 import Canon.Antlr4.Grammar (parseGrammarText)
@@ -334,7 +334,7 @@ programShapes :: ParseTree -> [Text]
 programShapes tree = [shape e | RuleNode _ _ (e@(RuleNode (Name "expr") _ _) : _) <- treeRuleNodes (Name "item") tree]
 
 -- | The events of a tree, which the green tree's builder reads instead of the tree, give back the
--- tree they were made from. ref:DEC-event-parser
+-- tree they were made from. ref:dec/event-parser
 eventsRoundTrip :: Property
 eventsRoundTrip = withTests 1 $ property $ do
   tree <- parseWith ordered "program" "infixr 5 +++ ; 1 +++ 2 * ( 3 ) ; - 4 == 5 ;"
@@ -347,7 +347,7 @@ eventsRoundTrip = withTests 1 $ property $ do
 
 -- | A rule whose name's number or alternative does not fit the one word a rule's events begin with,
 -- as an error node's alternative, which is its number, may not, and the alternative of minus one a
--- repair makes, come back as they went in. ref:DEC-event-parser
+-- repair makes, come back as they went in. ref:dec/event-parser
 eventsKeepLargeFields :: Property
 eventsKeepLargeFields = withTests 1 $ property $ do
   let token = Token (Name "T") "x" 0 1 (Name "DEFAULT_TOKEN_CHANNEL") (Position 1 1)

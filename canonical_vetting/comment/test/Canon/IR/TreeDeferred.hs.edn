@@ -1,0 +1,4 @@
+{
+  "decision/haskell/test/Canon/IR/TreeDeferred.hs/module/Canon.IR.TreeDeferred" {:digest "sha256:8ed1ffee1bf419da" :verdict :pending}
+  "decision/haskell/test/Canon/IR/TreeDeferred.hs/module/Canon.IR.TreeDeferred/function/crossingIsATypeError" {:digest "sha256:1203b87c2df61c83" :verdict :pending}
+}

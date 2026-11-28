@@ -1,5 +1,5 @@
 -- | Encodes facts and query answers as JSON for @canon query --json@ and reads facts back, so other
--- tools consume results without parsing datalog text. ref:DEC-datalog-json
+-- tools consume results without parsing datalog text. ref:dec/datalog-json
 module Canon.Datalog.Json
   ( valueToJson
   , valueFromJson
@@ -21,7 +21,7 @@ import qualified Data.Vector as V
 
 -- | A value as JSON: a number is a JSON number, a symbol is a bare JSON string because symbols
 -- carry the kinds and statuses a consumer branches on, and a string is the object @{"string": s}@
--- so the two never collide. ref:DEC-datalog-json
+-- so the two never collide. ref:dec/datalog-json
 valueToJson :: Value -> A.Value
 valueToJson = \case
   VSymbol s -> A.String s

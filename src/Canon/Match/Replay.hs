@@ -3,7 +3,7 @@
 -- files as text with a line span, not as green trees, so this module reads each unit's text into a
 -- tree of lines, bracket groups and tokens, nests units by their spans, and gives the files to the
 -- matcher. The tree is coarser than the green tree, which knows the grammar, so the numbers the
--- harness reports are a floor for what the matcher does on green trees. ref:DEC-matcher-node-passes
+-- harness reports are a floor for what the matcher does on green trees. ref:dec/matcher-node-passes
 module Canon.Match.Replay
   ( matcher
   , matcherAt
@@ -52,7 +52,7 @@ matcherAt t margin olds news = withTextIdentity olds news (matchSides t margin (
 -- tree could be built for, from 'Canon.Match.Tree.rawOfGreen', and the replay's units. A green unit
 -- node is tagged with the replay unit of the same kind and name that comes next in the file; a
 -- unit the green tree has no node for, such as a file's own unit, or any unit of a file with no
--- tree, is read from its text as 'matcherAt' does. ref:DEC-matcher-node-passes
+-- tree, is read from its text as 'matcherAt' does. ref:dec/matcher-node-passes
 greenMatcherAt :: Double -> Double -> Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> Matcher
 greenMatcherAt t margin collapsing oldTrees newTrees unchanged olds news = head' (greenMatchersAt [(t, margin)] collapsing oldTrees newTrees unchanged olds news)
   where
@@ -79,7 +79,7 @@ greenResultAt t margin oldTrees newTrees olds news = matchForests (Thresholds t 
 -- its index in the list it came from: the green tree of every file that has one, and the text of the
 -- units of the files that have none because they do not parse or are longer than the limit on the
 -- size of a tree. There is no limit on how many nodes a commit has, so no file is read from text
--- for being one of many. ref:DEC-matcher-node-passes ref:DEC-matcher-determinism
+-- for being one of many. ref:dec/matcher-node-passes ref:dec/matcher-determinism
 greenSides :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [Unit] -> [Unit] -> ([(FilePath, F.Piece)], [(FilePath, F.Piece)])
 greenSides = greenSidesWith False
 
@@ -89,7 +89,7 @@ greenSides = greenSidesWith False
 -- as 'Canon.Match.Forest.collapsePiece' makes them: they are found by reading every piece of the two sides once, keeping the
 -- hashes of its large subtrees and nothing else, and are collapsed as the green trees are taken, which are then let go
 -- whole, and the text of the units is read a second time, since a piece that was held for the second reading would be what
--- the collapse is for. ref:DEC-memory-target
+-- the collapse is for. ref:dec/memory-target
 greenForests :: Bool -> [(FilePath, F.Piece)] -> [(FilePath, F.Piece)] -> [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> (F.Forest, F.Forest)
 greenForests False oldTrees newTrees unchanged olds news = F.fromPieces (sidePieces False skipped oldTrees olds) (sidePieces False skipped newTrees news)
   where
@@ -105,7 +105,7 @@ greenForests True oldTrees newTrees unchanged olds news = F.fromPieces (collapse
     collapsedPieces stages = collectOften (concat [[(path, g) | Just g <- [green]] ++ [(p, F.collapsePiece pieceArities wanted (F.pieceOfRaw False raw)) | (p, raw) <- rawOfIndexed units] | Stage path green units <- stages])
 
 -- The pieces of a list, with a major collection asked for as often as two million nodes of the pieces before have been made, since the
--- arrays of a piece that has been copied are large objects that only a major collection frees. ref:DEC-data-oriented-tree
+-- arrays of a piece that has been copied are large objects that only a major collection frees. ref:dec/data-oriented-tree
 collectOften :: [(FilePath, F.Piece)] -> [(FilePath, F.Piece)]
 collectOften = go 0
   where
@@ -143,7 +143,7 @@ stagesOf skipped greens us = merge (sortOn fst greens) (Map.toAscList byPath)
 -- nodes of the hash are then all collapsed on both sides, and the exact pass pairs them with each other as it pairs the
 -- nodes they stand for, whatever stage of it pairs them, since a collapsed node is asked what the subtree is asked. The
 -- hashes the files left out have are given. The pieces are tagged with their file and their place in it and read in that
--- order, each only once, so that none is held. ref:DEC-memory-target
+-- order, each only once, so that none is held. ref:dec/memory-target
 collapseHashes :: Int -> [UV.Vector Word64] -> [((FilePath, Int), F.Piece)] -> [((FilePath, Int), F.Piece)] -> UV.Vector Word64
 collapseHashes minimum' unchangedEntries olds news = F.collapsibleHashes freeOld freeNew (unchangedEntries ++ otherOld ++ otherNew)
   where
@@ -172,7 +172,7 @@ greenSidesWith addresses oldTrees newTrees olds news = (sidePieces addresses Set
 -- or the other way round, has two forms that no hash relates. Its text is the same on both sides
 -- whatever tree it was read into, so a bulk move between a large file and a new one is still a move.
 -- Only units no pass matched, or called ambiguous, are looked at, and only a text that one unit on
--- each side has. ref:DEC-matcher-text-identity
+-- each side has. ref:dec/matcher-text-identity
 withTextIdentity :: [Unit] -> [Unit] -> Matching -> Matching
 withTextIdentity olds news m
   | null pairs = m
@@ -211,7 +211,7 @@ matchForestsAt t margin names oldForest newForest = resultMatching (matchForests
 -- names of their units, as the old side and the new side have them, which are the same, and the pairs of units that
 -- continue, each a unit and the unit at its place on the other side. Every unit of such a file is a row of its tree or of
 -- the text piece of the units the tree has no node for, which the forests hold as they hold every file, and each side's rows
--- are tagged as the forests' are, so the unit of a row is paired with the unit of the same row. ref:DEC-memory-target
+-- are tagged as the forests' are, so the unit of a row is paired with the unit of the same row. ref:dec/memory-target
 leftOut :: [(FilePath, F.Unchanged)] -> [Unit] -> [Unit] -> (([Text], [Text]), [(Int, Int)])
 leftOut unchanged olds news = ((names, names), pairs)
   where

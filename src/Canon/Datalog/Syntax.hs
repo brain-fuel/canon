@@ -1,6 +1,6 @@
 -- | The shared vocabulary of canon's rules engine: terms, atoms, rules, programs, facts, and the one
 -- error type every stage reports, so the parser, the checks, and the evaluator agree on what they
--- pass to each other. ref:DEC-datalog-syntax
+-- pass to each other. ref:dec/datalog-syntax
 module Canon.Datalog.Syntax
   ( Pos (..)
   , noPos
@@ -51,7 +51,7 @@ type Variable = Text
 
 -- | A ground value. Symbols, strings, and numbers are distinct kinds, so a declared type can say
 -- which a column holds and a symbol never equals the string with the same letters.
--- ref:DEC-datalog-syntax
+-- ref:dec/datalog-syntax
 data Value
   = VSymbol !Text
   | VString !Text
@@ -59,7 +59,7 @@ data Value
   deriving (Eq, Ord, Show)
 
 -- | The three column types a declaration may name, matching Soufflé's symbol, string, and number
--- split of its text and integer types. ref:DEC-datalog-syntax
+-- split of its text and integer types. ref:dec/datalog-syntax
 data ValueType = TypeSymbol | TypeString | TypeNumber
   deriving (Eq, Ord, Show, Enum, Bounded)
 

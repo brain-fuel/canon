@@ -4,7 +4,7 @@
 -- inside a grouped const, type, or var declaration, or inside a struct or interface type. The hook
 -- also holds a doc comment's tokens until the next code token and hides them when a blank line or
 -- the end of the file comes first, since go/doc reads such a comment as documenting nothing.
--- ref:DEC-go-dialect ref:go-doc-comments
+-- ref:dec/go-dialect ref:go-doc-comments
 module Canon.Antlr4.Lex.Go
   ( GoState (..)
   , goLexerHooks
@@ -48,7 +48,7 @@ onAction _ _ _ _ s = (s, [])
 -- outside every bracket, where the code before has ended a statement or opened the bracket; a
 -- leading ! negates it. A comment on a line of its own inside an expression that goes on over
 -- several lines, after a + or a comma in a grouped const, is no doc comment, since no declaration
--- can start there. ref:DEC-go-dialect ref:DEC-go-grammar
+-- can start there. ref:dec/go-dialect ref:dec/go-grammar
 onPredicate :: Name -> ActionText -> Text -> Int -> GoState -> Bool
 onPredicate _ predicate _ _ s
   | "isDocPosition" `T.isInfixOf` raw = if "!" `T.isInfixOf` raw then not docPosition else docPosition
@@ -63,7 +63,7 @@ onPredicate _ predicate _ _ s
 -- | Holds a doc comment until the next code token. A comment that opens directly after a held one,
 -- with no blank line between, joins it, as go/doc groups them, so the pieces are released or hidden
 -- together: released before a block comment ended a file, the first piece of a group was left on the
--- default channel with nothing to document. ref:DEC-go-dialect ref:DEC-go-grammar
+-- default channel with nothing to document. ref:dec/go-dialect ref:dec/go-grammar
 onEmit :: Token -> GoState -> ([Token], GoState)
 onEmit token s0 = case goHeld s of
   Nothing

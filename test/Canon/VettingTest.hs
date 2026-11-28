@@ -1,5 +1,5 @@
 -- | Each vetting file must round-trip, and verdicts, digests, and assessors must behave as rule 7
--- says. ref:DEC-comment-vetting ref:DEC-vetting-layout
+-- says. ref:dec/comment-vetting ref:dec/vetting-layout
 module Canon.VettingTest (tests) where
 
 import Canon.Git.Commit
@@ -10,7 +10,7 @@ import Canon.Config (Config (..), Disposition (..), defaultConfig)
 import Canon.Decisions (DecisionEntry (entryQuestion), Ledger (..), emptyLedger)
 import Canon.Model.Gen (genDecisionEntry, genDecisionId, genModel, genReference, genVetting, genVettingEntries, genVersion, genWhere, genWhy)
 import Canon.Registry (Reference (..), Registry (..), emptyRegistry)
-import Canon.Model.Yaml (decodeSorted)
+import Canon.Model.Yaml (decodeSorted, encodeSorted)
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (parseVersion)
 import Canon.Vetting
@@ -52,7 +52,7 @@ declaredKinds = withTests 1 $ property $ do
   [k | KindPending k <- found] === [KindKey "mutant" "unreviewed"]
   [k | VerdictUnknown k _ <- found] === [KindKey "mutant" "nonsense"]
   [k | KindUndeclared k <- found] === [KindKey "other" "1"]
-  -- The name kind is known to every project without a declaration. ref:DEC-name-kind
+  -- The name kind is known to every project without a declaration. ref:dec/name-kind
   let names = Vetting (Map.singleton "name/a.hs.yaml" (Map.singleton (KindKey "name" "haskell/a.hs/function/f") (VettingEntry Pending "sha256:0123456789abcdef" Nothing Nothing Nothing)))
       withBuiltin = kindFindings (configKinds defaultConfig) names Map.empty
   [k | KindPending k <- withBuiltin] === [KindKey "name" "haskell/a.hs/function/f"]
@@ -65,13 +65,13 @@ materialSignOff :: Property
 materialSignOff = property $ do
   entry <- forAll genDecisionEntry
   reference <- forAll genReference
-  let key = ReferenceKey "DEC-x"
+  let key = ReferenceKey "dec/x"
       refKey = ReferenceKey "paper-x"
       ledger = Ledger (Map.singleton key entry)
       registry = Registry (Map.singleton refKey reference)
-      items = materials "canonical_decisions.yaml" "canonical_refs.yaml" [] ledger registry
+      items = materials "canonical_decisions.edn" "canonical_refs.edn" [] ledger registry
   map materialKey items === [LedgerKey key, RegistryKey refKey]
-  map materialFile items === ["ledger/canonical_decisions.yaml", "registry/canonical_refs.yaml"]
+  map materialFile items === ["ledger/canonical_decisions.edn", "registry/canonical_refs.edn"]
   map materialText items === [entryQuestion entry, referenceTitle reference]
   let (ingested, fresh) = ingest emptyVetting items
   Set.fromList fresh === Set.fromList [LedgerKey key, RegistryKey refKey]
@@ -86,19 +86,22 @@ legacyKeys :: Property
 legacyKeys = withTests 1 $ property $ do
   let d = DecisionId (UnitId ("java" :| ["A.java", "class", "A"]))
   parseVettingKey "decision/java/A.java/class/A" === Just (CommentKey d)
-  parseVettingKey "ledger/DEC-x" === Just (LedgerKey (ReferenceKey "DEC-x"))
+  parseVettingKey "ledger/DEC-x" === Just (LedgerKey (ReferenceKey "dec/x"))
   parseVettingKey "registry/paper-1" === Just (RegistryKey (ReferenceKey "paper-1"))
   parseVettingKey "elsewhere/x" === Just (KindKey "elsewhere" "x")
   parseVettingKey "mutant/60dc5db9fbf6" === Just (KindKey "mutant" "60dc5db9fbf6")
   parseVettingKey "nokey" === Nothing
   parseVettingKey "Mutant/x" === Nothing
-  renderVettingKey (LedgerKey (ReferenceKey "DEC-x")) === "ledger/DEC-x"
+  renderVettingKey (LedgerKey (ReferenceKey "dec/x")) === "ledger/dec/x"
+  parseVettingKey "ledger/dec/x" === Just (LedgerKey (ReferenceKey "dec/x"))
   renderVettingKey (KindKey "mutant" "abc") === "mutant/abc"
 
 renderRoundTrip :: Property
 renderRoundTrip = property $ do
   entries <- forAll genVettingEntries
-  decodeSorted (TE.encodeUtf8 (renderVetting entries)) === Right entries
+  parseVetting (renderVetting entries) === Right entries
+  -- The same verdicts as the YAML of before canon 0.4.0 wrote them read the same.
+  decodeSorted (encodeSorted entries) === Right entries
 
 verdictLineScan :: Property
 verdictLineScan = property $ do
@@ -106,13 +109,13 @@ verdictLineScan = property $ do
   let rendered = renderVetting entries
       found = verdictLines rendered
   Map.keysSet found === Map.keysSet entries
-  assert (all (\n -> "verdict:" `T.isPrefixOf` T.stripStart (T.lines rendered !! (n - 1))) (Map.elems found))
+  assert (all (\n -> ":verdict" `T.isInfixOf` (T.lines rendered !! (n - 1))) (Map.elems found))
 
 ingestPending :: Property
 ingestPending = property $ do
   model <- forAll genModel
   existing <- forAll genVetting
-  let items = materials "canonical_decisions.yaml" "canonical_refs.yaml" (modelDecisions model) emptyLedger emptyRegistry
+  let items = materials "canonical_decisions.edn" "canonical_refs.edn" (modelDecisions model) emptyLedger emptyRegistry
       (once, fresh) = ingest existing items
       (twice, again) = ingest once items
   again === []
@@ -167,8 +170,8 @@ assessorFromBlame = withTests 1 $ property $ do
       d1 = DecisionId (UnitId ("a" :| ["one"]))
       d2 = DecisionId (UnitId ("a" :| ["two"]))
       entries = Map.fromList [(CommentKey d1, VettingEntry Good "0123456789abcdef" Nothing Nothing Nothing), (CommentKey d2, VettingEntry Bad "0123456789abcdef" Nothing (Just "wrong") Nothing)]
-      vetting = Vetting (Map.singleton "comment/a.yaml" entries)
-      sources = Map.singleton "comment/a.yaml" (renderVetting entries)
+      vetting = Vetting (Map.singleton "comment/a.edn" entries)
+      sources = Map.singleton "comment/a.edn" (renderVetting entries)
       helper = Person "Claude" "noreply@anthropic.com"
       withMessages = staticGitProviderWith (StaticGit [committed] Map.empty Nothing (Map.singleton (commitHash committed) "vet\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n"))
   assessed <- evalIO (assess withMessages "canonical_vetting" sources vetting)
@@ -200,7 +203,7 @@ orphanVerdicts = property $ do
   Set.fromList orphans === Set.difference (Map.keysSet (vettingEntries vetting)) (Set.fromList seen)
 
 single :: VettingKey -> VettingEntry -> Vetting
-single k e = Vetting (Map.singleton "comment/f.yaml" (Map.singleton k e))
+single k e = Vetting (Map.singleton "comment/f.edn" (Map.singleton k e))
 
 isAsserted :: Evidence -> Bool
 isAsserted ev = case ev of
@@ -210,7 +213,7 @@ isAsserted ev = case ev of
 -- | A pending row records no judgement, so once its material is renamed or removed it is dropped
 -- rather than reported for ever; a row with a verdict is a signed record that only a human may
 -- retire, and a row in a file whose source could not be read is unknown rather than gone.
--- ref:REQ-human-vetting ref:DEC-comment-vetting ref:DEC-human-sign-off
+-- ref:req/human-vetting ref:dec/comment-vetting ref:dec/human-sign-off
 prop_aPendingRowOfVanishedMaterialIsDroppedAndASignedOneNeverIs :: Property
 prop_aPendingRowOfVanishedMaterialIsDroppedAndASignedOneNeverIs = property $ do
   vetting <- forAll genVetting

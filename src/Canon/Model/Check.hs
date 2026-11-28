@@ -1,5 +1,5 @@
 -- | Every check over a model lives here, so that a finding has one definition.
--- ref:DEC-decision-ledger ref:DEC-test-requirement-check
+-- ref:dec/decision-ledger ref:dec/test-requirement-check
 module Canon.Model.Check
   ( checkModel
   , checkLedger
@@ -29,14 +29,14 @@ checkAll version registry ledger m = checkModel registry ledger m ++ checkLedger
 
 -- | The checks whose answer depends on one file alone. A project runs them per file and
 -- `checkProjectWide` once, so the ledger and the registry are walked once rather than once per
--- file. ref:DEC-decision-ledger ref:DEC-test-requirement-check
+-- file. ref:dec/decision-ledger ref:dec/test-requirement-check
 checkFile :: Registry -> Ledger -> Model ev -> [Finding]
 checkFile registry ledger m = checkModel registry ledger m ++ citedWhileOpen ledger m ++ testsWithoutRequirement registry m
 
 -- | The checks whose answer depends on every file: the ledger's own consistency, the decided
 -- decisions no file cites, the requirements no test cites, and the units an entry names that no
 -- file has, each answered from the union of what the files cite, test, and define.
--- ref:DEC-decision-ledger ref:DEC-test-requirement-check
+-- ref:dec/decision-ledger ref:dec/test-requirement-check
 checkProjectWide :: Maybe Text -> Registry -> Ledger -> Set.Set ReferenceKey -> Set.Set ReferenceKey -> Set.Set UnitId -> [Finding]
 checkProjectWide version registry ledger cited tested known =
   ledgerConsistency version registry ledger
@@ -59,7 +59,7 @@ requirementsCitedByTests registry m =
     ]
 
 -- | A commented test must cite a requirement, and a requirement must be cited by a test.
--- ref:DEC-test-requirement-check
+-- ref:dec/test-requirement-check
 checkTests :: Registry -> Model ev -> [Finding]
 checkTests registry m = testsWithoutRequirement registry m ++ untested
   where
@@ -115,7 +115,7 @@ checkModel registry ledger m = unresolved ++ licenseKinds ++ licenseText ++ dang
       ]
 
 -- | The ledger checks: revisit versions, citations, successors, collisions, and named units.
--- ref:DEC-decision-ledger
+-- ref:dec/decision-ledger
 checkLedger :: Maybe Text -> Registry -> Ledger -> Model ev -> [Finding]
 checkLedger version registry ledger m =
   collisions ++ pastRevisit ++ uncited ++ successors ++ citedWhileOpen ledger m ++ missingUnits

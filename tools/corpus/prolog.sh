@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Prolog grammar (REQ-prolog-support, DEC-prolog-dialect).
+# Corpus check for canon's Prolog grammar (req/prolog-support, dec/prolog-dialect).
 # Clones widely used Prolog projects, each pinned to a commit, shallow and blob-filtered, and
 # sparse where a repository is large; parses every .pl file with the plain grammar
 # (grammars/prolog/prolog.g4) under a per-file CPU-time limit; prints per repository the files parsed out

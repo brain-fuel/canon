@@ -378,4 +378,7 @@ DOC_BLANK_LINE    : [ \t\u000B\u000C\u00A0]* DocLineEnd [ \t\u000B\u000C\u00A0]*
 FILE_DOC_AFTER    : -> popMode, skip;
 
 fragment DocLineEnd : '\r'? '\n' | '\r' | [\u2028\u2029];
-fragment DocKey     : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;

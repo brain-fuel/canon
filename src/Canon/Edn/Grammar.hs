@@ -2,7 +2,7 @@
 -- the files it keeps its decisions and configuration in are parsed, hashed and printed back by the
 -- same machinery as every other file and no second reading of EDN exists. The grammar is embedded
 -- when canon is built, which lets the reader work without a project or a file beside the binary.
--- ref:DEC-edn-grammar
+-- ref:dec/edn-grammar
 module Canon.Edn.Grammar
   ( ednInterpreter
   , ednProfile

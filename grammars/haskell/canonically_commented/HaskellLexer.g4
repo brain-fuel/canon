@@ -38,9 +38,9 @@ options {
 }
 
 // canon: the base lexer port ends each canonical comment it holds with an empty DOC_END token, so the
-// comment has one end. ref:DEC-haskell-dialect
+// comment has one end. ref:dec/haskell-dialect
 // A splice's dollar is retagged after lexing, by Canon.Antlr4.Lex.Haskell, since only the characters
-// around it tell it from the operator. ref:DEC-haskell-grammar-fixes
+// around it tell it from the operator. ref:dec/haskell-grammar-fixes
 tokens {
     DOC_END,
     PrefixDollar,
@@ -211,11 +211,11 @@ COMPLETE     : 'COMPLETE';
 
 /** A lambda-case: a backslash followed by case, possibly across whitespace, which opens a layout block like case does. */
 // canon: \cases, GHC 9.4's lambda of several arguments, opens alternatives as \case does.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 LCASE: '\\' (NEWLINE | WS)* 'case' 's'?;
 // canon: a lambda whose first argument is a variable spelled from case, such as \cases' or
 // \caseName, is not \case: by the longest match the whole lambda head is one token, which the parser
-// reads as a lambda. ref:DEC-haskell-grammar-fixes
+// reads as a lambda. ref:dec/haskell-grammar-fixes
 LCASEVAR: '\\' (NEWLINE | WS)* 'case' 's'? (SMALL | LARGE | DIGIT | '\'')+ '#'*;
 
 fragment SYMBOL    : [!#$%&*+./<=>?@\\^|~:\-\p{S}];
@@ -299,8 +299,8 @@ TopenTexpQuote     : '[||';
 TcloseTExpQoute    : '||]';
 /** The expression quotation opener. */
 TopenExpQuote      : '[|';
-// canon: [e| opens an expression quotation as [| does. ref:DEC-haskell-grammar-fixes
-/** The opener of an expression quotation spelled with its e. ref:DEC-haskell-grammar-fixes */
+// canon: [e| opens an expression quotation as [| does. ref:dec/haskell-grammar-fixes
+/** The opener of an expression quotation spelled with its e. ref:dec/haskell-grammar-fixes */
 TopenExpQuoteE     : '[e|';
 /** The pattern quotation opener. */
 TopenPatQuote      : '[p|';
@@ -311,8 +311,8 @@ TopenDecQoute      : '[d|';
 // canon: a quasi-quotation is one token, its body text the quoter reads and never Haskell, when the
 // file enables QuasiQuotes, which the base lexer port learns from the LANGUAGE pragma; without it,
 // [x|x<-xs] is a list comprehension. The quoters e, t, d, and p are Template Haskell's own brackets.
-// ref:DEC-haskell-grammar-fixes
-/** A quasi-quotation, one token from the quoter to the closing bar and bracket, when the file enables QuasiQuotes. ref:DEC-haskell-grammar-fixes */
+// ref:dec/haskell-grammar-fixes
+/** A quasi-quotation, one token from the quoter to the closing bar and bracket, when the file enables QuasiQuotes. ref:dec/haskell-grammar-fixes */
 QUASIQUOTE : '[' (LARGE (SMALL | LARGE | DIGIT | '\'')* '.')* SMALL (SMALL | LARGE | DIGIT | '\'')* '|' {this.isQuasiQuote()}? .*? '|]';
 /** The quotation closer. */
 TcloseQoute        : '|]';
@@ -329,12 +329,12 @@ OpenSquareBracket  : '[';
 /** Right square bracket. */
 CloseSquareBracket : ']';
 
-/** A character literal: one character or escape between single quotes. Written in the standard form with escapes because the enumerated form grammars-v4 publishes rejects escapes and backslashes. ref:DEC-haskell-grammar-fixes */
+/** A character literal: one character or escape between single quotes. Written in the standard form with escapes because the enumerated form grammars-v4 publishes rejects escapes and backslashes. ref:dec/haskell-grammar-fixes */
 CHAR:
     '\'' (ESCAPE | ~['\\\r\n]) '\'' '#'?
 ;
 
-/** A string literal: characters, escapes, and gaps between double quotes. Written in the standard form because the enumerated form let a backslash be an ordinary character, which made a string containing two backslashes match past its closing quote and lexing exponential. ref:DEC-haskell-grammar-fixes */
+/** A string literal: characters, escapes, and gaps between double quotes. Written in the standard form because the enumerated form let a backslash be an ordinary character, which made a string containing two backslashes match past its closing quote and lexing exponential. ref:dec/haskell-grammar-fixes */
 STRING:
     '"' (StringEscape | GAP | ~["\\\r\n])* '"' '#'?
 ;
@@ -342,7 +342,7 @@ STRING:
 // canon: inside a string an escape is read by its first character only, and the digits or letters
 // after it as ordinary characters, which bounds the token the same; reading \x1885 as an escape of
 // one to four digits made a string of n numeric escapes lex in time exponential in n.
-// ref:DEC-haskell-grammar-fixes
+// ref:dec/haskell-grammar-fixes
 fragment StringEscape:
     '\\' ([abfnrtv\\"'&] | '^' [A-Z@[\\\]^_] | 'x' [0-9a-fA-F] | 'o' [0-7] | [0-9] | [A-Z])
 ;
@@ -368,8 +368,8 @@ CONID : LARGE (SMALL | LARGE | DIGIT | '\'')* '#'*;
 
 // canon: a whole pragma is one hidden token, as GHC ignores a pragma it does not know and none
 // changes what the declarations around it mean to canon; the rules below that read a pragma's parts
-// stay for the grammar's record. ref:DEC-haskell-grammar-fixes
-/** A whole pragma, hidden: GHC ignores the pragmas it does not know, and canon reads none of them. ref:DEC-haskell-grammar-fixes */
+// stay for the grammar's record. ref:dec/haskell-grammar-fixes
+/** A whole pragma, hidden: GHC ignores the pragmas it does not know, and canon reads none of them. ref:dec/haskell-grammar-fixes */
 PRAGMA : '{-#' .*? '#-}' -> channel(HIDDEN);
 /** The pragma opener. */
 OpenPragmaBracket  : '{-#';
@@ -379,42 +379,42 @@ ClosePragmaBracket : '#-}';
 // canon: a C preprocessor directive at the start of a line is one hidden token, with its backslash
 // continuation lines; the base lexer port reads its #if, #ifdef, #elif, #else, and #endif and hides the
 // branches the build does not read, as GHC's CPP extension runs the preprocessor before the lexer.
-// A #! line, which starts a script run by runghc or stack, is hidden the same way. ref:DEC-haskell-grammar-fixes
-/** A C preprocessor directive or a script's #! line, at the start of a line and hidden; the base lexer port reads the conditionals among them. ref:DEC-haskell-grammar-fixes */
+// A #! line, which starts a script run by runghc or stack, is hidden the same way. ref:dec/haskell-grammar-fixes
+/** A C preprocessor directive or a script's #! line, at the start of a line and hidden; the base lexer port reads the conditionals among them. ref:dec/haskell-grammar-fixes */
 CPP_DIRECTIVE
     : {this.atLineStart()}? '#' [ \t]* ('if' | 'ifdef' | 'ifndef' | 'elif' | 'else' | 'endif' | 'define' | 'undef' | 'include' | 'error' | 'warning' | 'line' | 'pragma' | '!') ('\\' '\r'? '\n' | ~[\r\n])* -> channel(HIDDEN)
     ;
 
-/** A line comment, skipped, unless it opens with a bar, in which case it is a canonical comment tokenized in the DocLine mode; dashes followed by a symbol character are an operator. ref:DEC-haskell-dialect ref:DEC-haskell-grammar-fixes */
+/** A line comment, skipped, unless it opens with a bar, in which case it is a canonical comment tokenized in the DocLine mode; dashes followed by a symbol character are an operator. ref:dec/haskell-dialect ref:dec/haskell-grammar-fixes */
 // canon: dashes followed by a symbol character are an operator, such as --> or --+, not a comment.
 COMMENT  : '--' '-'* (~[ |\r\n!#$%&*+./<=>?@\\^~:] ~[\r\n]* | ' '+ (~[ |\r\n] ~[\r\n]*)?)? -> skip;
 
-/** Opens a Haddock line comment, which is a canonical comment, and enters the DocLine mode. ref:DEC-haskell-dialect */
+/** Opens a Haddock line comment, which is a canonical comment, and enters the DocLine mode. ref:dec/haskell-dialect */
 DOC_OPEN : '--' ' '* '|' -> pushMode(DocLine);
-/** A block comment, skipped; one starting with a hash is a pragma and one starting with a bar is a canonical comment tokenized in the DocBlock mode. ref:DEC-haskell-dialect */
+/** A block comment, skipped; one starting with a hash is a pragma and one starting with a bar is a canonical comment tokenized in the DocBlock mode. ref:dec/haskell-dialect */
 // canon: block comments nest, as in Haskell, so a comment may hold another or a pragma.
-// ref:DEC-haskell-grammar-fixes
+// ref:dec/haskell-grammar-fixes
 NCOMMENT : '{-' ~[#|] (NestedComment | .)*? '-}' -> skip;
 
 fragment NestedComment : '{-' (NestedComment | .)*? '-}';
 
-/** Opens a Haddock block comment, which is a canonical comment, and enters the DocBlock mode. ref:DEC-haskell-dialect */
+/** Opens a Haddock block comment, which is a canonical comment, and enters the DocBlock mode. ref:dec/haskell-dialect */
 DOC_BLOCK_OPEN : '{-|' -> pushMode(DocBlock);
 
 // canon: operators are read by maximal munch, as the Haskell report's lexical syntax says, so ==>,
 // >=>, <$>, .:, and $$ are one token each rather than runs of one-character tokens that the reserved
 // operators =>, <-, .., and $$ break apart; a reserved operator alone still wins its tie, since its
 // rule comes first. These rules follow the comment rules, so a line of dashes is still a comment. A qualified operator such as Map.! or C.. is one token too.
-// ref:DEC-haskell-grammar-fixes
-/** A qualified variable operator, such as Map.! or C.., one token by maximal munch. ref:DEC-haskell-grammar-fixes */
+// ref:dec/haskell-grammar-fixes
+/** A qualified variable operator, such as Map.! or C.., one token by maximal munch. ref:dec/haskell-grammar-fixes */
 QVARSYM : (LARGE (SMALL | LARGE | DIGIT | '\'')* '.')+ SYMBOL_NO_COLON SYMBOL*;
-/** A qualified constructor operator, such as NE.:|. ref:DEC-haskell-grammar-fixes */
+/** A qualified constructor operator, such as NE.:|. ref:dec/haskell-grammar-fixes */
 QCONSYM : (LARGE (SMALL | LARGE | DIGIT | '\'')* '.')+ ':' SYMBOL*;
-/** A variable operator, by maximal munch; a reserved operator or a single character that has a token of its own wins the tie, since its rule comes first. These rules follow the comment rules, so a line of dashes is still a comment. ref:DEC-haskell-grammar-fixes */
+/** A variable operator, by maximal munch; a reserved operator or a single character that has a token of its own wins the tie, since its rule comes first. These rules follow the comment rules, so a line of dashes is still a comment. ref:dec/haskell-grammar-fixes */
 VARSYM : SYMBOL_NO_COLON SYMBOL*;
-/** A constructor operator of two or more symbol characters starting with a colon, by maximal munch. ref:DEC-haskell-grammar-fixes */
+/** A constructor operator of two or more symbol characters starting with a colon, by maximal munch. ref:dec/haskell-grammar-fixes */
 CONSYM : ':' SYMBOL+;
-/** An operator starting with a hash in parentheses, such as (#.) or (#), which is not an unboxed tuple. ref:DEC-haskell-grammar-fixes */
+/** An operator starting with a hash in parentheses, such as (#.) or (#), which is not an unboxed tuple. ref:dec/haskell-grammar-fixes */
 HashOperatorInParens : '(' '#' SYMBOL* ')';
 
 fragment SYMBOL_NO_COLON: [!#$%&*+./<=>?@\\^|~\-\p{S}];
@@ -431,19 +431,19 @@ VCCURLY : 'VCCURLY' { this.SetHidden(); };
 SEMI    : 'SEMI'    { this.SetHidden(); };
 
 // canon: integer literals take NumericUnderscores' underscores between digits, binary literals read as
-// integers, and MagicHash's one or two trailing hashes. ref:DEC-haskell-grammar-fixes
-/** A decimal integer literal, with underscores between digits and a MagicHash suffix allowed. ref:DEC-haskell-grammar-fixes */
+// integers, and MagicHash's one or two trailing hashes. ref:dec/haskell-grammar-fixes
+/** A decimal integer literal, with underscores between digits and a MagicHash suffix allowed. ref:dec/haskell-grammar-fixes */
 DECIMAL     : DIGIT ('_'* DIGIT)* MagicHashes;
 /** An octal integer literal. */
 OCTAL       : '0' [oO] '_'* OCTIT ('_'* OCTIT)* MagicHashes;
-/** A hexadecimal integer literal, or a binary one, which the parser reads as an integer too. ref:DEC-haskell-grammar-fixes */
+/** A hexadecimal integer literal, or a binary one, which the parser reads as an integer too. ref:dec/haskell-grammar-fixes */
 HEXADECIMAL : ('0' [xX] '_'* HEXIT ('_'* HEXIT)* | '0' [bB] '_'* [01] ('_'* [01])*) MagicHashes;
 
 fragment MagicHashes : ('#' '#'?)?;
 
 // canon: each character class is one set, by Unicode general category, rather than an alternation
 // of hundreds of ranges the lexer tried one by one for every character of every name; the classes
-// are the same, as the Haskell report defines them. ref:DEC-haskell-grammar-fixes
+// are the same, as the Haskell report defines them. ref:dec/haskell-grammar-fixes
 fragment DIGIT: [0-9\p{Nd}];
 
 fragment OCTIT : [0-7];
@@ -455,7 +455,7 @@ FLOAT    : ((Digits '.' Digits EXPONENT?) | (Digits EXPONENT)) MagicHashes;
 fragment Digits : DIGIT ('_'* DIGIT)*;
 /** The exponent part of a floating point literal, which is a token of its own upstream. */
 // canon: the exponent is a fragment, as e-1 in show (e-1) is a name, a minus, and a number.
-// ref:DEC-haskell-grammar-fixes
+// ref:dec/haskell-grammar-fixes
 fragment EXPONENT : [eE] [+-]? Digits;
 
 fragment LARGE: [A-Z\p{Lu}\p{Lt}];
@@ -464,20 +464,20 @@ fragment SMALL    : [_a-z\p{Ll}];
 
 mode DocLine;
 
-/** A following line that starts with two dashes continues the comment, as Haddock reads it; so two doc comments on consecutive lines merge, which is a known limit. ref:DEC-haskell-dialect */
+/** A following line that starts with two dashes continues the comment, as Haddock reads it; so two doc comments on consecutive lines merge, which is a known limit. ref:dec/haskell-dialect */
 DOC_CONTINUE : ('\r'? '\n' | '\r') [ \t]* '--' -> skip;
 
-/** The line break that ends a doc line comment. It carries the newline action and the NEWLINE type so that the layout algorithm and the parser see the line break as usual. ref:DEC-haskell-dialect */
+/** The line break that ends a doc line comment. It carries the newline action and the NEWLINE type so that the layout algorithm and the parser see the line break as usual. ref:dec/haskell-dialect */
 DOC_CLOSE:
     ('\r'? '\n' | '\r') {
     this.processNEWLINEToken();
 } -> popMode, type(NEWLINE)
 ;
 
-/** A citation of a registry reference inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry reference inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_REF     : 'ref:' DocKey;
 
-/** A citation of a registry license inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry license inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_LICENSE : 'license:' DocKey;
 
 /** Whitespace inside a doc line comment. */
@@ -491,7 +491,7 @@ DOC_WORD    : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|]+;
 
 mode DocBlock;
 
-/** Closes a doc block comment and returns to the enclosing mode. ref:DEC-haskell-dialect */
+/** Closes a doc block comment and returns to the enclosing mode. ref:dec/haskell-dialect */
 DOC_BLOCK_CLOSE : '-}' -> popMode;
 
 /** A citation of a registry reference inside a doc block comment, typed as DOC_REF. */
@@ -500,7 +500,7 @@ DOC_BLOCK_REF     : 'ref:' DocKey -> type(DOC_REF);
 /** A citation of a registry license inside a doc block comment, typed as DOC_LICENSE. */
 DOC_BLOCK_LICENSE : 'license:' DocKey -> type(DOC_LICENSE);
 
-/** Whitespace inside a doc block comment, including line breaks, which the layout algorithm never sees because a block comment is one token to it. ref:DEC-haskell-dialect */
+/** Whitespace inside a doc block comment, including line breaks, which the layout algorithm never sees because a block comment is one token to it. ref:dec/haskell-dialect */
 DOC_BLOCK_WS      : [ \t\r\n]+ -> skip;
 
 /** Punctuation inside a doc block comment, typed as DOC_PUNCT. */
@@ -509,4 +509,7 @@ DOC_BLOCK_PUNCT   : [,.;:()!?[\]{}"'`<>=+|] -> type(DOC_PUNCT);
 /** A word of prose inside a doc block comment, typed as DOC_WORD. */
 DOC_BLOCK_WORD    : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|]+ -> type(DOC_WORD);
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;

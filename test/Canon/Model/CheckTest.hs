@@ -39,7 +39,7 @@ testsChecked = property $ do
   model <- forAll genModel
   requirement <- forAll genReference
   paper <- forAll genReference
-  let keyReq = ReferenceKey "REQ-1"
+  let keyReq = ReferenceKey "req/1"
       keyPaper = ReferenceKey "paper-1"
       registry = Registry (Map.fromList [(keyReq, requirement {referenceKind = Requirement}), (keyPaper, paper {referenceKind = Paper})])
       tested = model {modelUnits = map (markTests True) (modelUnits model)}
@@ -110,7 +110,7 @@ pastRevisitReported = property $ do
   m <- forAll genModel
   e <- forAll genDecisionEntry
   now <- forAll genVersion
-  let key = ReferenceKey "DEC-x"
+  let key = ReferenceKey "dec/x"
       ledger = ledgerOf [(key, e)]
       findings = checkLedger (Just (renderVersion now)) emptyRegistry ledger m
       expected = entryStatus e == Open && maybe False (<= now) (entryRevisit e)
@@ -121,7 +121,7 @@ uncitedReported :: Property
 uncitedReported = property $ do
   m <- forAll genModel
   e <- forAll genDecisionEntry
-  let key = ReferenceKey "DEC-x"
+  let key = ReferenceKey "dec/x"
       ledger = ledgerOf [(key, e)]
       cited = key `elem` concatMap (whyReferences . answerValue . decisionWhy) (modelDecisions m)
       findings = checkLedger Nothing emptyRegistry ledger m
@@ -133,8 +133,8 @@ successorReported = property $ do
   m <- forAll genModel
   e <- forAll genDecisionEntry
   successor <- forAll genDecisionEntry
-  let key = ReferenceKey "DEC-x"
-      byKey = ReferenceKey "DEC-y"
+  let key = ReferenceKey "dec/x"
+      byKey = ReferenceKey "dec/y"
       ledger = ledgerOf [(key, e {entryStatus = Superseded, entryBy = Just byKey}), (byKey, successor)]
   (key `elem` [k | DecisionSuccessorNotDecided k _ <- checkLedger Nothing emptyRegistry ledger m]) === (entryStatus successor /= Decided)
 
@@ -145,7 +145,7 @@ citedWhileOpenInformational = property $ do
   case modelDecisions m of
     [] -> pure ()
     (d : rest) -> do
-      let key = ReferenceKey "DEC-x"
+      let key = ReferenceKey "dec/x"
           why = answerValue (decisionWhy d)
           altered = m {modelDecisions = d {decisionWhy = (decisionWhy d) {answerValue = why {whyReferences = key : whyReferences why}}} : rest}
           ledger = ledgerOf [(key, e {entryStatus = Open, entryRevisit = Just (Version 9 0 0 [] [])})]
@@ -159,7 +159,7 @@ collisionReported = property $ do
   m <- forAll genModel
   e <- forAll genDecisionEntry
   r <- forAll genReference
-  let key = ReferenceKey "DEC-x"
+  let key = ReferenceKey "dec/x"
       registry = Registry (Map.fromList [(key, r)])
   [k | DecisionKeyCollision k <- checkLedger Nothing registry (ledgerOf [(key, e)]) m] === [key]
 

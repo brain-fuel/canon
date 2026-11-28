@@ -1,4 +1,4 @@
-;; Decisions are entries of one map, keyed by a namespaced keyword. ref:DEC-edn-grammar
+;; Decisions are entries of one map, keyed by a namespaced keyword. ref:dec/edn-grammar
 {;; The tree keeps every byte.
  :dec/lossless-green-tree
  {:status :decided

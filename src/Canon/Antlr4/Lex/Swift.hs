@@ -4,7 +4,7 @@
 -- two statements, as the Swift compiler's parser decides from the tokens on each side of it, hides
 -- the branches of each #if a build does not read, as Canon.Preprocessor chooses them, answers
 -- whether a slash starts a regex literal, and in the canonically commented dialect places each doc
--- comment right before the code token it precedes. ref:DEC-swift-grammar ref:swift-lexical-structure
+-- comment right before the code token it precedes. ref:dec/swift-grammar ref:swift-lexical-structure
 module Canon.Antlr4.Lex.Swift
   ( SwiftLexerState (..)
   , swiftLexerHooks
@@ -43,8 +43,8 @@ data SwiftLexerState = SwiftLexerState
   }
   deriving (Eq, Show)
 
--- | The hooks for the Swift grammar, reading the branches a build selects. ref:DEC-swift-grammar
--- ref:DEC-preprocessor-builds
+-- | The hooks for the Swift grammar, reading the branches a build selects. ref:dec/swift-grammar
+-- ref:dec/preprocessor-builds
 swiftLexerHooks :: Choice -> LexerHooks SwiftLexerState
 swiftLexerHooks choice =
   LexerHooks (SwiftLexerState [] "" "" "" False True Nothing True Nothing [] False [] choice) (\_ _ _ _ s -> (s, [])) onPredicate onEmit
@@ -106,7 +106,7 @@ keywordTypes =
   ]
 
 -- | The token types of a doc comment in the canonically commented dialect, which the hook holds until
--- the next code token. ref:DEC-swift-dialect
+-- the next code token. ref:dec/swift-dialect
 docTypes :: [Text]
 docTypes = ["DOC_OPEN", "DOC_BLOCK_OPEN", "DOC_WORD", "DOC_PUNCT", "DOC_REF", "DOC_LICENSE", "DOC_BLOCK_CLOSE"]
 
@@ -142,7 +142,7 @@ step token s
     ty = nameText (tokenType token)
 
 -- | Ends an open /// doc comment with an empty DOC_END token where its line ends, so the comment rule
--- ends there rather than after any of its words. ref:DEC-swift-dialect
+-- ends there rather than after any of its words. ref:dec/swift-dialect
 closeDoc :: Token -> SwiftLexerState -> SwiftLexerState
 closeDoc token s
   | docOpen s = s {docs = docs s ++ [Token (Name "DOC_END") "" (tokenStart token) (tokenStart token) defaultChannelName (tokenPosition token)], docOpen = False}

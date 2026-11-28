@@ -4,7 +4,7 @@
 -- distinct word where a set of texts costs about forty. The matcher keeps one for every unit, the names
 -- among the nodes the unit owns, and asks how many words two of them share, which is what its affinity
 -- counts. Two words are the same when their tokens are, which in forests built together is when their
--- text is. ref:DEC-matcher-forest
+-- text is. ref:dec/matcher-forest
 module Canon.Match.Words
   ( Words
   , empty
@@ -30,7 +30,7 @@ empty = Words UV.empty
 
 -- | The words of the keys in a column, each once. A column is taken a chunk at a time, each chunk sorted as
 -- a list and put together with the words so far, so that a unit that owns millions of names, which are
--- mostly the same few, costs no more than the distinct ones and a chunk. ref:DEC-data-oriented-tree
+-- mostly the same few, costs no more than the distinct ones and a chunk. ref:dec/data-oriented-tree
 fromColumn :: UV.Vector Word32 -> Words
 fromColumn column = Words (foldr1 merge (go 0 [UV.empty]))
   where

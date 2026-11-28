@@ -1,7 +1,7 @@
 -- | The fidelity tables canon ships, one for each grammar it ships and one for a file no grammar
 -- reads, held as data in @defaults/fidelity.edn@ and embedded when canon is built, so a table is
 -- found without a project or a file beside the binary. A project's own table, in canon.edn beside its
--- language profile, is merged over the default of the grammar the profile names. ref:DEC-fidelity-tables
+-- language profile, is merged over the default of the grammar the profile names. ref:dec/fidelity-tables
 module Canon.Fidelity.Defaults
   ( Default (..)
   , defaultTables

@@ -13,8 +13,8 @@ two differ. The lexer follows the
 chapter and the compiler's lexer, and the `#if` reading follows the
 [Compiler Control Statements](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/statements/#Compiler-Control-Statements)
 section. The grammar, its hook, and the profile are recorded as
-`DEC-swift-grammar` and the dialect as `DEC-swift-dialect` in canon's
-`canonical_decisions.yaml`, and these sources as `swift-grammar-summary`,
+`dec/swift-grammar` and the dialect as `dec/swift-dialect` in canon's
+`canonical_decisions.edn`, and these sources as `swift-grammar-summary`,
 `swift-lexical-structure`, `swift-statements`, `swift-compiler-control`,
 `swift-access-control`, `swift-regex-literals`, `swift-syntax-parser`, and
 `docc` in its registry.
@@ -155,7 +155,7 @@ through `swiftDirectiveOf`: a platform condition such as `os(Linux)`,
 name such as `DEBUG` or `$Macros`; `true` and `false` are constants. By
 default the first branch whose condition some build satisfies is read, and
 `canon check` reads each file once per build of the few that together read
-every branch some build compiles, as `DEC-preprocessor-builds` has it. So a
+every branch some build compiles, as `dec/preprocessor-builds` has it. So a
 postfix `#if` around a member chain, an `#if` among attributes or switch
 cases, and an `#if` between a declaration's members all read as the
 compiler reads them.
@@ -210,7 +210,7 @@ library's `Codable.swift`, 0.27 and 0.35; the excluded file fails in 0.02.
 
 `canonically_commented/SwiftLexer.g4` and `SwiftParser.g4` are the grammar
 with `///` and `/**` doc comments as canonical comments, as DocC reads them,
-recorded as `DEC-swift-dialect`. Each change is marked `// canon:`:
+recorded as `dec/swift-dialect`. Each change is marked `// canon:`:
 
 - `///` opens a doc comment on the default channel in the `DocLine` mode, and
   a following line that starts with `///` continues it; `/**` opens one in the
@@ -239,7 +239,7 @@ recorded as `DEC-swift-dialect`. Each change is marked `// canon:`:
 - A doc comment above a declaration marked `private`, `fileprivate`, or
   `@_spi` is its Why, as the Gleam dialect binds one above `@internal`; the
   profile, which reads the plain grammar, reports it as an orphan under
-  `DEC-hidden-label`.
+  `dec/hidden-label`.
 
 The dialect parses the Argument Parser sample, binding the doc comments the
 profile binds and those on hidden declarations, and finding the units and

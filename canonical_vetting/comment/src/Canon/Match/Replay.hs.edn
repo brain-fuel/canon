@@ -1,0 +1,22 @@
+{
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay" {:digest "sha256:9a1ccdf3924d7a74" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/data/Token" {:digest "sha256:5b614b7e75222786" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/collapseHashes" {:digest "sha256:1a57d73bb7fdb530" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenForests" {:digest "sha256:0d638077fbfe4b66" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenMatcherAt" {:digest "sha256:2bd05ab26e677c8f" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenMatchersAt" {:digest "sha256:87f6388c946e9aa1" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenResultAt" {:digest "sha256:3ff0f67ffd2ceb15" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenSides" {:digest "sha256:8bc4abab53aa5952" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/greenSidesWith" {:digest "sha256:715be54aaaa037cd" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/leftOut" {:digest "sha256:180b2b94fdf9c19c" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/matcher" {:digest "sha256:66d96265ae794846" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/matcherAt" {:digest "sha256:dda60e4af8c984c7" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/rawOfIndexed" {:digest "sha256:e128c7bbca1c12a3" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/rawOfUnits" {:digest "sha256:1371f5f069e40976" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/resultMatching" {:digest "sha256:dfee7e398f7240e7" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tagPiece" {:digest "sha256:6b042ba684f2f385" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tagRows" {:digest "sha256:8393ddf8beb4e7d1" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/tokenise" {:digest "sha256:5dfd04d8a58cc63c" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/withTextIdentity" {:digest "sha256:005ac185543bfec2" :verdict :pending}
+  "decision/haskell/src/Canon/Match/Replay.hs/module/Canon.Match.Replay/function/withUnchanged" {:digest "sha256:e307837a2cce1bb6" :verdict :pending}
+}

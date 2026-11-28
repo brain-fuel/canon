@@ -1,4 +1,4 @@
--- | The fast attachment must equal the brute-force definition. ref:DEC-comment-attachment
+-- | The fast attachment must equal the brute-force definition. ref:dec/comment-attachment
 module Canon.AttachTest (tests) where
 
 import Canon.Antlr4.Comment (Comment (..), CommentKind (..))

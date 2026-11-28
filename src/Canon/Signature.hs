@@ -3,7 +3,7 @@
 -- leaves out is private to the implementation. So where both files of a name are checked, a unit of
 -- the implementation needs no comment, and a unit of the signature needs one when the unit it
 -- declares would. Units are matched by the names of the units that enclose them, whatever their
--- kinds, since a val in a signature declares a let in its implementation. ref:DEC-fsharp-signatures
+-- kinds, since a val in a signature declares a let in its implementation. ref:dec/fsharp-signatures
 module Canon.Signature
   ( linkSignatures
   ) where

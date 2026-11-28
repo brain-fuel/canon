@@ -5,7 +5,7 @@
 -- superClass, emits an empty DOC_END token where a line doc comment ends, at the line break that
 -- closes it, before a //// line that ends it, or at the end of the file, so the comment has one end.
 -- The plain grammar has no doc comment tokens, and the hook leaves its tokens as they are.
--- ref:DEC-rust-dialect ref:DEC-parser-memory
+-- ref:dec/rust-dialect ref:dec/parser-memory
 module Canon.Antlr4.Lex.Rust
   ( rustLexerHooks
   ) where

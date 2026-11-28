@@ -5,7 +5,7 @@
 -- follows a value on its line, when it sits inside a nested collection, when it is outside the top
 -- map, when a blank line parts it from the next form, and when what follows it is the end of the map
 -- or of the file. A hidden comment is a note on what is around it. The comment stays in the tree, as
--- every hidden token does. ref:DEC-edn-grammar
+-- every hidden token does. ref:dec/edn-grammar
 module Canon.Antlr4.Lex.EDN
   ( EdnLexerState (..)
   , ednLexerHooks

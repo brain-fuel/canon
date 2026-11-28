@@ -1,5 +1,5 @@
 -- | The rules engine must compute the standard model, reject programs that have none, and read back
--- what it prints. ref:DEC-datalog-evaluation
+-- what it prints. ref:dec/datalog-evaluation
 module Canon.DatalogTest (tests) where
 
 import Canon.Datalog

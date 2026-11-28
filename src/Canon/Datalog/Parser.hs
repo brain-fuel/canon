@@ -1,7 +1,7 @@
 -- | Reads the text of a fenced datalog block into a program, reporting the line and column of the
 -- first thing that does not fit and what would have. It is hand-written because the grammar is
 -- tiny and a parser-combinator dependency would have to build to WebAssembly too.
--- ref:DEC-datalog-syntax
+-- ref:dec/datalog-syntax
 module Canon.Datalog.Parser
   ( parseProgram
   , parseAtom

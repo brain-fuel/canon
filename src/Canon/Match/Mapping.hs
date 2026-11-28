@@ -2,7 +2,7 @@
 -- thirty-two-bit numbers, one slot for each node of each side, with a number that no node has for a node
 -- that is not mapped. A pass asks 'partnerOf' and lists 'mappedPairs'; it never sees how the pairs
 -- are held. A pass that makes pairs holds a 'Builder', which is a mapping that may still change, and
--- gets a 'Mapping' from it when it is done. ref:DEC-matcher-forest
+-- gets a 'Mapping' from it when it is done. ref:dec/matcher-forest
 module Canon.Match.Mapping
   ( Mapping
   , Revision (..)
@@ -55,7 +55,7 @@ emptyMapping :: Forest -> Forest -> Mapping
 emptyMapping old new = Mapping (UV.replicate (size old) none) (UV.replicate (size new) none)
 
 -- | The node on the other side that a node is mapped to, if it is: the question a pass asks, with no
--- word of how the pairs are held. ref:DEC-matcher-forest
+-- word of how the pairs are held. ref:dec/matcher-forest
 partnerOf :: Revision -> Mapping -> NodeId -> Maybe NodeId
 partnerOf rev m n = fromWord (side rev m UV.! slot n)
 
@@ -65,7 +65,7 @@ mappedPairs m = [(NodeId i, NodeId (fromIntegral p)) | (i, p) <- zip [0 ..] (UV.
 
 -- | Folds a function over every mapped pair, old node first, in the order of the old nodes, one at a time:
 -- no list of the pairs is made, which for two forests of millions of nodes is a boxed pair for each, and
--- which two uses of one list would hold whole between them. ref:DEC-data-oriented-tree
+-- which two uses of one list would hold whole between them. ref:dec/data-oriented-tree
 foldMappedPairs :: (a -> NodeId -> NodeId -> a) -> a -> Mapping -> a
 foldMappedPairs f start m = foldlRange 0 (UV.length (mapOld m)) start step
   where
@@ -103,7 +103,7 @@ snapshot (Builder o n) = Mapping <$> UV.freeze o <*> UV.freeze n
 -- | The mapping a builder holds now, read in place and not copied: it is the builder's own arrays, so it
 -- is good only until the builder next changes, and a caller that asks it questions must have its answers
 -- before then. It is for a pass that builds an index of the nodes not yet mapped before it maps any, where
--- a copy would be two more arrays of a slot for every node. ref:DEC-data-oriented-tree
+-- a copy would be two more arrays of a slot for every node. ref:dec/data-oriented-tree
 view :: Builder s -> ST s Mapping
 view (Builder o n) = Mapping <$> UV.unsafeFreeze o <*> UV.unsafeFreeze n
 

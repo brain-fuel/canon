@@ -1,7 +1,7 @@
 -- | The Folio's canonically commented dialect reads a page as units by the grammar's labels: the page
 -- with its front matter as its Why and its id as its What, and each section with its prose as its
--- Why, so these properties check it against canon's own pages. ref:DEC-folio-dialect
--- ref:REQ-folio-support
+-- Why, so these properties check it against canon's own pages. ref:dec/folio-dialect
+-- ref:req/folio-support
 module Canon.Extract.FolioTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
@@ -54,7 +54,7 @@ whysOf model = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- m
 -- makes, kind doc under the same id, with the front matter as its Why and a unit for each section
 -- with prose; the root profile still reads docs/ with the plain grammar, whose rule names the page
 -- extraction and the tangler read, so the dialect changes nothing the root check reports.
--- ref:REQ-folio-support ref:DEC-folio-dialect ref:DEC-doc-kind ref:DEC-section-prose-is-why
+-- ref:req/folio-support ref:dec/folio-dialect ref:dec/doc-kind ref:dec/section-prose-is-why
 prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections :: Property
 prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections = withTests 1 $ property $ do
   loaded <- evalIO (readConfigFile "canon.edn")
@@ -73,7 +73,7 @@ prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections = withTests 1 $ p
         ]
   take 1 (whysOf model) === [("folio/docs/explanation/folio.md/doc/canon.folio", "id: canon.folio\nkind: explanation\ntitle: The Folio, or why a page can be the source of its code")]
   [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model]
-    === [[], [ReferenceKey "DEC-folio-language"], [ReferenceKey "DEC-section-prose-is-why"], [ReferenceKey "DEC-units-by-tangled-path"], map ReferenceKey ["DEC-docs-tree", "DEC-doc-kind", "DEC-video-reference", "diataxis"]]
+    === [[], [ReferenceKey "dec/folio-language"], [ReferenceKey "dec/section-prose-is-why"], [ReferenceKey "dec/units-by-tangled-path"], map ReferenceKey ["dec/docs-tree", "dec/doc-kind", "dec/video-reference", "diataxis"]]
   let howTo = "docs/how-to/tangle.md"
   tangle <- evalIO (T.pack <$> readFile howTo)
   Extraction tangleModel tangleFindings <- extractDialect howTo tangle
@@ -86,8 +86,8 @@ prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections = withTests 1 $ p
 -- | Front matter documents the page only at its top, so a --- line anywhere below it is a thematic
 -- break, as in Markdown, and neither front matter nor an orphan; a section whose heading is followed
 -- by a block rather than prose is no unit, a citation in backticks is an example rather than a
--- citation, and the video a page names is cited like a reference. ref:REQ-folio-support
--- ref:DEC-folio-dialect
+-- citation, and the video a page names is cited like a reference. ref:req/folio-support
+-- ref:dec/folio-dialect
 prop_theFolioDialectBindsFrontMatterToThePageOnlyAtItsTop :: Property
 prop_theFolioDialectBindsFrontMatterToThePageOnlyAtItsTop = withTests 1 $ property $ do
   Extraction model findings <-
@@ -104,7 +104,7 @@ prop_theFolioDialectBindsFrontMatterToThePageOnlyAtItsTop = withTests 1 $ proper
           , ""
           , "# Draw"
           , ""
-          , "Drawing needs a canvas. ref:DEC-canvas"
+          , "Drawing needs a canvas. ref:dec/canvas"
           , "Write `ref:not-a-citation` to cite."
           , ""
           , "---"
@@ -120,15 +120,15 @@ prop_theFolioDialectBindsFrontMatterToThePageOnlyAtItsTop = withTests 1 $ proper
       )
   whysOf model
     === [ ("folio/docs/how-to/draw.md/doc/shapes.how-to.draw", "id: shapes.how-to.draw\nkind: how-to\ntitle: Draw a shape\nvideo: draw-video")
-        , ("folio/docs/how-to/draw.md/doc/shapes.how-to.draw/section/Draw", "Drawing needs a canvas. ref:DEC-canvas\nWrite `ref:not-a-citation` to cite.")
+        , ("folio/docs/how-to/draw.md/doc/shapes.how-to.draw/section/Draw", "Drawing needs a canvas. ref:dec/canvas\nWrite `ref:not-a-citation` to cite.")
         ]
-  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "draw-video"], [ReferenceKey "DEC-canvas"]]
+  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "draw-video"], [ReferenceKey "dec/canvas"]]
   map (whatName . answerValue . unitWhat) (modelAllUnits model) === ["docs/how-to/draw.md", "shapes.how-to.draw", "Draw"]
   length [() | OrphanDocComment _ _ <- findings] === 0
 
 -- | Every tangled block of a section takes its Why from the section's prose, so the section's Why is
 -- all of its prose, before and after its fenced blocks, with the citations of all of it, and its
--- How is its blocks. ref:REQ-folio-support ref:DEC-folio-dialect ref:DEC-section-prose-is-why
+-- How is its blocks. ref:req/folio-support ref:dec/folio-dialect ref:dec/section-prose-is-why
 prop_theFolioDialectReadsAllOfASectionsProseAsItsWhyAndItsBlocksAsItsHow :: Property
 prop_theFolioDialectReadsAllOfASectionsProseAsItsWhyAndItsBlocksAsItsHow = withTests 1 $ property $ do
   Extraction model findings <-
@@ -137,13 +137,13 @@ prop_theFolioDialectReadsAllOfASectionsProseAsItsWhyAndItsBlocksAsItsHow = withT
       ( T.unlines
           [ "# Draw"
           , ""
-          , "Drawing needs a canvas. ref:DEC-canvas"
+          , "Drawing needs a canvas. ref:dec/canvas"
           , ""
           , "```haskell file=src/Draw.hs def=draw"
           , "draw = undefined"
           , "```"
           , ""
-          , "Prose after the block. ref:DEC-after"
+          , "Prose after the block. ref:dec/after"
           , ""
           , "```haskell file=src/Draw.hs def=erase"
           , "erase = undefined"
@@ -152,8 +152,8 @@ prop_theFolioDialectReadsAllOfASectionsProseAsItsWhyAndItsBlocksAsItsHow = withT
           , "The last word."
           ]
       )
-  whysOf model === [("folio/docs/how-to/draw.md/section/Draw", "Drawing needs a canvas. ref:DEC-canvas\n\nProse after the block. ref:DEC-after\n\nThe last word.")]
-  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "DEC-canvas", ReferenceKey "DEC-after"]]
+  whysOf model === [("folio/docs/how-to/draw.md/section/Draw", "Drawing needs a canvas. ref:dec/canvas\n\nProse after the block. ref:dec/after\n\nThe last word.")]
+  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "dec/canvas", ReferenceKey "dec/after"]]
   [howText (answerValue (unitHow u)) | u <- modelAllUnits model, whatName (answerValue (unitWhat u)) == "Draw"]
     === ["```haskell file=src/Draw.hs def=draw\ndraw = undefined\n```\n\n```haskell file=src/Draw.hs def=erase\nerase = undefined\n```"]
   length [() | OrphanDocComment _ _ <- findings] === 0
@@ -166,10 +166,10 @@ prop_theFolioDialectReadsAllOfASectionsProseAsItsWhyAndItsBlocksAsItsHow = withT
 -- seconds while two runs of prose could stand side by side, one parse for every way of splitting
 -- the lines; one run of prose now takes every line up to the next block or heading, and a field's
 -- value every line up to the next field, so a page has one parse and a long one reads in time.
--- ref:REQ-folio-support ref:DEC-folio-dialect
+-- ref:req/folio-support ref:dec/folio-dialect
 prop_aLongSectionAndFrontMatterWhoseValuesSpanLinesHaveOneParseSoTheFolioDialectReadsThemInTime :: Property
 prop_aLongSectionAndFrontMatterWhoseValuesSpanLinesHaveOneParseSoTheFolioDialectReadsThemInTime = withTests 1 $ property $ do
-  let prose = ["- Line " <> T.pack (show i) <> " of a long list, with words, punctuation, and ref:DEC-long." | i <- [1 .. 80 :: Int]]
+  let prose = ["- Line " <> T.pack (show i) <> " of a long list, with words, punctuation, and ref:dec/long." | i <- [1 .. 80 :: Int]]
   Extraction model findings <-
     extractDialect
       "docs/explanation/long.md"

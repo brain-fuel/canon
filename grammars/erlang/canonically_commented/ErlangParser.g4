@@ -27,21 +27,21 @@ parser grammar ErlangParser;
 
 // canon: a doc comment may stand between any two tokens, as inside an expression; where the grammar
 // does not accept one, canon reads the file without it and reports it as an orphan, as the strayComment
-// options say. ref:DEC-stray-comments
+// options say. ref:dec/stray-comments
 options {
     tokenVocab = ErlangLexer;
     strayComment = canonicalComment;
     strayComment = moduleComment;
 }
 
-/** An Erlang file: its forms, its -moduledoc, labeled file because it documents the module the file is, and documentation that documents nothing, labeled orphan. A module that compiles with export_all exports every function; any other module exports what its export lists name, and none when it has none, so its module declaration is read as one that labels an export that names no unit. A header, without a module declaration, exports everything. ref:DEC-erlang-dialect ref:DEC-export-rule */
+/** An Erlang file: its forms, its -moduledoc, labeled file because it documents the module the file is, and documentation that documents nothing, labeled orphan. A module that compiles with export_all exports every function; any other module exports what its export lists name, and none when it has none, so its module declaration is read as one that labels an export that names no unit. A header, without a module declaration, exports everything. ref:dec/erlang-dialect ref:dec/export-rule */
 // canon: a module without an export list and without export_all exports nothing.
 forms
     : (form | file = moduleComment | orphan = canonicalComment)* exportAllAttribute (form | file = moduleComment | orphan = canonicalComment)* EOF
     | (exportingForm | file = moduleComment | orphan = canonicalComment)* EOF
     ;
 
-/** A -compile attribute whose options hold export_all, which exports every function of the module. ref:DEC-erlang-dialect */
+/** A -compile attribute whose options hold export_all, which exports every function of the module. ref:dec/erlang-dialect */
 exportAllAttribute
     : '-' 'compile' '(' ('export_all' | '[' (compileOption ',')* 'export_all' (',' compileOption)* ']') ')' '.'
     ;
@@ -51,7 +51,7 @@ compileOption
     : expr
     ;
 
-/** A form of a module that does not compile with export_all: the module declaration, which then labels an export, or any other form. ref:DEC-erlang-dialect ref:DEC-export-rule */
+/** A form of a module that does not compile with export_all: the module declaration, which then labels an export, or any other form. ref:dec/erlang-dialect ref:dec/export-rule */
 exportingForm
     : file = canonicalComment? export = ModuleAttrName '(' tokAtom (',' expr)? ')' '.'
     | form
@@ -74,12 +74,12 @@ form
     | macroCall (';' (functionClause | macroCall))+ '.'
     ;
 
-/** The module declaration. An EDoc comment above it documents the module, so it is labeled file. ref:DEC-erlang-dialect */
+/** The module declaration. An EDoc comment above it documents the module, so it is labeled file. ref:dec/erlang-dialect */
 moduleDeclaration
     : file = canonicalComment? ModuleAttrName '(' tokAtom (',' expr)? ')' '.'
     ;
 
-/** An export list, of functions or of types, whose entries are labeled export, so a unit requires its comment when it is exported. ref:DEC-export-rule ref:DEC-erlang-dialect */
+/** An export list, of functions or of types, whose entries are labeled export, so a unit requires its comment when it is exported. ref:dec/export-rule ref:dec/erlang-dialect */
 exportAttribute
     : ExportAttrName '[' (exportEntry (',' exportEntry)*)? ']' ')' '.'
     ;
@@ -98,28 +98,28 @@ exportedName
     | '?' (tokAtom | tokVar) '/' tokInteger
     ;
 
-/** A type, -type, -opaque, or -nominal, documented as a function is. ref:DEC-erlang-dialect */
+/** A type, -type, -opaque, or -nominal, documented as a function is. ref:dec/erlang-dialect */
 typeDefinition
     : (orphan = canonicalComment | DocHidden '.' | marker += functionAttribute '.')*? why = canonicalComment (marker += functionAttribute '.')* typeAttribute '.' # type
     | (orphan = canonicalComment | marker += functionAttribute '.')*? hidden = DocHidden '.' (marker += functionAttribute '.')* why = canonicalComment? typeAttribute '.' # type
     | (marker += functionAttribute '.')* why = canonicalComment? typeAttribute '.' # type
     ;
 
-/** A record, documented as a function is. ref:DEC-erlang-dialect */
+/** A record, documented as a function is. ref:dec/erlang-dialect */
 recordDefinition
     : (orphan = canonicalComment | DocHidden '.' | marker += functionAttribute '.')*? why = canonicalComment (marker += functionAttribute '.')*? recordAttribute '.' # record
     | (orphan = canonicalComment | marker += functionAttribute '.')*? hidden = DocHidden '.' (marker += functionAttribute '.')*? why = canonicalComment? recordAttribute '.' # record
     | (marker += functionAttribute '.')*? why = canonicalComment? recordAttribute '.' # record
     ;
 
-/** A callback of a behaviour, whose comment is required. ref:DEC-erlang-dialect */
+/** A callback of a behaviour, whose comment is required. ref:dec/erlang-dialect */
 callbackDefinition
     : (orphan = canonicalComment | DocHidden '.' | marker += functionAttribute '.')*? why = canonicalComment (marker += functionAttribute '.')* required = callbackAttribute '.' # callback
     | (orphan = canonicalComment | marker += functionAttribute '.')*? hidden = DocHidden '.' (marker += functionAttribute '.')* why = canonicalComment? required = callbackAttribute '.' # callback
     | (marker += functionAttribute '.')* why = canonicalComment? required = callbackAttribute '.' # callback
     ;
 
-/** A function with its -spec and -doc metadata. A -doc string or an EDoc comment above or among them is its Why; the last one wins, so an earlier one is an orphan, and a later -doc false hides the function and is labeled hidden. ref:DEC-erlang-dialect ref:DEC-hidden-label */
+/** A function with its -spec and -doc metadata. A -doc string or an EDoc comment above or among them is its Why; the last one wins, so an earlier one is an orphan, and a later -doc false hides the function and is labeled hidden. ref:dec/erlang-dialect ref:dec/hidden-label */
 functionDefinition
     : (orphan = canonicalComment | DocHidden '.' | marker += functionAttribute '.')*? why = canonicalComment (marker += functionAttribute '.')* function_ '.' # function
     | (orphan = canonicalComment | marker += functionAttribute '.')*? hidden = DocHidden '.' (marker += functionAttribute '.')* why = canonicalComment? function_ '.' # function
@@ -977,13 +977,13 @@ compOp
     | '=/='
     ;
 
-/** A -doc string with the dot that ends it, or an EDoc comment: the canonical comment of the unit below. ref:DEC-erlang-dialect ref:DEC-grammar-carries-extraction-rules */
+/** A -doc string with the dot that ends it, or an EDoc comment: the canonical comment of the unit below. ref:dec/erlang-dialect ref:dec/grammar-carries-extraction-rules */
 canonicalComment
     : DOC_OPEN docPart* DOC_CLOSE '.'
     | (EDOC_OPEN | hidden = EDOC_HIDDEN_OPEN) docPart* EDOC_CLOSE?
     ;
 
-/** A -moduledoc string with the dot that ends it, the documentation of the module. ref:DEC-erlang-dialect */
+/** A -moduledoc string with the dot that ends it, the documentation of the module. ref:dec/erlang-dialect */
 moduleComment
     : MODULEDOC_OPEN docPart* DOC_CLOSE '.'
     ;

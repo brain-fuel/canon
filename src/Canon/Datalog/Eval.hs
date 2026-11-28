@@ -2,7 +2,7 @@
 -- against the result. Each stratum is computed semi-naively, so a round joins only the tuples new in
 -- the previous round, with every relation a join reads indexed on the columns it is probed by.
 -- A naive fixpoint is kept alongside as the oracle the semi-naive one is tested against.
--- ref:DEC-datalog-evaluation
+-- ref:dec/datalog-evaluation
 module Canon.Datalog.Eval
   ( evaluate
   , evaluateNaive
@@ -88,7 +88,7 @@ checkFacts an facts = mapM_ check (Map.toList facts)
 
 -- | The least model of a program over the given facts, with the facts included. It checks the
 -- program first, so only a checked program runs, and drops empty relations so the result is
--- canonical. ref:DEC-datalog-evaluation
+-- canonical. ref:dec/datalog-evaluation
 evaluate :: Program -> Facts -> Either DatalogError Facts
 evaluate prog facts = do
   an <- analyse prog
@@ -99,7 +99,7 @@ evaluate prog facts = do
 -- | The same least model computed by re-running every rule over everything known until nothing
 -- changes, with no indexes and no delta. It exists only as the independent reference the semi-naive
 -- evaluator is tested against, since a fast evaluator needs something simple to be right against.
--- ref:DEC-datalog-evaluation
+-- ref:dec/datalog-evaluation
 evaluateNaive :: Program -> Facts -> Either DatalogError Facts
 evaluateNaive prog facts = do
   an <- analyse prog

@@ -15,6 +15,12 @@ module Canon.Model.Id
   , isIdSegment
   , pathIdSegments
   , isReferenceKey
+  , ledgerPrefixes
+  , normalizeKey
+  , legacyKey
+  , legacyCitations
+  , referenceKeyword
+  , keywordReferenceKey
   ) where
 
 import Data.Aeson
@@ -67,7 +73,7 @@ isIdSegment s = not (T.null s) && not (T.any (\c -> c == '/' || isSpace c) s)
 -- dropped. A segment holds no whitespace, so each whitespace character of a name, as in a Swift
 -- package's "Parsable Types" directory, is percent-encoded as its UTF-8 bytes, %20 for a space; no
 -- other character is touched, so the id of a path without whitespace is the path itself, as it
--- always was. ref:DEC-path-id-segments
+-- always was. ref:dec/path-id-segments
 pathIdSegments :: FilePath -> [Text]
 pathIdSegments path = [encode (T.pack d) | d <- splitDirectories path, d /= "."]
   where
@@ -90,15 +96,78 @@ renderDecisionId (DecisionId unit) = decisionPrefix <> renderUnitId unit
 parseDecisionId :: Text -> Maybe DecisionId
 parseDecisionId t = T.stripPrefix decisionPrefix t >>= fmap DecisionId . parseUnitId
 
--- | A key starts and ends alphanumerically, so sentence punctuation after a citation is not part of
--- it.
+-- | A key is a name, or the namespace of a ledger entry and a name with one slash between them:
+-- dec/lossless-green-tree. A name starts and ends alphanumerically, so sentence punctuation
+-- after a citation is not part of it. ref:dec/edn-ledgers
 isReferenceKey :: Text -> Bool
-isReferenceKey t = case (T.uncons t, T.unsnoc t) of
-  (Just (first, _), Just (_, final)) -> isKeyEnd first && isKeyEnd final && T.all isKeyChar t
+isReferenceKey t = case T.splitOn "/" t of
+  [name] -> isName name
+  [namespace, name] -> namespace `elem` map T.toLower ledgerPrefixes && isName name
   _ -> False
   where
+    isName n = case (T.uncons n, T.unsnoc n) of
+      (Just (first, _), Just (_, final)) -> isKeyEnd first && isKeyEnd final && T.all isKeyChar n
+      _ -> False
     isKeyEnd c = isAscii c && isAlphaNum c
     isKeyChar c = isKeyEnd c || c == '.' || c == '_' || c == '-'
+
+-- | The prefixes of the ledger entries canon names: a decision is DEC-x in the ledgers and
+-- citations of before canon 0.4.0 and dec/x since, a requirement REQ-x and req/x. Any other key,
+-- such as a license or a paper, has no prefix and is its own name. ref:dec/edn-ledgers
+ledgerPrefixes :: [Text]
+ledgerPrefixes = ["DEC", "REQ"]
+
+-- | A key as canon 0.4.0 writes it, whichever form it was read in: DEC-x is dec/x, and the keys
+-- that are already in the new form or have no prefix are unchanged. ref:dec/edn-ledgers
+normalizeKey :: Text -> Text
+normalizeKey key = case T.breakOn "-" key of
+  (prefix, rest)
+    | prefix `elem` ledgerPrefixes, Just name <- T.stripPrefix "-" rest, not (T.null name) -> T.toLower prefix <> "/" <> name
+  _ -> key
+
+-- | A key as canon wrote it before 0.4.0: dec/x is DEC-x. ref:dec/edn-ledgers
+legacyKey :: Text -> Text
+legacyKey key = case T.breakOn "/" key of
+  (prefix, rest)
+    | prefix `elem` map T.toLower ledgerPrefixes, Just name <- T.stripPrefix "/" rest, not (T.null name) -> T.toUpper prefix <> "-" <> name
+  _ -> key
+
+-- | A text with every id of the new form in the old one, dec/x as DEC-x wherever it stands, which
+-- is the text a digest is taken of, so that a verdict signed before the ids were rewritten still
+-- applies to the material it was signed for. A word is an id when it is not the end of a longer
+-- name or path. ref:dec/edn-ledgers
+legacyCitations :: Text -> Text
+legacyCitations = go ""
+  where
+    go before t = case T.uncons t of
+      Nothing -> T.empty
+      Just (c, rest)
+        | startsPrefix before, Just (key, after) <- keyAt t -> legacyKey key <> go (T.takeEnd 1 key) after
+        | otherwise -> T.singleton c <> go (T.singleton c) rest
+    startsPrefix before = case T.uncons before of
+      Nothing -> True
+      Just (c, _) -> not (isAscii c && isAlphaNum c || c `elem` ("._-/" :: String))
+    keyAt t = case [p | p <- map T.toLower ledgerPrefixes, (p <> "/") `T.isPrefixOf` t] of
+      (p : _) ->
+        let name = T.takeWhile (\c -> isAscii c && isAlphaNum c || c `elem` ("._-" :: String)) (T.drop (T.length p + 1) t)
+            trimmed = T.dropWhileEnd (not . (\c -> isAscii c && isAlphaNum c)) name
+         in if T.null trimmed then Nothing else Just (p <> "/" <> trimmed, T.drop (T.length p + 1 + T.length trimmed) t)
+      [] -> Nothing
+
+-- | The keyword a key is written as in a ledger: dec/x stays dec/x, and a key without a namespace
+-- is in the ref namespace, as the registry's are. ref:dec/edn-ledgers
+referenceKeyword :: ReferenceKey -> Text
+referenceKeyword (ReferenceKey key)
+  | "/" `T.isInfixOf` key = key
+  | otherwise = "ref/" <> key
+
+-- | The key a ledger's keyword names, without the colon: the inverse of referenceKeyword. A
+-- keyword whose name is not a key is not one. ref:dec/edn-ledgers
+keywordReferenceKey :: Text -> Maybe ReferenceKey
+keywordReferenceKey keyword
+  | Just name <- T.stripPrefix "ref/" keyword = if isReferenceKey name && not ("/" `T.isInfixOf` name) then Just (ReferenceKey name) else Nothing
+  | isReferenceKey keyword && "/" `T.isInfixOf` keyword = Just (ReferenceKey keyword)
+  | otherwise = Nothing
 
 instance ToJSON UnitId where
   toJSON = toJSON . renderUnitId
@@ -120,7 +189,7 @@ instance FromJSON ReferenceKey where
 
 -- | What a verdict is about: a canonical comment, a ledger entry, a registry entry, or a row of
 -- a kind another tool raises, such as a surviving mutant, so one vetting directory signs off
--- every kind of canonical material. ref:DEC-human-sign-off ref:DEC-vetting-kinds
+-- every kind of canonical material. ref:dec/human-sign-off ref:dec/vetting-kinds
 data VettingKey
   = CommentKey DecisionId
   | LedgerKey ReferenceKey
@@ -142,15 +211,15 @@ renderVettingKey k = case k of
 -- | Parses a vetting key by its prefix; a prefix canon does not own names a declared kind.
 parseVettingKey :: Text -> Maybe VettingKey
 parseVettingKey t
-  | Just r <- T.stripPrefix "ledger/" t, isReferenceKey r = Just (LedgerKey (ReferenceKey r))
-  | Just r <- T.stripPrefix "registry/" t, isReferenceKey r = Just (RegistryKey (ReferenceKey r))
+  | Just r <- T.stripPrefix "ledger/" t, isReferenceKey r = Just (LedgerKey (ReferenceKey (normalizeKey r)))
+  | Just r <- T.stripPrefix "registry/" t, isReferenceKey r = Just (RegistryKey (ReferenceKey (normalizeKey r)))
   | Just d <- T.stripPrefix "doc/" t, not (T.null d), not (T.any isSpace d) = Just (DocKey (T.unpack d))
   | decisionPrefix `T.isPrefixOf` t = CommentKey <$> parseDecisionId t
   | (kind, rest) <- T.breakOn "/" t, isKindWord kind, Just i <- T.stripPrefix "/" rest, not (T.null i), not (T.any isSpace i) = Just (KindKey kind i)
   | otherwise = Nothing
 
 -- | A kind is named like a verdict word, and never by one of canon's own prefixes.
--- ref:DEC-vetting-kinds
+-- ref:dec/vetting-kinds
 isKindWord :: Text -> Bool
 isKindWord k = not (T.null k) && T.all (\c -> isAsciiLower c || isDigit c || c == '-') k && k `notElem` ["decision", "ledger", "registry", "doc"]
 
@@ -180,5 +249,5 @@ instance FromJSONKey ReferenceKey where
 
 parseKey :: MonadFail m => Text -> m ReferenceKey
 parseKey t
-  | isReferenceKey t = pure (ReferenceKey t)
+  | isReferenceKey t = pure (ReferenceKey (normalizeKey t))
   | otherwise = fail ("invalid reference key: " ++ T.unpack t)

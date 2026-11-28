@@ -1,5 +1,5 @@
 -- | The canonical model: code units and decisions linked by id, with evidence on every answer, which
--- is what canon emits, checks, and enforces. ref:DEC-parser-foundation
+-- is what canon emits, checks, and enforces. ref:dec/parser-foundation
 module Canon.Model
   ( Model (..)
   , schemaVersion

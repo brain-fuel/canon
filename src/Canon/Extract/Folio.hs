@@ -1,8 +1,8 @@
 -- | Extraction through Folio pages: the units of a tangled file are found by parsing what the
 -- pages tangle to, with the embedded language's own grammar, and then relocated into the pages,
 -- so every rule of the language applies unchanged and every finding points at a page. A page is
--- a unit of its own, kind doc, whose Why is all its prose. ref:DEC-units-by-tangled-path
--- ref:DEC-section-prose-is-why ref:DEC-doc-kind
+-- a unit of its own, kind doc, whose Why is all its prose. ref:dec/units-by-tangled-path
+-- ref:dec/section-prose-is-why ref:dec/doc-kind
 module Canon.Extract.Folio
   ( relocate
   , pageExtraction
@@ -146,7 +146,7 @@ pageExtraction config doc = Extraction (Model "folio" (configVersion config) Not
     why = (toWy (proseText (docProse doc))) {whyReferences = whyReferences (toWy (proseText (docProse doc))) ++ mapMaybe videoKey [Map.lookup "video" (docFront doc)]}
     toWy = toWhy . parseCanonicalComment
     videoKey v = case v of
-      Just k | isReferenceKey k -> Just (ReferenceKey k)
+      Just k | isReferenceKey k -> Just (ReferenceKey (normalizeKey k))
       _ -> Nothing
     root =
       CodeUnit

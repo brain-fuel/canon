@@ -6,8 +6,8 @@
 -- compared, so that extracting and inlining a function, and changing its signature, keep a unit's
 -- identity. A classifier (Canon.Match.Refactor) names what happened. Everything is derived and
 -- deterministic: files are taken in path order, ties break on node numbers, and a unit whose best
--- two candidates are within the margin is ambiguous and so is not continued. ref:DEC-matcher-node-passes
--- ref:DEC-matcher-normal-form
+-- two candidates are within the margin is ambiguous and so is not continued. ref:dec/matcher-node-passes
+-- ref:dec/matcher-normal-form
 module Canon.Match
   ( Result (..)
   , Named (..)
@@ -63,7 +63,7 @@ data Decider = ByAssertion | ByIdentity | ByNodes | ByNormalForm [Step]
 -- | What the author asserted, in the tags the caller gave its units, taken as fixed before anything
 -- is derived: pairs that continue, pairs that are never joined, old units that continue nothing,
 -- new units that continue nothing, and edges that are not continuation. The rest is derived around
--- them. ref:DEC-lineage-assertions
+-- them. ref:dec/lineage-assertions
 data Pins = Pins
   { pinJoin :: [(Int, Int)]
   , pinApart :: [(Int, Int)]
@@ -113,7 +113,7 @@ matchForestsPinned :: Thresholds -> Map.Map Text Text -> Pins -> Forest -> Fores
 matchForestsPinned th authored pins = matchForestsWith th authored pins ([], [])
 
 -- | The same for forests that leave out the files whose two sides are the same, as the replay's do for a file whose
--- tree did not change (ref:DEC-memory-target): the plain names of the units of those files, as the old side and the new
+-- tree did not change (ref:dec/memory-target): the plain names of the units of those files, as the old side and the new
 -- side have them, are the only thing of them the derivation reads. A unit is a helper the change introduced or removed
 -- only if the other side has no unit of its name, and a unit of a file that did not change is on both sides, so a name
 -- one of them has is a name the other side has, whether or not the file is in the forests.
@@ -126,7 +126,7 @@ matchForestsWith th authored pins (namesOld, namesNew) fo fn = case mapForests t
 -- A result with every field evaluated. A field that is still to be computed holds the whole of what
 -- it is computed from, the forests of both sides and the bag of every unit, for as long as the result
 -- is held, and a commit's result is held until it is judged; evaluated, it holds only its answer.
--- ref:DEC-matcher-forest
+-- ref:dec/matcher-forest
 settled :: Result -> Result
 settled r = foldr seq r [pairs (resContinued r), ints (resEnded r), ints (resNew r), foldl' (\() (a, bs) -> a `seq` ints bs) () (resAmbiguous r), named (resEdges r), named (resNamed r), named (resPinnedEdges r), Map.foldl' (\() d -> d `seq` ()) () (resScores r), Map.foldl' (\() d -> decided d) () (resDeciders r)]
   where
@@ -159,7 +159,7 @@ sideOf f = case foldl' addOwned (Owns NodeMap.empty NodeMap.empty NodeMap.empty)
   where
     -- What each unit owns is taken one unit at a time, and a unit's hashes and names are held only until its
     -- bag and its words are made, so that the hashes of every node of the forest are never held together.
-    -- ref:DEC-parser-memory
+    -- ref:dec/parser-memory
     addOwned (Owns own bags wordsOf) o =
       Owns (NodeMap.insertWith const (ownedUnit o) (ownedCount o) own) (NodeMap.insertWith const (ownedUnit o) (bagOfOwned o) bags) (NodeMap.insertWith const (ownedUnit o) (Words.fromColumn (ownedNames o UV.++ F.extraNames (ownedExtra o))) wordsOf)
     -- The hashes the unit's own nodes have, and the hashes of the nodes of the subtrees that were collapsed to one node, which
@@ -216,7 +216,7 @@ data Candidate = Candidate
 derive :: Thresholds -> Map.Map Text Text -> Pins -> (Set.Set Text, Set.Set Text) -> Forest -> Forest -> Mapping -> Result
 derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
   -- What is asked of the mapping is asked first, and all of it, so that the mapping is garbage before the bag of
-  -- every unit of both sides is built, which is when the derivation holds the most. ref:DEC-matcher-forest
+  -- every unit of both sides is built, which is when the derivation holds the most. ref:dec/matcher-forest
   votes `seq` exactRenames `seq`
   Result
     { resContinued = continued
@@ -248,11 +248,11 @@ derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
     so = sideOf fo
     sn = sideOf fn
     -- The pairs are folded over one at a time and not listed, because a list of every mapped pair is held whole
-    -- by whatever reads the pairs a second time. ref:DEC-data-oriented-tree
+    -- by whatever reads the pairs a second time. ref:dec/data-oriented-tree
     votes = Pairs.finish (foldMappedPairs (\acc o n -> case (F.enclosingUnit fo o, F.enclosingUnit fn n) of (Just eo, Just en) -> Pairs.bumpBy (1 + F.collapsedExtra fo o) eo en acc; _ -> acc) Pairs.emptyTally m)
     -- Units a rename accounts for are not helpers: a removed unit with a new unit like it under another
     -- name was renamed, and what a helper's name is called in is a matter for the renamed unit.
-    -- ref:DEC-matcher-renames
+    -- ref:dec/matcher-renames
     helpersN0 = foreign' sn extraNew so extraOld
     helpersO0 = foreign' so extraOld sn extraNew
     -- A rename in place: a removed unit and a new unit of one kind in one file, as like each other as
@@ -375,7 +375,7 @@ derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
     -- A match between units that are not the same by name and place is checked against the units
     -- the node mapping could not see because it is one to one: a second new unit as like the old one
     -- as the matched one, as when a rule is copied, or a second old unit as like the new one. Such a
-    -- match is ambiguous, whichever copy the mapping happened to choose. ref:DEC-matcher-rivals
+    -- match is ambiguous, whichever copy the mapping happened to choose. ref:dec/matcher-rivals
     placeSet = samePlaces fo fn
     takenNew = NodeMap.setFromList (map candNew selected ++ NodeMap.setToList blockedNew)
     takenOld = NodeMap.setFromList (map candOld selected ++ NodeMap.setToList blockedOld)
@@ -521,7 +521,7 @@ derive (Thresholds t margin) authored pins (extraOld, extraNew) fo fn m =
 -- from text the words before the equals sign are the siblings of the sign itself. A function that
 -- puts its parameters in parentheses has them in the first group, as commas. Nothing when the unit
 -- has none of these, or when its left-hand side is not a plain application.
--- ref:DEC-matcher-normal-form
+-- ref:dec/matcher-normal-form
 arityOf :: Side -> NodeId -> Maybe Int
 arityOf side u = case F.arityOverride (sideForest side) u of
   Just counted -> counted
@@ -530,7 +530,7 @@ arityOf side u = case F.arityOverride (sideForest side) u of
     Nothing -> equationArity side u
 
 -- | The count of parameters of every unit of a piece, in the order of its units, minus one for a unit with none: what
--- 'Canon.Match.Forest.collapsePiece' is given to keep for the units whose own nodes it takes out. ref:DEC-memory-target
+-- 'Canon.Match.Forest.collapsePiece' is given to keep for the units whose own nodes it takes out. ref:dec/memory-target
 pieceArities :: F.Piece -> UV.Vector Int32
 pieceArities piece = UV.fromList [maybe (-1) fromIntegral (arityOf (Side whole [] NodeMap.empty NodeMap.empty NodeMap.empty) u) | u <- F.units whole]
   where
@@ -615,7 +615,7 @@ affinityMargin = 0.15
 -- the margin of each other, one of them that stands where the old unit stood, by kind, file and
 -- name, is the continuation, and failing that one whose words are the old unit's, with the renames
 -- carried over, by clearly more than any other. The winner is raised just clear of the margin, so the
--- selection that follows sees no tie. ref:DEC-matcher-renames
+-- selection that follows sees no tie. ref:dec/matcher-renames
 settle :: Double -> Pairs.PairSet -> (NodeId -> NodeId -> Double) -> [Candidate] -> [Candidate]
 settle margin place affinityOf pool = map raise pool
   where

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Folio grammar (REQ-folio-support, DEC-folio-language, DEC-folio-dialect).
+# Corpus check for canon's Folio grammar (req/folio-support, dec/folio-language, dec/folio-dialect).
 # The Folio has no public corpus, so its repositories are the local projects written in it, read
 # in place and never modified: canon's own docs/, Rice's Tax's docs/ and the docs/ of its examples,
 # and wavelet's docs/ where that checkout exists. A Folio page is a Markdown file under a docs/ tree,

@@ -1,5 +1,5 @@
 -- | Text embedded in the executable when it is built, so a grammar canon reads itself needs no file
--- beside the binary and the build records which file it was made from. ref:DEC-edn-grammar
+-- beside the binary and the build records which file it was made from. ref:dec/edn-grammar
 module Canon.Embed
   ( embedText
   ) where

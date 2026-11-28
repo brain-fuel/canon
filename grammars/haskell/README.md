@@ -3,12 +3,12 @@
 `HaskellLexer.g4` and `HaskellParser.g4` are the Haskell grammar of
 [antlr/grammars-v4](https://github.com/antlr/grammars-v4) (BSD-3-Clause,
 Copyright (c) 2020 Evgeniy Slobodkin), with canon's changes. Every change is
-marked `// canon:` in the grammar and recorded as `DEC-haskell-grammar-fixes`
-in canon's `canonical_decisions.yaml`. The layout algorithm that the
+marked `// canon:` in the grammar and recorded as `dec/haskell-grammar-fixes`
+in canon's `canonical_decisions.edn`. The layout algorithm that the
 upstream port's `HaskellBaseLexer` implements is ported as a lexer hook,
 `src/Canon/Antlr4/Lex/Haskell.hs`, selected by the lexer's `superClass`.
 `canonically_commented/` holds the dialect canon extracts Haskell units with,
-recorded as `DEC-haskell-dialect`; it carries every change of the plain
+recorded as `dec/haskell-dialect`; it carries every change of the plain
 grammar.
 
 ## What canon changed
@@ -64,7 +64,7 @@ grammar.
   brackets are brackets; `[d|` opens a layout block as GHC's does; an empty
   module body closes at the end of the file; `rec` and `mdo` open a block only
   where `RecursiveDo` or `Arrows` is on.
-- Layout, in the hook, from canon 0.2.1 (`DEC-layout-bars-commas-and-of`):
+- Layout, in the hook, from canon 0.2.1 (`dec/layout-bars-commas-and-of`):
   the hook tracks where each block's current alternative, binding, or
   statement stands at the block's own level, so a bar after a body with no
   guard ends a `case`'s or `let`'s block (a `case` inside a comprehension), a
@@ -87,7 +87,7 @@ grammar.
 The dialect adds, beyond the plain grammar: a foreign import is a unit of
 kind `function`, named by the variable it binds, whose Why is the Haddock
 comment before it, and an undocumented one is owed a comment as a signature is
-(canon 0.2.4); a Haddock comment before a constructor documents it (`DEC-haskell-constructor-haddock`, canon 0.2.2),
+(canon 0.2.4); a Haddock comment before a constructor documents it (`dec/haskell-constructor-haddock`, canon 0.2.2),
 whether it stands above the constructor's bar or equals sign, as in
 `-- | doc` above `| C`, or after it on its line, as ormolu writes
 `| -- | doc` above `C`, or above a GADT constructor that declares one name; the
@@ -95,7 +95,7 @@ documented constructor is a unit of kind `constructor`, named by its
 constructor, prefix, infix (`:+`), backticked, record, existential, or strict,
 whose Why is the comment, and an undocumented constructor is no unit, so no
 other unit's id changes; a Haddock comment before a record field documents it
-(`DEC-haskell-field-haddock`, canon 0.2.3), whether it stands after the
+(`dec/haskell-field-haddock`, canon 0.2.3), whether it stands after the
 record's brace, above the field's comma, as in `-- | doc` above `, f :: T`, or
 after that comma, as ormolu and fourmolu write `, -- | doc` above `f :: T`, on
 one line or several; the documented field is a unit of kind `field`, named by
@@ -114,7 +114,7 @@ than its plain reading.
 GHC runs the C preprocessor before its lexer in a module with `CPP`, and the
 base library, lens, and aeson branch on compiler and package versions
 throughout. canon reads a module with directives the way it reads C# and F#
-(`DEC-preprocessor-builds`): directive lines are hidden, and each `#if` reads
+(`dec/preprocessor-builds`): directive lines are hidden, and each `#if` reads
 the first branch whose condition holds for some choice of the symbols it
 names. A condition canon cannot evaluate, such as
 `MIN_VERSION_base(4,8,0)` or `__GLASGOW_HASKELL__ >= 908`, is taken to hold,
@@ -134,7 +134,7 @@ as syntax, such as lens's `KVS(k1 k2)`, does not parse.
   `LANGUAGE` pragmas, not in a cabal file's `default-extensions`.
 - The parse-error rule of the layout algorithm is approximated for the
   tokens real code puts where a block cannot hold them (see
-  `DEC-haskell-grammar-fixes` and `DEC-layout-bars-commas-and-of`); a token
+  `dec/haskell-grammar-fixes` and `dec/layout-bars-commas-and-of`); a token
   no rule names stays out of reach.
 - `UnicodeSyntax` arrows and colons (`→`, `∷`, `⇒`, `∀`) lex as operators, not
   as the reserved symbols they stand for.
@@ -142,7 +142,7 @@ as syntax, such as lens's `KVS(k1 k2)`, does not parse.
   lens's unfinished `experimental/` code, which GHC rejects.
 - A doc comment the dialect does not read where it stands, such as one inside
   a deriving clause, is recovered as a stray comment with one more parse of
-  the file for each (`DEC-stray-comments`).
+  the file for each (`dec/stray-comments`).
 
 ## Corpus
 

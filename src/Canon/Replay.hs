@@ -1,7 +1,7 @@
 -- | Replaying a repository's history turns each commit into the pair of unit lists a matcher is
 -- given: the units of the files the commit changed, before and after. That pair is the matcher's
 -- real input, so tuning it on anything else would tune it for a situation that never occurs.
--- ref:DEC-replay-tuning
+-- ref:dec/replay-tuning
 module Canon.Replay
   ( Delta (..)
   , OpaqueOutcome (..)
@@ -64,13 +64,13 @@ data Delta = Delta
   , deltaNewTrees :: [(FilePath, Piece)]
   , deltaUnchanged :: [(FilePath, Unchanged)]
   -- ^ The files whose tree is the same on both sides, which have no piece in either list: only the kind and name of
-  -- each unit is kept of them, in pre-order, with the kind and hash of each. ref:DEC-memory-target
+  -- each unit is kept of them, in pre-order, with the kind and hash of each. ref:dec/memory-target
   , deltaOpaque :: [OpaqueOutcome]
   -- ^ How the opaque files, those no profile reads, map from before to after, by presentation hash alone. They have
-  -- no units, so no matcher reads this; it is read when it is asked for. ref:DEC-opaque-files
+  -- no units, so no matcher reads this; it is read when it is asked for. ref:dec/opaque-files
   , deltaSkipping :: Bool
   -- ^ Whether the delta was read to leave out what the matcher need not hold: the files whose tree did not change, and, when
-  -- the matcher builds its forests, the subtrees of the others that did not. ref:DEC-memory-target
+  -- the matcher builds its forests, the subtrees of the others that did not. ref:dec/memory-target
   }
 
 -- What is kept of a file that is held, once its pieces are read: the path, the side, the keys of its units, the hashes of its large
@@ -79,7 +79,7 @@ data Kept = Kept !FilePath !Bool [(Text, Word64)] !(UV.Vector Word64) !(UV.Vecto
 
 -- The most nodes a piece may have to be kept while the others of the commit are read: a larger piece is read from the cache again when
 -- the hashes that may be collapsed are known, since the pieces of a commit that changes every file are most of what it holds. A number of
--- nodes and not a time. ref:DEC-memory-target
+-- nodes and not a time. ref:dec/memory-target
 retainLimit :: Int
 retainLimit = 20000
 
@@ -88,7 +88,7 @@ retainLimit = 20000
 -- hashes and nothing more (except a file that has a unit's hash that a changed file's unit has too, which a copy of
 -- it is a rival of, and which is read as a changed file is). The last reads nothing: it fills the cache with what the
 -- commit's files need, their units and their trees, and holds none of it, for a process that is left when it is done, so
--- that what parsing builds, the grammars' lazily made tables among it, is not in the process that reads. ref:DEC-memory-target
+-- that what parsing builds, the grammars' lazily made tables among it, is not in the process that reads. ref:dec/memory-target
 data Trees = NoTrees | WholeTrees | ChangedTrees | PrepareTrees
   deriving (Eq, Show)
 
@@ -121,7 +121,7 @@ replayChangesTrees :: Trees -> Extractor -> FilePath -> Maybe FilePath -> Commit
 replayChangesTrees trees extractor0 repository worktree commit changes = do
   slots <- getNumCapabilities >>= newQSem
   -- Each side reads its files with the fixities of its own revision, the commit's and its parent's,
-  -- as `canon spit` reads the files of a checkout. ref:DEC-pratt-tables
+  -- as `canon spit` reads the files of a checkout. ref:dec/pratt-tables
   extractorBefore <- maybe (pure extractor0) (withRevisionFixities extractor0 repository) (commitParent commit)
   extractorAfter <- withRevisionFixities extractor0 repository (commitHash commit)
   let extractor = extractorAfter
@@ -147,7 +147,7 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
       -- The units of a file on one side, to see whether every one of them is a node of its tree.
       unitsOf = Map.fromListWith (flip (++)) [((p, s), [(i, u) | (i, u) <- zip [0 :: Int ..] us]) | (p, s, Right us) <- results]
   -- A tree that is not in the cache is parsed and stored first, holding nothing, and then every tree is read from the
-  -- cache, so that a commit with a cold cache holds what one with a warm cache does. ref:DEC-memory-target
+  -- cache, so that a commit with a cold cache holds what one with a warm cache does. ref:dec/memory-target
   _ <- if withTrees then mapConcurrently (\ensure -> bracket_ (waitQSem slots) (signalQSem slots) ensure) [e | (_, _, _, _, Just e) <- full] else pure []
   (treeResults, unchanged) <- if withTrees && trees /= PrepareTrees then readTrees slots unitsOf [(p, s, a) | (p, s, _, Just a, _) <- full] else pure ([], [])
   let trees' side = [(p, t) | (p, s, t) <- treeResults, s == side]
@@ -158,7 +158,7 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
   -- The units and what failed are made whole here as well, so that the delta holds none of what they were made from: a
   -- file's source text is read when the cache has no answer for it, and what reads it is kept by the actions that read
   -- the trees, which a delta that was still to be computed would keep, and the texts of every file of a commit with a
-  -- cold cache are hundreds of megabytes that a warm cache never reads. ref:DEC-memory-target
+  -- cold cache are hundreds of megabytes that a warm cache never reads. ref:dec/memory-target
   let oldUnits = if trees == PrepareTrees then [] else pick False
       newUnits' = if trees == PrepareTrees then [] else pick True
   _ <- evaluate (length oldUnits + length newUnits' + length failed + length oldTrees + length newTrees + length unchanged)
@@ -197,13 +197,13 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
     -- A file whose two sides have the same piece, and whose every unit is a node of it, is not held: its rows are kept
     -- and its pieces let go as soon as they are compared. The pieces of the others are made into the rows of their
     -- forests, and a file left out that has a unit whose hash a changed file's unit has is read again, as a changed
-    -- file is, since a copy of a unit is a rival of it that the derivation counts. ref:DEC-memory-target
+    -- file is, since a copy of a unit is a rival of it that the derivation counts. ref:dec/memory-target
     readTrees slots unitsOf actions = do
       let files = Map.toAscList (Map.fromListWith (flip (++)) [(p, [(s, a)]) | (p, s, a) <- actions])
           textKeys group = concat [unchangedKeys (unchangedOf (pieceOfRaw False raw)) | (_, raw) <- rawOfIndexed group]
           -- What is wanted of a file that is held, taken while its piece is at hand: the keys its units and the units its tree has no
           -- node for give, and the hashes of its large subtrees. Everything is made whole, so that it holds nothing of the piece, which
-          -- is kept only if it is small and is otherwise read again when it is wanted. ref:DEC-memory-target
+          -- is kept only if it is small and is otherwise read again when it is wanted. ref:dec/memory-target
           summarise (p, s, t) =
             let green = unchangedOf t
                 keys = unchangedKeys green ++ textKeys (snd (tagRows [(-1, row) | row <- unchangedRows green] (Map.findWithDefault [] (p, s) unitsOf)))
@@ -266,7 +266,7 @@ replayChangesTrees trees extractor0 repository worktree commit changes = do
           textOld = textOf False
           textNew = textOf True
           -- A unit alone at its place, in its file with its kind and name, continues as the unit of its place; two that share one are
-          -- told apart, or called ambiguous, by the passes, which only a forest that holds the file can do. ref:DEC-matcher-rivals
+          -- told apart, or called ambiguous, by the passes, which only a forest that holds the file can do. ref:dec/matcher-rivals
           places = unchangedRows green ++ concatMap (unchangedRows . unchangedOf) textOld
           alone = Set.size (Set.fromList places) == length places
       _ -> [Right (p, s, t) | (s, Just t) <- sides]
@@ -299,7 +299,7 @@ replayCommitsWith withTrees extractor repository commits handle = do
 -- to the modules that import them: the fixity declarations of every module of a language that lets a
 -- program declare them, read from the revision's tree, each module's facts kept in the cache by its
 -- blob so a revision costs a listing and the blobs not seen before. Everything else is unchanged.
--- ref:DEC-pratt-tables
+-- ref:dec/pratt-tables
 withRevisionFixities :: Extractor -> FilePath -> Text -> IO Extractor
 withRevisionFixities extractor repository revision
   | null declaring = pure extractor

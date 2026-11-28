@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Clojure grammar (REQ-clojure-support, DEC-clojure-grammar-fixes).
+# Corpus check for canon's Clojure grammar (req/clojure-support, dec/clojure-grammar-fixes).
 # Clones widely used Clojure projects, each pinned to a commit, shallow and blob-filtered, and
 # sparse where a repository is large; parses every .clj, .cljc, and .cljs file with the plain
 # grammar (grammars/clojure/Clojure.g4) under a per-file CPU-time limit; prints per repository the files

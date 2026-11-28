@@ -1,6 +1,6 @@
 -- | Elixir is read through canon's own structural Elixir grammar and the profile the Elixir sample
 -- ships, so these properties check both against what an Elixir author means by a definition and its
--- documentation. ref:DEC-elixir-grammar ref:REQ-elixir-support
+-- documentation. ref:dec/elixir-grammar ref:req/elixir-support
 module Canon.Extract.ElixirTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -68,7 +68,7 @@ sampleProfile = do
 
 -- | A real library must parse whole, with every def, defp, type, and test found where the Elixir
 -- compiler finds them, or an Elixir project's check would report parse failures instead of
--- findings. ref:REQ-elixir-support ref:DEC-elixir-grammar
+-- findings. ref:req/elixir-support ref:dec/elixir-grammar
 prop_elixirGrammarParsesTheJasonSampleIntoItsDefinitionsAndTests :: Property
 prop_elixirGrammarParsesTheJasonSampleIntoItsDefinitionsAndTests = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -84,8 +84,8 @@ prop_elixirGrammarParsesTheJasonSampleIntoItsDefinitionsAndTests = withTests 1 $
 
 -- | Elixir nests code inside strings and quotes text inside sigils, so a closing brace inside an
 -- interpolation, a quote inside a heredoc, or a parenthesis inside a sigil's interpolation must
--- not end the literal, or every statement after it would be misread. ref:REQ-elixir-support
--- ref:DEC-elixir-grammar
+-- not end the literal, or every statement after it would be misread. ref:req/elixir-support
+-- ref:dec/elixir-grammar
 prop_elixirLexerKeepsInterpolationsHeredocsAndSigilsWhole :: Property
 prop_elixirLexerKeepsInterpolationsHeredocsAndSigilsWhole = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -168,7 +168,7 @@ fixture =
     , "  use ExUnit.Case"
     , ""
     , "  describe \"area\" do"
-    , "    @doc \"Squares have the area of their side squared. ref:REQ-1\""
+    , "    @doc \"Squares have the area of their side squared. ref:req/1\""
     , "    @tag :fast"
     , "    test \"of a square\" do"
     , "      assert Shapes.area({:square, 2.0}) == 4.0"
@@ -183,7 +183,7 @@ fixture =
 -- @moduledoc documents the module around it, a # comment documents nothing, the clauses of a
 -- function are one function, and test makes a test, so the profile must bind, merge, and
 -- recognise each that way for the Why of an Elixir definition to be its documentation.
--- ref:REQ-elixir-support ref:DEC-elixir-grammar
+-- ref:req/elixir-support ref:dec/elixir-grammar
 prop_elixirProfileBindsDocAttributesMergesClausesAndRecognisesTests :: Property
 prop_elixirProfileBindsDocAttributesMergesClausesAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -215,7 +215,7 @@ prop_elixirProfileBindsDocAttributesMergesClausesAndRecognisesTests = withTests 
   whyOf "shape" === ["A shape is a circle or a square."]
   whyOf "area" === ["Areas are what shapes are for.", "The area of a shape scaled by a factor."]
   whyOf "hidden" === []
-  whyOf "of a square" === ["Squares have the area of their side squared. ref:REQ-1"]
+  whyOf "of a square" === ["Squares have the area of their side squared. ref:req/1"]
   length [() | OrphanDocComment _ _ <- findings] === 1
   map testsOf ["of a square", "uncommented", "twice"] === [[True], [True], [False]]
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
@@ -235,7 +235,7 @@ extractFixture source = do
 -- | An Elixir library defines operators with def a <~> b, generates functions with
 -- def unquote(name)(args), and names tests with strings, in parentheses or not, so each must be a
 -- unit named for what Elixir calls it, or its documentation would be reported as attached to
--- nothing and the unit as missing. ref:REQ-elixir-support ref:DEC-elixir-grammar
+-- nothing and the unit as missing. ref:req/elixir-support ref:dec/elixir-grammar
 prop_elixirProfileNamesOperatorUnquotedAndTestDefinitionsAsElixirDoes :: Property
 prop_elixirProfileNamesOperatorUnquotedAndTestDefinitionsAsElixirDoes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -279,7 +279,7 @@ prop_elixirProfileNamesOperatorUnquotedAndTestDefinitionsAsElixirDoes = withTest
 -- @doc false overrides an earlier @doc, and @doc false and @moduledoc false hide what they mark from
 -- the documentation, as ExDoc does, so canon must bind across blank lines, report the overridden
 -- @doc, and mark the hidden units hidden rather than missing their comment, while a test in a hidden
--- module still needs its requirement. ref:REQ-elixir-support ref:DEC-hidden-label
+-- module still needs its requirement. ref:req/elixir-support ref:dec/hidden-label
 prop_elixirProfileBindsADocAcrossBlankLinesAndHidesWhatDocFalseHides :: Property
 prop_elixirProfileBindsADocAcrossBlankLinesAndHidesWhatDocFalseHides = withTests 1 $ property $ do
   Extraction model findings <-
@@ -334,8 +334,8 @@ dialectProfile = Profile [".ex", ".exs"] (SplitGrammarFiles "grammars/elixir/can
 -- definition below their attributes across blank lines, a @typedoc only a type, @moduledoc documents
 -- the module wherever it
 -- sits in the body, the last @doc wins and @doc false hides, the clauses of a function are one unit,
--- and the Jason sample parses whole. ref:REQ-elixir-support ref:DEC-elixir-dialect
--- ref:DEC-hidden-label
+-- and the Jason sample parses whole. ref:req/elixir-support ref:dec/elixir-dialect
+-- ref:dec/hidden-label
 prop_elixirDialectReadsDocAndModuledocAsCanonicalCommentsAsElixirBindsThem :: Property
 prop_elixirDialectReadsDocAndModuledocAsCanonicalCommentsAsElixirBindsThem = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -381,7 +381,7 @@ prop_elixirDialectReadsDocAndModuledocAsCanonicalCommentsAsElixirBindsThem = wit
           , "defmodule ShapesTest do"
           , "  @moduledoc false"
           , "  describe \"area\" do"
-          , "    @doc \"Squares have the area of their side squared. ref:REQ-1\""
+          , "    @doc \"Squares have the area of their side squared. ref:req/1\""
           , "    @tag :fast"
           , "    test \"of a square\", do: :ok"
           , "  end"
@@ -414,7 +414,7 @@ prop_elixirDialectReadsDocAndModuledocAsCanonicalCommentsAsElixirBindsThem = wit
   whyOf "shape" === ["A shape is a circle or a square."]
   whyOf "area" === ["Areas are what shapes are for, #{verbatim}.", "The area scaled by #{inspect(%{by: \"}\"})}."]
   whyOf "<~>" === ["Combines."]
-  whyOf "of a square" === ["Squares have the area of their side squared. ref:REQ-1"]
+  whyOf "of a square" === ["Squares have the area of their side squared. ref:req/1"]
   whyOf "helper" === []
   length [() | OrphanDocComment _ _ <- findings] === 2
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
@@ -424,7 +424,7 @@ prop_elixirDialectReadsDocAndModuledocAsCanonicalCommentsAsElixirBindsThem = wit
 -- may stand, so canon must read a file with one inside an expression, among the arguments of a call,
 -- before a case clause, or at the end of a block, keep the Whys of its definitions, among them a @doc
 -- after a @spec, which Elixir binds, and report each one that documents nothing as an orphan.
--- ref:REQ-elixir-support ref:DEC-elixir-dialect ref:DEC-stray-comments
+-- ref:req/elixir-support ref:dec/elixir-dialect ref:dec/stray-comments
 prop_anElixirDocAttributeAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_anElixirDocAttributeAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   loaded <- evalIO (loadProfileInterpreter dialectProfile)
@@ -463,8 +463,8 @@ prop_anElixirDocAttributeAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrph
 -- expression, the full range alone, the type of a function of no arguments, atoms and names in any
 -- script, and uppercase sigil heredocs whose lines end in an escaped quote, so the plain grammar and
 -- the dialect must read each of them, or a file holding one would fail to parse. Each construct
--- stopped a file of the corpus in tools/corpus/elixir.sh. ref:REQ-elixir-support
--- ref:DEC-elixir-grammar ref:DEC-elixir-dialect
+-- stopped a file of the corpus in tools/corpus/elixir.sh. ref:req/elixir-support
+-- ref:dec/elixir-grammar ref:dec/elixir-dialect
 prop_theElixirGrammarAndDialectReadTheCorpusConstructsOfElixirsOwnLibrary :: Property
 prop_theElixirGrammarAndDialectReadTheCorpusConstructsOfElixirsOwnLibrary = withTests 1 $ property $ do
   let source =

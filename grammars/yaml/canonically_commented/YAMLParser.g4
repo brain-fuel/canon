@@ -29,13 +29,13 @@ options {
     tokenVocab = YAMLLexer;
 }
 
-/** A YAML stream: directives, document markers, and documents up to end of input. ref:DEC-pulumi-yaml-grammar */
+/** A YAML stream: directives, document markers, and documents up to end of input. ref:dec/pulumi-yaml-grammar */
 // canon: a bare document may follow a document end marker, as YAML 1.2 allows, and directives may stand before any later document's start marker.
 yamlFile
     : (DIRECTIVE NEWLINE)* (canonicalComment? DOCUMENT_START NEWLINE?)? document? (NEWLINE? (DOCUMENT_END (NEWLINE document)? | (DIRECTIVE NEWLINE)* canonicalComment? DOCUMENT_START NEWLINE? document?))* EOF
     ;
 
-/** A document: a Pulumi program, read by its sections, or any other node. ref:DEC-pulumi-yaml-grammar */
+/** A document: a Pulumi program, read by its sections, or any other node. ref:dec/pulumi-yaml-grammar */
 // canon: a document after a start marker may be indented as a whole, as Ansible playbooks often are.
 document
     : programMapping
@@ -43,12 +43,12 @@ document
     | INDENT blockNode DEDENT
     ;
 
-/** The top-level mapping of a Pulumi program. ref:DEC-pulumi-yaml-grammar */
+/** The top-level mapping of a Pulumi program. ref:dec/pulumi-yaml-grammar */
 programMapping
     : topEntry (NEWLINE topEntry)*
     ;
 
-/** An entry of a Pulumi program: the resources, variables, outputs, or config section, or the template section's config, whose entries are units, or any other entry such as name, runtime, or description. A comment above a section binds to nothing. ref:DEC-pulumi-yaml-grammar */
+/** An entry of a Pulumi program: the resources, variables, outputs, or config section, or the template section's config, whose entries are units, or any other entry such as name, runtime, or description. A comment above a section binds to nothing. ref:dec/pulumi-yaml-grammar */
 topEntry
     : canonicalComment? 'resources' COLON (INDENT resourceEntry (NEWLINE resourceEntry)* DEDENT)? # resourcesSection
     | canonicalComment? 'variables' COLON (INDENT variableEntry (NEWLINE variableEntry)* DEDENT)? # variablesSection
@@ -58,58 +58,58 @@ topEntry
     | mappingEntry # otherEntry
     ;
 
-/** A resource, a unit named by its logical name, with the comment directly above it as its Why and its type, properties, and options as its How. Pulumi defines no description field on a resource. ref:DEC-pulumi-yaml-grammar */
+/** A resource, a unit named by its logical name, with the comment directly above it as its Why and its type, properties, and options as its How. Pulumi defines no description field on a resource. ref:dec/pulumi-yaml-grammar */
 resourceEntry
     : why = canonicalComment? keyName COLON how = mappingValue? # resource
     ;
 
-/** A variable, a unit named by its key, with the comment directly above it as its Why and its expression as its How. ref:DEC-pulumi-yaml-grammar */
+/** A variable, a unit named by its key, with the comment directly above it as its Why and its expression as its How. ref:dec/pulumi-yaml-grammar */
 variableEntry
     : why = canonicalComment? keyName COLON how = mappingValue? # variable
     ;
 
-/** An output, a unit named by its key, with the comment directly above it as its Why and its expression as its How. An output requires a Why, because it is the stack's interface. ref:DEC-pulumi-yaml-grammar */
+/** An output, a unit named by its key, with the comment directly above it as its Why and its expression as its How. An output requires a Why, because it is the stack's interface. ref:dec/pulumi-yaml-grammar */
 outputEntry
     : why = canonicalComment? required = keyName COLON how = mappingValue? # output
     ;
 
-/** A config key, a unit named by its key. The comment directly above it is its Why, and so is its description, which Pulumi shows as its documentation; a comment above wins over the description. A key that declares a type or a default is a declaration of the stack's interface and requires a Why; a key that only sets a value, as a stack file's keys do, does not. ref:DEC-pulumi-yaml-grammar */
+/** A config key, a unit named by its key. The comment directly above it is its Why, and so is its description, which Pulumi shows as its documentation; a comment above wins over the description. A key that declares a type or a default is a declaration of the stack's interface and requires a Why; a key that only sets a value, as a stack file's keys do, does not. ref:dec/pulumi-yaml-grammar */
 configEntry
     : why = canonicalComment? keyName COLON INDENT (canonicalComment? 'description' COLON why = docScalar | canonicalComment? required = 'type' COLON mappingValue? | canonicalComment? required = 'default' COLON mappingValue? | mappingEntry) (NEWLINE (canonicalComment? 'description' COLON why = docScalar | canonicalComment? required = 'type' COLON mappingValue? | canonicalComment? required = 'default' COLON mappingValue? | mappingEntry))* DEDENT # config
     | why = canonicalComment? keyName COLON mappingValue? # config
     ;
 
-/** An entry of a program's template section: its config section, whose entries are units, or any other entry such as displayName or description. ref:DEC-pulumi-yaml-grammar */
+/** An entry of a program's template section: its config section, whose entries are units, or any other entry such as displayName or description. ref:dec/pulumi-yaml-grammar */
 templateField
     : canonicalComment? 'config' COLON (INDENT templateConfigEntry (NEWLINE templateConfigEntry)* DEDENT)? # templateConfigSection
     | mappingEntry # otherTemplateField
     ;
 
-/** A config key of a program's template, which pulumi new asks for when it makes a project from the program: a unit of kind templateConfig named by its key, read as a config key is. ref:DEC-pulumi-yaml-grammar */
+/** A config key of a program's template, which pulumi new asks for when it makes a project from the program: a unit of kind templateConfig named by its key, read as a config key is. ref:dec/pulumi-yaml-grammar */
 templateConfigEntry
     : why = canonicalComment? keyName COLON INDENT (canonicalComment? 'description' COLON why = docScalar | canonicalComment? required = 'type' COLON mappingValue? | canonicalComment? required = 'default' COLON mappingValue? | mappingEntry) (NEWLINE (canonicalComment? 'description' COLON why = docScalar | canonicalComment? required = 'type' COLON mappingValue? | canonicalComment? required = 'default' COLON mappingValue? | mappingEntry))* DEDENT # templateConfig
     | why = canonicalComment? keyName COLON mappingValue? # templateConfig
     ;
 
-/** The key of a unit, whose text without quotes is its What. ref:DEC-pulumi-yaml-grammar */
+/** The key of a unit, whose text without quotes is its What. ref:dec/pulumi-yaml-grammar */
 keyName
     : what = PLAIN
     | QUOTE_OPEN what = QUOTED_TEXT? QUOTE_CLOSE
     ;
 
-/** A scalar written as documentation: a plain scalar with its continuation lines, a quoted scalar, or a block scalar. ref:DEC-pulumi-yaml-grammar */
+/** A scalar written as documentation: a plain scalar with its continuation lines, a quoted scalar, or a block scalar. ref:dec/pulumi-yaml-grammar */
 docScalar
     : PLAIN plainContinuation?
     | quoted
     | blockScalar
     ;
 
-/** A canonical comment: one or more comment lines with nothing between them, holding prose, reference citations, and license citations. ref:DEC-comment-reasons ref:DEC-pulumi-yaml-grammar */
+/** A canonical comment: one or more comment lines with nothing between them, holding prose, reference citations, and license citations. ref:dec/comment-reasons ref:dec/pulumi-yaml-grammar */
 canonicalComment
     : (DOC_OPEN docPart*)+
     ;
 
-/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:DEC-grammar-carries-extraction-rules */
+/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:dec/grammar-carries-extraction-rules */
 docPart
     : ref = DOC_REF
     | license = DOC_LICENSE

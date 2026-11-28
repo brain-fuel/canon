@@ -7,7 +7,7 @@
 # then parses every file the plain grammar parsed with the canonically commented dialect, which must
 # parse them all. Large repositories are sampled by subdirectory with a sparse checkout; the sampled
 # paths are the patterns after the commit below. See jsts-common.sh for the environment it reads.
-# ref:DEC-more-languages ref:DEC-typescript-dialect ref:DEC-javascript-jsx
+# ref:dec/more-languages ref:dec/typescript-dialect ref:dec/javascript-jsx
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 

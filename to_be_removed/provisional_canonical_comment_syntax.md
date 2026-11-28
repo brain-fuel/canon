@@ -2,18 +2,18 @@
 
 Waiting for: the canonically commented grammars per language, which define
 comment structure and attachment. The ANTLR meta-grammar has one since
-2026-09-14 (ref DEC-grammar-carries-extraction-rules in the ledger), so
+2026-09-14 (ref dec/grammar-carries-extraction-rules in the ledger), so
 nothing here applies to `.g4` files any more. Everything here is provisional
 and applies only to languages checked through a profile with `units`, which
 today are the sample languages Erlang, Clojure, Prolog, and Haskell, and
 Rust, whose profile names its doc-comment openers so that only `///` binds
-below and `//!` binds to the enclosing module or file (ref DEC-rust-grammar),
+below and `//!` binds to the enclosing module or file (ref dec/rust-grammar),
 C# and F#, whose profiles name `///` as the outer opener and `#` as the
 directive opener, so a preprocessor line or a plain comment between a doc
-comment and its declaration does not part them (ref DEC-csharp-grammar and
-DEC-fsharp-grammar), Elixir, whose profile scans `@doc` and `@moduledoc`
-attributes as doc comments (ref DEC-elixir-grammar), and Gleam, whose profile
-binds `///` below and `////` to the file (ref DEC-gleam-grammar).
+comment and its declaration does not part them (ref dec/csharp-grammar and
+dec/fsharp-grammar), Elixir, whose profile scans `@doc` and `@moduledoc`
+attributes as doc comments (ref dec/elixir-grammar), and Gleam, whose profile
+binds `///` below and `////` to the file (ref dec/gleam-grammar).
 
 Date: 2026-09-14
 

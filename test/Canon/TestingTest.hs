@@ -1,4 +1,4 @@
--- | Test recognition must follow the table exactly. ref:DEC-test-requirement-check
+-- | Test recognition must follow the table exactly. ref:dec/test-requirement-check
 module Canon.TestingTest (tests) where
 
 import Canon.Testing

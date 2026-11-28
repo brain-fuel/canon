@@ -3,7 +3,7 @@
 -- The rules of what a block's prose is follow wavelet's tangler, which this replaces: prose
 -- accumulates from the last heading, blank lines are kept once prose has started, and a tangled
 -- block clears it so two blocks under one heading do not both claim the same paragraphs.
--- ref:DEC-folio-language ref:DEC-section-prose-is-why
+-- ref:dec/folio-language ref:dec/section-prose-is-why
 module Canon.Folio
   ( Document (..)
   , Block (..)

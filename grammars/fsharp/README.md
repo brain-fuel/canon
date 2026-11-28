@@ -4,7 +4,7 @@
 MIT license, because [antlr/grammars-v4](https://github.com/antlr/grammars-v4)
 has no F# grammar (checked at commit
 `7df52be94698550d219d299d04105c6bafadd9c3`). They are recorded as
-`DEC-fsharp-grammar` in canon's `canonical_decisions.yaml`.
+`dec/fsharp-grammar` in canon's `canonical_decisions.edn`.
 
 ## What it reads
 
@@ -78,12 +78,12 @@ A signature file, `.fsi`, declares what its implementation exports and carries
 its documentation. The profile's `signatures` maps `.fsi` to `.fs`, and when
 `canon check` reads both files of a name, the comment is required on the
 signature and not on the implementation, and what the signature leaves out is
-private, as `DEC-fsharp-signatures` records.
+private, as `dec/fsharp-signatures` records.
 
 ## Canonically commented dialect
 
 `canonically_commented/FSharpLexer.g4` and `FSharpParser.g4` are the grammar
-with `///` comments as canonical comments, recorded as `DEC-fsharp-dialect`.
+with `///` comments as canonical comments, recorded as `dec/fsharp-dialect`.
 Each change is marked `// canon:`:
 
 - `///` opens a doc comment on the default channel, in the `DocLine` mode,
@@ -104,7 +104,7 @@ Each change is marked `// canon:`:
   nothing, or inside an expression or brackets is an `orphan`. One the grammar
   does not accept where it stands is read out of the file and reported as an
   `orphan` too, since the parser's `strayComment` option names
-  `canonicalComment` (`DEC-stray-comments`), so a doc comment never fails the
+  `canonicalComment` (`dec/stray-comments`), so a doc comment never fails the
   parse.
 
 ## Corpus

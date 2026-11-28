@@ -2,7 +2,7 @@
 -- banner and a documentation comment generated from each block's prose, byte for byte as
 -- wavelet's tangler wrote them, so the first regeneration of an existing tree changes nothing.
 -- A line map records where every tangled line came from, so a unit found in the tangled text is
--- reported in the page. ref:DEC-tangle-in-canon ref:DEC-tangle-output-format
+-- reported in the page. ref:dec/tangle-in-canon ref:dec/tangle-output-format
 module Canon.Tangle
   ( Origin (..)
   , Tangled (..)
@@ -76,7 +76,7 @@ assemble embedding blocks = [render file | file <- nub (map blockFile blocks)]
 -- | The generated documentation comment of a block: its prose converted for the comment's markup,
 -- wrapped to the width less the opener, a blank line, and the address of its section. Scaffolding
 -- gets one only when its section carries prose, so a module header documented in its page has a
--- comment too. ref:DEC-header-blocks-documented
+-- comment too. ref:dec/header-blocks-documented
 docComment :: Embedding -> Block -> [Text]
 docComment embedding block
   | docMarkup style == "none" = []

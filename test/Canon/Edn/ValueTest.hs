@@ -1,7 +1,7 @@
 -- | EDN is read and written by canon's own grammar. The tree must print every byte back, the value
 -- read from it must be the value the printer wrote, the printer must be stable, a string with line
 -- breaks must come back as written, and a text that is not EDN must say where it fails and still
--- give a tree. ref:DEC-edn-grammar
+-- give a tree. ref:dec/edn-grammar
 module Canon.Edn.ValueTest (tests) where
 
 import Canon.Antlr4.Interpret (loadInterpreter, renderInterpretError)
@@ -297,7 +297,7 @@ prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins :: Property
 prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins = withTests 1 . property $ do
   (whys, findings) <- extractedEdn $ T.unlines
     [ "{"
-    , "  :dec/x {:status :decided :answer \"Because of ref:REQ-x,\n  and more.\"}"
+    , "  :dec/x {:status :decided :answer \"Because of ref:req/x,\n  and more.\"}"
     , "  ;; the comment wins"
     , "  :dec/y {:answer \"Not the Why.\"}"
     , "  :dec/z {:answer nil}"
@@ -305,7 +305,7 @@ prop_theAnswerOfAnEntryIsItsWhyAndACommentAboveWins = withTests 1 . property $ d
     , "}"
     ]
   annotate (show (whys, findings))
-  [(T.takeWhileEnd (/= '/') u, why) | (u, why) <- whys] === [("x", "Because of ref:REQ-x,\nand more."), ("y", "the comment wins")]
+  [(T.takeWhileEnd (/= '/') u, why) | (u, why) <- whys] === [("x", "Because of ref:req/x,\nand more."), ("y", "the comment wins")]
   findings === []
 
 prop_anEntryWithANonKeywordKeyIsNoUnit :: Property

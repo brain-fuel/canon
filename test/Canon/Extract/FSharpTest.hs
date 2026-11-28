@@ -1,6 +1,6 @@
 -- | F# is read through canon's own F# grammar, whose lexer hook turns the offside rule into layout
 -- tokens, and the profile the F# sample ships, so these properties check both against what an F#
--- author means by a declaration and its documentation. ref:DEC-fsharp-grammar ref:REQ-fsharp-support
+-- author means by a declaration and its documentation. ref:dec/fsharp-grammar ref:req/fsharp-support
 module Canon.Extract.FSharpTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -74,7 +74,7 @@ sampleProfile = do
 
 -- | Real F# must parse whole, with every module, binding, and type a file declares found where the
 -- compiler finds it, or an F# project's check would report parse failures instead of findings.
--- ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_fsharpGrammarParsesTheViewEngineSampleIntoItsDeclarations :: Property
 prop_fsharpGrammarParsesTheViewEngineSampleIntoItsDeclarations = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -96,7 +96,7 @@ prop_fsharpGrammarParsesTheViewEngineSampleIntoItsDeclarations = withTests 1 $ p
 -- | The parser finds where a declaration ends only through the layout tokens the hook emits, so the
 -- hook must emit them as the offside rule reads the lines, suppress them inside brackets, keep
 -- characters, type parameters, nested comments, and the (*) operator apart, and read one branch
--- of each #if. ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- of each #if. ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_fsharpLexerTurnsTheOffsideRuleIntoLayoutTokensOutsideBrackets :: Property
 prop_fsharpLexerTurnsTheOffsideRuleIntoLayoutTokensOutsideBrackets = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -175,7 +175,7 @@ fixture =
     , "let never () = ()"
     , "#endif"
     , ""
-    , "/// Squares have the area of their side squared. ref:REQ-1"
+    , "/// Squares have the area of their side squared. ref:req/1"
     , "[<Fact>]"
     , "let ``square area is side squared`` () ="
     , "    Assert.Equal(4.0, area (Square 2.0))"
@@ -194,7 +194,7 @@ fixture =
 -- not part them, a private or internal declaration is not what a module exports, and an xUnit,
 -- NUnit, FsCheck, or Expecto attribute makes a binding a test, so the profile must bind, require,
 -- and recognise each that way for the Why of an F# declaration to be its documentation.
--- ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_fsharpProfileBindsDocCommentsExemptsPrivateDeclarationsAndRecognisesTests :: Property
 prop_fsharpProfileBindsDocCommentsExemptsPrivateDeclarationsAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -255,7 +255,7 @@ prop_fsharpProfileBindsDocCommentsExemptsPrivateDeclarationsAndRecognisesTests =
         , "fsharp/Shapes.fs/module/Shapes.Drawing/function/``uncommented property``"
         , "fsharp/Shapes.fs/module/Shapes.Drawing/value/tests"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | An F# fixture extracted through the sample's profile under a path.
 extractAt :: FilePath -> Text -> PropertyT IO Extraction
@@ -279,7 +279,7 @@ whysOf model = [(whatName (answerValue (unitWhat u)), whyText (answerValue (deci
 -- | A statically resolved type parameter list may span lines, as F# lets angle brackets do, and a
 -- type parameter may be quoted in double backticks; a parser that refused either lost the
 -- declaration and reported its documentation as attached to nothing, while a less-than sign that is
--- a comparison must still be read as one. ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- a comparison must still be read as one. ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_fsharpTypeParametersSpanLinesAndMayBeQuoted :: Property
 prop_fsharpTypeParametersSpanLinesAndMayBeQuoted = withTests 1 $ property $ do
   Extraction model findings <-
@@ -310,7 +310,7 @@ prop_fsharpTypeParametersSpanLinesAndMayBeQuoted = withTests 1 $ property $ do
 
 -- | A union's members may follow a single case whose fields are a multi-line anonymous record, and
 -- they are the union's members, documented as members, not part of the case's type.
--- ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_theMembersAfterAUnionCaseWithAnAnonymousRecordAreTheUnions :: Property
 prop_theMembersAfterAUnionCaseWithAnAnonymousRecordAreTheUnions = withTests 1 $ property $ do
   Extraction model findings <-
@@ -333,7 +333,7 @@ prop_theMembersAfterAUnionCaseWithAnAnonymousRecordAreTheUnions = withTests 1 $ 
 
 -- | A let inside a function is private to it but may carry a Why, and a doc comment on one is its
 -- documentation rather than a comment attached to nothing; such a binding needs no comment.
--- ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_aDocCommentOnALocalLetBindsToIt :: Property
 prop_aDocCommentOnALocalLetBindsToIt = withTests 1 $ property $ do
   Extraction model findings <-
@@ -365,7 +365,7 @@ prop_aDocCommentOnALocalLetBindsToIt = withTests 1 $ property $ do
 -- | With a signature file, F# takes the documentation of what the signature declares from it and
 -- hides what it leaves out, so the comment is required on the signature's val and type, the
 -- implementation's binding is documented by it, and a binding the signature omits is private.
--- ref:REQ-fsharp-support ref:DEC-fsharp-signatures
+-- ref:req/fsharp-support ref:dec/fsharp-signatures
 prop_aSignatureFileCarriesTheCommentsOfItsImplementation :: Property
 prop_aSignatureFileCarriesTheCommentsOfItsImplementation = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -424,7 +424,7 @@ extractDialect path source = do
 -- | Doc comments are tokens of the dialect, and the lexer hook must place them so the offside rule
 -- reads real F# as before: the dialect must find the units the profile finds, with the same
 -- requirements and doc comments, on the sample; only the plain license comment the profile binds
--- to the file is no canonical comment in the dialect. ref:REQ-fsharp-support ref:DEC-fsharp-dialect
+-- to the file is no canonical comment in the dialect. ref:req/fsharp-support ref:dec/fsharp-dialect
 prop_theFSharpDialectReadsTheViewEngineSampleAsTheProfileDoes :: Property
 prop_theFSharpDialectReadsTheViewEngineSampleAsTheProfileDoes = withTests 1 $ property $ do
   let file = "src/Giraffe.ViewEngine/Engine.fs"
@@ -439,7 +439,7 @@ prop_theFSharpDialectReadsTheViewEngineSampleAsTheProfileDoes = withTests 1 $ pr
 -- | In the dialect the grammar says where a doc comment binds: above a declaration and its
 -- attributes, a case with its bar, a field, a member, and a local let, while one after the
 -- attributes or inside an expression binds to nothing and is reported; what is private needs none.
--- ref:REQ-fsharp-support ref:DEC-fsharp-dialect
+-- ref:req/fsharp-support ref:dec/fsharp-dialect
 prop_theFSharpDialectBindsDocCommentsToDeclarationsAndReportsMisplacedOnes :: Property
 prop_theFSharpDialectBindsDocCommentsToDeclarationsAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -494,8 +494,8 @@ prop_theFSharpDialectBindsDocCommentsToDeclarationsAndReportsMisplacedOnes = wit
 -- | The F# compiler warns of a doc comment that is on no valid element and compiles the file, so
 -- canon must read a file with one inside an expression, among the arguments of a call, before a
 -- match arm, after the attributes, or at the end of a body, keep the Whys of its declarations, and
--- report each such comment as an orphan. ref:REQ-fsharp-support ref:DEC-fsharp-dialect
--- ref:DEC-stray-comments
+-- report each such comment as an orphan. ref:req/fsharp-support ref:dec/fsharp-dialect
+-- ref:dec/stray-comments
 prop_anFSharpDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_anFSharpDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   Extraction model findings <-
@@ -543,7 +543,7 @@ parsedOrFail interpreter source =
 -- equals sign on a line of its own, access on each name of a tuple binding, a struct tuple
 -- parameter, union cases at the column of type with members and no with, a return type on the
 -- line below the parameters, a constraint whose member signature holds an equals sign, and an
--- abbreviation's name below and with its attributes. ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- abbreviation's name below and with its attributes. ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_theFSharpGrammarReadsTheDeclarationLayoutsOfTheCorpusAsDeclarations :: Property
 prop_theFSharpGrammarReadsTheDeclarationLayoutsOfTheCorpusAsDeclarations = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -603,7 +603,7 @@ prop_theFSharpGrammarReadsTheDeclarationLayoutsOfTheCorpusAsDeclarations = withT
 -- sign one column right of a type at the start of a file is read as level with the namespace; and
 -- a less-than or greater-than sign inside parentheses is an operator, as in a constraint's member
 -- signature, so it must not open or close the type application the hook lays out as brackets.
--- ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_aByteOrderMarkAndAnOperatorInAConstraintLeaveTheFSharpLayoutAsWritten :: Property
 prop_aByteOrderMarkAndAnOperatorInAConstraintLeaveTheFSharpLayoutAsWritten = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -626,7 +626,7 @@ prop_aByteOrderMarkAndAnOperatorInAConstraintLeaveTheFSharpLayoutAsWritten = wit
 -- union's equals sign on the line below its name, default val, an attribute whose argument is a
 -- name, a value named by an as pattern or bound to a struct tuple, and a value's equals sign below
 -- its return type. Each must be read as the declaration it is, not as an expression.
--- ref:REQ-fsharp-support ref:DEC-fsharp-grammar
+-- ref:req/fsharp-support ref:dec/fsharp-grammar
 prop_theFSharpGrammarReadsClassAndEndBodiesAndTheLayoutsFantomasWritesAsDeclarations :: Property
 prop_theFSharpGrammarReadsClassAndEndBodiesAndTheLayoutsFantomasWritesAsDeclarations = withTests 1 $ property $ do
   interpreter <- interpreterOrFail

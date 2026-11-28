@@ -12,7 +12,7 @@
 -- accepted wherever the grammar takes one terminal or rule. The smallest repair after which the
 -- parse gets well beyond the failure is kept, and the parse goes on from it, so every repair moves
 -- the failure forward by tokens and the loop ends: a repair always consumes the failing token or
--- reads past it. A file no repair reads becomes one error node. ref:DEC-resilient-recovery
+-- reads past it. A file no repair reads becomes one error node. ref:dec/resilient-recovery
 module Canon.Antlr4.Resilient
   ( SyntaxError (..)
   , parseResilient
@@ -85,7 +85,7 @@ data Progress = Progress
 -- apart reads the file; and it does not take a span that holds a brace and not the brace's partner.
 -- A token of unlexableTokenName, which the lexer sets aside for source it could not read, is an
 -- error already, with the reason the lexer gives for it at its offset.
--- ref:DEC-resilient-recovery
+-- ref:dec/resilient-recovery
 parseResilient :: PredicateHook -> Grammar ann -> Name -> [Name] -> Map.Map Int Text -> [Token] -> Either ParseError (ParseTree, [SyntaxError])
 parseResilient hook grammar start declarations reasons allTokens = case preparedTokens prepared visible of
   Nothing -> error "canon: a token list has a token its own preparation did not classify"

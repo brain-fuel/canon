@@ -107,8 +107,8 @@ upstream's, without its performance chart. canon interprets the grammar itself
 and has no port of the `CSharpLexerBase` and `CSharpParserBase` classes, so
 the lexer's base class is ported as the `Canon.Antlr4.Lex.CSharp` hook, the
 lexer's predicates are replaced, and C# 8 to 14 syntax is added. Every change
-is marked `// canon:` in the grammar and recorded as `DEC-csharp-grammar`
-in canon's `canonical_decisions.yaml`:
+is marked `// canon:` in the grammar and recorded as `dec/csharp-grammar`
+in canon's `canonical_decisions.edn`:
 
 - The hook tracks the braces of each interpolation hole, so the brace that
   closes a hole returns to the string, and switches to the format mode at a
@@ -118,7 +118,7 @@ in canon's `canonical_decisions.yaml`:
   the others. A build is an assignment of the symbols the file's conditions
   name; a symbol the file `#define`s or `#undef`s overrides it. canon reads a
   file once per build of a few that together read every branch some build
-  compiles, and merges what each finds, as `DEC-preprocessor-builds` records.
+  compiles, and merges what each finds, as `dec/preprocessor-builds` records.
   Upstream evaluated the condition with no symbols defined.
 - A verbatim interpolated string has a mode of its own instead of the
   `IsRegularCharInside` and `IsVerbatiumDoubleQuoteInside` predicates, and may
@@ -155,7 +155,7 @@ in canon's `canonical_decisions.yaml`:
   and `private protected` `optional`, in either order, each pair tried before
   its parts.
 - The body of an interface and of an enum is labeled `inherited`, so a member
-  needs a comment when its interface or enum does, as `DEC-inherited-label`
+  needs a comment when its interface or enum does, as `dec/inherited-label`
   records; a private or internal interface member does not.
 - C# 8 to 14 syntax upstream rejects: file-scoped namespaces, top-level
   statements, global using and aliases of any type, records and record
@@ -172,14 +172,14 @@ in canon's `canonical_decisions.yaml`:
 
 The parser's semantic predicates stay in the grammar, and canon answers them
 through the `CSharpParserBase` hook, selected by the parser's `superClass`, as
-`DEC-parser-predicates` records: `IsRightArrow`, `IsRightShift`, and
+`dec/parser-predicates` records: `IsRightArrow`, `IsRightShift`, and
 `IsRightShiftAssignment` hold when the two tokens of `=>`, `>>`, and `>>=`
 touch, and `IsLocalVariableDeclaration` fails when a `var` declaration has a
 second declarator.
 
 canon's parser keeps a memo entry only for a rule tried at a token it can
 start with, and reads a loop without pairing each item with every later end,
-as `DEC-parser-memory` records: on this grammar a typical file parses in a
+as `dec/parser-memory` records: on this grammar a typical file parses in a
 tenth of a second, and a 13,000-line file of collection initializers in 10
 seconds and under 1 GB.
 
@@ -187,7 +187,7 @@ seconds and under 1 GB.
 
 `canonically_commented/CSharpLexer.g4` and `CSharpParser.g4` are the grammar
 above with XML doc comments as canonical comments, recorded as
-`DEC-csharp-dialect`. Each change is marked `// canon:`:
+`dec/csharp-dialect`. Each change is marked `// canon:`:
 
 - `///` and `/**` open a doc comment on the default channel, in the `DocLine`
   and `DocBlock` modes, which tokenize prose, markup punctuation, `ref:KEY`,
@@ -216,7 +216,7 @@ above with XML doc comments as canonical comments, recorded as
 - Anywhere else, as inside an expression, the parser's `strayComment` option
   names `canonicalComment`, so a doc comment the grammar does not accept where
   it stands is read out of the file and reported as an `orphan`
-  (`DEC-stray-comments`). A doc comment never fails the parse.
+  (`dec/stray-comments`). A doc comment never fails the parse.
 
 ## Corpus
 

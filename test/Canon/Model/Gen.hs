@@ -89,16 +89,18 @@ genDecisionId = DecisionId <$> genUnitId
 
 -- | A valid key.
 genReferenceKey :: Gen ReferenceKey
-genReferenceKey =
-  ReferenceKey
-    <$> Gen.choice
+genReferenceKey = do
+  name <-
+    Gen.choice
       [ T.singleton <$> Gen.alphaNum
       , (\first middle final -> T.concat [T.singleton first, middle, T.singleton final])
           <$> Gen.alphaNum
           <*> Gen.text (Range.linear 0 8) (Gen.frequency [(8, Gen.alphaNum), (1, Gen.element ("._-" :: String))])
           <*> Gen.alphaNum
       ]
-
+  -- a key of a ledger entry has its namespace, dec/x or req/x, and any other has none
+  namespace <- Gen.element ["", "", "dec/", "req/"]
+  pure (ReferenceKey (namespace <> name))
 -- | A file path.
 genPath :: Gen FilePath
 genPath = T.unpack <$> Gen.text (Range.linear 1 20) (Gen.frequency [(5, Gen.alphaNum), (1, Gen.element ("/._-" :: String))])
@@ -209,7 +211,7 @@ genVettingEntries = Map.fromList <$> Gen.list (Range.linear 0 4) ((,) <$> genVet
 -- | A vetting directory of up to three files, each key in one file only.
 genVetting :: Gen Vetting
 genVetting = do
-  files <- Gen.map (Range.linear 0 3) ((,) <$> Gen.element ["comment/a.yaml", "comment/src/b.hs.yaml", "ledger/canonical_decisions.yaml"] <*> genVettingEntries)
+  files <- Gen.map (Range.linear 0 3) ((,) <$> Gen.element ["comment/a.edn", "comment/src/b.hs.edn", "ledger/canonical_decisions.edn"] <*> genVettingEntries)
   pure (Vetting (snd (Map.mapAccum disjoint Map.empty files)))
   where
     disjoint seen entries = (Map.union seen entries, Map.difference entries seen)

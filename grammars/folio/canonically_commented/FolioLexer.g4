@@ -1,4 +1,4 @@
-/** The canonically commented dialect of the Folio lexer. Where the plain lexer makes each line one token, this one tokenizes the front matter and the prose into words, punctuation, reference citations, and license citations, as every dialect tokenizes a canonical comment, and a heading into the words of its title, so the parser can label the front matter as the page's Why, its id as the page's What, and each section's prose as the section's Why. DEFAULT_MODE is the first line of the page, where three dashes open front matter; LineStart is the start of every later line, which decides what the line is; a mode per kind of line reads the rest of it. A --- line below the top of the page is a thematic break, as in Markdown. ref:DEC-folio-dialect ref:DEC-folio-language */
+/** The canonically commented dialect of the Folio lexer. Where the plain lexer makes each line one token, this one tokenizes the front matter and the prose into words, punctuation, reference citations, and license citations, as every dialect tokenizes a canonical comment, and a heading into the words of its title, so the parser can label the front matter as the page's Why, its id as the page's What, and each section's prose as the section's Why. DEFAULT_MODE is the first line of the page, where three dashes open front matter; LineStart is the start of every later line, which decides what the line is; a mode per kind of line reads the rest of it. A --- line below the top of the page is a thematic break, as in Markdown. ref:dec/folio-dialect ref:dec/folio-language */
 lexer grammar FolioLexer;
 
 /** Three dashes alone on the first line, which open the page's front matter; the lines after it start in LineStart. */
@@ -8,7 +8,10 @@ FRONT_OPEN : '---' [ \t]* -> mode(LineStart), pushMode(FrontMatter) ;
 PAGE_START : -> mode(LineStart), channel(HIDDEN) ;
 
 /** A registry key: letters and digits, with dots, underscores, and hyphens inside. */
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])? ;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;
 
 /** The start of a line below the first. */
 mode LineStart;

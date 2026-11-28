@@ -1,4 +1,4 @@
-/** The Folio parser: a page is optional front matter and then elements, each one line or one fenced block, in order. Heading depth, front-matter fields, info-string attributes, and citations are read from token text by canon, not by this grammar, which only decides where each line and block begins and ends. ref:DEC-folio-language */
+/** The Folio parser: a page is optional front matter and then elements, each one line or one fenced block, in order. Heading depth, front-matter fields, info-string attributes, and citations are read from token text by canon, not by this grammar, which only decides where each line and block begins and ends. ref:dec/folio-language */
 parser grammar FolioParser;
 
 options {

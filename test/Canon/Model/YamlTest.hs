@@ -1,4 +1,4 @@
--- | A model must survive a YAML round trip with sorted keys. ref:DEC-parser-foundation
+-- | A model must survive a YAML round trip with sorted keys. ref:dec/parser-foundation
 module Canon.Model.YamlTest (tests) where
 
 import Canon.Model

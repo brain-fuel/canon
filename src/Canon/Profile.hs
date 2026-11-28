@@ -1,5 +1,5 @@
 -- | A language profile in canon.edn is how a project declares a language: its grammar, extensions,
--- and for languages without a dialect the units and comment syntax. ref:DEC-comment-attachment
+-- and for languages without a dialect the units and comment syntax. ref:dec/comment-attachment
 module Canon.Profile
   ( Profile (..)
   , GrammarSource (..)
@@ -33,8 +33,8 @@ data GrammarSource
 -- | Where a unit's name comes from: a token by index anywhere under the rule, a token by index
 -- among the rule's own tokens (so Go's method name is found past its receiver), a child rule, or
 -- the unit's position among the units of its rule in its parent, counted from zero, for a unit
--- without a name of its own, such as a field of a Rust tuple struct. ref:DEC-rust-visibility
--- ref:DEC-more-languages
+-- without a name of its own, such as a field of a Rust tuple struct. ref:dec/rust-visibility
+-- ref:dec/more-languages
 data UnitName
   = NameFromToken Name Int
   | NameFromDirectToken Name Int
@@ -46,7 +46,7 @@ data UnitName
 -- one parse-tree rule, told apart by their first token, as ExUnit's test and describe calls are.
 -- With clauses merged, adjacent matches of the rule with one name are one unit, as the clauses of an
 -- Elixir function are one function, unless a doc comment directly above a later clause starts a new
--- unit, as the @doc of another arity does. ref:DEC-elixir-grammar
+-- unit, as the @doc of another arity does. ref:dec/elixir-grammar
 data UnitRule = UnitRule
   { unitRuleName :: Name
   , unitRuleKind :: Text
@@ -61,25 +61,25 @@ data UnitRule = UnitRule
 -- comments where the language tells them from plain comments, as Rust's /// and //! are told from
 -- //. When outer openers are given, only a comment that starts with one binds to the unit below it;
 -- a comment that starts with an inner opener belongs to the unit that encloses it, or to the file.
--- ref:DEC-rust-grammar
+-- ref:dec/rust-grammar
 --
 -- Doc attributes are the openers of documentation written as code rather than as a comment, as
 -- Elixir's @doc and @moduledoc are: an attribute followed by a string, or by a sigil and a string,
 -- is scanned as a comment whose text runs from the attribute to the end of the string, and its
 -- body is the string's contents. A string delimiter of three or more characters, such as a
--- heredoc's, may span lines. ref:DEC-elixir-grammar
+-- heredoc's, may span lines. ref:dec/elixir-grammar
 --
 -- A line that starts with one of the directive openers, as C#'s #if and #pragma do, stands between
--- a doc comment and its unit without separating them. ref:DEC-csharp-grammar
+-- a doc comment and its unit without separating them. ref:dec/csharp-grammar
 --
 -- An interpolation opener and closer, such as Elixir's #{ and }, mark code inside a string, which
 -- may hold strings and braces of its own, so a quote inside it does not end the string around it.
--- ref:DEC-elixir-grammar
+-- ref:dec/elixir-grammar
 --
 -- Where doc comments join across blank lines, as Gleam's /// lines do, doc comments that open alike
 -- and stand apart only by blank lines are one comment, and blank lines below one do not part it from
 -- its unit. A hidden tag, such as EDoc's @private, in a doc comment hides the unit it documents.
--- ref:DEC-gleam-grammar ref:DEC-hidden-label
+-- ref:dec/gleam-grammar ref:dec/hidden-label
 data CommentSyntax = CommentSyntax
   { commentLine :: Maybe Text
   , commentBlockOpen :: Maybe Text
@@ -101,7 +101,7 @@ defaultCommentSyntax = CommentSyntax Nothing Nothing Nothing ["\""] [] [] [] [] 
 
 -- | How a Folio page's fenced blocks of one language are read and tangled: the profile that parses
 -- them, the comment syntax that must not appear in a block, the width a tangled line may have,
--- and how a generated documentation comment and banner are written. ref:DEC-folio-language
+-- and how a generated documentation comment and banner are written. ref:dec/folio-language
 data Embedding = Embedding
   { embeddingLanguage :: Text
   , embeddingComments :: CommentSyntax
@@ -112,7 +112,7 @@ data Embedding = Embedding
 
 -- | The spelling of a generated documentation comment: its opener, the prefix of every later
 -- line, the text of a blank line, the prefix of a banner line, and the markup the comment is
--- converted to, haddock or plain. ref:DEC-tangle-output-format
+-- converted to, haddock or plain. ref:dec/tangle-output-format
 data DocStyle = DocStyle
   { docOpen :: Text
   , docContinue :: Text
@@ -126,9 +126,9 @@ data DocStyle = DocStyle
 -- the implementation it declares, as F#'s .fsi declares a .fs: where both files of a name are
 -- checked, the signature carries the comments and the implementation needs none. The highlight
 -- map names, per class of the highlighter, the token names the grammar's own shape does not
--- classify, such as a directive that carries the rest of its line. ref:DEC-fsharp-signatures
--- ref:DEC-highlight-by-lexer Besides extensions, a profile may own files by name patterns, as
--- Pulumi owns Pulumi.yaml and Main.yaml but not every YAML file. ref:DEC-pulumi-yaml-grammar
+-- classify, such as a directive that carries the rest of its line. ref:dec/fsharp-signatures
+-- ref:dec/highlight-by-lexer Besides extensions, a profile may own files by name patterns, as
+-- Pulumi owns Pulumi.yaml and Main.yaml but not every YAML file. ref:dec/pulumi-yaml-grammar
 data Profile = Profile
   { profileExtensions :: [Text]
   , profileGrammar :: GrammarSource
@@ -146,7 +146,7 @@ data Profile = Profile
 
 -- | The profile that owns a file: the first whose file name patterns match its name, or else the
 -- first that owns its extension, so a profile for Pulumi.yaml is chosen over one for every YAML
--- file. ref:DEC-pulumi-yaml-grammar
+-- file. ref:dec/pulumi-yaml-grammar
 profileForPath :: Map Text Profile -> FilePath -> Maybe (Text, Profile)
 profileForPath profiles path =
   case [(lang, p) | (lang, p) <- Map.toList profiles, ownsByName p] ++ [(lang, p) | (lang, p) <- Map.toList profiles, ownsByExtension p] of

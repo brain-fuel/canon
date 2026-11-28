@@ -1,7 +1,7 @@
 -- | Prolog is read through the vendored grammars-v4 Prolog grammar and the profile the marelle sample
 -- ships, and through canon's canonically commented dialect of it, so these properties check both
 -- against what a Prolog author means by a predicate and its PlDoc comment.
--- ref:DEC-prolog-grammar-fixes ref:DEC-prolog-dialect ref:REQ-prolog-support
+-- ref:dec/prolog-grammar-fixes ref:dec/prolog-dialect ref:req/prolog-support
 module Canon.Extract.PrologTest (tests) where
 
 import Canon.Antlr4.Interpret (renderInterpretError)
@@ -102,7 +102,7 @@ unitsBelowFile e = [u | u <- modelAllUnits (extractionModel e), whatKind (answer
 
 -- | A real Prolog project must parse whole, marelle's check mark in a quoted atom included, or its
 -- check would report parse failures instead of findings; the plain profile makes a unit of every
--- clause and directive. ref:REQ-prolog-support ref:DEC-prolog-grammar-fixes
+-- clause and directive. ref:req/prolog-support ref:dec/prolog-grammar-fixes
 prop_thePrologProfileParsesEveryFileOfTheMarelleSampleIntoItsClauses :: Property
 prop_thePrologProfileParsesEveryFileOfTheMarelleSampleIntoItsClauses = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -118,7 +118,7 @@ prop_thePrologProfileParsesEveryFileOfTheMarelleSampleIntoItsClauses = withTests
 -- | PlDoc comments are tokens of the dialect, so real Prolog must still parse whole with them, and
 -- the clauses of a predicate must be one unit named name/arity; marelle writes no PlDoc, so nothing
 -- binds and nothing is an orphan, and a file without a module directive exports every predicate.
--- ref:REQ-prolog-support ref:DEC-prolog-dialect
+-- ref:req/prolog-support ref:dec/prolog-dialect
 prop_thePrologDialectParsesTheMarelleSampleIntoItsPredicates :: Property
 prop_thePrologDialectParsesTheMarelleSampleIntoItsPredicates = withTests 1 $ property $ do
   extractions <- extractSample dialectProfile
@@ -138,7 +138,7 @@ prop_thePrologDialectParsesTheMarelleSampleIntoItsPredicates = withTests 1 $ pro
 -- comment documents the file. A comment where no predicate follows, as above a directive, is an
 -- orphan; a plain % comment and a %% inside a clause body are no documentation. The export list
 -- decides which predicates require a comment, and a plunit test always does.
--- ref:REQ-prolog-support ref:DEC-prolog-dialect ref:DEC-export-rule
+-- ref:req/prolog-support ref:dec/prolog-dialect ref:dec/export-rule
 prop_thePrologDialectBindsPlDocCommentsToPredicatesAndReportsMisplacedOnes :: Property
 prop_thePrologDialectBindsPlDocCommentsToPredicatesAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -179,7 +179,7 @@ prop_thePrologDialectBindsPlDocCommentsToPredicatesAndReportsMisplacedOnes = wit
           , ""
           , "greeting --> [hello]."
           , ""
-          , "%! The empty list appended to itself is empty. ref:REQ-append"
+          , "%! The empty list appended to itself is empty. ref:req/append"
           , "test(append_empty) :- append([], [], [])."
           , "test(last_one, [true]) :- last([a], a)."
           , ""
@@ -191,9 +191,9 @@ prop_thePrologDialectBindsPlDocCommentsToPredicatesAndReportsMisplacedOnes = wit
     === [ ("prolog/lists.pl", "<module> List utilities\n\nThe module exercises the dialect. ref:some-key")
         , ("prolog/lists.pl/predicate/append/3", "append(?A, ?B, ?AB) is nondet.\n\nAB is A followed by B. ref:append-key")
         , ("prolog/lists.pl/predicate/last/2", "last(?List, ?Last) is semidet.\nLast is the last element.")
-        , ("prolog/lists.pl/test/append_empty", "The empty list appended to itself is empty. ref:REQ-append")
+        , ("prolog/lists.pl/test/append_empty", "The empty list appended to itself is empty. ref:req/append")
         ]
-  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "some-key"], [ReferenceKey "append-key"], [], [ReferenceKey "REQ-append"]]
+  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "some-key"], [ReferenceKey "append-key"], [], [ReferenceKey "req/append"]]
   [renderUnitId (unitId u) | u <- modelAllUnits model, unitTest u] === ["prolog/lists.pl/test/append_empty", "prolog/lists.pl/test/last_one"]
   length [() | OrphanDocComment _ _ <- findings] === 1
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
@@ -204,7 +204,7 @@ prop_thePrologDialectBindsPlDocCommentsToPredicatesAndReportsMisplacedOnes = wit
 -- | A clause runs to its full stop, so a %!, %%, or /** comment on any line inside a clause or a
 -- directive is a comment inside code, which documents nothing; it must neither fail the parse nor
 -- bind, while the same comment after the full stop documents the next clause.
--- ref:REQ-prolog-support ref:DEC-prolog-dialect
+-- ref:req/prolog-support ref:dec/prolog-dialect
 prop_thePrologDialectReadsAPlDocMarkInsideAClauseAsAPlainComment :: Property
 prop_thePrologDialectReadsAPlDocMarkInsideAClauseAsAPlainComment = withTests 1 $ property $ do
   Extraction model findings <-
@@ -242,7 +242,7 @@ prop_thePrologDialectReadsAPlDocMarkInsideAClauseAsAPlainComment = withTests 1 $
 -- entry exports the nonterminal's unit name/N. A declaration of several predicates documents the
 -- first, a module-qualified head defines a predicate of its own name, and a head whose one argument
 -- is a number has arity one, so each is named as Prolog names it.
--- ref:REQ-prolog-support ref:DEC-prolog-dialect ref:DEC-export-rule
+-- ref:req/prolog-support ref:dec/prolog-dialect ref:dec/export-rule
 prop_thePrologDialectNamesExportedNonterminalsDeclarationsAndQualifiedHeadsAsPrologDoes :: Property
 prop_thePrologDialectNamesExportedNonterminalsDeclarationsAndQualifiedHeadsAsPrologDoes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -284,7 +284,7 @@ prop_thePrologDialectNamesExportedNonterminalsDeclarationsAndQualifiedHeadsAsPro
 -- \\c before a line break and a long run of spaces among them, digit groups, radix integers,
 -- infinite floats, dict access by a full stop that is no end token, quasi-quotations, and an empty
 -- argument list. The dialect still names each predicate as name/arity.
--- ref:REQ-prolog-support ref:DEC-prolog-grammar-fixes ref:DEC-prolog-dialect
+-- ref:req/prolog-support ref:dec/prolog-grammar-fixes ref:dec/prolog-dialect
 prop_thePrologGrammarsReadUserOperatorsAndSwiPrologSyntaxAsSwiPrologDoes :: Property
 prop_thePrologGrammarsReadUserOperatorsAndSwiPrologSyntaxAsSwiPrologDoes = withTests 1 $ property $ do
   let source =

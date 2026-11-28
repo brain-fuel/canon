@@ -1,7 +1,7 @@
 -- | TypeScript is read through the grammars-v4 TypeScript grammar and the profile the ky sample
 -- ships, and through the grammar's canonically commented dialect, so these properties check both
 -- against what a TypeScript author means by a declaration and its TSDoc comment.
--- ref:DEC-more-languages ref:DEC-typescript-dialect ref:REQ-typescript-support
+-- ref:dec/more-languages ref:dec/typescript-dialect ref:req/typescript-support
 module Canon.Extract.TypeScriptTest (tests) where
 
 import Canon.Antlr4.Interpret (interpretText, loadInterpreter, renderInterpretError)
@@ -98,7 +98,7 @@ unitsOf model = [u | u <- modelAllUnits model, unitKindText (whatKind (answerVal
 
 -- | A real package must parse whole, every declaration and class member found where the language
 -- puts them, or a TypeScript project's check would report parse failures instead of findings.
--- ref:REQ-typescript-support ref:DEC-more-languages
+-- ref:req/typescript-support ref:dec/more-languages
 prop_theTypeScriptProfileParsesEveryFileOfTheKySampleIntoItsUnits :: Property
 prop_theTypeScriptProfileParsesEveryFileOfTheKySampleIntoItsUnits = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -108,16 +108,16 @@ prop_theTypeScriptProfileParsesEveryFileOfTheKySampleIntoItsUnits = withTests 1 
 
 -- | A TSDoc comment documents the declaration below it, and a test in TypeScript is a call to a test
 -- runner rather than a declaration, so every unit under a test directory is a test and needs the
--- comment that cites its requirement. ref:REQ-typescript-support ref:DEC-more-languages
+-- comment that cites its requirement. ref:req/typescript-support ref:dec/more-languages
 prop_theTypeScriptProfileBindsTsDocToTheDeclarationBelowAndTreatsTestDirectoryUnitsAsTests :: Property
 prop_theTypeScriptProfileBindsTsDocToTheDeclarationBelowAndTreatsTestDirectoryUnitsAsTests = withTests 1 $ property $ do
   profile <- sampleProfile
-  let source = T.unlines ["import ky from 'ky';", "", "/** Options of a request. ref:REQ-1 */", "export interface Options { timeout?: number; }", "", "/** Doubles a number. */", "export function double(n: number): number { return n * 2; }"]
+  let source = T.unlines ["import ky from 'ky';", "", "/** Options of a request. ref:req/1 */", "export interface Options { timeout?: number; }", "", "/** Doubles a number. */", "export function double(n: number): number { return n * 2; }"]
   Extraction library _ <- extractText profile "source/lib.ts" source
   Extraction testFile _ <- extractText profile "test/lib.ts" source
   let whys model = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- modelDecisions model, u <- NonEmpty.toList (decisionUnits d)]
   whys library
-    === [ ("typescript/source/lib.ts/interface/Options", "Options of a request. ref:REQ-1")
+    === [ ("typescript/source/lib.ts/interface/Options", "Options of a request. ref:req/1")
         , ("typescript/source/lib.ts/function/double", "Doubles a number.")
         ]
   [(whatName (answerValue (unitWhat u)), unitTest u) | u <- unitsOf library] === [("Options", False), ("double", False)]
@@ -125,7 +125,7 @@ prop_theTypeScriptProfileBindsTsDocToTheDeclarationBelowAndTreatsTestDirectoryUn
 
 -- | TSDoc comments are tokens of the dialect, so a real package must still parse whole with them, in
 -- seconds, and its units, among them the members of exported interfaces and object types, must be
--- found with every TSDoc comment bound. ref:REQ-typescript-support ref:DEC-typescript-dialect
+-- found with every TSDoc comment bound. ref:req/typescript-support ref:dec/typescript-dialect
 prop_theTypeScriptDialectParsesTheKySampleWithItsDocComments :: Property
 prop_theTypeScriptDialectParsesTheKySampleWithItsDocComments = withTests 1 $ property $ do
   extractions <- extractSample dialectProfile
@@ -139,7 +139,7 @@ prop_theTypeScriptDialectParsesTheKySampleWithItsDocComments = withTests 1 $ pro
 -- @packageDocumentation, to the file; one before any other statement, inside an expression, or
 -- after the last member binds to nothing and is reported. What a module exports requires one, the
 -- members of an exported class, interface, object type, or enum included, and a private, protected,
--- or #private member never does. ref:REQ-typescript-support ref:DEC-typescript-dialect
+-- or #private member never does. ref:req/typescript-support ref:dec/typescript-dialect
 prop_theTypeScriptDialectBindsTsDocToDeclarationsAndMembersAndReportsMisplacedOnes :: Property
 prop_theTypeScriptDialectBindsTsDocToDeclarationsAndMembersAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -244,7 +244,7 @@ prop_theTypeScriptDialectBindsTsDocToDeclarationsAndMembersAndReportsMisplacedOn
 -- the comment of the first, so the signatures and the implementation of a function, a method, a
 -- constructor, or an interface's method are one unit whose Why is the first comment; a later
 -- signature with a comment of its own starts a unit of its own, as the clauses of an Elixir
--- function do. ref:REQ-typescript-support ref:DEC-typescript-dialect ref:DEC-elixir-dialect
+-- function do. ref:req/typescript-support ref:dec/typescript-dialect ref:dec/elixir-dialect
 prop_overloadSignaturesAndTheirImplementationAreOneUnit :: Property
 prop_overloadSignaturesAndTheirImplementationAreOneUnit = withTests 1 $ property $ do
   Extraction model findings <-
@@ -295,7 +295,7 @@ prop_overloadSignaturesAndTheirImplementationAreOneUnit = withTests 1 $ property
 
 -- | An exported type alias is API whatever its right side is, so the members of an object type in a
 -- union or an intersection on the right need a comment as those of an object type alone do.
--- ref:REQ-typescript-support ref:DEC-typescript-dialect ref:DEC-inherited-label
+-- ref:req/typescript-support ref:dec/typescript-dialect ref:dec/inherited-label
 prop_theMembersOfEveryObjectTypeOnTheRightOfAnExportedAliasInheritItsRequirement :: Property
 prop_theMembersOfEveryObjectTypeOnTheRightOfAnExportedAliasInheritItsRequirement = withTests 1 $ property $ do
   Extraction model _ <-
@@ -326,7 +326,7 @@ prop_theMembersOfEveryObjectTypeOnTheRightOfAnExportedAliasInheritItsRequirement
 -- | The properties of an object literal that an exported binding holds, with as const or satisfies
 -- after it, are units, as in JavaScript; a TSDoc comment the grammar does not take, as inside a type
 -- argument list or after an argument, does not fail the parse and is an orphan, and a @type cast is
--- neither. ref:REQ-typescript-support ref:DEC-typescript-dialect ref:DEC-stray-comments
+-- neither. ref:req/typescript-support ref:dec/typescript-dialect ref:dec/stray-comments
 prop_anExportedObjectLiteralsPropertiesAreUnitsAndAStrayTsDocCommentIsAnOrphan :: Property
 prop_anExportedObjectLiteralsPropertiesAreUnitsAndAStrayTsDocCommentIsAnOrphan = withTests 1 $ property $ do
   Extraction model findings <-
@@ -359,7 +359,7 @@ prop_anExportedObjectLiteralsPropertiesAreUnitsAndAStrayTsDocCommentIsAnOrphan =
 
 -- | declare module 'foo' declares the module foo, so the unit is named without the quotes; and a
 -- TypeScript script may start with a hashbang line, below which the first TSDoc comment may still be
--- the file's Why. ref:REQ-typescript-support ref:DEC-typescript-dialect
+-- the file's Why. ref:req/typescript-support ref:dec/typescript-dialect
 prop_anAmbientModuleIsNamedWithoutQuotesAndAHashbangLinePrecedesTheFilesWhy :: Property
 prop_anAmbientModuleIsNamedWithoutQuotesAndAHashbangLinePrecedesTheFilesWhy = withTests 1 $ property $ do
   Extraction model findings <-
@@ -389,7 +389,7 @@ prop_anAmbientModuleIsNamedWithoutQuotesAndAHashbangLinePrecedesTheFilesWhy = wi
 -- elements and the empty tuple, abstract constructor types, assertion and this type predicates,
 -- infer with a constraint, numeric literal types, import types, contextual keywords as names,
 -- and a hashbang line. The plain grammar and the dialect read each, and a near miss still fails.
--- ref:REQ-typescript-support ref:DEC-more-languages ref:DEC-typescript-dialect
+-- ref:req/typescript-support ref:dec/more-languages ref:dec/typescript-dialect
 prop_theGrammarReadsTheSyntaxTheTypeScriptCompilerAngularNestAndDenosStdWrite :: Property
 prop_theGrammarReadsTheSyntaxTheTypeScriptCompilerAngularNestAndDenosStdWrite = withTests 1 $ property $ do
   let grammars = [("grammars/typescript/TypeScriptLexer.g4", "grammars/typescript/TypeScriptParser.g4"), ("grammars/typescript/canonically_commented/TypeScriptLexer.g4", "grammars/typescript/canonically_commented/TypeScriptParser.g4")]
@@ -415,7 +415,7 @@ prop_theGrammarReadsTheSyntaxTheTypeScriptCompilerAngularNestAndDenosStdWrite = 
 -- generic function type's, a tag's type arguments, as <Select<number> />, and a < after an operand,
 -- or after a keyword used as a name, as z.infer<T>, as less-than or type arguments. The plain
 -- grammar and the dialect read each through TypeScriptJsxLexer.g4, and a .ts file's assertion and
--- generic arrow through TypeScriptLexer.g4. ref:REQ-typescript-support ref:DEC-javascript-jsx
+-- generic arrow through TypeScriptLexer.g4. ref:req/typescript-support ref:dec/javascript-jsx
 prop_theTsxLexerReadsJsxAndTellsTypeParametersFromTagsAsTypeScriptDoes :: Property
 prop_theTsxLexerReadsJsxAndTellsTypeParametersFromTagsAsTypeScriptDoes = withTests 1 $ property $ do
   let parsesWith lexer parser path sources = do
@@ -441,8 +441,8 @@ prop_theTsxLexerReadsJsxAndTellsTypeParametersFromTagsAsTypeScriptDoes = withTes
 -- types, spread and variance in object types, bounded and variant type parameters, unnamed and
 -- unparenthesised function type parameters, empty type arguments, casts, opaque types, import
 -- typeof, component types, inline interfaces, and optional parameters with defaults; a Flow
--- project's profile names that pair for its .js files. ref:REQ-javascript-support
--- ref:DEC-javascript-jsx
+-- project's profile names that pair for its .js files. ref:req/javascript-support
+-- ref:dec/javascript-jsx
 prop_theTsxPairReadsFlowsTypesAsReactWritesThem :: Property
 prop_theTsxPairReadsFlowsTypesAsReactWritesThem = withTests 1 $ property $ do
   let sources =

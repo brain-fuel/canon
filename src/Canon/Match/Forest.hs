@@ -5,7 +5,7 @@
 -- says how a forest is held: a caller never sees a position in an array, only a 'NodeId', which names a
 -- node of the forest it was asked of and of no other, and a kind, a token or a unit name is an
 -- identifier whose text is asked of the forest. 'fromRaws' is the one way in, so a builder that reads
--- another source can stand behind it. ref:DEC-matcher-forest
+-- another source can stand behind it. ref:dec/matcher-forest
 --
 -- Layout. The two sides of a change are built together, so that a kind, a token and a unit name are one
 -- number on both sides and two of them are equal when their numbers are. A node is a row of unboxed
@@ -20,14 +20,14 @@
 -- found among the units by their places and the units above each. What only a unit has, its kind, its
 -- name, the tag a caller gave it and the unit above it, is a row of a table of units beside them (16
 -- bytes a unit). A node's number is its place in pre-order, so its children are the nodes that follow
--- it, each next one after the last number inside the one before. ref:DEC-data-oriented-tree
+-- it, each next one after the last number inside the one before. ref:dec/data-oriented-tree
 --
 -- Collapsed subtrees. A subtree that is the same on both sides of a change, and whose hash no other subtree has that is not
 -- collapsed with it, is one node of the forest, a branch of no children that keeps its two hashes, its height and the number of
 -- nodes it stands for (the column of sizes is that number and a second column holds the nodes that are rows, for a forest that has
 -- any). 'subtreeSize', 'height' and the hashes answer for the subtree; 'children', 'descendants' and 'isLeaf' for the rows; what a
 -- unit owns in the subtrees it does not hold is an 'Extra', and the hashes of the branches inside them are the forest's ghosts. A
--- piece is made so by 'collapsePiece' from the hashes 'collapsibleHashes' finds. ref:DEC-memory-target
+-- piece is made so by 'collapsePiece' from the hashes 'collapsibleHashes' finds. ref:dec/memory-target
 module Canon.Match.Forest
   ( Forest
   , NodeId
@@ -193,7 +193,7 @@ bytesPerNode = 4 + 4 + 4
 
 -- | The forest without what only the passes that map nodes ask of it, the shape hash and the height of each
 -- branch, twelve bytes for each, which the derivation of units never asks. A caller that holds nothing else of
--- the forest lets them go. 'shapeHash' and 'height' of the result are not to be asked. ref:DEC-data-oriented-tree
+-- the forest lets them go. 'shapeHash' and 'height' of the result are not to be asked. ref:dec/data-oriented-tree
 forDerivation :: Forest -> Forest
 forDerivation f = f {fShapes = UV.empty, fHeights = UV.empty}
 
@@ -208,7 +208,7 @@ sameTable a b = tableStamp (fTable a) == tableStamp (fTable b) && V.length (tabl
 -- each unit with the tag a caller gave it and its address, and the two hashes of the branches only, in
 -- pre-order, a leaf's being those of its kind and its token; 'fromPieces' puts the pieces of a side
 -- under one root in path order and shares one table of texts between the two sides, which is the
--- only place a node gets its number in a forest. ref:DEC-matcher-forest
+-- only place a node gets its number in a forest. ref:dec/matcher-forest
 data Piece = Piece
   { pTexts :: !(V.Vector Text)
   , pKinds :: !(UV.Vector Word32)
@@ -234,7 +234,7 @@ data Piece = Piece
 
 -- | What the nodes a unit owns inside the subtrees that were collapsed to one node each add to what its own rows
 -- hold: how many more nodes it owns, the distinct semantic hashes of those nodes in ascending order and how many of
--- each, and the distinct tokens of the names among them in ascending order. ref:DEC-memory-target
+-- each, and the distinct tokens of the names among them in ascending order. ref:dec/memory-target
 data Extra = Extra
   { extraCount :: !Word32
   , extraHashes :: !(UV.Vector Word64)
@@ -261,19 +261,19 @@ pieceUnits p =
 -- | What is kept of a file whose two sides have the same piece, so that neither piece is: the kind and name of each of its
 -- units in pre-order, which is what a caller tags its own units by, and the kind and the matcher's hash of each unit, which
 -- is what another file's unit has to equal to be a copy of one of them. Sixteen bytes and two texts a unit, and none a node.
--- ref:DEC-memory-target
+-- ref:dec/memory-target
 data Unchanged = Unchanged
   { unchangedRows :: [(Text, Text)]
   , unchangedKeys :: [(Text, Word64)]
   , unchangedBig :: !(UV.Vector Word64)
   -- ^ The hashes of the subtrees of 'collapseMinimum' nodes or more, which another file's subtree must not have for it to be
-  -- the only one of its hash. ref:DEC-memory-target
+  -- the only one of its hash. ref:dec/memory-target
   }
   deriving (Eq, Show)
 
 -- | The fewest nodes a subtree has to be collapsed to one node: a smaller one saves too little to be worth what a collapsed
 -- subtree keeps of its nodes. The size is a number of nodes and not a time, so the same commit collapses the same subtrees
--- on any machine. ref:DEC-memory-target
+-- on any machine. ref:dec/memory-target
 collapseMinimum :: Int
 collapseMinimum = 32
 
@@ -306,7 +306,7 @@ untagPiece p = p {pUnitTags = UV.map (const (-1)) (pUnitTags p)}
 -- | The forests of an old side's files and a new side's, in path order under one root each, so that
 -- a match can cross files and the order the files were given in changes nothing. They share one
 -- table of kinds, tokens and unit names. The hashes of every node are the hashes of the tree of
--- hashes that the raw tree makes, which a test compares node for node. ref:DEC-parser-memory
+-- hashes that the raw tree makes, which a test compares node for node. ref:dec/parser-memory
 fromRaws :: [(FilePath, Raw)] -> [(FilePath, Raw)] -> (Forest, Forest)
 fromRaws olds news = fromPieces [(path, pieceOfRaw False raw) | (path, raw) <- olds] [(path, pieceOfRaw False raw) | (path, raw) <- news]
 
@@ -433,7 +433,7 @@ pieceOfRaw withAddresses raw = runST $ do
 -- | The semantic hashes of the nodes of a piece, the piece's own root left out, that hold at least a number of nodes: first
 -- those of the nodes that may be collapsed, which have no unit in them but possibly themselves, then the others. A subtree of
 -- that size or more is the only kind that is collapsed, and the hash of one is what tells whether another node is the same
--- subtree. ref:DEC-memory-target
+-- subtree. ref:dec/memory-target
 pieceBigHashes :: Int -> Piece -> (UV.Vector Word64, UV.Vector Word64)
 pieceBigHashes minSize p = (hashesOf True, hashesOf False)
   where
@@ -444,7 +444,7 @@ pieceBigHashes minSize p = (hashesOf True, hashesOf False)
 -- | The hashes that may be collapsed, in ascending order, given the hashes of the nodes of the old side that may be, those of the
 -- new side that may be, and those that bar a hash (the nodes of either side that may not be collapsed, and the nodes of files left out
 -- of the forests): a hash qualifies when the two sides have as many nodes of it and none bars it. Then all its nodes are collapsed
--- on both sides, and the exact pass pairs them as it pairs the subtrees they stand for. ref:DEC-memory-target
+-- on both sides, and the exact pass pairs them as it pairs the subtrees they stand for. ref:dec/memory-target
 collapsibleHashes :: [UV.Vector Word64] -> [UV.Vector Word64] -> [UV.Vector Word64] -> UV.Vector Word64
 collapsibleHashes freeOld freeNew barring = UV.fromList (pairUp (distinctRuns sortedOld) (distinctRuns sortedNew))
   where
@@ -503,7 +503,7 @@ pieceStubs = UV.length . pStubSizes
 -- | The piece with each subtree whose root has a hash in a sorted column of hashes made one node, which keeps the root's
 -- kind, its hashes, the number of nodes it stands for and its height, and none of the nodes under it. What a unit owns in
 -- the subtrees is kept as the rows of the unit's 'Extra', and the hashes of the branches under a collapsed root as the
--- piece's ghosts. A subtree with a unit in it, and the piece's own root, are never collapsed. ref:DEC-memory-target
+-- piece's ghosts. A subtree with a unit in it, and the piece's own root, are never collapsed. ref:dec/memory-target
 collapsePiece :: (Piece -> UV.Vector Int32) -> UV.Vector Word64 -> Piece -> Piece
 collapsePiece arityOfRows wanted p
   | UV.null wanted || UV.null stubsAt = p
@@ -663,7 +663,7 @@ fromPieces olds news = runST $ do
 -- the side has made is larger than a file, and a piece that has been copied is garbage while the next is
 -- copied; the chunks of a column are joined when every piece is done, one column at a time, each column's
 -- chunks gone as it is joined. The side never holds its pieces beside whole columns, nor all its columns
--- twice. ref:DEC-data-oriented-tree
+-- twice. ref:dec/data-oriented-tree
 assemble :: STRef s (Map.Map Text Word32) -> [(FilePath, Piece)] -> ST s (Table -> Forest)
 assemble table files = do
   let sorted = sortOn fst files
@@ -931,7 +931,7 @@ branchRow f n
 
 -- The key of the token of a node. Only a leaf has one of its own, so the column of tokens holds the leaves' in
 -- order, and a leaf's place in it is the node's place less the branches before it; a branch's token is the
--- empty text, which is the first of the table. ref:DEC-data-oriented-tree
+-- empty text, which is the first of the table. ref:dec/data-oriented-tree
 tokenAt :: Forest -> NodeId -> Word32
 tokenAt f n
   | testBit word (i .&. 63) = 0
@@ -993,7 +993,7 @@ tokenText :: Forest -> Token -> Text
 tokenText f (Token i) = text f i
 
 -- | A number that is the same for two tokens of forests built together exactly when their text is, for a
--- column of tokens that needs no more. ref:DEC-data-oriented-tree
+-- column of tokens that needs no more. ref:dec/data-oriented-tree
 tokenKey :: Token -> Word32
 tokenKey (Token i) = i
 
@@ -1017,7 +1017,7 @@ fileNumber f n
 
 -- | The tokens, among every text the table of the forest holds, whose text a test accepts, each with its
 -- text, in the order of their keys. A text is one number in a table whatever it names, so this finds the
--- token of a name that is given as text without a map of every text. ref:DEC-matcher-forest
+-- token of a name that is given as text without a map of every text. ref:dec/matcher-forest
 tokensWhere :: Forest -> (Text -> Bool) -> [(Token, Text)]
 tokensWhere f accept = [(Token (fromIntegral i), t) | (i, t) <- zip [0 :: Int ..] (V.toList (tableTexts (fTable f))), accept t]
 
@@ -1164,7 +1164,7 @@ isLeaf f n = physicalSize f n == 1
 
 -- | Whether a node stands for a whole subtree whose nodes are not in the forest: the subtree is the same on both sides, and
 -- no other node of either side has its hash, so that every pass of the matcher pairs it with its partner and the nodes
--- under them with each other, and the forests need not hold them. ref:DEC-memory-target
+-- under them with each other, and the forests need not hold them. ref:dec/memory-target
 isCollapsed :: Forest -> NodeId -> Bool
 isCollapsed f n = case branchRow f n of
   Nothing -> False
@@ -1176,7 +1176,7 @@ collapsedExtra f n = if isCollapsed f n then subtreeSize f n - 1 else 0
 
 -- | Whether a hash is one that a node inside a collapsed subtree has. Such a node is mapped to its partner before any
 -- other is, so a node outside the subtrees that has the hash is not alone with its partner, as it would be with none of
--- the nodes inside left out. ref:DEC-memory-target
+-- the nodes inside left out. ref:dec/memory-target
 ghostHash :: Forest -> Word64 -> Bool
 ghostHash f h = go 0 (UV.length (fGhosts f))
   where
@@ -1192,7 +1192,7 @@ ghostHash f h = go 0 (UV.length (fGhosts f))
 
 -- | The number of parameters of a unit that has a collapsed subtree among its own nodes, as it was counted on the whole subtree (the
 -- outer answer is whether there is one, the inner is the count, none for a unit with no count): what is counted is read from the unit's
--- tree, which a collapsed subtree no longer holds. ref:DEC-memory-target
+-- tree, which a collapsed subtree no longer holds. ref:dec/memory-target
 arityOverride :: Forest -> NodeId -> Maybe (Maybe Int)
 arityOverride f n
   | UV.null (fArityRows f) = Nothing

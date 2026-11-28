@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Go grammar (REQ-go-support, DEC-go-grammar).
+# Corpus check for canon's Go grammar (req/go-support, dec/go-grammar).
 # Clones widely used Go projects, each pinned to a commit, shallow and blob-filtered, and
 # sparse where a repository is large; parses every .go file with the plain grammar
 # (grammars/golang) under a per-file timeout; prints per repository the files parsed out of the

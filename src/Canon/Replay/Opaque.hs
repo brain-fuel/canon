@@ -3,7 +3,7 @@
 -- pair and cannot move a unit's result. It is mapped by its presentation hash alone: a file with
 -- the same bytes at another path is the same file continued, and a file whose bytes changed has
 -- ended and a new one has begun. A binary file is not in the IR and is left out here as there.
--- ref:DEC-opaque-files
+-- ref:dec/opaque-files
 module Canon.Replay.Opaque
   ( OpaqueOutcome (..)
   , opaqueOutcomes

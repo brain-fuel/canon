@@ -1,5 +1,5 @@
 -- | The highlighter must classify a language's tokens from its grammar, tile every line with its
--- pieces, and fall back to plain when the lexer refuses the text. ref:DEC-highlight-by-lexer
+-- pieces, and fall back to plain when the lexer refuses the text. ref:dec/highlight-by-lexer
 module Canon.HighlightTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter, renderInterpretError)

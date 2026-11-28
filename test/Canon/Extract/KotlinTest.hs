@@ -1,6 +1,6 @@
 -- | Kotlin is read through the vendored grammars-v4 Kotlin grammar with the profile the Turbine sample
 -- ships, and through its canonically commented dialect, so these properties check both against what
--- a Kotlin author means by a declaration and its KDoc. ref:DEC-kotlin-dialect ref:REQ-kotlin-support
+-- a Kotlin author means by a declaration and its KDoc. ref:dec/kotlin-dialect ref:req/kotlin-support
 module Canon.Extract.KotlinTest (tests) where
 
 import Canon.Antlr4.Interpret (interpretText, loadInterpreter, renderInterpretError)
@@ -108,7 +108,7 @@ whysOf model = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- m
 
 -- | A Kotlin project's check reports findings only if every file parses, with the functions,
 -- classes, objects, type aliases, and properties the compiler sees, so the grammar and the profile a
--- Kotlin project copies must read all of Turbine. ref:REQ-kotlin-support ref:DEC-more-languages
+-- Kotlin project copies must read all of Turbine. ref:req/kotlin-support ref:dec/more-languages
 prop_theKotlinGrammarAndProfileParseEveryFileOfTheTurbineSample :: Property
 prop_theKotlinGrammarAndProfileParseEveryFileOfTheTurbineSample = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -120,8 +120,8 @@ prop_theKotlinGrammarAndProfileParseEveryFileOfTheTurbineSample = withTests 1 $ 
 
 -- | KDoc is a block comment directly above a declaration, and a Kotlin test is a function marked
 -- with a test annotation whatever its source set, so the profile must bind each KDoc comment to the
--- declaration below it and recognise each test of the sample. ref:REQ-kotlin-support
--- ref:DEC-kotlin-dialect
+-- declaration below it and recognise each test of the sample. ref:req/kotlin-support
+-- ref:dec/kotlin-dialect
 prop_theKotlinProfileBindsKDocCommentsAndRecognisesTestsByAnnotationAndSourceSet :: Property
 prop_theKotlinProfileBindsKDocCommentsAndRecognisesTestsByAnnotationAndSourceSet = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -158,7 +158,7 @@ prop_theKotlinProfileBindsKDocCommentsAndRecognisesTestsByAnnotationAndSourceSet
 
 -- | KDoc comments are tokens of the dialect, so real Kotlin must still parse whole with them above
 -- declarations, on constructor properties, and in interfaces, every comment binding to the unit it
--- documents. ref:REQ-kotlin-support ref:DEC-kotlin-dialect
+-- documents. ref:req/kotlin-support ref:dec/kotlin-dialect
 prop_theKotlinDialectParsesEveryFileOfTheTurbineSampleWithItsKDocComments :: Property
 prop_theKotlinDialectParsesEveryFileOfTheTurbineSampleWithItsKDocComments = withTests 1 $ property $ do
   extracted <- extractSample dialectProfile
@@ -177,7 +177,7 @@ prop_theKotlinDialectParsesEveryFileOfTheTurbineSampleWithItsKDocComments = with
 -- constructor property; the file's own above its package directive; after an annotation, before a
 -- statement, on a parameter, or on an accessor it binds to nothing and is reported. A public or
 -- protected declaration needs KDoc, a member as its class does, and a private, internal, overriding,
--- or actual one does not. ref:REQ-kotlin-support ref:DEC-kotlin-dialect
+-- or actual one does not. ref:req/kotlin-support ref:dec/kotlin-dialect
 prop_theKotlinDialectBindsKDocToDeclarationsRequiresItOnPublicApiAndReportsMisplacedKDoc :: Property
 prop_theKotlinDialectBindsKDocToDeclarationsRequiresItOnPublicApiAndReportsMisplacedKDoc = withTests 1 $ property $ do
   Extraction model findings <-
@@ -280,8 +280,8 @@ prop_theKotlinDialectBindsKDocToDeclarationsRequiresItOnPublicApiAndReportsMispl
 
 -- | KDoc may stand anywhere a comment may, and one inside an expression documents nothing, so it must
 -- not stop a Kotlin project's check: the file parses, every declaration keeps its own KDoc, and each
--- misplaced comment is reported as an orphan. ref:REQ-kotlin-support ref:DEC-kotlin-dialect
--- ref:DEC-stray-comments
+-- misplaced comment is reported as an orphan. ref:req/kotlin-support ref:dec/kotlin-dialect
+-- ref:dec/stray-comments
 prop_aKDocCommentInsideAnExpressionIsAnOrphanAndTheFileStillParses :: Property
 prop_aKDocCommentInsideAnExpressionIsAnOrphanAndTheFileStillParses = withTests 1 $ property $ do
   Extraction model findings <-
@@ -310,7 +310,7 @@ prop_aKDocCommentInsideAnExpressionIsAnOrphanAndTheFileStillParses = withTests 1
 
 -- | A class declared inside a function body is local to it, so no caller outside the function sees
 -- its members, and KDoc on them is not API documentation; they must not take the requirement of the
--- public function around them. ref:REQ-kotlin-support ref:DEC-kotlin-dialect
+-- public function around them. ref:req/kotlin-support ref:dec/kotlin-dialect
 prop_theMembersOfALocalClassNeedNoKDoc :: Property
 prop_theMembersOfALocalClassNeedNoKDoc = withTests 1 $ property $ do
   Extraction model _ <-
@@ -333,8 +333,8 @@ prop_theMembersOfALocalClassNeedNoKDoc = withTests 1 $ property $ do
 
 -- | A unit is named by what its source writes, so a companion object written without a name is named
 -- by its companion keyword, not by the Companion Kotlin gives it, and secondary constructors by their
--- constructor keyword, numbered after the first, so each has an id of its own. ref:REQ-kotlin-support
--- ref:DEC-kotlin-dialect
+-- constructor keyword, numbered after the first, so each has an id of its own. ref:req/kotlin-support
+-- ref:dec/kotlin-dialect
 prop_anUnnamedCompanionObjectAndSecondaryConstructorsAreNamedByTheirKeywords :: Property
 prop_anUnnamedCompanionObjectAndSecondaryConstructorsAreNamedByTheirKeywords = withTests 1 $ property $ do
   Extraction model _ <-
@@ -373,7 +373,7 @@ prop_anUnnamedCompanionObjectAndSecondaryConstructorsAreNamedByTheirKeywords = w
 -- multi-dollar strings, guards and trailing commas in when entries, trailing commas in function
 -- types, context parameters, destructuring by position and by name, companion blocks, and names in
 -- any script. The profile and the dialect must read each, and the dialect find the declarations
--- among them. ref:REQ-kotlin-support ref:DEC-kotlin-grammar
+-- among them. ref:req/kotlin-support ref:dec/kotlin-grammar
 prop_theKotlinGrammarAndDialectReadTheKotlin14To24SyntaxWidelyUsedProjectsWrite :: Property
 prop_theKotlinGrammarAndDialectReadTheKotlin14To24SyntaxWidelyUsedProjectsWrite = withTests 1 $ property $ do
   let source =
@@ -443,7 +443,7 @@ prop_theKotlinGrammarAndDialectReadTheKotlin14To24SyntaxWidelyUsedProjectsWrite 
 
 -- | A Gradle build script often ends without a newline after its last statement, and kotlinc reads
 -- it, so the script rule must too; a script's statements may declare an enum class, which the
--- dialect reads as a local class. ref:REQ-kotlin-support ref:DEC-kotlin-grammar
+-- dialect reads as a local class. ref:req/kotlin-support ref:dec/kotlin-grammar
 prop_aKotlinScriptWhoseLastStatementEndsTheFileWithoutANewlineParses :: Property
 prop_aKotlinScriptWhoseLastStatementEndsTheFileWithoutANewlineParses = withTests 1 $ property $ do
   let parsed dir = do
@@ -462,8 +462,8 @@ prop_aKotlinScriptWhoseLastStatementEndsTheFileWithoutANewlineParses = withTests
 
 -- | Kotlin's block comments nest, and kotlinx.coroutines writes a /* ... */ inside the code sample
 -- of a KDoc comment, so the dialect must not take the nested comment's end for the KDoc's, and
--- must read the KDoc whole as the Why of the declaration below. ref:REQ-kotlin-support
--- ref:DEC-kotlin-dialect
+-- must read the KDoc whole as the Why of the declaration below. ref:req/kotlin-support
+-- ref:dec/kotlin-dialect
 prop_aCommentNestedInAKDocCommentDoesNotCloseIt :: Property
 prop_aCommentNestedInAKDocCommentDoesNotCloseIt = withTests 1 $ property $ do
   Extraction model findings <-
@@ -488,7 +488,7 @@ prop_aCommentNestedInAKDocCommentDoesNotCloseIt = withTests 1 $ property $ do
 -- Gradle reads because it compiles that block apart. A profile names one start rule for .kt and .kts
 -- files, kotlinFile, so kotlinFile reads a file that is not a Kotlin file as a script, through the
 -- plain grammar and the dialect, and a Kotlin file as before. The first script is LawSpec's Kafka
--- benchmark build, which canon 0.2.1 could not read. ref:DEC-kotlin-script ref:REQ-kotlin-support
+-- benchmark build, which canon 0.2.1 could not read. ref:dec/kotlin-script ref:req/kotlin-support
 prop_aGradleKotlinDslScriptParsesFromKotlinFileThroughTheGrammarAndTheDialect :: Property
 prop_aGradleKotlinDslScriptParsesFromKotlinFileThroughTheGrammarAndTheDialect = withTests 1 $ property $ do
   let parsed dir = do
@@ -540,7 +540,7 @@ prop_aGradleKotlinDslScriptParsesFromKotlinFileThroughTheGrammarAndTheDialect = 
 -- documents the script, as a precompiled Gradle script plugin documents itself; a declaration of a
 -- script requires no comment, since a script is a program rather than an API, and a KDoc comment
 -- above any other statement is an orphan. A Kotlin file still reads its declarations as required
--- units. ref:DEC-kotlin-script
+-- units. ref:dec/kotlin-script
 prop_theDialectBindsAScriptsKDocToItsDeclarationsAndToTheScriptAndRequiresNone :: Property
 prop_theDialectBindsAScriptsKDocToItsDeclarationsAndToTheScriptAndRequiresNone = withTests 1 $ property $ do
   Extraction model findings <-

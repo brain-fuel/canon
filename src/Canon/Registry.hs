@@ -8,15 +8,24 @@ module Canon.Registry
   , emptyRegistry
   , lookupReference
   , readRegistryFile
+  , readLegacyRegistryFile
+  , parseRegistry
+  , registryToValue
+  , referenceToValue
+  , legacyReference
   , renderRegistryError
   ) where
 
-import Canon.Model.Id (ReferenceKey)
+import Canon.Edn.Decode
+import Canon.Edn.Value (Loc, Value (..))
+import Canon.Ledger.Edn
+import Canon.Model.Id (ReferenceKey, legacyCitations)
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, withText, (.:), (.=))
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
+import qualified Data.Text.IO as TIO
 import qualified Data.Yaml as Yaml
 
 -- | The kinds of reference, including requirement and license, which checks treat specially.
@@ -47,15 +56,58 @@ emptyRegistry = Registry Map.empty
 lookupReference :: ReferenceKey -> Registry -> Maybe Reference
 lookupReference key = Map.lookup key . registryEntries
 
--- | Reads a registry file.
+-- | Reads a registry file, which is EDN: a map whose keys are keywords, :ref/stardust-reference
+-- for a source and :req/rust-support for a requirement, read from the lossless tree. A YAML
+-- registry is an error that names the command that converts it. ref:dec/edn-ledgers
 readRegistryFile :: FilePath -> IO (Either RegistryError Registry)
-readRegistryFile path = do
+readRegistryFile path
+  | isLegacyFile path = pure (Left (RegistryUnreadable path legacyMessage))
+  | otherwise = do
+      text <- TIO.readFile path
+      pure (either (Left . RegistryUnreadable path) Right (parseRegistry text))
+
+-- | Reads a YAML registry, as canon read it before 0.4.0, with its keys in the form they have now.
+-- ref:dec/edn-ledgers
+readLegacyRegistryFile :: FilePath -> IO (Either RegistryError Registry)
+readLegacyRegistryFile path = do
   result <- Yaml.decodeFileEither path
-  pure (either (Left . RegistryUnreadable path . T.pack . Yaml.prettyPrintParseException) Right result)
+  pure (either (Left . RegistryUnreadable path . T.pack . ("1:1: " ++) . Yaml.prettyPrintParseException) Right result)
+
+-- | The registry a text of EDN holds, or the place and the reason it cannot be read.
+parseRegistry :: Text -> Either Text Registry
+parseRegistry text = Registry . Map.fromList <$> entriesOf keyAt decodeReference text
+
+decodeReference :: Loc -> Either DecodeError Reference
+decodeReference loc = do
+  r <- record ["kind", "title", "locator"] loc
+  kind <- required r "kind" decodeKind
+  title <- required r "title" string
+  locator <- required r "locator" string
+  pure (Reference kind title locator)
+  where
+    decodeKind l = do
+      word <- name l
+      case [k | k <- [minBound .. maxBound], referenceKindText k == word] of
+        (k : _) -> Right k
+        [] -> failAt l ("unknown reference kind: " <> word <> "; the kinds are " <> T.intercalate ", " (map referenceKindText [minBound .. maxBound]))
+
+-- | A reference as the EDN map of its record.
+referenceToValue :: Reference -> Value
+referenceToValue (Reference kind title locator) =
+  EMap [(EKeyword "kind", EKeyword (referenceKindText kind)), (EKeyword "title", EStr title), (EKeyword "locator", EStr locator)]
+
+-- | A reference as canon wrote it before 0.4.0: the ids its title cites in the old form.
+-- ref:dec/edn-ledgers
+legacyReference :: Reference -> Reference
+legacyReference r = r {referenceTitle = legacyCitations (referenceTitle r)}
+
+-- | A registry as the EDN map of its entries, in key order.
+registryToValue :: Registry -> Value
+registryToValue (Registry entries) = EMap [(keyValue k, referenceToValue r) | (k, r) <- Map.toList entries]
 
 -- | Renders a registry error.
 renderRegistryError :: RegistryError -> Text
-renderRegistryError (RegistryUnreadable path message) = T.concat [T.pack path, ": ", message]
+renderRegistryError (RegistryUnreadable path message) = T.concat [T.pack path, ":", message]
 
 referenceKindText :: ReferenceKind -> Text
 referenceKindText k = case k of

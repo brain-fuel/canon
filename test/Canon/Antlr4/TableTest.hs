@@ -1,6 +1,6 @@
 -- | The recognizer's table must hold what it is given, whatever the layout under it: an entry asked
 -- for twice is made once, every kind of entry comes back as it went in, and a table taken over keeps
--- exactly the entries that reached no further than the cut. ref:DEC-parser-memory
+-- exactly the entries that reached no further than the cut. ref:dec/parser-memory
 module Canon.Antlr4.TableTest (tests) where
 
 import Canon.Antlr4.Table

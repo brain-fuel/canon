@@ -1,5 +1,5 @@
 -- | The command line is the only surface a user touches, so every subcommand is named and dispatched
--- here and nowhere else. ref:DEC-decision-ledger ref:DEC-comment-vetting
+-- here and nowhere else. ref:dec/decision-ledger ref:dec/comment-vetting
 module Canon
   ( Command (..)
   , Scope (..)
@@ -38,6 +38,7 @@ import Canon.Model.Yaml (encodeModel)
 import Canon.Project
 import Canon.Folio (Block (..), Document (..))
 import Canon.Migrate (Migration (..), migrateDirectory, renderMigration)
+import Canon.Migrate.Ledgers (LedgersMigration (..), migrateLedgers, renderLedgersMigration)
 import Canon.Registry (Reference (..), Registry (..))
 import Canon.IR.Edn (printIr, readIr)
 import Canon.Lineage (LineageCommand, parseLineage)
@@ -86,20 +87,21 @@ data Command
   | CommandNameRefactor Text Text
   | CommandFmt Bool [FilePath]
   | CommandMigrate Bool FilePath
+  | CommandMigrateLedgers Bool [Text] FilePath
   | CommandDescribeFidelity Text FidelityFormat
   | CommandUsage
   deriving (Eq, Show)
 
--- | How `canon describe --fidelity` prints a table. ref:DEC-fidelity-tables
+-- | How `canon describe --fidelity` prints a table. ref:dec/fidelity-tables
 data FidelityFormat = FidelityText | FidelityJson | FidelityEdn
   deriving (Eq, Show)
 
--- | The two sides a check or vet is scoped to: the earlier and the later. ref:DEC-check-diff-scope
+-- | The two sides a check or vet is scoped to: the earlier and the later. ref:dec/check-diff-scope
 data Scope = Scope SideSpec SideSpec
   deriving (Eq, Show)
 
 -- | The version string a user sees, derived from the one source of the version so it cannot drift.
--- ref:DEC-version-duplication
+-- ref:dec/version-duplication
 version :: String
 version = "canon " ++ canonVersion
 
@@ -128,7 +130,7 @@ parseCommand arguments = case arguments of
   ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
   ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
-  ("migrate" : rest) | all (== "--check") (filter isFlag rest), length (filter (not . isFlag) rest) <= 1 -> CommandMigrate ("--check" `elem` rest) (case filter (not . isFlag) rest of { [dir] -> dir; _ -> "." })
+  ("migrate" : rest) | Just (ledgers, check, skips, directory) <- migrateArguments rest -> if ledgers then CommandMigrateLedgers check (map T.pack skips) directory else CommandMigrate check directory
   ["describe", "--fidelity", lang] -> CommandDescribeFidelity (T.pack lang) FidelityText
   ["describe", "--fidelity", lang, "--json"] -> CommandDescribeFidelity (T.pack lang) FidelityJson
   ["describe", "--fidelity", lang, "--edn"] -> CommandDescribeFidelity (T.pack lang) FidelityEdn
@@ -136,9 +138,23 @@ parseCommand arguments = case arguments of
   where
     isFlag = ("--" `isPrefixOf`)
     known f = f `elem` ["--check", "--manifest"]
+    -- migrate: --ledgers, --check, any number of --skip patterns, and at most one directory
+    migrateArguments = goMigrate False False [] []
+      where
+        goMigrate ledgers check skips directories arguments' = case arguments' of
+          [] | not ledgers && not (null skips) -> Nothing
+          [] -> case directories of
+            [] -> Just (ledgers, check, reverse skips, ".")
+            [directory] -> Just (ledgers, check, reverse skips, directory)
+            _ -> Nothing
+          ("--ledgers" : more) -> goMigrate True check skips directories more
+          ("--check" : more) -> goMigrate ledgers True skips directories more
+          ("--skip" : pattern : more) -> goMigrate ledgers check (pattern : skips) directories more
+          (flag : _) | isFlag flag -> Nothing
+          (directory : more) -> goMigrate ledgers check skips (directory : directories) more
     -- --base and --head name the sides; --staged and --unstaged are the two everyday ones. With
     -- no --base the earlier side is the last release, and with no --head the later is the
-    -- working tree. ref:DEC-check-since-release
+    -- working tree. ref:dec/check-since-release
     scoped = go Nothing Nothing []
       where
         go base later paths arguments' = case arguments' of
@@ -188,7 +204,8 @@ usage =
     , "  canon merge <old-unit>... into <new-unit>             assert that the first old unit continues as the new one and the rest end into it"
     , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
     , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
-    , "  canon migrate [--check] [<directory>]                 convert the directory's canon.edn to canon.edn, which canon 0.4.0 reads instead, and remove canon.edn once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
+    , "  canon migrate [--check] [<directory>]                 convert the directory's canon.yaml to canon.edn, which canon 0.4.0 reads instead, and remove canon.yaml once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
+    , "  canon migrate --ledgers [--check] [--skip <pattern>]... [<directory>]  convert the YAML ledgers and verdict files to EDN, each key a keyword (dec/x, req/x, ref/x), remove the YAML, and write the ids that cite a decision or a requirement in the new form, DEC-name as dec/name, in every tracked text file, apart from those a pattern skips; run it again after a rebase to carry what a branch added"
     , "  canon describe --fidelity <language> [--json|--edn]   print the fidelity table of a language: what each kind of value does in the format and which sets of siblings may be reordered, the default of its grammar merged with the project's own, and fail if a reorderable set names a rule the grammar does not have"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
@@ -280,6 +297,14 @@ runCommand command = case command of
     let problems = concat [either pure id r | r <- results]
     mapM_ (TIO.hPutStrLn stderr) problems
     pure (if null problems then ExitSuccess else ExitFailure 1)
+  CommandMigrateLedgers check skips directory -> do
+    migration <- migrateLedgers check skips directory
+    case migrationProblems migration of
+      [] -> do
+        mapM_ TIO.putStrLn (renderLedgersMigration check migration)
+        let changed = not (null (migratedLedgers migration) && migratedVerdictFiles migration == 0 && not (migratedConfig migration) && null (migratedFiles migration))
+        pure (if check && changed then ExitFailure 1 else ExitSuccess)
+      problems -> mapM_ report problems >> pure (ExitFailure 1)
   CommandMigrate check directory -> do
     migration <- migrateDirectory check directory
     case migration of
@@ -316,7 +341,7 @@ runCommand command = case command of
 
 -- | Prints the fidelity table of a language and checks that each set of siblings its configuration
 -- declares reorderable names a rule of the language's grammar, reporting a name that is not one at its
--- line and column in canon.edn. ref:DEC-fidelity-tables
+-- line and column in canon.edn. ref:dec/fidelity-tables
 runDescribeFidelity :: Text -> FidelityFormat -> IO ExitCode
 runDescribeFidelity lang format = withProject $ \project -> case defaultTables of
   Left err -> report (renderDecodeError "defaults/fidelity.edn" err) >> pure (ExitFailure 1)
@@ -339,7 +364,7 @@ runDescribeFidelity lang format = withProject $ \project -> case defaultTables o
 -- grammar does not have, a child that is not a child, and a switch-off of a set that is not there. A
 -- default set that names a rule the language's grammar does not have, as a grammar of another dialect
 -- may not, does not apply to it; it is left out of the table and noted. A language whose grammar
--- cannot be loaded is not checked. ref:DEC-fidelity-tables
+-- cannot be loaded is not checked. ref:dec/fidelity-tables
 fidelityProblems :: Project -> Maybe (Map.Map Text Default) -> Effective -> IO ([Text], [Text], Effective)
 fidelityProblems project defaults effective = do
   interpreter <- case (effectiveProfile effective, defaults >>= \d -> effectiveDefault effective >>= (`Map.lookup` d) >>= defaultGrammar) of
@@ -359,7 +384,7 @@ fidelityProblems project defaults effective = do
 -- The reorderable sets of each language, checked for canon check: a located error for each mistake in
 -- a set the project writes (against the grammar, loaded only for a language whose profile writes
 -- sets) and for a set with :clauses true that the profile's units do not support, and an info line for
--- such a set that comes from the default. ref:DEC-fidelity-tables
+-- such a set that comes from the default. ref:dec/fidelity-tables
 reorderableProblems :: Project -> IO ([Text], [Text])
 reorderableProblems project = case defaultTables of
   Left err -> pure ([renderDecodeError "defaults/fidelity.edn" err], [])
@@ -377,7 +402,7 @@ reorderableProblems project = case defaultTables of
 
 -- | Renders a project's pages to a directory: one page per document under its quadrant and an
 -- index, with citations resolved against the registry and the ledger. Returns how many pages
--- were written. ref:DEC-site-renderer
+-- were written. ref:dec/site-renderer
 renderSite :: Project -> Text -> FilePath -> IO (Either Text Int)
 renderSite project name out = do
   -- A project without the Folio has no pages, and an index that says so.
@@ -397,7 +422,7 @@ renderSite project name out = do
 
 -- | The highlighter of a project's fenced blocks: the fence word reaches a language through the
 -- Folio profiles' embeddings, else a profile of that name, and the language's lexer classifies
--- the block; a word no profile owns is plain. ref:DEC-highlight-by-lexer
+-- the block; a word no profile owns is plain. ref:dec/highlight-by-lexer
 siteHighlighter :: Project -> IO Highlight
 siteHighlighter project = do
   interpreters <- projectInterpreters project
@@ -456,7 +481,7 @@ renderWithSeverity f = case findingSeverity f of
   Informational -> "info: " <> renderFinding f
 
 -- | Renders the decision ledger open-first because open decisions are the ones a reader must act on.
--- ref:DEC-decision-ledger
+-- ref:dec/decision-ledger
 renderLedger :: Ledger -> Map.Map ReferenceKey Text -> Text
 renderLedger ledger signOffs = T.concat (concatMap section [Open, Decided, Superseded])
   where
@@ -489,7 +514,7 @@ runParse start path loaded = case loaded of
       Right tree -> hPutParseTree stdout tree >> pure ExitSuccess
 
 -- | Prints a check's findings, with the sign-off count, and gives its exit code: failing when any
--- finding fails under the project's taxes. ref:DEC-tax-opt-out
+-- finding fails under the project's taxes. ref:dec/tax-opt-out
 reportFindings :: Project -> [Finding] -> IO ExitCode
 reportFindings project findings = do
   let optedOut = taxSignOff (configTaxes (projectConfig project)) == TaxOptedOut
@@ -504,7 +529,7 @@ reportFindings project findings = do
   pure (if any (findingFails (projectConfig project)) findings then ExitFailure 1 else ExitSuccess)
 
 -- | Resolves a scope's two sides and reads the diff between them, with the working tree's project
--- for its configuration. ref:DEC-check-diff-scope
+-- for its configuration. ref:dec/check-diff-scope
 withScope :: Scope -> Maybe FilePath -> (Project -> Scoped -> IO ExitCode) -> IO ExitCode
 withScope (Scope baseSpec headSpec) target continue = withProject $ \project -> do
   let releases = configReleases (projectConfig project)

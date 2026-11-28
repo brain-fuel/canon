@@ -39,7 +39,7 @@ Two flags are opt-in because each costs tens of minutes and gigabytes:
 stack run canon-replay -- report --truth test/replay/holdout-2.yaml --repo refine=~/para/projects/refine
 ```
 
-It runs under the default 1,700 MB heap in about ten minutes warm and peaks at 1.95 GB resident when the machine is quiet, which holds the floor of the memory target (every report peaks below 2 GB resident; its one commit of 31.5 million nodes, 5.9 million of them left in the forests, is what sets the peak; the next biggest is 0.6 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:DEC-replay-holdout-2
+It runs under the default 1,700 MB heap in about ten minutes warm and peaks at 1.95 GB resident when the machine is quiet, which holds the floor of the memory target (every report peaks below 2 GB resident; its one commit of 31.5 million nodes, 5.9 million of them left in the forests, is what sets the peak; the next biggest is 0.6 GB), and the ricestax `examples/` entries are nested projects, so they come out unlocated. ref:dec/replay-holdout-2
 
 ## Edit a truth file
 
@@ -49,18 +49,18 @@ The truth and candidate files have one layout, which `canon-replay mine` and `ca
 stack run canon-replay -- fmt test/replay/holdout-2.yaml
 ```
 
-`--check` writes nothing and fails naming each file that is not in the layout. The test suite runs the check on every file under `test/replay`. ref:DEC-replay-tuning
+`--check` writes nothing and fails naming each file that is not in the layout. The test suite runs the check on every file under `test/replay`. ref:dec/replay-tuning
 
 ## Judge an entry
 
-An entry is judged by what the code does, never by its names or comments. Before writing a pair as distinct, compare the executable part with names, comments and layout set aside, and read what the commit says about it: a test renamed to describe what it really proves is the same test, however different the two names read. A layout change is not a change. ref:DEC-replay-negatives
+An entry is judged by what the code does, never by its names or comments. Before writing a pair as distinct, compare the executable part with names, comments and layout set aside, and read what the commit says about it: a test renamed to describe what it really proves is the same test, however different the two names read. A layout change is not a change. ref:dec/replay-negatives
 
 ## What is read
 
 The replay reads every language canon has a grammar for, not only the ones the canon project's
 `canon.edn` configures: the table is `tools/replay-languages.yaml`, and the languages `canon.edn`
 does list keep their own profiles. `--languages configured` restricts it to those, and
-`--languages rust,go,python` to the ones named. Every tracked file that a grammar, the Folio reader or the ledger reader can read is replayed: `canon.edn`'s `ignore` list scopes which comments the check vets, not what a unit is, so it is not applied. Only a nested project, a directory below the root with a `canon.edn` of its own, is skipped, as the check skips it. The replay also reads the history of repositories that have not moved to `canon.edn`, so for the commits it replays a directory with a `canon.yaml` of its own is a nested project too; the check itself reads `canon.edn` alone (DEC-canon-edn-config).
+`--languages rust,go,python` to the ones named. Every tracked file that a grammar, the Folio reader or the ledger reader can read is replayed: `canon.edn`'s `ignore` list scopes which comments the check vets, not what a unit is, so it is not applied. Only a nested project, a directory below the root with a `canon.edn` of its own, is skipped, as the check skips it. The replay also reads the history of repositories that have not moved to `canon.edn`, so for the commits it replays a directory with a `canon.yaml` of its own is a nested project too; the check itself reads `canon.edn` alone (dec/canon-edn-config).
 
 Two other commands help to see what was read and why a matcher answered as it did:
 
@@ -77,11 +77,11 @@ scores of the candidates it weighed.
 
 ## What makes the answer the same every time
 
-No result depends on time or on how canon was compiled. Extraction has no time limit, so a file is read as a tree or as the text of its units by its size alone (a file of more than a million characters has no tree), and nothing the replay or `canon lineage` decides reads a clock. `tools/determinism-check.sh` builds `canon-replay` at -O0, -O1 and -O2, each in a work directory of its own, replays the commits of `test/replay/determinism.yaml` and fails on a byte of difference; `--lint` builds each level under `-dcore-lint` and `--fresh` parses every file again at each level. ref:DEC-matcher-determinism
+No result depends on time or on how canon was compiled. Extraction has no time limit, so a file is read as a tree or as the text of its units by its size alone (a file of more than a million characters has no tree), and nothing the replay or `canon lineage` decides reads a clock. `tools/determinism-check.sh` builds `canon-replay` at -O0, -O1 and -O2, each in a work directory of its own, replays the commits of `test/replay/determinism.yaml` and fails on a byte of difference; `--lint` builds each level under `-dcore-lint` and `--fresh` parses every file again at each level. ref:dec/matcher-determinism
 
 ## What it costs in memory
 
-The target is stated for a commit, not for the report (DEC-memory-target). Every report completes under the
+The target is stated for a commit, not for the report (dec/memory-target). Every report completes under the
 executable's default heap, a limit of 1,700 MB with the old generation compacted (`-c1`) and grown by a factor of
 1.2 between collections (`-F1.2`). Both options are needed: the default compaction threshold, a growth factor of 1.5 and the non-moving collector were each tried on the largest commit and each ran out of the limit or took five times as long. The commit's live data is mostly large unboxed arrays, which are not copied whatever is done with them, so no arena would hold it more cheaply. The largest commit (lawtwin 8ffb998f, 31.5 million nodes on the two sides, 5.9
 million of them held after the subtrees that did not change are collapsed) holds 777 MB live at its peak, a heap
@@ -111,7 +111,7 @@ and the kind and hash of each are kept, its units continue as the units at their
 units are counted among the names the two sides have, which is all the derivation of units reads of it. A file
 left out that has a unit whose hash a changed file's unit has is read again, as a changed file is, since a copy
 of a unit is a rival of it. `--check-skipping` reads each commit both ways and fails if the matchings differ.
-The report is the same with and without it, and the figures are in DEC-memory-target.
+The report is the same with and without it, and the figures are in dec/memory-target.
 A subtree of 32 nodes or more that is the same on both sides, has no unit in it but possibly its own root and whose hash the old and the
 new side have as many of (and no file left out has any of) is collapsed to one node that keeps its kind, its hashes, its size and its
 height, in the green trees as they are read (a tree of more than 20,000 nodes is read from the cache a second time, once the hashes to
@@ -122,7 +122,7 @@ be copied into it 29. The derivation of units holds its votes, the place
 of each unit and the names a unit owns in sorted unboxed columns and works out what each unit owns one unit at
 a time.
 `stack bench canon:canon-memory` builds `canon-memory`, which prints the live heap per character of
-one file's green tree or matcher forest; `canon-memory phases [PROJECT-DIR] FILE +RTS -T -F1.05` prints the cost of each phase of the file's tree, from lexing to the node mapping, with the floor and the aims of the memory plan beside it (the table is in DEC-memory-target). ref:DEC-compact-trees ref:DEC-memory-target
+one file's green tree or matcher forest; `canon-memory phases [PROJECT-DIR] FILE +RTS -T -F1.05` prints the cost of each phase of the file's tree, from lexing to the node mapping, with the floor and the aims of the memory plan beside it (the table is in dec/memory-target). ref:dec/compact-trees ref:dec/memory-target
 
 ## What invalidates the caches
 
@@ -130,6 +130,6 @@ The key of every cached unit list and tree holds the version of canon, the versi
 extraction, a digest of every language's profile and grammar files as they are on disk, and a digest
 of the source of the interpreter, the green tree and the extraction as they are on disk. Change a
 grammar or the parser, committed or not, and the next run reads the files again; change anything else
-and nothing is read again. ref:DEC-replay-report-default
+and nothing is read again. ref:dec/replay-report-default
 
 `canon lineage` reads through the same cache, keyed the same way: a file in the working tree is keyed by the blob id git would give it, so it finds what a commit holding the same bytes cached.

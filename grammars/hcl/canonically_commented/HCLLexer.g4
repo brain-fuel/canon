@@ -33,28 +33,28 @@ tokens {
     HEREDOC_CLOSE
 }
 
-/** Opens a line comment, with a hash or two slashes, which is a canonical comment tokenized in the DocLine mode. Every HCL comment can document the block below it, since HCL has no separate doc comment syntax. ref:DEC-hcl-grammar */
+/** Opens a line comment, with a hash or two slashes, which is a canonical comment tokenized in the DocLine mode. Every HCL comment can document the block below it, since HCL has no separate doc comment syntax. ref:dec/hcl-grammar */
 DOC_OPEN : ('#' | '//') -> pushMode(DocLine);
 
-/** Opens a block comment, which is a canonical comment tokenized in the DocBlock mode. ref:DEC-hcl-grammar */
+/** Opens a block comment, which is a canonical comment tokenized in the DocBlock mode. ref:dec/hcl-grammar */
 DOC_BLOCK_OPEN : '/*' -> pushMode(DocBlock);
 
-/** A line break, which ends an attribute or a block in a body. The hook hides it inside parentheses, brackets, and template interpolations, where HCL ignores line breaks. ref:DEC-hcl-grammar */
+/** A line break, which ends an attribute or a block in a body. The hook hides it inside parentheses, brackets, and template interpolations, where HCL ignores line breaks. ref:dec/hcl-grammar */
 NEWLINE : '\r'? '\n';
 
 /** Spaces and tabs between tokens. */
 WS : [ \t\f]+ -> skip;
 
-/** Opens a heredoc template, from the angle brackets to the end of the line; the hook records its delimiter word so that the line holding only that word closes it. ref:DEC-hcl-grammar */
+/** Opens a heredoc template, from the angle brackets to the end of the line; the hook records its delimiter word so that the line holding only that word closes it. ref:dec/hcl-grammar */
 HEREDOC_OPEN : '<<' '-'? IdentifierFragment [ \t]* '\r'? '\n' { this.heredocOpen(); } -> pushMode(Heredoc);
 
-/** Opens a quoted template, whose text and interpolations are tokenized in the Template mode. ref:DEC-hcl-grammar */
+/** Opens a quoted template, whose text and interpolations are tokenized in the Template mode. ref:dec/hcl-grammar */
 TEMPLATE_OPEN : '"' -> pushMode(Template);
 
-/** Opens a block body or an object, and pushes the default mode so that the closing brace of an interpolation can return to its template. ref:DEC-hcl-grammar */
+/** Opens a block body or an object, and pushes the default mode so that the closing brace of an interpolation can return to its template. ref:dec/hcl-grammar */
 LBRACE : '{' -> pushMode(DEFAULT_MODE);
 
-/** Closes a block body, an object, or an interpolation. ref:DEC-hcl-grammar */
+/** Closes a block body, an object, or an interpolation. ref:dec/hcl-grammar */
 RBRACE : '}' -> popMode;
 
 /** Opens a parenthesized expression or a function call's arguments. */
@@ -153,13 +153,13 @@ fragment IdentifierContinue : [a-zA-Z0-9_\-\p{L}\p{Nl}\p{Mn}\p{Mc}\p{Nd}\p{Pc}\u
 
 mode DocLine;
 
-/** The line break that ends a line comment, typed as NEWLINE. The hook hides it when the next line is code or another comment, which joins consecutive comment lines into one canonical comment and binds the comment to the line directly below it. ref:DEC-hcl-grammar */
+/** The line break that ends a line comment, typed as NEWLINE. The hook hides it when the next line is code or another comment, which joins consecutive comment lines into one canonical comment and binds the comment to the line directly below it. ref:dec/hcl-grammar */
 DOC_LINE_END : '\r'? '\n' -> popMode, type(NEWLINE);
 
-/** A citation of a registry reference inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry reference inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_REF : 'ref:' DocKey;
 
-/** A citation of a registry license inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry license inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_LICENSE : 'license:' DocKey;
 
 /** Whitespace inside a line comment. */
@@ -173,7 +173,7 @@ DOC_WORD : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|#*/]+;
 
 mode DocBlock;
 
-/** Closes a block comment and returns to the enclosing mode. ref:DEC-hcl-grammar */
+/** Closes a block comment and returns to the enclosing mode. ref:dec/hcl-grammar */
 DOC_BLOCK_CLOSE : '*/' -> popMode;
 
 /** A citation of a registry reference inside a block comment, typed as DOC_REF. */
@@ -191,17 +191,20 @@ DOC_BLOCK_PUNCT : [,.;:()!?[\]{}"'`<>=+|#*/] -> type(DOC_PUNCT);
 /** A word of prose inside a block comment, typed as DOC_WORD. */
 DOC_BLOCK_WORD : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|#*/]+ -> type(DOC_WORD);
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;
 
 mode Template;
 
-/** Closes a quoted template and returns to the expression around it. ref:DEC-hcl-grammar */
+/** Closes a quoted template and returns to the expression around it. ref:dec/hcl-grammar */
 TEMPLATE_CLOSE : '"' -> popMode;
 
-/** Opens an interpolation, an expression inside a template, closed by a brace. ref:DEC-hcl-grammar */
+/** Opens an interpolation, an expression inside a template, closed by a brace. ref:dec/hcl-grammar */
 TEMPLATE_INTERP : '${' -> pushMode(DEFAULT_MODE);
 
-/** Opens a template directive such as if or for, closed by a brace. ref:DEC-hcl-grammar */
+/** Opens a template directive such as if or for, closed by a brace. ref:dec/hcl-grammar */
 TEMPLATE_DIRECTIVE : '%{' -> pushMode(DEFAULT_MODE);
 
 /** A doubled sigil before a brace, which is literal text rather than an interpolation or directive. */
@@ -227,7 +230,7 @@ HEREDOC_ESCAPE : ('$${' | '%%{') -> type(TEMPLATE_ESCAPE);
 /** A line break inside a heredoc, which is part of its text. */
 HEREDOC_NEWLINE : '\r'? '\n';
 
-/** Literal text of a heredoc line. When it starts its line and is the delimiter word alone, the hook types it HEREDOC_CLOSE and leaves the mode. ref:DEC-hcl-grammar */
+/** Literal text of a heredoc line. When it starts its line and is the delimiter word alone, the hook types it HEREDOC_CLOSE and leaves the mode. ref:dec/hcl-grammar */
 HEREDOC_TEXT : ~[$%\r\n]+ { this.heredocText(); };
 
 /** A dollar or percent sign inside a heredoc that opens nothing, typed as TEMPLATE_SIGIL. */

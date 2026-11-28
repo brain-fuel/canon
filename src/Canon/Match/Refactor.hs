@@ -2,7 +2,7 @@
 -- order, as its normalisation signature, and a classifier turns the signature into a name: a
 -- conventional one from a small table of Fowler's catalogue where the shape is known, otherwise one
 -- composed from the signature, deterministically, and the author's own name where the project has
--- recorded one for that signature. ref:DEC-matcher-refactor-names
+-- recorded one for that signature. ref:dec/matcher-refactor-names
 module Canon.Match.Refactor
   ( Step (..)
   , Direction (..)

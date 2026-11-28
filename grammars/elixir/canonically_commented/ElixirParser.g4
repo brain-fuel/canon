@@ -26,7 +26,7 @@ parser grammar ElixirParser;
 
 // canon: a doc comment may stand between any two tokens, as inside an expression; where the grammar
 // does not accept one, canon reads the file without it and reports it as an orphan, as the strayComment
-// options say. ref:DEC-stray-comments
+// options say. ref:dec/stray-comments
 options {
     tokenVocab = ElixirLexer;
     strayComment = canonicalComment;
@@ -50,7 +50,7 @@ separator
     | SEMICOLON
     ;
 
-/** A statement: a definition, an expression, or documentation that documents nothing, labeled orphan and reported, as a @doc before an expression is. ref:DEC-elixir-dialect */
+/** A statement: a definition, an expression, or documentation that documents nothing, labeled orphan and reported, as a @doc before an expression is. ref:dec/elixir-dialect */
 statement
     : definition
     | orphan = canonicalComment
@@ -64,7 +64,7 @@ moduleBlock
     : separator* (moduleStatement (separator+ moduleStatement)* separator*)?
     ;
 
-/** A statement of a module body. A @moduledoc anywhere in the body is the Why of the module, and a second one is reported. @moduledoc false hides the module and is labeled hidden here only, so a @moduledoc false quoted for a module a function generates does not hide the function. ref:DEC-elixir-dialect ref:DEC-hidden-label */
+/** A statement of a module body. A @moduledoc anywhere in the body is the Why of the module, and a second one is reported. @moduledoc false hides the module and is labeled hidden here only, so a @moduledoc false quoted for a module a function generates does not hide the function. ref:dec/elixir-dialect ref:dec/hidden-label */
 moduleStatement
     : definition
     | hidden = hiddenModule
@@ -74,7 +74,7 @@ moduleStatement
     | expression
     ;
 
-/** @moduledoc false, which hides the module around it from the documentation. ref:DEC-hidden-label */
+/** @moduledoc false, which hides the module around it from the documentation. ref:dec/hidden-label */
 hiddenModule
     : MODULEDOC_ATTRIBUTE (FALSE | NIL)
     ;
@@ -98,86 +98,86 @@ definition
     | namedBlock
     ;
 
-/** A module attribute a definition carries, such as @spec or @impl, or @doc with keyword metadata. A @doc with a string is a canonical comment instead. ref:DEC-elixir-dialect */
+/** A module attribute a definition carries, such as @spec or @impl, or @doc with keyword metadata. A @doc with a string is a canonical comment instead. ref:dec/elixir-dialect */
 attribute
     : ATTRIBUTE continuation*
     | DOC_ATTRIBUTE KEYWORD continuation*
     ;
 
-/** A module. Its canonical comment is the first @moduledoc in its body, at its start or wherever other statements put it, and is required unless @moduledoc false hides the module; its name is the What and its body the How. ref:DEC-elixir-dialect */
+/** A module. Its canonical comment is the first @moduledoc in its body, at its start or wherever other statements put it, and is required unless @moduledoc false hides the module; its name is the What and its body the How. ref:dec/elixir-dialect */
 moduleDefinition
     : (orphan = canonicalComment separator+ | marker += attribute NL+)* required = DEFMODULE what = moduleName (COMMA NL* KEYWORD NL* (moduleName | operand))* NL* DO separator* why = moduleComment? how = moduleBlock END continuation* # module
     | (orphan = canonicalComment separator+ | marker += attribute NL+)* required = DEFMODULE what = moduleName why = moduleComment? continuation* # module
     ;
 
-/** A protocol, documented by @moduledoc as a module is, whose comment is required. ref:DEC-elixir-dialect */
+/** A protocol, documented by @moduledoc as a module is, whose comment is required. ref:dec/elixir-dialect */
 protocolDefinition
     : (orphan = canonicalComment separator+ | marker += attribute NL+)* required = DEFPROTOCOL what = moduleName (COMMA NL* KEYWORD NL* (moduleName | operand))* NL* DO separator* why = moduleComment? how = moduleBlock END continuation* # protocol
     | (orphan = canonicalComment separator+ | marker += attribute NL+)* required = DEFPROTOCOL what = moduleName why = moduleComment? continuation* # protocol
     ;
 
-/** A protocol implementation, documented by @moduledoc as a module is, whose comment is optional. ref:DEC-elixir-dialect */
+/** A protocol implementation, documented by @moduledoc as a module is, whose comment is optional. ref:dec/elixir-dialect */
 implementationDefinition
     : (orphan = canonicalComment separator+ | marker += attribute NL+)* DEFIMPL what = moduleName (COMMA NL* KEYWORD NL* (moduleName | operand))* NL* DO separator* why = moduleComment? how = moduleBlock END continuation* # impl
     | (orphan = canonicalComment separator+ | marker += attribute NL+)* DEFIMPL what = moduleName why = moduleComment? continuation* # impl
     ;
 
-/** A public function clause. A @doc above it and its attributes is its Why and is required; the last @doc wins, so an earlier one is an orphan and a later @doc false hides the function. Clauses of one name are labeled merge, so adjacent clauses are one function unless a @doc above a later one starts another. ref:DEC-elixir-dialect ref:DEC-hidden-label */
+/** A public function clause. A @doc above it and its attributes is its Why and is required; the last @doc wins, so an earlier one is an orphan and a later @doc false hides the function. Clauses of one name are labeled merge, so adjacent clauses are one function unless a @doc above a later one starts another. ref:dec/elixir-dialect ref:dec/hidden-label */
 publicFunction
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) required = DEF merge = definitionHead continuation* # function
     ;
 
-/** A private function clause, whose comment is optional. ref:DEC-elixir-dialect */
+/** A private function clause, whose comment is optional. ref:dec/elixir-dialect */
 privateFunction
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) DEFP merge = definitionHead continuation* # function
     ;
 
-/** A public macro clause, documented and merged as a public function is. ref:DEC-elixir-dialect */
+/** A public macro clause, documented and merged as a public function is. ref:dec/elixir-dialect */
 publicMacro
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) required = DEFMACRO merge = definitionHead continuation* # macro
     ;
 
-/** A private macro clause, whose comment is optional. ref:DEC-elixir-dialect */
+/** A private macro clause, whose comment is optional. ref:dec/elixir-dialect */
 privateMacro
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) DEFMACROP merge = definitionHead continuation* # macro
     ;
 
-/** A public guard, documented as a public function is. ref:DEC-elixir-dialect */
+/** A public guard, documented as a public function is. ref:dec/elixir-dialect */
 publicGuard
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) required = DEFGUARD merge = definitionHead continuation* # guard
     ;
 
-/** A private guard, whose comment is optional. ref:DEC-elixir-dialect */
+/** A private guard, whose comment is optional. ref:dec/elixir-dialect */
 privateGuard
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) DEFGUARDP merge = definitionHead continuation* # guard
     ;
 
-/** A function delegated to another module, documented as a public function is. ref:DEC-elixir-dialect */
+/** A function delegated to another module, documented as a public function is. ref:dec/elixir-dialect */
 delegateDefinition
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) required = DEFDELEGATE what = definitionName continuation* # function
     ;
 
-/** A struct, named by its keyword, whose comment is optional. ref:DEC-elixir-dialect */
+/** A struct, named by its keyword, whose comment is optional. ref:dec/elixir-dialect */
 structDefinition
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) what = DEFSTRUCT continuation* # struct
     ;
 
-/** An exception, named by its keyword, whose comment is optional. ref:DEC-elixir-dialect */
+/** An exception, named by its keyword, whose comment is optional. ref:dec/elixir-dialect */
 exceptionDefinition
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) what = DEFEXCEPTION continuation* # exception
     ;
 
-/** A type, documented by @typedoc and by nothing else, whose comment is optional. ref:DEC-elixir-dialect */
+/** A type, documented by @typedoc and by nothing else, whose comment is optional. ref:dec/elixir-dialect */
 typeDefinition
     : ((orphan = typeComment separator+ | orphan = canonicalComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = typeComment separator+ (marker += attribute NL+)* | (orphan = typeComment separator+ | orphan = canonicalComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = typeComment? (marker += attribute NL+)*) TYPE_ATTRIBUTE what = definitionName continuation* # type
     ;
 
-/** A callback, documented as a public function is, whose comment is required. ref:DEC-elixir-dialect */
+/** A callback, documented as a public function is, whose comment is required. ref:dec/elixir-dialect */
 callbackDefinition
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) required = CALLBACK_ATTRIBUTE what = definitionName continuation* # callback
     ;
 
-/** An ExUnit or StreamData test, or a describe block, named by its string, written with or without parentheses. A test always requires its comment, which cites the requirement it verifies. ref:DEC-elixir-dialect */
+/** An ExUnit or StreamData test, or a describe block, named by its string, written with or without parentheses. A test always requires its comment, which cites the requirement it verifies. ref:dec/elixir-dialect */
 namedBlock
     : ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) TEST_MACRO STRING_OPEN what = blockName STRING_CLOSE continuation* # test
     | ((orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* why = canonicalComment separator+ (marker += attribute NL+)* | (orphan = canonicalComment separator+ | orphan = typeComment separator+ | hiddenDoc NL+ | marker += attribute NL+)* hidden = hiddenDoc NL+ (marker += attribute NL+)* | why = canonicalComment? (marker += attribute NL+)*) TEST_MACRO OPEN_PAREN NL* STRING_OPEN what = blockName STRING_CLOSE (NL* COMMA NL* inner)? CLOSE_PAREN continuation* # test
@@ -190,14 +190,14 @@ blockName
     : stringPart+
     ;
 
-/** What follows a definition keyword: an operator definition such as def a <~> b or def -value, named by its operator, or a name and its arguments. ref:DEC-elixir-dialect */
+/** What follows a definition keyword: an operator definition such as def a <~> b or def -value, named by its operator, or a name and its arguments. ref:dec/elixir-dialect */
 definitionHead
     : operand what = definitionName operand
     | what = definitionName operand
     | what = definitionName
     ;
 
-/** The name of a definition, the What of its unit. A name computed with unquote, as in def unquote(name)(args), is named by its unquote call. ref:DEC-elixir-dialect */
+/** The name of a definition, the What of its unit. A name computed with unquote, as in def unquote(name)(args), is named by its unquote call. ref:dec/elixir-dialect */
 definitionName
     : IDENTIFIER
     | TEST_MACRO
@@ -281,7 +281,7 @@ prefix
     : (PLUS | MINUS | BANG | CARET | CAPTURE | NOT | TILDE3 | AT | KEYWORD | COLON) NL*
     ;
 
-/** A literal, a name, a bracketed form, or documentation that stands where a value does, as in x + @doc "text", which documents nothing and is labeled orphan. ref:DEC-elixir-dialect ref:DEC-stray-comments */
+/** A literal, a name, a bracketed form, or documentation that stands where a value does, as in x + @doc "text", which documents nothing and is labeled orphan. ref:dec/elixir-dialect ref:dec/stray-comments */
 // canon: a @doc, @typedoc, or @moduledoc is an attribute, an expression that may be an operand.
 primary
     : IDENTIFIER
@@ -474,27 +474,27 @@ anonymousFunction
     | FN separator* ARROW_RIGHT block END
     ;
 
-/** @doc false or @doc nil, which hides the definition below it from the documentation. Before a definition it is labeled hidden when no later @doc overrides it. ref:DEC-hidden-label */
+/** @doc false or @doc nil, which hides the definition below it from the documentation. Before a definition it is labeled hidden when no later @doc overrides it. ref:dec/hidden-label */
 hiddenDoc
     : DOC_ATTRIBUTE (FALSE | NIL)
     ;
 
-/** A @doc string, the canonical comment of the definition below it, holding prose, citations, and interpolations. ref:DEC-elixir-dialect ref:DEC-grammar-carries-extraction-rules */
+/** A @doc string, the canonical comment of the definition below it, holding prose, citations, and interpolations. ref:dec/elixir-dialect ref:dec/grammar-carries-extraction-rules */
 canonicalComment
     : DOC_OPEN docPart* DOC_CLOSE
     ;
 
-/** A @typedoc string, the canonical comment of the type below it; above anything else it is an orphan. ref:DEC-elixir-dialect */
+/** A @typedoc string, the canonical comment of the type below it; above anything else it is an orphan. ref:dec/elixir-dialect */
 typeComment
     : TYPEDOC_OPEN docPart* DOC_CLOSE
     ;
 
-/** A @moduledoc string, the canonical comment of the module around it. ref:DEC-elixir-dialect */
+/** A @moduledoc string, the canonical comment of the module around it. ref:dec/elixir-dialect */
 moduleComment
     : MODULEDOC_OPEN docPart* DOC_CLOSE
     ;
 
-/** One piece of documentation: a reference citation, a license citation, prose, or an interpolation, whose code is read as code. ref:DEC-elixir-dialect */
+/** One piece of documentation: a reference citation, a license citation, prose, or an interpolation, whose code is read as code. ref:dec/elixir-dialect */
 docPart
     : ref = DOC_REF
     | license = DOC_LICENSE

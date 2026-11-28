@@ -1,5 +1,5 @@
 -- | Comments are scanned by a profile's syntax for languages without a dialect, so attachment can
--- run without the grammar knowing about comments. ref:DEC-comment-attachment
+-- run without the grammar knowing about comments. ref:dec/comment-attachment
 module Canon.CommentScan
   ( scanCommentsWith
   , docOpenerOf
@@ -21,13 +21,13 @@ import qualified Data.Text as T
 -- not a comment. Adjacent line comments merge only when they open alike, so a doc comment and a plain
 -- comment on the next line stay apart. Where the syntax joins doc comments across blank lines, as
 -- Gleam does, doc comments that open alike and stand apart only by blank lines merge too.
--- ref:DEC-rust-grammar ref:DEC-gleam-grammar
+-- ref:dec/rust-grammar ref:dec/gleam-grammar
 --
 -- A doc attribute followed by a string, or by an opening parenthesis or a sigil and a string, is a
 -- block comment from the attribute to the end of the string, and a delimiter of three or more
 -- characters may span lines, as an Elixir heredoc does. Inside a string, an interpolation the syntax
 -- names runs to its closer, skipping the strings and braces nested in it, so a quote inside it does
--- not end the string. ref:DEC-elixir-grammar ref:DEC-erlang-grammar
+-- not end the string. ref:dec/elixir-grammar ref:dec/erlang-grammar
 scanCommentsWith :: CommentSyntax -> Text -> [Located Comment]
 scanCommentsWith syntax source = mergeLineComments (docOpenerOf syntax) blankBetween (go 0 source)
   where
@@ -112,7 +112,7 @@ openParen t = case T.uncons t of
 
 -- | The contents of a doc attribute's string, without the attribute, the sigil, or the delimiters,
 -- and dedented, so the Why of an Elixir @doc is its prose; text that is no doc attribute is
--- returned unchanged. ref:DEC-elixir-grammar
+-- returned unchanged. ref:dec/elixir-grammar
 docAttributeBody :: CommentSyntax -> Text -> Text
 docAttributeBody syntax text =
   case [a | a <- sortOn (Down . T.length) (commentDocAttributes syntax), a `T.isPrefixOf` stripped] of
@@ -139,7 +139,7 @@ docAttributeBody syntax text =
 -- comment has none. An opener followed by a slash, or one ending in a star followed by another, opens
 -- a plain comment, as ////, /**/, and /*** do in Rust and C#, so commented-out documentation and
 -- banners are not documentation.
--- ref:DEC-rust-grammar ref:DEC-csharp-grammar
+-- ref:dec/rust-grammar ref:dec/csharp-grammar
 docOpenerOf :: CommentSyntax -> Text -> Maybe Text
 docOpenerOf syntax text =
   case sortOn (Down . T.length) [o | o <- commentOuterDoc syntax ++ commentInnerDoc syntax, opens o (T.stripStart text)] of

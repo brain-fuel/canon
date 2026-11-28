@@ -37,7 +37,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 // directive and plunit's tests. DEFAULT_MODE is the space between clauses, where a PlDoc comment
 // may open; the code of a clause is lexed in the Code mode, which the clause's closing full stop
 // leaves, so a comment inside a clause, on whatever line, is plain. Every change from the plain
-// grammar is marked canon: and recorded as DEC-prolog-dialect.
+// grammar is marked canon: and recorded as dec/prolog-dialect.
 lexer grammar PrologLexer;
 
 // canon: a PlDoc line comment opens with %! or %% at the start of a line between clauses and is a
@@ -70,7 +70,7 @@ mode Code;
 NECK          : ':-' ;
 // canon: the end token of ISO 6.4.8, a full stop followed by layout, a % comment, or the end of the
 // file; a full stop followed by anything else is a graphic atom and stays in the clause, as
-// SWI-Prolog's dict access X.key does. ref:DEC-prolog-grammar-fixes
+// SWI-Prolog's dict access X.key does. ref:dec/prolog-grammar-fixes
 END           : '.' ([ \t\r\n] | '%' ~[\r\n]* | EOF) -> popMode ;
 COMMA         : ',' ;
 OPEN          : '(' ;
@@ -346,4 +346,7 @@ DOC_BLOCK_WS      : [ \t\r\n]+ -> skip ;
 DOC_BLOCK_PUNCT   : [,.;:()!?[\]{}"'`<>=+|] -> type(DOC_PUNCT) ;
 DOC_BLOCK_WORD    : ~[ \t\r\n*,.;:()!?[\]{}"'`<>=+|]+ -> type(DOC_WORD) ;
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])? ;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;

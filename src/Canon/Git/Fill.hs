@@ -1,5 +1,5 @@
 -- | Who and When come from one blame per file rather than one log per unit, because the log was the
--- slow part. ref:DEC-extraction-cache
+-- slow part. ref:dec/extraction-cache
 module Canon.Git.Fill
   ( fillGitFromBlame
   ) where
@@ -20,7 +20,7 @@ import Data.Maybe (listToMaybe)
 -- every line blame marks as not committed, has no author and no date: such a line is left out of
 -- Who and When rather than credited to "Not Committed Yet", and the file is reported once,
 -- informationally, so the state is visible without failing the check.
--- ref:DEC-git-runner ref:DEC-uncommitted-provenance
+-- ref:dec/git-runner ref:dec/uncommitted-provenance
 fillGitFromBlame :: GitProvider -> FilePath -> CodeUnit Evidence -> IO (CodeUnit Evidence, [Finding])
 fillGitFromBlame provider path root = do
   let rootSpan = whereSpan (answerValue (unitWhere root))

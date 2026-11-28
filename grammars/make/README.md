@@ -2,7 +2,7 @@
 
 `canonically_commented/MakefileLexer.g4` and `canonically_commented/MakefileParser.g4` are canon's
 own grammar of GNU make, written canonically commented from the start, since grammars-v4 has no
-Makefile grammar (`DEC-make-dialect`). A canonical comment opens with `# |` and continues on the
+Makefile grammar (`dec/make-dialect`). A canonical comment opens with `# |` and continues on the
 `#` lines below it; a rule with a plain target is a unit of kind `rule` that requires the comment,
 its target the What and its recipe the How; a special target, a pattern rule, and a variable are
 units whose comment is optional; `## text` after a rule's prerequisites is the one-line What the
@@ -16,7 +16,7 @@ kept as published; canon's Makefile grammar has no upstream, so a plain copy wou
 without its labels and its `DocLine` mode, and would only have to be kept in step with it. What a
 plain grammar would add, reading a makefile whose `# |` comments sit where no unit follows, the
 dialect does itself: its `strayComment` option reads the file without such a comment and reports it
-as an orphan (`DEC-stray-comments`). `tools/corpus/make.sh` therefore runs the same grammar for its
+as an orphan (`dec/stray-comments`). `tools/corpus/make.sh` therefore runs the same grammar for its
 plain pass and its dialect pass.
 
 ## How it reads make

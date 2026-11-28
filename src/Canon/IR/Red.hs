@@ -1,7 +1,7 @@
 -- | The red view gives a node the position, parent and file it was read from. A tree node holds
 -- none of them so that equal subtrees are one value; a tool that must say where something is, or
 -- must walk upwards, asks for the red view, which is computed from the tree on demand and is never
--- stored. Offsets are characters, as editors count them. ref:DEC-lossless-green-tree
+-- stored. Offsets are characters, as editors count them. ref:dec/lossless-green-tree
 module Canon.IR.Red
   ( Red (..)
   , redRoot

@@ -1,6 +1,6 @@
 -- | The matcher interface the refactor matcher of canon 0.3 will fill, and the baselines it must
 -- beat. Fixing the interface first lets the replay harness measure the matcher the day it exists,
--- and lets the thresholds be tuned against real history rather than guessed. ref:DEC-replay-tuning
+-- and lets the thresholds be tuned against real history rather than guessed. ref:dec/replay-tuning
 module Canon.Replay.Match
   ( Unit (..)
   , Origin (..)
@@ -59,7 +59,7 @@ instance FromJSON Unit where
     Unit <$> o .: "path" <*> o .: "kind" <*> o .: "name" <*> o .: "chain" <*> o .: "text" <*> o .: "span"
 
 -- | Whether a person or the matcher said an edge holds, so a report can tell a derived edge from
--- one the author asserted. ref:DEC-replay-tuning
+-- one the author asserted. ref:dec/replay-tuning
 data Origin = Asserted | Derived
   deriving (Eq, Ord, Show, Enum, Bounded)
 
@@ -77,7 +77,7 @@ data Edge = Edge
 -- was given, so a matching is comparable across matchers without comparing text. A unit tied
 -- between candidates is ambiguous: it is neither continued nor ended, because the matcher refuses
 -- to guess. The names are the refactor a continued pair was classified as, for the pairs that changed
--- name or place or needed a step; a matcher that does not classify leaves them empty. ref:DEC-replay-tuning
+-- name or place or needed a step; a matcher that does not classify leaves them empty. ref:dec/replay-tuning
 data Matching = Matching
   { matchContinued :: [(Int, Int)]
   , matchEnded :: [Int]
@@ -92,7 +92,7 @@ data Matching = Matching
 type Matcher = [Unit] -> [Unit] -> Matching
 
 -- | The similarity threshold T and the ambiguity margin epsilon the matcher will use, the two
--- numbers this harness exists to tune. ref:DEC-replay-tuning
+-- numbers this harness exists to tune. ref:dec/replay-tuning
 data Thresholds = Thresholds
   { thresholdSimilarity :: Double
   , thresholdMargin :: Double
@@ -185,7 +185,7 @@ fromGroups olds news keyOf = finish (concatMap resolve (Map.elems groups))
 data Verdict = Pair Int Int | Gone Int | Fresh Int | Doubt Int [Int]
 
 -- | The most leftover pairs the probe will compare in one commit, because it is quadratic and the
--- real matcher will need an index to be anything else. ref:DEC-replay-tuning
+-- real matcher will need an index to be anything else. ref:dec/replay-tuning
 pairBudget :: Int
 pairBudget = 250000
 
@@ -193,7 +193,7 @@ pairBudget = 250000
 -- first, then the remaining units by the overlap of their words with the name masked, taking the
 -- best candidate when it clears T and leads the second best by the margin, and calling the unit
 -- ambiguous when it clears T without that lead. It is a probe for the harness, not the matcher.
--- ref:DEC-replay-tuning
+-- ref:dec/replay-tuning
 similarity :: Thresholds -> Matcher
 similarity (Thresholds t margin) olds news = Matching continued ended fresh ambiguous [] []
   where

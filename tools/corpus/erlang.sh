@@ -4,7 +4,7 @@
 # canon's plain Erlang grammar and then with its canonically commented dialect, and prints files
 # parsed per repository, the failures, and the slowest files. OTP is sampled to the lib/
 # applications listed in its patterns, RabbitMQ to the deps/ listed in its. Rerun after changing
-# a grammar; no rebuild is needed unless Haskell changed. ref:DEC-erlang-grammar
+# a grammar; no rebuild is needed unless Haskell changed. ref:dec/erlang-grammar
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 

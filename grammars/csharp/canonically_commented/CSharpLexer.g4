@@ -21,7 +21,7 @@ options {
 }
 
 // canon: the CSharpLexerBase hook emits DOC_END, empty, where a /// doc comment ends, so the comment
-// rule has one end rather than one after each word. ref:DEC-csharp-dialect
+// rule has one end rather than one after each word. ref:dec/csharp-dialect
 tokens {
     DOC_END
 }
@@ -283,7 +283,10 @@ DOC_BLOCK_WS      : [ \t\r\n\u0085\u2028\u2029]+ -> skip;
 DOC_BLOCK_PUNCT   : [,.;:()!?[\]{}"'`<>=+|/] -> type(DOC_PUNCT);
 DOC_BLOCK_WORD    : ~[ \t\r\n\u0085\u2028\u2029*,.;:()!?[\]{}"'`<>=+|/]+ -> type(DOC_WORD);
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;
 
 // https://msdn.microsoft.com/en-us/library/dn961160.aspx
 mode INTERPOLATION_STRING;

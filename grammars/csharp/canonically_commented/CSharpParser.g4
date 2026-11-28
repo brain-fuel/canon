@@ -18,7 +18,7 @@ parser grammar CSharpParser;
 
 // canon: a doc comment may stand between any two tokens, as inside an expression; where the grammar
 // does not accept one, canon reads the file without it and reports it as an orphan, as the strayComment
-// options say. ref:DEC-stray-comments
+// options say. ref:dec/stray-comments
 options {
     tokenVocab = CSharpLexer;
     superClass = CSharpParserBase;

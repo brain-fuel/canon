@@ -33,12 +33,12 @@ grammarExtension :: String
 grammarExtension = ".g4"
 
 -- | The walk without its binary files, which the repository IR leaves out whatever their names say:
--- a NUL byte in the first 8 KB, or bytes that are not UTF-8. ref:DEC-opaque-files
+-- a NUL byte in the first 8 KB, or bytes that are not UTF-8. ref:dec/opaque-files
 withoutBinary :: Walked -> IO Walked
 withoutBinary walked = fst <$> splitBinary walked
 
 -- | The walk without its binary files, and those files apart, so that a caller can say that it
--- skipped them. ref:DEC-opaque-files
+-- skipped them. ref:dec/opaque-files
 splitBinary :: Walked -> IO (Walked, [FilePath])
 splitBinary walked = do
   flags <- mapM isBinaryFile (walkedFiles walked)
@@ -55,7 +55,7 @@ walkProject = walkProjectExcluding Set.empty
 
 -- | Walks a project root as walkProject does, also skipping the paths given, as segments from the
 -- root: those git ignores, so a project's generated files need not be listed twice.
--- ref:DEC-honour-gitignore
+-- ref:dec/honour-gitignore
 walkProjectExcluding :: Set [Text] -> [IgnorePattern] -> (FilePath -> Bool) -> FilePath -> FilePath -> IO Walked
 walkProjectExcluding excluded patterns supported marker root = go []
   where

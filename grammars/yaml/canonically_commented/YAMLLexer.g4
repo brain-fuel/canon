@@ -40,10 +40,10 @@ tokens {
     QUOTE_CLOSE
 }
 
-/** Opens a comment, which is a canonical comment tokenized in the DocLine mode. A hash starts a comment only at the start of a token, since a plain scalar keeps a hash that follows a character other than a space. ref:DEC-pulumi-yaml-grammar */
+/** Opens a comment, which is a canonical comment tokenized in the DocLine mode. A hash starts a comment only at the start of a token, since a plain scalar keeps a hash that follows a character other than a space. ref:dec/pulumi-yaml-grammar */
 DOC_OPEN : '#' -> pushMode(DocLine);
 
-/** A line break, which the hook reads as layout, so the parser never sees it. ref:DEC-pulumi-yaml-grammar */
+/** A line break, which the hook reads as layout, so the parser never sees it. ref:dec/pulumi-yaml-grammar */
 // canon: line breaks and spaces tell the hook whether a token starts its line, for document markers.
 LINE_BREAK : '\r'? '\n' { this.lineBreak(); } -> skip;
 
@@ -84,20 +84,20 @@ ALIAS : '*' ~[ \t\r\n,[\]{}]+;
 // canon: verbatim tags.
 TAG : '!' ~[ \t\r\n,[\]{}]* | '!<' ~[>\r\n]* '>';
 
-/** A double-quoted scalar, which may span lines. The hook splits it into its quotes and its text, so a quoted key's text is a token of its own. ref:DEC-pulumi-yaml-grammar */
+/** A double-quoted scalar, which may span lines. The hook splits it into its quotes and its text, so a quoted key's text is a token of its own. ref:dec/pulumi-yaml-grammar */
 DOUBLE_QUOTED : '"' ('\\' . | ~["\\])* '"';
 
-/** A single-quoted scalar, in which two quotes stand for one. The hook splits it like a double-quoted one. ref:DEC-pulumi-yaml-grammar */
+/** A single-quoted scalar, in which two quotes stand for one. The hook splits it like a double-quoted one. ref:dec/pulumi-yaml-grammar */
 SINGLE_QUOTED : '\'' ('\'\'' | ~['])* '\'';
 
-/** The header of a literal or folded block scalar, with its chomping and indentation indicators and any comment after it. The hook records the indentation the scalar's lines must exceed, which is that of the key or the sequence entry on the header's line. ref:DEC-pulumi-yaml-grammar */
+/** The header of a literal or folded block scalar, with its chomping and indentation indicators and any comment after it. The hook records the indentation the scalar's lines must exceed, which is that of the key or the sequence entry on the header's line. ref:dec/pulumi-yaml-grammar */
 BLOCK_SCALAR : [|>] [-+0-9]* ([ \t]+ ('#' ~[\r\n]*)?)? { this.blockScalarStart(); } -> pushMode(BlockScalar);
 
-/** A plain scalar in block context: it may hold spaces, colons not followed by a space, and hashes not preceded by one, and it cannot start with an indicator unless a dash, question mark, or colon is followed by a character other than a space. ref:DEC-pulumi-yaml-grammar */
+/** A plain scalar in block context: it may hold spaces, colons not followed by a space, and hashes not preceded by one, and it cannot start with an indicator unless a dash, question mark, or colon is followed by a character other than a space. ref:dec/pulumi-yaml-grammar */
 // canon: at the start of a line, three dashes or dots followed by a space or the line's end are a document marker, not a plain scalar, so `--- !tag` is a marker and a tag.
 PLAIN : PlainFirst (PlainInner | [ \t]+ PlainAfterSpace)* { this.notDocumentMarker() }?;
 
-/** A line that continues the plain scalar before it, from the line break that ends the scalar's previous line. The hook's predicate holds when the scalar is in block context and the line is indented past the scalar's parent, so the line may hold indicators, quotes, and brackets, as YAML reads them inside a plain scalar; the hook drops the line breaks and indentation from the token. ref:DEC-pulumi-yaml-grammar */
+/** A line that continues the plain scalar before it, from the line break that ends the scalar's previous line. The hook's predicate holds when the scalar is in block context and the line is indented past the scalar's parent, so the line may hold indicators, quotes, and brackets, as YAML reads them inside a plain scalar; the hook drops the line breaks and indentation from the token. ref:dec/pulumi-yaml-grammar */
 // canon: a continuation line of a plain scalar is one token, so a line such as `if [[ -e f ]]; then` inside a multi-line command reads as text.
 PLAIN_CONTINUATION : ('\r'? '\n' [ \t]*)+ {this.plainContinues()}? PlainContinuationFirst (PlainInner | [ \t]+ PlainAfterSpace)*;
 
@@ -154,7 +154,7 @@ FLOW_DOUBLE_QUOTED : '"' ('\\' . | ~["\\])* '"' -> type(DOUBLE_QUOTED);
 /** A single-quoted scalar inside a flow collection, typed as SINGLE_QUOTED. */
 FLOW_SINGLE_QUOTED : '\'' ('\'\'' | ~['])* '\'' -> type(SINGLE_QUOTED);
 
-/** A plain scalar inside a flow collection, which may span lines and cannot hold a comma or a bracket, except inside a Pulumi interpolation such as ${a}, which canon reads as part of the scalar, as Pulumi means it, beyond strict YAML 1.2. A colon starts one only when no quote or bracket follows it, so the colon of a JSON-like pair is a colon. Typed as PLAIN. ref:DEC-pulumi-yaml-grammar */
+/** A plain scalar inside a flow collection, which may span lines and cannot hold a comma or a bracket, except inside a Pulumi interpolation such as ${a}, which canon reads as part of the scalar, as Pulumi means it, beyond strict YAML 1.2. A colon starts one only when no quote or bracket follows it, so the colon of a JSON-like pair is a colon. Typed as PLAIN. ref:dec/pulumi-yaml-grammar */
 // canon: a plain scalar in a flow collection may continue on the next line, as YAML folds it.
 FLOW_PLAIN : (Interpolation | FlowPlainFirst) (Interpolation | FlowPlainInner | [ \t\r\n]+ (Interpolation | FlowPlainAfterSpace))* -> type(PLAIN);
 
@@ -168,7 +168,7 @@ fragment Interpolation : '${' ~[}\r\n]* '}';
 
 mode BlockScalar;
 
-/** The line breaks after a line of a block scalar and the indentation of the next line that is not blank. The hook leaves the mode when that indentation does not exceed the scalar's. ref:DEC-pulumi-yaml-grammar */
+/** The line breaks after a line of a block scalar and the indentation of the next line that is not blank. The hook leaves the mode when that indentation does not exceed the scalar's. ref:dec/pulumi-yaml-grammar */
 BLOCK_SCALAR_BREAK : ('\r'? '\n' [ \t]*)+ { this.blockScalarBreak(); } -> channel(HIDDEN);
 
 /** The text of one line of a block scalar. */
@@ -179,10 +179,10 @@ mode DocLine;
 /** The line break that ends a comment, which the hook reads as layout like any other. */
 DOC_LINE_END : '\r'? '\n' { this.lineBreak(); } -> popMode, skip;
 
-/** A citation of a registry reference inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry reference inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_REF : 'ref:' DocKey;
 
-/** A citation of a registry license inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry license inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DOC_LICENSE : 'license:' DocKey;
 
 /** Whitespace inside a comment. */
@@ -194,4 +194,7 @@ DOC_PUNCT : [,.;:()!?[\]{}"'`<>=+|#*/];
 /** A word of prose inside a canonical comment. */
 DOC_WORD : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|#*/]+;
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;

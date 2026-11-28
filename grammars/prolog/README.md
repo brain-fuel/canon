@@ -1,9 +1,9 @@
 # Prolog grammar
 
 `prolog.g4` is the grammars-v4 Prolog grammar, an ISO Prolog grammar, with the changes marked
-`// canon:` in it and recorded as `DEC-prolog-grammar-fixes`. `canonically_commented/` is its
+`// canon:` in it and recorded as `dec/prolog-grammar-fixes`. `canonically_commented/` is its
 canonically commented dialect, split into `PrologLexer.g4` and `PrologParser.g4` because a
-combined grammar may not hold lexer modes (`DEC-prolog-dialect`). Every change to the plain grammar
+combined grammar may not hold lexer modes (`dec/prolog-dialect`). Every change to the plain grammar
 is mirrored in the dialect.
 
 ## Operators

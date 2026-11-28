@@ -2,7 +2,7 @@
 -- tool can diff and a reader can load back, so the repository's one representation of a file has a
 -- plain-text form that never lives in the repository. The text is a function of the tree alone, so
 -- two equal trees print alike, and reading it rebuilds the tree, checks every stored hash against
--- the rebuilt one and fails if one disagrees. ref:DEC-ir-edn-encoding
+-- the rebuilt one and fails if one disagrees. ref:dec/ir-edn-encoding
 --
 -- The reader and the writer are hand-written over the small part of EDN the view uses (strings,
 -- keywords, integers, vectors, maps and tagged elements), in plain Haskell with no dependency, so
@@ -61,7 +61,7 @@ readIr :: Text -> Either Text Green
 readIr text = readValue text >>= irFromValue
 
 -- | The EDN value of a tree, wrapped as a document with the format version. The text is the file's
--- UTF-8 bytes, since a file that is not UTF-8 is binary and has no tree. ref:DEC-opaque-files
+-- UTF-8 bytes, since a file that is not UTF-8 is binary and has no tree. ref:dec/opaque-files
 irValue :: Green -> Value
 irValue (Green t n) = VTag "canon/ir" (VMap [("version", VInt formatVersion), ("root", nodeValue t (Tree.identifierCounts t n) True n)])
 

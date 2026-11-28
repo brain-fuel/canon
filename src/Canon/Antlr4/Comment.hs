@@ -1,5 +1,5 @@
 -- | Comments carry the Why, so the reader keeps them with their spans instead of discarding them as
--- ANTLR does. ref:DEC-comment-reasons
+-- ANTLR does. ref:dec/comment-reasons
 module Canon.Antlr4.Comment
   ( Comment (..)
   , CommentKind (..)

@@ -1,6 +1,6 @@
 -- | A file the grammar cannot read still has a tree: the tokens it could not read are error nodes,
 -- each error says where it is and what was expected, the declarations after it are still units, and
--- the tree prints the file's bytes back. ref:DEC-resilient-recovery
+-- the tree prints the file's bytes back. ref:dec/resilient-recovery
 module Canon.Antlr4.ResilientTest (tests) where
 
 import Canon.Antlr4.Grammar (parseGrammarText)

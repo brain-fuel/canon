@@ -1,6 +1,6 @@
 -- | Rust is read through the vendored grammars-v4 Rust grammar and the profile the Rust sample ships,
 -- so these properties check both against what a Rust author means by an item and its documentation.
--- ref:DEC-rust-grammar ref:REQ-rust-support
+-- ref:dec/rust-grammar ref:req/rust-support
 module Canon.Extract.RustTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -78,7 +78,7 @@ sampleProfile = do
 
 -- | A real crate must parse whole, with every function, impl, and macro it defines found where
 -- rustc finds them, or a Rust project's check would report parse failures instead of findings.
--- ref:REQ-rust-support ref:DEC-rust-grammar
+-- ref:req/rust-support ref:dec/rust-grammar
 prop_rustGrammarParsesTheScopeguardSampleIntoItsItems :: Property
 prop_rustGrammarParsesTheScopeguardSampleIntoItsItems = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -92,7 +92,7 @@ prop_rustGrammarParsesTheScopeguardSampleIntoItsItems = withTests 1 $ property $
 
 -- | The upstream lexer told these apart with base-class predicates that canon cannot run; the
 -- grammar's replacements must keep 1..2 a range, 1.max(2) a call, x.0.1 two tuple indices, and a
--- string ending in an escaped backslash a single string. ref:REQ-rust-support ref:DEC-rust-grammar
+-- string ending in an escaped backslash a single string. ref:req/rust-support ref:dec/rust-grammar
 prop_rustLexerTellsRangesMethodCallsTupleIndicesAndEscapesApart :: Property
 prop_rustLexerTellsRangesMethodCallsTupleIndicesAndEscapesApart = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -158,7 +158,7 @@ fixture =
     , ""
     , "#[cfg(test)]"
     , "mod tests {"
-    , "    /// Squares have the area of their side squared. ref:REQ-1"
+    , "    /// Squares have the area of their side squared. ref:req/1"
     , "    #[test]"
     , "    fn square_area_is_side_squared() {}"
     , ""
@@ -170,7 +170,7 @@ fixture =
 -- | In Rust a doc comment sits above an item's attributes, //! documents the module or file around
 -- it, a plain // comment documents nothing, and #[test] makes a function a test, so the profile must
 -- bind and recognise each that way for the Why of a Rust item to be its documentation.
--- ref:REQ-rust-support ref:DEC-rust-grammar
+-- ref:req/rust-support ref:dec/rust-grammar
 prop_rustProfileBindsDocCommentsAcrossAttributesAndRecognisesTests :: Property
 prop_rustProfileBindsDocCommentsAcrossAttributesAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -223,7 +223,7 @@ prop_rustProfileBindsDocCommentsAcrossAttributesAndRecognisesTests = withTests 1
         , "rust/lib.rs/struct/Point/field/1"
         , "rust/lib.rs/module/tests/function/uncommented_test"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | A profile-path extraction of a Rust fixture through the sample's profile.
 extractFixture :: Text -> PropertyT IO (Model Evidence)
@@ -237,7 +237,7 @@ extractFixture source = do
 
 -- | Upstream's comment rules let the character after // or /// be a line break, so an empty comment
 -- ran on through the next line and the code there vanished from the parse; //// is a plain comment
--- and no documentation. ref:REQ-rust-support ref:DEC-rust-visibility
+-- and no documentation. ref:req/rust-support ref:dec/rust-visibility
 prop_anEmptyRustLineCommentEndsAtItsLineAndHidesNoCode :: Property
 prop_anEmptyRustLineCommentEndsAtItsLineAndHidesNoCode = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -257,7 +257,7 @@ prop_anEmptyRustLineCommentEndsAtItsLineAndHidesNoCode = withTests 1 $ property 
 -- | rustc's missing_docs lint asks for documentation on what a crate exports: items marked pub without
 -- a restriction, the items of a public trait and the variants of a public enum, which have no pub of
 -- their own, and macros marked #[macro_export]; a private item, a pub(crate) item, and the methods of
--- a trait impl, which the trait documents, need none. ref:REQ-rust-support ref:DEC-rust-visibility
+-- a trait impl, which the trait documents, need none. ref:req/rust-support ref:dec/rust-visibility
 prop_rustProfileRequiresCommentsOnWhatIsVisibleOutsideTheCrate :: Property
 prop_rustProfileRequiresCommentsOnWhatIsVisibleOutsideTheCrate = withTests 1 $ property $ do
   model <-
@@ -300,7 +300,7 @@ prop_rustProfileRequiresCommentsOnWhatIsVisibleOutsideTheCrate = withTests 1 $ p
 
 -- | A type has one inherent impl in rustdoc but an impl block per trait, and a trait impl is known by
 -- its trait, so a unit id must say which trait an impl is for rather than number the impls of a type.
--- ref:REQ-rust-support ref:DEC-rust-visibility
+-- ref:req/rust-support ref:dec/rust-visibility
 prop_aRustTraitImplIsNamedByItsTraitAndItsSelfType :: Property
 prop_aRustTraitImplIsNamedByItsTraitAndItsSelfType = withTests 1 $ property $ do
   model <-
@@ -342,8 +342,8 @@ extractDialect path source = do
   either (\e -> annotate (T.unpack (renderGrammarExtractError e)) >> failure) pure result
 
 -- | Doc comments are tokens of the dialect, so real Rust must still parse whole with them in every
--- place rustc allows, among them a macro's input and a test module. ref:REQ-rust-support
--- ref:DEC-rust-dialect
+-- place rustc allows, among them a macro's input and a test module. ref:req/rust-support
+-- ref:dec/rust-dialect
 prop_theRustDialectParsesTheScopeguardSampleWithItsDocComments :: Property
 prop_theRustDialectParsesTheScopeguardSampleWithItsDocComments = withTests 1 $ property $ do
   source <- evalIO (T.pack <$> readFile (sampleDir </> "source/src/lib.rs"))
@@ -356,8 +356,8 @@ prop_theRustDialectParsesTheScopeguardSampleWithItsDocComments = withTests 1 $ p
 
 -- | In the dialect the grammar says where a doc comment binds: /// above an item's attributes, //!
 -- inside the module or file it documents, and a doc comment where no item follows, as above a
--- statement or after an attribute, is an orphan; //// is no documentation. ref:REQ-rust-support
--- ref:DEC-rust-dialect
+-- statement or after an attribute, is an orphan; //// is no documentation. ref:req/rust-support
+-- ref:dec/rust-dialect
 prop_theRustDialectBindsOuterAndInnerDocCommentsAndReportsMisplacedOnes :: Property
 prop_theRustDialectBindsOuterAndInnerDocCommentsAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -413,7 +413,7 @@ prop_theRustDialectBindsOuterAndInnerDocCommentsAndReportsMisplacedOnes = withTe
 -- | rustc reads a doc comment wherever an attribute may stand and warns of one that documents
 -- nothing, so a crate with one inside an expression, before a closing bracket, or at the end of a
 -- block still compiles; canon must read it whole, keep the Whys of its items, and report each such
--- comment as an orphan. ref:REQ-rust-support ref:DEC-rust-dialect ref:DEC-stray-comments
+-- comment as an orphan. ref:req/rust-support ref:dec/rust-dialect ref:dec/stray-comments
 prop_aRustDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan :: Property
 prop_aRustDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = withTests 1 $ property $ do
   Extraction model findings <-
@@ -455,7 +455,7 @@ prop_aRustDocCommentAnywhereInAFileParsesAndOneThatDocumentsNothingIsAnOrphan = 
 
 -- | canon reads a crate without knowing its edition, and in the 2015 edition async, try, and dyn are
 -- ordinary names, so a 2015 crate must parse with them as names while a later crate's async blocks
--- and dyn types still parse as such. ref:REQ-rust-support ref:DEC-rust-grammar
+-- and dyn types still parse as such. ref:req/rust-support ref:dec/rust-grammar
 prop_asyncTryAndDynAreNamesInA2015EditionCrateAndKeywordsInLaterOnes :: Property
 prop_asyncTryAndDynAreNamesInA2015EditionCrateAndKeywordsInLaterOnes = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -488,7 +488,7 @@ parsesWithBoth sources = do
 -- | A star inside a block comment, and a comment nested in one, are common in real crates: the
 -- standard library's comments and ripgrep's src/**/foo.rs in a doc comment failed to lex. The
 -- comment must end where rustc ends it, at the */ that closes its own opener, so the item after it is
--- read and nothing inside it is. ref:REQ-rust-support ref:DEC-rust-grammar
+-- read and nothing inside it is. ref:req/rust-support ref:dec/rust-grammar
 prop_aRustBlockCommentHoldsStarsAndNestsAsRustcReadsIt :: Property
 prop_aRustBlockCommentHoldsStarsAndNestsAsRustcReadsIt = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -501,7 +501,7 @@ prop_aRustBlockCommentHoldsStarsAndNestsAsRustcReadsIt = withTests 1 $ property 
 
 -- | Crates written for current stable Rust use syntax the upstream grammar, last updated for Rust
 -- 1.60, rejects; the corpus of tokio, serde, ripgrep, cargo, and bevy showed each of these. Every
--- one must parse with the plain grammar and with the dialect. ref:REQ-rust-support ref:DEC-rust-grammar
+-- one must parse with the plain grammar and with the dialect. ref:req/rust-support ref:dec/rust-grammar
 prop_theRustGrammarAndDialectParseTheSyntaxStabilisedSinceRust160 :: Property
 prop_theRustGrammarAndDialectParseTheSyntaxStabilisedSinceRust160 = withTests 1 $ property $
   parsesWithBoth
@@ -528,7 +528,7 @@ prop_theRustGrammarAndDialectParseTheSyntaxStabilisedSinceRust160 = withTests 1 
 
 -- | The standard library is compiled with unstable features, and its syntax is what a reader of
 -- library/core, alloc, and std sees; canon must read it, though a crate for stable Rust does not use
--- it. ref:REQ-rust-support ref:DEC-rust-grammar
+-- it. ref:req/rust-support ref:dec/rust-grammar
 prop_theRustGrammarAndDialectParseTheUnstableSyntaxOfTheStandardLibrary :: Property
 prop_theRustGrammarAndDialectParseTheUnstableSyntaxOfTheStandardLibrary = withTests 1 $ property $
   parsesWithBoth
@@ -551,7 +551,7 @@ prop_theRustGrammarAndDialectParseTheUnstableSyntaxOfTheStandardLibrary = withTe
 
 -- | A Cargo script opens with a manifest between fences of dashes, which rustc and Cargo read as
 -- frontmatter; cargo's own test fixtures hold them. The manifest is no Rust and must be hidden, with
--- a longer fence letting it hold a line of dashes. ref:REQ-rust-support ref:DEC-rust-grammar
+-- a longer fence letting it hold a line of dashes. ref:req/rust-support ref:dec/rust-grammar
 prop_aCargoScriptsFrontmatterIsHiddenAndItsItemsParse :: Property
 prop_aCargoScriptsFrontmatterIsHiddenAndItsItemsParse = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -563,7 +563,7 @@ prop_aCargoScriptsFrontmatterIsHiddenAndItsItemsParse = withTests 1 $ property $
 
 -- | A unicode escape's digits once matched in many ways, and canon's lexer, which keeps every way,
 -- read the rest of a string once per way, so cargo's tests of bidirectional text took minutes. Twelve
--- escapes must lex as one string in one way. ref:REQ-rust-support ref:DEC-rust-grammar
+-- escapes must lex as one string in one way. ref:req/rust-support ref:dec/rust-grammar
 prop_aRustStringOfManyUnicodeEscapesLexesInOneWay :: Property
 prop_aRustStringOfManyUnicodeEscapesLexesInOneWay = withTests 1 $ property $ do
   interpreter <- interpreterOrFail
@@ -573,7 +573,7 @@ prop_aRustStringOfManyUnicodeEscapesLexesInOneWay = withTests 1 $ property $ do
     Right toks -> [nameText (tokenType t) | t <- toks, not (isEofToken t)] === ["STRING_LITERAL"]
 
 -- | The standard library defines macros with the macro keyword of declarative macros 2.0, and each is
--- documented as a macro_rules macro is. ref:REQ-rust-support ref:DEC-rust-dialect
+-- documented as a macro_rules macro is. ref:req/rust-support ref:dec/rust-dialect
 prop_aRustDeclarativeMacro20IsAMacroUnitOfTheDialect :: Property
 prop_aRustDeclarativeMacro20IsAMacroUnitOfTheDialect = withTests 1 $ property $ do
   Extraction model _ <- extractDialect "lib.rs" (T.unlines ["/// Polls.", "pub macro ready($e:expr) { $e }", "/// Marks.", "macro marker_impls { () => {} }"])
@@ -583,7 +583,7 @@ prop_aRustDeclarativeMacro20IsAMacroUnitOfTheDialect = withTests 1 $ property $ 
 -- word, and canon's parser kept a tree for each end: pin.rs's 900 lines of //! took 2.5 GB. The
 -- RustLexerBase hook ends each one with DOC_END where the line break, a //// line, or the end of the
 -- file closes it, and a comment on a file's last line without a line break still parses.
--- ref:REQ-rust-support ref:DEC-rust-dialect
+-- ref:req/rust-support ref:dec/rust-dialect
 prop_aRustLineDocCommentEndsAtOneTokenAtALineBreakOrTheEndOfTheFile :: Property
 prop_aRustLineDocCommentEndsAtOneTokenAtALineBreakOrTheEndOfTheFile = withTests 1 $ property $ do
   interpreters <- bothInterpreters

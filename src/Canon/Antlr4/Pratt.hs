@@ -26,7 +26,7 @@
 --
 -- The table is the grammar of the rule: the rule's recognizer is a Pratt loop, not the rule's own
 -- alternatives, which stay in the grammar file as documentation and for the first set the parser
--- uses to skip the rule where it cannot start. ref:DEC-pratt-tables
+-- uses to skip the rule where it cannot start. ref:dec/pratt-tables
 module Canon.Antlr4.Pratt
   ( Assoc (..)
   , PrattTable (..)
@@ -255,7 +255,7 @@ withScopes scopes table
 -- | The table with the fixities a program declares, which replace the table's own for an operator
 -- they name. The fixities come as the spelling of each operator with its associativity and level.
 -- A level a program writes above the highest the table knows, or nine, which is the Haskell Report's
--- highest, is taken as that. ref:DEC-pratt-tables
+-- highest, is taken as that. ref:dec/pratt-tables
 withFixities :: Map.Map Text (Assoc, Int) -> PrattTable -> PrattTable
 withFixities declared table
   | Map.null declared || null (prattDeclared table) = table
@@ -283,7 +283,7 @@ data Declared = Declared
 -- the Report resolves fixity after parsing, so one after the use counts; a declaration in a @where@
 -- or @let@ block counts for that block and what is nested in it, by the offsets the block spans,
 -- where the table says what makes a block. Where the table declares no keywords the file declares
--- none. ref:DEC-pratt-tables
+-- none. ref:dec/pratt-tables
 declaredFixities :: PrattTable -> [(Text, Int)] -> Declared
 declaredFixities table tokens
   | null (prattDeclared table) = Declared Map.empty []
@@ -458,14 +458,14 @@ contextPower code = case contextOf code of
 -- Haskell Report makes them: no result at all is given for the expression that holds the second, so
 -- the failure is reported at it. A negation, as Haskell's prefix minus, is read only where the
 -- operator before it is of a lower level. At the top an operand with no operator is wrapped in a
--- node of the rule, so a rule's node always stands for the rule. ref:DEC-pratt-tables
+-- node of the rule, so a rule's node always stands for the rule. ref:dec/pratt-tables
 prattExpression :: forall a. PrattTable -> PrattOps a -> Int -> Int -> ([(a, Int)], Int)
 prattExpression table ops context position = case prattRun table ops context position of
   (results, furthest, _) -> (results, furthest)
 
 -- | The conflicts the loop found in an expression: where an operator or a prefix minus was refused
 -- because of the one before it, and what the grammar would have taken there. A diagnosis uses them
--- to say what a failure at such a token expected. ref:DEC-pratt-tables
+-- to say what a failure at such a token expected. ref:dec/pratt-tables
 prattConflicts :: PrattTable -> PrattOps a -> Int -> Int -> [PrattConflict]
 prattConflicts table ops context position = case prattRun table ops context position of
   (_, _, conflicts) -> conflicts

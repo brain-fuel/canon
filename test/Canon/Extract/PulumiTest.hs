@@ -1,7 +1,7 @@
 -- | Pulumi YAML programs are read through canon's own YAML grammar and its Pulumi dialect, which the
 -- Pulumi sample's profile names, so these properties check both against what a Pulumi author
--- means by a resource, a config key, and their documentation. ref:DEC-pulumi-yaml-grammar
--- ref:REQ-pulumi-yaml-support
+-- means by a resource, a config key, and their documentation. ref:dec/pulumi-yaml-grammar
+-- ref:req/pulumi-yaml-support
 module Canon.Extract.PulumiTest (tests) where
 
 import Canon.Antlr4.Interpret (InterpretError, interpretFile, interpretText, loadInterpreter, renderInterpretError)
@@ -73,8 +73,8 @@ extracted name source = do
 
 -- | Real Pulumi programs must parse whole through both the plain YAML grammar and the Pulumi
 -- dialect, with block scalars, flow collections, and comments where YAML puts them, or a Pulumi
--- project's check would report parse failures instead of findings. ref:REQ-pulumi-yaml-support
--- ref:DEC-pulumi-yaml-grammar
+-- project's check would report parse failures instead of findings. ref:req/pulumi-yaml-support
+-- ref:dec/pulumi-yaml-grammar
 prop_yamlGrammarsParseThePulumiExamplesIntoTheirEntries :: Property
 prop_yamlGrammarsParseThePulumiExamplesIntoTheirEntries = withTests 1 $ property $ do
   plain <- evalIO (loadInterpreter "grammars/yaml/YAMLLexer.g4" "grammars/yaml/YAMLParser.g4") >>= orFail
@@ -98,14 +98,14 @@ fixture =
     , "runtime: yaml"
     , "description: A fixture for the Pulumi profile."
     , "config:"
-    , "  # The size of every instance. ref:REQ-size"
+    , "  # The size of every instance. ref:req/size"
     , "  instanceType:"
     , "    type: string"
     , "    default: t3.micro"
     , "  region:"
     , "    description: |"
     , "      The region every resource lives in,"
-    , "      as ref:REQ-region requires."
+    , "      as ref:req/region requires."
     , "    default: us-east-1"
     , "  undocumented:"
     , "    type: integer"
@@ -154,7 +154,7 @@ fixture =
 -- key's description as its documentation, so the dialect must make each a unit named by its key,
 -- bind the comment directly above it, read a description as the Why, and require a Why on a
 -- program's outputs and declared config, for the Why of a Pulumi entry to be its documentation.
--- ref:REQ-pulumi-yaml-support ref:DEC-pulumi-yaml-grammar
+-- ref:req/pulumi-yaml-support ref:dec/pulumi-yaml-grammar
 prop_pulumiDialectMakesUnitsOfResourcesVariablesOutputsAndConfigKeys :: Property
 prop_pulumiDialectMakesUnitsOfResourcesVariablesOutputsAndConfigKeys = withTests 1 $ property $ do
   Extraction model findings <- extracted "Pulumi.yaml" fixture
@@ -174,9 +174,9 @@ prop_pulumiDialectMakesUnitsOfResourcesVariablesOutputsAndConfigKeys = withTests
         , ("output", "url")
         , ("output", "bucketName")
         ]
-  whyOf "instanceType" === ["The size of every instance. ref:REQ-size"]
-  whyOf "region" === ["The region every resource lives in,\nas ref:REQ-region requires."]
-  map whyReferences (whys "region") === [[ReferenceKey "REQ-region"]]
+  whyOf "instanceType" === ["The size of every instance. ref:req/size"]
+  whyOf "region" === ["The region every resource lives in,\nas ref:req/region requires."]
+  map whyReferences (whys "region") === [[ReferenceKey "req/region"]]
   whyOf "ami" === ["Looked up once, so every instance shares one image."]
   whyOf "site-bucket" === ["The bucket the site is served from,\none per stack."]
   whyOf "index.html" === []
@@ -199,7 +199,7 @@ stackFile =
 -- | Pulumi reads a program from Pulumi.yaml or a Main.yaml and a stack's settings from
 -- Pulumi.<stack>.yaml, and no other YAML file, so the profile must own those files by name and a
 -- stack file's keys, which set values rather than declare them, must not require a Why.
--- ref:REQ-pulumi-yaml-support ref:DEC-pulumi-yaml-grammar
+-- ref:req/pulumi-yaml-support ref:dec/pulumi-yaml-grammar
 prop_pulumiProfileOwnsPulumiProgramsAndStackFilesByName :: Property
 prop_pulumiProfileOwnsPulumiProgramsAndStackFilesByName = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -240,8 +240,8 @@ quotedAndFlow =
 -- | Pulumi addresses a resource by its key whether or not the key is quoted, writes interpolations
 -- inside flow sequences, accepts JSON-style pairs, and asks for a template's config keys when it
 -- makes a project, so the dialect must name a quoted key without its quotes, parse those flow
--- collections, and make each template config key a unit. ref:REQ-pulumi-yaml-support
--- ref:DEC-pulumi-yaml-grammar
+-- collections, and make each template config key a unit. ref:req/pulumi-yaml-support
+-- ref:dec/pulumi-yaml-grammar
 prop_pulumiDialectReadsQuotedKeysFlowInterpolationsAndTemplateConfig :: Property
 prop_pulumiDialectReadsQuotedKeysFlowInterpolationsAndTemplateConfig = withTests 1 $ property $ do
   Extraction model findings <- extracted "Pulumi.yaml" quotedAndFlow
@@ -264,7 +264,7 @@ prop_pulumiDialectReadsQuotedKeysFlowInterpolationsAndTemplateConfig = withTests
 -- among a resource's properties, in a sequence, in a flow collection, after a block scalar, and at
 -- the end of a section or of the file; only the comment directly above an entry is its Why, and the
 -- others bind to nothing and are not reported, since YAML has no doc comment syntax.
--- ref:REQ-pulumi-yaml-support ref:DEC-pulumi-yaml-grammar ref:DEC-stray-comments
+-- ref:req/pulumi-yaml-support ref:dec/pulumi-yaml-grammar ref:dec/stray-comments
 prop_aPulumiCommentAnywhereInAProgramParsesAndOnlyOneDirectlyAboveAnEntryBinds :: Property
 prop_aPulumiCommentAnywhereInAProgramParsesAndOnlyOneDirectlyAboveAnEntryBinds = withTests 1 $ property $ do
   Extraction model findings <-
@@ -322,7 +322,7 @@ tokensOf ty tree = [tokenText t | t <- treeTokens tree, tokenType t == Name ty]
 -- the block collection it belongs to, a verbatim tag, a block collection or block scalar as a
 -- complex key, a complex key in a flow mapping, a plain scalar spanning lines in a flow
 -- collection, and a document after an end marker.
--- ref:REQ-pulumi-yaml-support ref:DEC-pulumi-yaml-grammar
+-- ref:req/pulumi-yaml-support ref:dec/pulumi-yaml-grammar
 prop_yamlGrammarsReadAnchorsTagsFlowCollectionsComplexKeysAndStreams :: Property
 prop_yamlGrammarsReadAnchorsTagsFlowCollectionsComplexKeysAndStreams = withTests 1 $ property $ do
   tree <-
@@ -370,7 +370,7 @@ prop_yamlGrammarsReadAnchorsTagsFlowCollectionsComplexKeysAndStreams = withTests
 -- hold quotes, brackets, and braces, as a shell command's `if [[ -e f ]]` or an expression's
 -- closing `}}`, which YAML reads as text when the line is indented past the scalar's parent, so the
 -- grammars must read each such line as a continuation and the next key at the parent's indentation
--- as an entry. ref:REQ-pulumi-yaml-support ref:DEC-pulumi-yaml-grammar
+-- as an entry. ref:req/pulumi-yaml-support ref:dec/pulumi-yaml-grammar
 prop_aPlainScalarContinuesOnIndentedLinesWhateverTheyHold :: Property
 prop_aPlainScalarContinuesOnIndentedLinesWhateverTheyHold = withTests 1 $ property $ do
   tree <-
@@ -406,7 +406,7 @@ prop_aPlainScalarContinuesOnIndentedLinesWhateverTheyHold = withTests 1 $ proper
 -- | Three dashes or dots start or end a document only at the start of a line, so a marker followed
 -- by a tag or an anchor, a value of three dashes or dots, a document after an end marker, and a
 -- document indented as a whole, as Ansible playbooks are, must all read as YAML reads them.
--- ref:REQ-pulumi-yaml-support ref:DEC-pulumi-yaml-grammar
+-- ref:req/pulumi-yaml-support ref:dec/pulumi-yaml-grammar
 prop_aDocumentMarkerIsOneOnlyAtTheStartOfItsLine :: Property
 prop_aDocumentMarkerIsOneOnlyAtTheStartOfItsLine = withTests 1 $ property $ do
   tree <-
@@ -434,8 +434,8 @@ prop_aDocumentMarkerIsOneOnlyAtTheStartOfItsLine = withTests 1 $ property $ do
 -- settings file may have top-level config, resources, or outputs keys that the Pulumi dialect would
 -- read as units. canon reads such a file through the plain YAML grammar under a profile that owns
 -- .yaml and .yml with no units, while the Pulumi profile, whose file names win over any profile's
--- extensions, keeps Pulumi's programs and stack files. ref:REQ-pulumi-yaml-support
--- ref:DEC-pulumi-yaml-grammar
+-- extensions, keeps Pulumi's programs and stack files. ref:req/pulumi-yaml-support
+-- ref:dec/pulumi-yaml-grammar
 prop_thePlainYamlProfileReadsAnyOtherYamlFileWithoutUnits :: Property
 prop_thePlainYamlProfileReadsAnyOtherYamlFileWithoutUnits = withTests 1 $ property $ do
   pulumi <- sampleProfile

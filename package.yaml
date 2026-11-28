@@ -36,7 +36,7 @@ dependencies:
 
 ghc-options:
 - -Wall
-# GHC 9.14.1's Float inwards pass can miscompile (DEC-ghc-9-14).
+# GHC 9.14.1's Float inwards pass can miscompile (dec/ghc-9-14).
 - -fno-float-in
 - -Wcompat
 - -Widentities

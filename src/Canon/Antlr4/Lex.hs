@@ -1,6 +1,6 @@
 -- | The lexer interprets lexer rules with ANTLR semantics, longest match with ties by rule order,
 -- and compiles them once because lexing dominated the time before it did.
--- ref:DEC-parser-generation
+-- ref:dec/parser-generation
 module Canon.Antlr4.Lex
   ( HookEffect (..)
   , LexerHooks (..)
@@ -209,7 +209,7 @@ compileRule ci indexOf rule =
 -- as fragments of hundreds of ranges, which the matcher read as hundreds of alternatives for every
 -- character of every identifier; generated C# of 31,000 lines spent four fifths of its time there.
 -- A folded test answers ASCII from a table. Only duplicate ends of the same length are lost, which
--- neither the longest match nor the rule it comes from depends on. ref:DEC-lexer-performance
+-- neither the longest match nor the rule it comes from depends on. ref:dec/lexer-performance
 foldCharClasses :: Bool -> BV.Vector CompiledRule -> BV.Vector CompiledRule
 foldCharClasses ci rules = folded
   where
@@ -276,7 +276,7 @@ asciiTable test = \c -> if c < '\128' then V.unsafeIndex table (fromEnum c) else
 
 -- | The rules of a mode that can start at each ASCII character, in rule order, made once, so a token
 -- is not tried against every rule of its mode: the TypeScript lexer spent a sixth of a parse
--- asking each of its rules whether it could start. ref:DEC-lexer-performance
+-- asking each of its rules whether it could start. ref:dec/lexer-performance
 starters :: BV.Vector CompiledRule -> [Int] -> BV.Vector [CompiledRule]
 starters rules indices = BV.generate 128 (\c -> [rule | rule <- ruleList, compiledCanStart rule (toEnum c)])
   where
@@ -307,7 +307,7 @@ charSetPredicate cs = case decodeCharSet cs of
 
 -- | A Unicode property class in a character set, by general category or by the few named
 -- properties the grammars-v4 lexers use, so a grammar written for identifiers in any script, such
--- as Rust's or Kotlin's, lexes as its author meant. ref:DEC-rust-grammar ref:DEC-more-languages
+-- as Rust's or Kotlin's, lexes as its author meant. ref:dec/rust-grammar ref:dec/more-languages
 propertyMatches :: Text -> Char -> Bool
 propertyMatches name c = case name of
   "L" -> cat `elem` [UppercaseLetter, LowercaseLetter, TitlecaseLetter, ModifierLetter, OtherLetter]
@@ -357,7 +357,7 @@ propertyMatches name c = case name of
 
 -- | Whether a rule can start at a character: by the first characters of its literals and the tests
 -- of its character classes, so that a rule starting with a class, as an identifier does, is not
--- tried at every character. ref:DEC-lexer-performance
+-- tried at every character. ref:dec/lexer-performance
 startPredicate :: BV.Vector CompiledRule -> Int -> Char -> Bool
 startPredicate rules index = case startOfRule Set.empty index of
   Nothing -> const True
@@ -434,7 +434,7 @@ matchElement env e = case e of
 -- | Applies an EBNF suffix to a match. A greedy loop lists the shorter end first: the caller takes
 -- the longest match, so the order of ends does not matter, and appending the deeper ends last keeps
 -- a loop over n characters linear rather than quadratic, which a 20 KB string literal in a Plug
--- module made visible. ref:DEC-elixir-grammar
+-- module made visible. ref:dec/elixir-grammar
 withSuffix :: Maybe EbnfSuffix -> Match -> Match
 withSuffix suffix m = case suffix of
   Nothing -> m
@@ -448,7 +448,7 @@ withSuffix suffix m = case suffix of
     -- A greedy loop continues once from each position its iterations reach, however many ways
     -- reach it, so a body whose alternatives match the same characters, as an identifier part that
     -- is both a letter and a connector, stays linear rather than doubling with each character.
-    -- ref:DEC-lexer-performance
+    -- ref:dec/lexer-performance
     greedyMany p k = concatMap k (IntSet.toList (reach IntSet.empty [p]))
     reach seen todo = case todo of
       [] -> seen
@@ -462,7 +462,7 @@ withSuffix suffix m = case suffix of
 
 -- | Where a run of characters passing a test ends. A greedy loop over one character test reaches
 -- every position of the run and no other, which is what the general loop finds a position at a time.
--- ref:DEC-lexer-performance
+-- ref:dec/lexer-performance
 classRun :: Env -> (Char -> Bool) -> Int -> Int
 classRun env test = go
   where
@@ -474,7 +474,7 @@ classRun env test = go
 charAt :: Env -> Int -> Maybe Char
 charAt env p = envInput env V.!? p
 
--- | The words of the canonResync option, which name what starts a declaration. ref:DEC-resilient-recovery
+-- | The words of the canonResync option, which name what starts a declaration. ref:dec/resilient-recovery
 resyncOption :: [Option] -> [Text]
 resyncOption opts = case [lit | Option (Name "canonResync") (OptionValueString lit) <- opts] of
   (lit : _) -> either (const []) T.words (decodeStringLiteral lit)
@@ -512,7 +512,7 @@ matchRuleReference env i p k = concatMatches [matchElements env (compiledElement
 -- | The ends of several alternatives, with the last that matched returned as it is rather than
 -- copied, so a loop whose body is a block of alternatives stays linear in its length. A 20 KB string
 -- literal in an Elixir module took seconds to lex while each iteration copied the ends of the
--- iterations after it. ref:DEC-elixir-grammar
+-- iterations after it. ref:dec/elixir-grammar
 concatMatches :: [[Int]] -> [Int]
 concatMatches xss = case filter (not . null) xss of
   [] -> []
@@ -539,7 +539,7 @@ data LexState s = LexState
   , stateHooks :: !s
   , stateTexts :: !(Map Text Text)
   -- ^ The short texts of the tokens made so far, so a token that reads as an earlier one shares its
-  -- text rather than holding a copy. ref:DEC-parser-memory
+  -- text rather than holding a copy. ref:dec/parser-memory
   , stateEntry :: !(Maybe (Int, [Token], [LexRepair], LexState s))
   -- ^ Where the lexer left its base mode, with what it had made and its state then, for a recovery
   -- that closes a construct still open at the end.
@@ -552,7 +552,7 @@ tokenize grammar source = do
   tokenizeWith noHooks table source
 
 -- | A span of source the lexer could not read, with what stopped it, from the offset it starts at
--- to the offset where lexing went on. ref:DEC-resilient-recovery
+-- to the offset where lexing went on. ref:dec/resilient-recovery
 data LexRepair = LexRepair
   { lexRepairStart :: Int
   , lexRepairEnd :: Int
@@ -570,7 +570,7 @@ tokenizeWith hooks table source = fst <$> tokenizeCore False hooks table source
 -- which some rule does; where a rule matched but its command cannot be carried out, as a popMode
 -- that has no mode to return to (a closing parenthesis with none open, in Kotlin), the span is the
 -- text it matched; and where a rule matched the empty text without changing mode, it is one
--- character. The repairs are returned with the tokens. ref:DEC-resilient-recovery
+-- character. The repairs are returned with the tokens. ref:dec/resilient-recovery
 tokenizeResilientWith :: LexerHooks s -> LexerTable -> Text -> ([Token], [LexRepair])
 tokenizeResilientWith hooks table source = case tokenizeCore True hooks table source of
   Right result -> result
@@ -586,7 +586,7 @@ tokenizeCore resilient hooks table source = go [] [] (LexState 0 [defaultMode] N
 
     -- The tokens made so far are kept in reverse and the loop is a tail call, so a file's tokens are
     -- all that is held while it is read, not a frame and a hook state for each of them.
-    -- ref:DEC-parser-memory
+    -- ref:dec/parser-memory
     go acc repairs st
       | stateOffset st >= n, resilient, Just (from, acc0, repairs0, st0) <- stateEntry st, length (stateModes st) > 1, Just resume <- resyncAfter from =
           -- A construct is still open at the end, as a template literal never closed is: it ends where

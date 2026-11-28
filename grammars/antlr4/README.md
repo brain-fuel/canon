@@ -5,7 +5,7 @@ grammars, as [antlr/grammars-v4](https://github.com/antlr/grammars-v4/tree/maste
 publishes it, under the BSD license in their headers. The `LexerAdaptor` hook in
 `src/Canon/Antlr4/Lex/Adaptor.hs` ports the Java adaptor the lexer names as its
 `superClass`. `canonically_commented/` holds the dialect canon reads its own
-grammars through (`DEC-grammar-carries-extraction-rules`).
+grammars through (`dec/grammar-carries-extraction-rules`).
 
 ## Changes in canon
 
@@ -40,7 +40,7 @@ The dialect carries the same changes, and these of its own:
 - `/**/` is an empty plain comment, not the opener of a canonical comment.
 - The parser names `canonicalComment` in a `strayComment` option, so a `/**`
   comment inside a rule's alternatives, after the declaration, or after the last
-  rule is read as an orphan (`DEC-stray-comments`).
+  rule is read as an orphan (`dec/stray-comments`).
 
 ## Corpus
 

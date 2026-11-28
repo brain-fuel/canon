@@ -1,5 +1,5 @@
 -- | The provisional attachment rule for languages without a dialect: a doc comment binds to the unit
--- directly below it. ref:DEC-comment-attachment
+-- directly below it. ref:dec/comment-attachment
 module Canon.Attach
   ( precedesImmediately
   , attachPreceding
@@ -22,7 +22,7 @@ firstContentLine source = case [n | (n, line) <- zip [1 ..] (T.lines source), no
   [] -> 1
 
 -- | Splits off the comment on the first content line, which binds to the file unit.
--- ref:DEC-comment-reasons
+-- ref:dec/comment-reasons
 topOfFileComment :: Int -> [Located a] -> (Maybe (Located a), [Located a])
 topOfFileComment line comments =
   case [c | c <- comments, spanStart (locatedSpan c) == Position line 1] of

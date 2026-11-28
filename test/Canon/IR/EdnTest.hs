@@ -1,7 +1,7 @@
 -- | The EDN view must lose nothing: reading what the printer wrote gives the tree back, printing a
 -- tree read from canonical text gives the text back, the file's bytes come out of the read-back tree
 -- unchanged, and its hashes are the ones that were printed. They are checked on random trees with
--- hostile text and on every file the corpus parses. ref:DEC-ir-edn-encoding
+-- hostile text and on every file the corpus parses. ref:dec/ir-edn-encoding
 module Canon.IR.EdnTest (tests) where
 
 import Canon.IR.Edn
@@ -114,7 +114,7 @@ prop_everyFileTheCorpusParsesRoundTripsThroughEdn = withTests 1 . property $ do
 
 -- | The laws on every tracked file of one project, one file at a time, as the failures found and the
 -- number of files checked. The bytes compared are the file's own. A binary file has no tree and is
--- not counted; a file left out for any other reason is a failure. ref:DEC-opaque-files
+-- not counted; a file left out for any other reason is a failure. ref:dec/opaque-files
 checkProject :: FilePath -> IO ([String], Int)
 checkProject dir = do
   loaded <- loadProject dir
@@ -150,7 +150,7 @@ checkProject dir = do
 
 -- | An opaque file is one node whose render is the text and whose view reads back to the same tree,
 -- and a file that is not UTF-8, or has a NUL byte, is binary and has no tree. The EDN document
--- holds no encoding. ref:DEC-opaque-files
+-- holds no encoding. ref:dec/opaque-files
 prop_anOpaqueFileRoundTripsThroughTheView :: Property
 prop_anOpaqueFileRoundTripsThroughTheView = property $ do
   text <- forAll genText

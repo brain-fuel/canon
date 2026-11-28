@@ -1,6 +1,6 @@
 -- | ANTLR literals and character sets have their own escape rules, and getting them wrong silently
 -- changes what a grammar matches, so decoding and encoding live together with round-trip
--- properties. ref:DEC-parser-foundation
+-- properties. ref:dec/parser-foundation
 module Canon.Antlr4.Escape
   ( EscapeError (..)
   , CharSetItem (..)

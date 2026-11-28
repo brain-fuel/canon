@@ -1,6 +1,6 @@
 -- | The name of a node of a forest, which is all a pass of the matcher holds of a node. It says
 -- nothing of where the node is kept; 'slot' is for the modules that keep nodes in dense arrays
--- (Canon.Match.Forest, Canon.Match.Mapping, Canon.Match.NodeMap) and for no other. ref:DEC-matcher-forest
+-- (Canon.Match.Forest, Canon.Match.Mapping, Canon.Match.NodeMap) and for no other. ref:dec/matcher-forest
 module Canon.Match.NodeId
   ( NodeId (..)
   , slot

@@ -34,7 +34,7 @@ parser grammar HaskellParser;
 
 // canon: a doc comment may stand between any two tokens, as inside an expression; where the grammar
 // does not accept one, canon reads the file without it and reports it as an orphan, as the strayComment
-// options say. ref:DEC-stray-comments
+// options say. ref:dec/stray-comments
 options {
     tokenVocab = HaskellLexer;
     strayComment = canonicalComment;
@@ -45,7 +45,7 @@ module
     : OCURLY? semi* pragmas? semi* (module_content | body) CCURLY? semi? EOF
     ;
 
-/** The module header: the module keyword, the module name, an optional export list, and the where that introduces the body. In the dialect a canonical comment before the module keyword is the Why of the module unit, whose What is the module name. ref:DEC-haskell-dialect */
+/** The module header: the module keyword, the module name, an optional export list, and the where that introduces the body. In the dialect a canonical comment before the module keyword is the Why of the module unit, whose What is the module name. ref:dec/haskell-dialect */
 module_content
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (semi | NEWLINE)* 'module' what = modid exports? where_module # module
     ;
@@ -55,8 +55,8 @@ where_module
     : 'where' module_body
     ;
 
-// canon: a module body may be empty, as in module Lib where and nothing else. ref:DEC-haskell-grammar-fixes
-/** A module body is a layout block, virtual or explicit, holding imports and top-level declarations, or nothing. ref:DEC-haskell-grammar-fixes */
+// canon: a module body may be empty, as in module Lib where and nothing else. ref:dec/haskell-grammar-fixes
+/** A module body is a layout block, virtual or explicit, holding imports and top-level declarations, or nothing. ref:dec/haskell-grammar-fixes */
 module_body
     : open_ body? close semi*
     ;
@@ -107,15 +107,15 @@ impdecls
 
 // canon: a Haddock comment in the export list documents a section of it, not a unit, so it is read
 // there as an orphan rather than recovered as a stray comment with a parse of the whole file for
-// each, which took modules such as Text.Printf past any useful time. ref:DEC-haskell-dialect
-/** The parenthesised export list, which is the public API of the module. Each entry is labeled export so that canon requires a comment on exactly the exported units; a canonical comment between entries documents a section and is an orphan. ref:DEC-export-rule ref:DEC-haskell-dialect */
+// each, which took modules such as Text.Printf past any useful time. ref:dec/haskell-dialect
+/** The parenthesised export list, which is the public API of the module. Each entry is labeled export so that canon requires a comment on exactly the exported units; a canonical comment between entries documents a section and is an orphan. ref:dec/export-rule ref:dec/haskell-dialect */
 exports
     : '(' (orphan = canonicalComment)* (export = exprt (orphan = canonicalComment)* (',' (orphan = canonicalComment)* export = exprt (orphan = canonicalComment)*)*)? ','? (orphan = canonicalComment)* ')'
     ;
 
 // canon: an export may name a pattern synonym or a type operator with its namespace, a type operator in
-// parentheses, and members that mix the two dots with names. ref:DEC-haskell-grammar-fixes
-/** One export: a variable, a type or class with all or some of its members, a pattern synonym, or a whole module. ref:DEC-haskell-grammar-fixes */
+// parentheses, and members that mix the two dots with names. ref:dec/haskell-grammar-fixes
+/** One export: a variable, a type or class with all or some of its members, a pattern synonym, or a whole module. ref:dec/haskell-grammar-fixes */
 exprt
     : 'pattern'? qvar
     | ( 'type'? export_name export_members?)
@@ -123,13 +123,13 @@ exprt
     | ( 'module' modid)
     ;
 
-/** The name of an exported or imported type or class: a constructor name or an operator in parentheses. ref:DEC-haskell-grammar-fixes */
+/** The name of an exported or imported type or class: a constructor name or an operator in parentheses. ref:dec/haskell-grammar-fixes */
 export_name
     : qtycon
     | '(' qtyconsym ')'
     ;
 
-/** The members of an exported or imported type or class: all of them, some, or all and some more. ref:DEC-haskell-grammar-fixes */
+/** The members of an exported or imported type or class: all of them, some, or all and some more. ref:dec/haskell-grammar-fixes */
 export_members
     : '(' (export_member (',' export_member)*)? ')'
     ;
@@ -143,8 +143,8 @@ export_member
     ;
 
 // canon: an import may be safe, name its package in a string, and put qualified after the module
-// name (ImportQualifiedPost). ref:DEC-haskell-grammar-fixes
-/** An import: optional safe and qualified, an optional package name, the module name, qualified after it, an optional alias, and an optional import specification. ref:DEC-haskell-grammar-fixes */
+// name (ImportQualifiedPost). ref:dec/haskell-grammar-fixes
+/** An import: optional safe and qualified, an optional package name, the module name, qualified after it, an optional alias, and an optional import specification. ref:dec/haskell-grammar-fixes */
 impdecl
     : 'import' 'safe'? 'qualified'? STRING? modid 'qualified'? ('as' modid)? impspec? semi+
     ;
@@ -155,7 +155,7 @@ impspec
     | ( 'hiding' '(' (himport (',' himport)* ','?)? ')')
     ;
 
-/** One imported name: a variable, a type or class with its members, or a pattern synonym, read as an export is. ref:DEC-haskell-grammar-fixes */
+/** One imported name: a variable, a type or class with its members, or a pattern synonym, read as an export is. ref:dec/haskell-grammar-fixes */
 himport
     : 'pattern'? var_
     | ( 'type'? export_name export_members?)
@@ -190,7 +190,7 @@ topdecls
     : (topdecl semi+ | NEWLINE | semi | orphan = canonicalComment)+
     ;
 
-/** A top-level declaration: class, type, kind signature, instance, standalone deriving, role annotation, default, foreign, pragma, annotation, ordinary declaration, or a naked Template Haskell splice. In the dialect each form that is a unit is its own alternative: class, type, typeFamily, data, newtype, dataFamily, instance, typeInstance, dataInstance, newtypeInstance, and function for a type signature; a canonical comment before it is its Why, the declared name is its What, and the body is its How. A function's signature is its own label, and each binding that follows is labeled too, so the extractor can attach the equations to the signature by name and the function's How is its equations rather than its type. An instance head is not an exportable name, so an instance never requires a comment. ref:DEC-haskell-dialect ref:DEC-export-rule ref:DEC-binding-label */
+/** A top-level declaration: class, type, kind signature, instance, standalone deriving, role annotation, default, foreign, pragma, annotation, ordinary declaration, or a naked Template Haskell splice. In the dialect each form that is a unit is its own alternative: class, type, typeFamily, data, newtype, dataFamily, instance, typeInstance, dataInstance, newtypeInstance, and function for a type signature; a canonical comment before it is its Why, the declared name is its What, and the body is its How. A function's signature is its own label, and each binding that follows is labeled too, so the extractor can attach the equations to the signature by name and the function's How is its equations rather than its type. An instance head is not an exportable name, so an instance never requires a comment. ref:dec/haskell-dialect ref:dec/export-rule ref:dec/binding-label */
 topdecl
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (semi | NEWLINE)* 'class' tycl_hdr fds? how = where_cls? # class
     | ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (semi | NEWLINE)* 'type' what = type_ '=' ktypedoc # type
@@ -217,7 +217,7 @@ topdecl
     | role_annot # role
     | ('default' '(' comma_types? ')') # defaultDeclaration
     // canon: a foreign import binds a function, so its Haddock comment documents it, as Haddock
-    // reads it. ref:DEC-haskell-grammar-fixes
+    // reads it. ref:dec/haskell-grammar-fixes
     | ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (semi | NEWLINE)* 'foreign' 'import' callconv safety? pstring? what = var_ '::' signature = sigtypedoc # function
     | ('foreign' fdecl) # foreign
     | ('{-#' 'DEPRECATED' deprecations? '#-}') # deprecated
@@ -278,7 +278,7 @@ inst_decl
     // 'constrs' in the end of this rules in GHC
     // This parser no use docs
     // canon: a data or newtype instance declares its constructors, as GHC's grammar has it.
-    // ref:DEC-haskell-grammar-fixes
+    // ref:dec/haskell-grammar-fixes
     | ('data' 'instance' capi_ctype? tycl_hdr_inst constrs? derivings?)
     | ('newtype' 'instance' capi_ctype? tycl_hdr_inst constrs? derivings?)
     // For GADT
@@ -554,7 +554,7 @@ where_inst
 // Declarations in binding groups other than classes and instances
 //
 // canon: a declaration list may begin with semicolons, as ghc's compiler writes let { ; x = 1 }.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 /** The declarations of a binding group. A canonical comment on a local binding is an orphan. */
 decls
     : semi* (orphan = canonicalComment)* decl (semi+ (orphan = canonicalComment)* decl)* semi*
@@ -1016,8 +1016,8 @@ gadt_constrs
 //      forall a. Eq a => D { x,y :: a } :: T a
 
 // canon: a Haddock comment before a GADT constructor documents it, as one before a constructor of
-// an ordinary data declaration does. ref:DEC-haskell-constructor-haddock
-/** A GADT constructor where documentation may appear. A canonical comment before a constructor that declares one name documents it, which is then a unit whose Why is the comment and whose What is the name. ref:DEC-haskell-constructor-haddock */
+// an ordinary data declaration does. ref:dec/haskell-constructor-haddock
+/** A GADT constructor where documentation may appear. A canonical comment before a constructor that declares one name documents it, which is then a unit whose Why is the comment and whose What is the name. ref:dec/haskell-constructor-haddock */
 gadt_constr_with_doc
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) what = con '::' sigtypedoc # constructor
     | gadt_constr # plainConstructor
@@ -1051,27 +1051,27 @@ gadt_constr
 // above C; the documented constructor is a unit of kind constructor named by its constructor, and
 // an undocumented one is no unit, so no other unit's id changes. Of several comments the last
 // binds and the others are orphans; a constructor whose name the dialect cannot read leaves its
-// comment an orphan, as before. ref:DEC-haskell-constructor-haddock
-/** The equals sign and constructors of a data or newtype declaration. ref:DEC-haskell-constructor-haddock */
+// comment an orphan, as before. ref:dec/haskell-constructor-haddock
+/** The equals sign and constructors of a data or newtype declaration. ref:dec/haskell-constructor-haddock */
 constrs
     : first_constr next_constr*
     ;
 
-/** The equals sign and the first constructor. A canonical comment before the equals sign or after it documents the constructor, which is then a unit whose Why is the comment and whose What is the constructor's name. ref:DEC-haskell-constructor-haddock */
+/** The equals sign and the first constructor. A canonical comment before the equals sign or after it documents the constructor, which is then a unit whose Why is the comment and whose What is the constructor's name. ref:dec/haskell-constructor-haddock */
 first_constr
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) '=' (orphan = canonicalComment)* how = documented_constr # constructor
     | (orphan = canonicalComment)* '=' ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) how = documented_constr # constructor
     | (orphan = canonicalComment)* '=' (orphan = canonicalComment)* constr # plainConstructor
     ;
 
-/** A bar and the constructor after it. A canonical comment before the bar or after it documents the constructor, which is then a unit whose Why is the comment and whose What is the constructor's name. ref:DEC-haskell-constructor-haddock */
+/** A bar and the constructor after it. A canonical comment before the bar or after it documents the constructor, which is then a unit whose Why is the comment and whose What is the constructor's name. ref:dec/haskell-constructor-haddock */
 next_constr
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) '|' (orphan = canonicalComment)* how = documented_constr # constructor
     | (orphan = canonicalComment)* '|' ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) how = documented_constr # constructor
     | (orphan = canonicalComment)* '|' (orphan = canonicalComment)* constr # plainConstructor
     ;
 
-/** A documented constructor, read as constr reads it with its name labeled what: the operator or backticked name of an infix constructor, or else the name a prefix or record constructor starts with. ref:DEC-haskell-constructor-haddock */
+/** A documented constructor, read as constr reads it with its name labeled what: the operator or backticked name of an infix constructor, or else the name a prefix or record constructor starts with. ref:dec/haskell-constructor-haddock */
 documented_constr
     : forall? (constr_context '=>')? constr_tyapp+ (what = consym | '`' what = conid '`') constr_tyapp+
     | forall? (constr_context '=>')? what = con constr_tyapp*
@@ -1157,26 +1157,26 @@ constr_stuff
 // named by its first name, and an undocumented one is no unit, so no other unit's id changes. Of
 // several comments the last binds and the others are orphans, and one after the last field is an
 // orphan read in place, as every field comment was before canon 0.2.3.
-// ref:DEC-haskell-field-haddock ref:DEC-haskell-dialect
-/** The field declarations of a record: the first field and each later one with its comma, and the comments after the last, which are orphans. ref:DEC-haskell-field-haddock */
+// ref:dec/haskell-field-haddock ref:dec/haskell-dialect
+/** The field declarations of a record: the first field and each later one with its comma, and the comments after the last, which are orphans. ref:dec/haskell-field-haddock */
 fielddecls
     : first_field next_field* (orphan = canonicalComment)*
     ;
 
-/** The first field of a record. A canonical comment before it documents it, which is then a unit whose Why is the comment and whose What is the field's first name. ref:DEC-haskell-field-haddock */
+/** The first field of a record. A canonical comment before it documents it, which is then a unit whose Why is the comment and whose What is the field's first name. ref:dec/haskell-field-haddock */
 first_field
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) how = documented_fielddecl # field
     | (orphan = canonicalComment)* fielddecl # plainField
     ;
 
-/** A comma and the field after it. A canonical comment before the comma or after it documents the field, which is then a unit whose Why is the comment and whose What is the field's first name. ref:DEC-haskell-field-haddock */
+/** A comma and the field after it. A canonical comment before the comma or after it documents the field, which is then a unit whose Why is the comment and whose What is the field's first name. ref:dec/haskell-field-haddock */
 next_field
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) ',' how = documented_fielddecl # field
     | (orphan = canonicalComment)* ',' ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment) how = documented_fielddecl # field
     | (orphan = canonicalComment)* ',' (orphan = canonicalComment)* fielddecl # plainField
     ;
 
-/** A documented field declaration, read as fielddecl reads it with its first name labeled what. ref:DEC-haskell-field-haddock */
+/** A documented field declaration, read as fielddecl reads it with its first name labeled what. ref:dec/haskell-field-haddock */
 documented_fielddecl
     : what = var_ (',' var_)* '::' ctype
     ;
@@ -1294,8 +1294,8 @@ activation
 // -------------------------------------------
 // Expressions
 
-// canon: the lexer reads a quasi-quotation whole. ref:DEC-haskell-grammar-fixes
-/** A quasi-quotation, which the lexer reads as one token. ref:DEC-haskell-grammar-fixes */
+// canon: the lexer reads a quasi-quotation whole. ref:dec/haskell-grammar-fixes
+/** A quasi-quotation, which the lexer reads as one token. ref:dec/haskell-grammar-fixes */
 quasiquote
     : QUASIQUOTE
     ;
@@ -1341,7 +1341,7 @@ exp
 // its imported modules declare), and an operator no table names takes the Report's default, infixl 9.
 // A prefix minus is a negation at level 6, as in the Report, and two operators of one level that do
 // not agree in associativity, or two that are not associative, are a syntax error. The alternatives
-// below say what the loop reads, for a reader and for the parser's first set. ref:DEC-pratt-tables
+// below say what the loop reads, for a reader and for the parser's first set. ref:dec/pratt-tables
 /** An expression built from operands, infix operators and a prefix minus; the operators are grouped by their fixities, from the table above and the program's own declarations. */
 infixexp
     : '-'? exp10 (qop '-'? exp10)*
@@ -1353,8 +1353,8 @@ exp10
     ;
 
 // canon: a type application may stand between arguments, as in ExG @Int 1 Nothing, not only last.
-// ref:DEC-haskell-grammar-fixes
-/** A function application: atomic expressions with type applications among them. ref:DEC-haskell-grammar-fixes */
+// ref:dec/haskell-grammar-fixes
+/** A function application: atomic expressions with type applications among them. ref:dec/haskell-grammar-fixes */
 fexp
     : aexp (aexp | '@' atype)*
     ;
@@ -1544,8 +1544,8 @@ guards
     : guard_ (',' guard_)*
     ;
 
-// canon: the expression of a pattern guard may carry a type annotation. ref:DEC-haskell-grammar-fixes
-/** One guard: a pattern guard, whose expression may carry a type annotation, a let, or a boolean. ref:DEC-haskell-grammar-fixes */
+// canon: the expression of a pattern guard may carry a type annotation. ref:dec/haskell-grammar-fixes
+/** One guard: a pattern guard, whose expression may carry a type annotation, a let, or a boolean. ref:dec/haskell-grammar-fixes */
 guard_
     : pat '<-' exp
     | 'let' decllist
@@ -1556,8 +1556,8 @@ guard_
 // Case alternatives
 
 // canon: an empty case, as EmptyCase allows, may hold the semicolon the layout algorithm puts before
-// its closing brace. ref:DEC-haskell-grammar-fixes
-/** The alternatives of a case, in a layout block, or none. ref:DEC-haskell-grammar-fixes */
+// its closing brace. ref:dec/haskell-grammar-fixes
+/** The alternatives of a case, in a layout block, or none. ref:dec/haskell-grammar-fixes */
 alts
     : (open_ (alt semi*)+ close)
     | (open_ semi* close)
@@ -1631,7 +1631,7 @@ stmtlist
     ;
 
 // canon: a statement list may begin with semicolons, as ghc's compiler writes do { ; x ; y }.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 /** One or more statements. */
 stmts
     : semi* stmt (semi+ stmt)* semi*
@@ -1654,8 +1654,8 @@ qual
 // -------------------------------------------
 // Record Field Update/Construction
 
-// canon: a record wildcard may follow named fields, as in GCFlags{ giveStats = x, .. }. ref:DEC-haskell-grammar-fixes
-/** The field bindings of a record construction or update, with an optional wildcard after them. ref:DEC-haskell-grammar-fixes */
+// canon: a record wildcard may follow named fields, as in GCFlags{ giveStats = x, .. }. ref:dec/haskell-grammar-fixes
+/** The field bindings of a record construction or update, with an optional wildcard after them. ref:dec/haskell-grammar-fixes */
 fbinds
     : (fbind (',' fbind)* (',' '..')?)
     | ('..')
@@ -1671,7 +1671,7 @@ fbinds
 // The renamer fills in the final value
 /** One field binding, possibly punned. */
 // canon: as in GHC, a field's pattern may be a view pattern, as in R { x = unLoc -> s }.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 fbind
     : (qvar '=' texp)
     | qvar
@@ -1980,7 +1980,7 @@ qvarid
 // Note that 'role' and 'family' get lexed separately regardless of
 // the use of extensions. However, because they are listed here,
 // this is OK and they can be used as normal varids.
-/** A variable identifier, including the contextual keywords that stay usable as names. The list is longer than upstream so that by, group, using, pattern, family, role, and rec parse as ordinary names. ref:DEC-haskell-grammar-fixes */
+/** A variable identifier, including the contextual keywords that stay usable as names. The list is longer than upstream so that by, group, using, pattern, family, role, and rec parse as ordinary names. ref:dec/haskell-grammar-fixes */
 varid
     : (VARID | special_id) '#'*
     ;
@@ -2005,8 +2005,8 @@ varsym
 
 // canon: the lexer reads an operator by maximal munch, so an operator is one VARSYM token or one of
 // the operator characters and reserved operators that have tokens of their own, never a run of
-// tokens. ref:DEC-haskell-grammar-fixes
-/** A variable symbol other than minus: one operator token. ref:DEC-haskell-grammar-fixes */
+// tokens. ref:dec/haskell-grammar-fixes
+/** A variable symbol other than minus: one operator token. ref:dec/haskell-grammar-fixes */
 varsym_no_minus
     : VARSYM
     | DDollar
@@ -2067,7 +2067,7 @@ qconid
     : (modid '.')? conid
     ;
 
-/** A constructor identifier, including pragma names such as SCC that are legitimate constructor names. ref:DEC-haskell-grammar-fixes */
+/** A constructor identifier, including pragma names such as SCC that are legitimate constructor names. ref:dec/haskell-grammar-fixes */
 conid
     : CONID '#'*
     | 'SCC'
@@ -2219,13 +2219,13 @@ pstring
     : STRING
     ;
 
-/** A canonical comment: the Why of the unit it precedes, holding prose, reference citations, and license citations. A Haddock line comment ends at its line break, which stays a NEWLINE token; a block comment ends at its closer. The base lexer port ends each comment with an empty DOC_END token, so a comment has one end and the parser does not try one at every word. ref:DEC-comment-reasons ref:DEC-haskell-dialect */
+/** A canonical comment: the Why of the unit it precedes, holding prose, reference citations, and license citations. A Haddock line comment ends at its line break, which stays a NEWLINE token; a block comment ends at its closer. The base lexer port ends each comment with an empty DOC_END token, so a comment has one end and the parser does not try one at every word. ref:dec/comment-reasons ref:dec/haskell-dialect */
 canonicalComment
     : DOC_OPEN docPart* DOC_END
     | DOC_BLOCK_OPEN docPart* DOC_BLOCK_CLOSE DOC_END
     ;
 
-/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:DEC-grammar-carries-extraction-rules */
+/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:dec/grammar-carries-extraction-rules */
 docPart
     : ref = DOC_REF
     | license = DOC_LICENSE

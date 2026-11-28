@@ -31,7 +31,7 @@ by [Positive Technologies](https://github.com/PositiveTechnologies).
 
 `canonically_commented/TypeScriptLexer.g4` and `TypeScriptParser.g4` are the
 grammar above with TSDoc comments as canonical comments, recorded as
-`DEC-typescript-dialect`. The lexer is changed as the JavaScript dialect's is,
+`dec/typescript-dialect`. The lexer is changed as the JavaScript dialect's is,
 described in `grammars/javascript/README.md`, a `@type` or `@satisfies` cast
 hidden as there, and adds a hashbang line, which the plain grammar lacks, and
 the `AfterModule` and `ModuleName` modes, which read the quoted name after
@@ -78,7 +78,7 @@ changed as follows, each change marked `// canon:`:
   grammar does not take one, as above another statement, inside an
   expression, before an argument or a parameter, or inside a type, the
   parser's `strayComment` option reads the file without it and reports it as
-  an orphan (`DEC-stray-comments`). A named function expression is an
+  an orphan (`dec/stray-comments`). A named function expression is an
   expression and no unit.
 - `import type`, `export type`, and an inline `type` modifier in an import or
   export list are read, which the plain grammar reads as an expression, and a
@@ -110,7 +110,7 @@ the plain grammar's directory and the dialect's, imports its rules under the
 base class `TypeScriptJsxLexerBase`, whose hook reads JSX, and a profile names
 that lexer for `.tsx` files under a language of its own, `tsx`, whose units are
 tests by where they live as TypeScript's are. Both lexers share the parser.
-This is recorded as `DEC-javascript-jsx`, and JSX itself is read as the
+This is recorded as `dec/javascript-jsx`, and JSX itself is read as the
 JavaScript grammar reads it, described in `grammars/javascript/README.md`. In a
 `.tsx` file:
 

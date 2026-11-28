@@ -1,7 +1,7 @@
 -- | Clojure is read through the vendored grammars-v4 Clojure grammar with the profile the hiccup
 -- sample ships, and through its canonically commented dialect, so these properties check both
--- against what a Clojure author means by a definition and its docstring. ref:DEC-clojure-dialect
--- ref:DEC-clojure-grammar-fixes ref:REQ-clojure-support
+-- against what a Clojure author means by a definition and its docstring. ref:dec/clojure-dialect
+-- ref:dec/clojure-grammar-fixes ref:req/clojure-support
 module Canon.Extract.ClojureTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter (..), loadCombinedInterpreter, renderInterpretError)
@@ -107,7 +107,7 @@ whysOf model = [(renderUnitId u, whyText (answerValue (decisionWhy d))) | d <- m
 -- | The Clojure reader reads a keyword as one token of whatever constituent characters follow the
 -- colon, so :1.8 and :div#id are keywords, and a backslash in a string always escapes the next
 -- character, so "\\" ends at its second quote; upstream's grammar split the first and ran the
--- second on to the next string. ref:REQ-clojure-support ref:DEC-clojure-grammar-fixes
+-- second on to the next string. ref:req/clojure-support ref:dec/clojure-grammar-fixes
 prop_theClojureLexerReadsKeywordsAndStringsAsTheClojureReaderDoes :: Property
 prop_theClojureLexerReadsKeywordsAndStringsAsTheClojureReaderDoes = withTests 1 $ property $ do
   loaded <- evalIO (loadCombinedInterpreter "grammars/clojure/Clojure.g4")
@@ -121,7 +121,7 @@ prop_theClojureLexerReadsKeywordsAndStringsAsTheClojureReaderDoes = withTests 1 
 
 -- | A Clojure project's check reports findings only if every file parses, with each definition form
 -- the profile names, so the grammar and the profile a Clojure project copies must read all of
--- hiccup, its project.clj and tests included. ref:REQ-clojure-support ref:DEC-clojure-grammar-fixes
+-- hiccup, its project.clj and tests included. ref:req/clojure-support ref:dec/clojure-grammar-fixes
 prop_theClojureGrammarAndProfileParseEveryFileOfTheHiccupSample :: Property
 prop_theClojureGrammarAndProfileParseEveryFileOfTheHiccupSample = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -131,7 +131,7 @@ prop_theClojureGrammarAndProfileParseEveryFileOfTheHiccupSample = withTests 1 $ 
 
 -- | Without a dialect, a Clojure comment is bound by the line-adjacency rule, and a deftest is a test
 -- whatever it is named, so the profile must bind a ; comment to the definition below it and
--- recognise every deftest of the sample. ref:REQ-clojure-support ref:DEC-clojure-dialect
+-- recognise every deftest of the sample. ref:req/clojure-support ref:dec/clojure-dialect
 prop_theClojureProfileBindsCommentsAboveDefinitionsAndRecognisesTests :: Property
 prop_theClojureProfileBindsCommentsAboveDefinitionsAndRecognisesTests = withTests 1 $ property $ do
   profile <- sampleProfile
@@ -156,7 +156,7 @@ prop_theClojureProfileBindsCommentsAboveDefinitionsAndRecognisesTests = withTest
 
 -- | Docstrings are strings the dialect reads by where they stand, so real Clojure must still parse
 -- whole, with each definition and its docstring found and no string mistaken for a misplaced
--- docstring. ref:REQ-clojure-support ref:DEC-clojure-dialect
+-- docstring. ref:req/clojure-support ref:dec/clojure-dialect
 prop_theClojureDialectParsesEveryFileOfTheHiccupSampleWithItsDocstrings :: Property
 prop_theClojureDialectParsesEveryFileOfTheHiccupSampleWithItsDocstrings = withTests 1 $ property $ do
   extracted <- extractSample dialectProfile
@@ -175,7 +175,7 @@ prop_theClojureDialectParsesEveryFileOfTheHiccupSampleWithItsDocstrings = withTe
 -- in :doc metadata, and the ns docstring is the file's; a string after a function's parameters with
 -- more body after it is a misplaced docstring and is reported. A public function, macro,
 -- multimethod, or protocol needs a docstring, a test needs a Why, and defn-, ^:private, and ^:no-doc
--- definitions do not. ref:REQ-clojure-support ref:DEC-clojure-dialect
+-- definitions do not. ref:req/clojure-support ref:dec/clojure-dialect
 prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndReportsMisplacedOnes :: Property
 prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndReportsMisplacedOnes = withTests 1 $ property $ do
   Extraction model findings <-
@@ -190,7 +190,7 @@ prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndRepo
           , ""
           , ";; A plain comment is not documentation."
           , "(defn area"
-          , "  \"The area of a shape. ref:REQ-area\""
+          , "  \"The area of a shape. ref:req/area\""
           , "  [shape]"
           , "  (* (:w shape) (:h shape)))"
           , ""
@@ -223,7 +223,7 @@ prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndRepo
           , ""
           , "(defrecord Square [w h])"
           , ""
-          , "(deftest ^{:doc \"Squares have area w*h. ref:REQ-area\"} square-area"
+          , "(deftest ^{:doc \"Squares have area w*h. ref:req/area\"} square-area"
           , "  (is (= 4 (area {:w 2 :h 2}))))"
           , ""
           , "(deftest uncommented-test (is true))"
@@ -231,17 +231,17 @@ prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndRepo
       )
   whysOf model
     === [ ("clojure/shapes.clj", "Shapes and their areas. ref:some-key\nEach shape is a map with a \"kind\".")
-        , ("clojure/shapes.clj/function/area", "The area of a shape. ref:REQ-area")
+        , ("clojure/shapes.clj/function/area", "The area of a shape. ref:req/area")
         , ("clojure/shapes.clj/var/unit", "The unit square.")
         , ("clojure/shapes.clj/var/scale", "How much to scale by.")
         , ("clojure/shapes.clj/macro/with-shape", "Binds a shape.")
         , ("clojure/shapes.clj/multimethod/draw", "Draws a shape by its kind.")
         , ("clojure/shapes.clj/protocol/Scalable", "Things that scale.")
         , ("clojure/shapes.clj/protocol/Scalable/method/scale-by", "Scales by k.")
-        , ("clojure/shapes.clj/deftest/square-area", "Squares have area w*h. ref:REQ-area")
+        , ("clojure/shapes.clj/deftest/square-area", "Squares have area w*h. ref:req/area")
         ]
   [(renderUnitId (NonEmpty.head (decisionUnits d)), whyReferences (answerValue (decisionWhy d))) | d <- take 2 (modelDecisions model)]
-    === [("clojure/shapes.clj", [ReferenceKey "some-key"]), ("clojure/shapes.clj/function/area", [ReferenceKey "REQ-area"])]
+    === [("clojure/shapes.clj", [ReferenceKey "some-key"]), ("clojure/shapes.clj/function/area", [ReferenceKey "req/area"])]
   length [() | OrphanDocComment _ _ <- findings] === 1
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
     === [ "clojure/shapes.clj/function/perimeter"
@@ -254,7 +254,7 @@ prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndRepo
 -- defmethod defines the method of a multimethod for a dispatch value, so each is a unit; a call of
 -- default or a Leiningen defproject defines nothing, and nothing in a (comment ...) form is
 -- evaluated, so a definition there is no unit. A docstring's citations are the Why's references.
--- ref:REQ-clojure-support ref:DEC-clojure-dialect
+-- ref:req/clojure-support ref:dec/clojure-dialect
 prop_theClojureDialectReadsLibraryDefinitionMacrosAndDefmethodsAsUnitsAndCommentFormsAsNone :: Property
 prop_theClojureDialectReadsLibraryDefinitionMacrosAndDefmethodsAsUnitsAndCommentFormsAsNone = withTests 1 $ property $ do
   Extraction model findings <-
@@ -265,7 +265,7 @@ prop_theClojureDialectReadsLibraryDefinitionMacrosAndDefmethodsAsUnitsAndComment
           [ "(ns elements)"
           , ""
           , "(defelem link-to"
-          , "  \"Wraps content in a link. ref:REQ-links\""
+          , "  \"Wraps content in a link. ref:req/links\""
           , "  [url & content]"
           , "  [:a {:href url} content])"
           , ""
@@ -297,7 +297,7 @@ prop_theClojureDialectReadsLibraryDefinitionMacrosAndDefmethodsAsUnitsAndComment
         , ("method", "render.\"square\"")
         ]
   [(renderUnitId u, whyText (answerValue (decisionWhy d)), whyReferences (answerValue (decisionWhy d))) | d <- modelDecisions model, u <- NonEmpty.toList (decisionUnits d)]
-    === [("clojure/elements.clj/def/link-to", "Wraps content in a link. ref:REQ-links", [ReferenceKey "REQ-links"])]
+    === [("clojure/elements.clj/def/link-to", "Wraps content in a link. ref:req/links", [ReferenceKey "req/links"])]
   length [() | OrphanDocComment _ _ <- findings] === 0
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model] === ["clojure/elements.clj/multimethod/render"]
 
@@ -305,7 +305,7 @@ prop_theClojureDialectReadsLibraryDefinitionMacrosAndDefmethodsAsUnitsAndComment
 -- namespaced maps as #:ns{...} and #::{...}, a var quote of an unquoted name inside a syntax quote,
 -- and discarded entries inside a map, all of which the Clojure reader accepts and upstream's grammar
 -- did not, so 71 of their files failed to parse. Both grammars read them, and the dialect still
--- finds each definition. ref:REQ-clojure-support ref:DEC-clojure-grammar-fixes ref:DEC-clojure-dialect
+-- finds each definition. ref:req/clojure-support ref:dec/clojure-grammar-fixes ref:dec/clojure-dialect
 prop_theClojureGrammarsReadPrimedSymbolsSymbolicValuesNamespacedMapsAndDiscardsInMaps :: Property
 prop_theClojureGrammarsReadPrimedSymbolsSymbolicValuesNamespacedMapsAndDiscardsInMaps = withTests 1 $ property $ do
   let source =

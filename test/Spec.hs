@@ -28,6 +28,7 @@ import qualified Canon.IgnoreTest
 import qualified Canon.DiffTest
 import qualified Canon.ProjectTest
 import qualified Canon.FidelityTest
+import qualified Canon.MigrateLedgersTest
 import qualified Canon.MigrateTest
 import qualified Canon.ParityTest
 import qualified Canon.MatchTest
@@ -111,6 +112,7 @@ suite =
             , Canon.IgnoreTest.tests
             , Canon.ProjectTest.tests
             , Canon.MigrateTest.tests
+            , Canon.MigrateLedgersTest.tests
             , Canon.FidelityTest.tests
             , Canon.DiffTest.tests
             , Canon.ParityTest.tests

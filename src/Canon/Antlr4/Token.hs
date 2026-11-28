@@ -17,7 +17,7 @@ import qualified Data.Text as T
 
 -- | A token with its type, text, offsets, channel, and position. Every field is strict, so a token
 -- never holds a thunk naming the lexer state that made it, which kept every state of a long file
--- alive. ref:DEC-parser-memory
+-- alive. ref:dec/parser-memory
 data Token = Token
   { tokenType :: !Name
   , tokenText :: !Text
@@ -43,7 +43,7 @@ hiddenChannelName = Name "HIDDEN"
 -- | The type of the token that stands for source the lexer could not read: the smallest span from
 -- where no rule matched, or where a rule's command could not be carried out, to where lexing went
 -- on. It is on the default channel and no terminal of any grammar names it, so the parser's
--- recovery sets it aside as an error. ref:DEC-resilient-recovery
+-- recovery sets it aside as an error. ref:dec/resilient-recovery
 unlexableTokenName :: Name
 unlexableTokenName = Name "<unlexable>"
 

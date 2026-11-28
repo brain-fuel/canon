@@ -1,7 +1,7 @@
 -- | The numbers a matcher is judged by: how it classified every unit of a replay, and how it fared
 -- on the refactors a person confirmed. The text report is deterministic, so two runs over the same
 -- history differ only if the matcher or the history did, and timings, which are not, are a separate
--- section. ref:DEC-replay-tuning
+-- section. ref:dec/replay-tuning
 module Canon.Replay.Report
   ( Stats (..)
   , emptyStats
@@ -72,7 +72,7 @@ addMatching olds news m seconds s =
 -- | What a matcher did with one truth entry. A confirmed refactor is 'Correct', 'Wrong', 'Refused'
 -- or 'Missed'. A negative entry, whose relation is distinct or ambiguous, is 'Rejected' when the
 -- matcher left the pair unlinked and 'Linked' when it linked what it should not have. A truth whose
--- units cannot be found is 'Unlocated'. ref:DEC-replay-negatives
+-- units cannot be found is 'Unlocated'. ref:dec/replay-negatives
 data Outcome
   = Correct
   | Wrong
@@ -96,7 +96,7 @@ data Outcome
 -- the new one and 'Rejected' otherwise, including when it refuses on a tie. An ambiguous entry
 -- names a unit that two or more candidates fit equally well, the new unit being one of them, so the
 -- matcher is 'Linked' when it continues the old unit as anything and 'Rejected' when it refuses or
--- ends it. ref:DEC-replay-negatives
+-- ends it. ref:dec/replay-negatives
 judge :: Matching -> [Unit] -> [Unit] -> Truth -> Outcome
 judge m olds news t = case (locate olds (candidateOld c), locate news (candidateNew c)) of
   (Just o, Just n)
@@ -222,7 +222,7 @@ renderTruthReport total judged =
 
 -- | The threshold sweep: for each similarity T and margin epsilon, each matcher's outcomes
 -- on the truth, positives and negatives, so the starting points can be moved to where precision
--- holds, recall is best and the negatives stay rejected. ref:DEC-replay-negatives
+-- holds, recall is best and the negatives stay rejected. ref:dec/replay-negatives
 renderSweep :: [(Text, [((Double, Double), Tally)])] -> Text
 renderSweep families = T.concat [sweepRows name rows | (name, rows) <- families]
 

@@ -7,7 +7,7 @@
 -- The map at the top of a file always has its braces on their own lines. A string is written as it
 -- is read: a line break stands for itself, so prose is a literal multi-line string, and only the
 -- quote, the backslash, and the control characters are escaped. The text has no trailing whitespace
--- of its own and ends in one line break. ref:DEC-edn-grammar
+-- of its own and ends in one line break. ref:dec/edn-grammar
 module Canon.Edn.Print
   ( PrintOptions (..)
   , defaultPrintOptions

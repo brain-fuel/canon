@@ -23,7 +23,7 @@
 -- from the directory nearest the importer; fixity declarations that are local to a class or a
 -- @where@ are taken as if they stood at the top of their module; conditional compilation is not
 -- evaluated. GHC's renamer is the authority, and a tree built under a wrong fixity is a different
--- tree for the same bytes, never a different file. ref:DEC-pratt-tables
+-- tree for the same bytes, never a different file. ref:dec/pratt-tables
 module Canon.Fixity
   ( ModuleFacts (..)
   , Exports (..)

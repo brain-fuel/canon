@@ -13,7 +13,7 @@
 -- gives, as a token a layout rule makes up can be, is kept whole in a side vector and its word says
 -- so, which is also what a token longer than sixty-five thousand characters is, or one of a stream
 -- with more than four thousand types or eight channels; no token is changed by being held here.
--- ref:DEC-data-oriented-tree ref:DEC-parser-memory
+-- ref:dec/data-oriented-tree ref:dec/parser-memory
 module Canon.Antlr4.TokenStream
   ( TokenStream
   , streamOfTokens

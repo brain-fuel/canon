@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's ANTLR 4 meta-grammar (REQ-antlr4-support, DEC-antlr4-dialect).
+# Corpus check for canon's ANTLR 4 meta-grammar (req/antlr4-support, DEC-antlr4-dialect).
 # Clones antlr/grammars-v4 pinned to a commit, shallow and blob-filtered; parses every .g4 file
 # with the plain meta-grammar (grammars/antlr4/ANTLRv4Lexer.g4 and ANTLRv4Parser.g4) under a
 # per-file timeout; prints the files parsed out of the files, the failures, and the slowest files;

@@ -51,8 +51,8 @@ where_module
     : 'where' module_body
     ;
 
-// canon: a module body may be empty, as in module Lib where and nothing else. ref:DEC-haskell-grammar-fixes
-/** A module body is a layout block, virtual or explicit, holding imports and top-level declarations, or nothing. ref:DEC-haskell-grammar-fixes */
+// canon: a module body may be empty, as in module Lib where and nothing else. ref:dec/haskell-grammar-fixes
+/** A module body is a layout block, virtual or explicit, holding imports and top-level declarations, or nothing. ref:dec/haskell-grammar-fixes */
 module_body
     : open_ body? close semi*
     ;
@@ -107,8 +107,8 @@ exports
     ;
 
 // canon: an export may name a pattern synonym or a type operator with its namespace, a type operator in
-// parentheses, and members that mix the two dots with names. ref:DEC-haskell-grammar-fixes
-/** One export: a variable, a type or class with all or some of its members, a pattern synonym, or a whole module. ref:DEC-haskell-grammar-fixes */
+// parentheses, and members that mix the two dots with names. ref:dec/haskell-grammar-fixes
+/** One export: a variable, a type or class with all or some of its members, a pattern synonym, or a whole module. ref:dec/haskell-grammar-fixes */
 exprt
     : 'pattern'? qvar
     | ( 'type'? export_name export_members?)
@@ -116,13 +116,13 @@ exprt
     | ( 'module' modid)
     ;
 
-/** The name of an exported or imported type or class: a constructor name or an operator in parentheses. ref:DEC-haskell-grammar-fixes */
+/** The name of an exported or imported type or class: a constructor name or an operator in parentheses. ref:dec/haskell-grammar-fixes */
 export_name
     : qtycon
     | '(' qtyconsym ')'
     ;
 
-/** The members of an exported or imported type or class: all of them, some, or all and some more. ref:DEC-haskell-grammar-fixes */
+/** The members of an exported or imported type or class: all of them, some, or all and some more. ref:dec/haskell-grammar-fixes */
 export_members
     : '(' (export_member (',' export_member)*)? ')'
     ;
@@ -136,8 +136,8 @@ export_member
     ;
 
 // canon: an import may be safe, name its package in a string, and put qualified after the module
-// name (ImportQualifiedPost). ref:DEC-haskell-grammar-fixes
-/** An import: optional safe and qualified, an optional package name, the module name, qualified after it, an optional alias, and an optional import specification. ref:DEC-haskell-grammar-fixes */
+// name (ImportQualifiedPost). ref:dec/haskell-grammar-fixes
+/** An import: optional safe and qualified, an optional package name, the module name, qualified after it, an optional alias, and an optional import specification. ref:dec/haskell-grammar-fixes */
 impdecl
     : 'import' 'safe'? 'qualified'? STRING? modid 'qualified'? ('as' modid)? impspec? semi+
     ;
@@ -148,7 +148,7 @@ impspec
     | ( 'hiding' '(' (himport (',' himport)* ','?)? ')')
     ;
 
-/** One imported name: a variable, a type or class with its members, or a pattern synonym, read as an export is. ref:DEC-haskell-grammar-fixes */
+/** One imported name: a variable, a type or class with its members, or a pattern synonym, read as an export is. ref:dec/haskell-grammar-fixes */
 himport
     : 'pattern'? var_
     | ( 'type'? export_name export_members?)
@@ -252,7 +252,7 @@ inst_decl
     // 'constrs' in the end of this rules in GHC
     // This parser no use docs
     // canon: a data or newtype instance declares its constructors, as GHC's grammar has it.
-    // ref:DEC-haskell-grammar-fixes
+    // ref:dec/haskell-grammar-fixes
     | ('data' 'instance' capi_ctype? tycl_hdr_inst constrs? derivings?)
     | ('newtype' 'instance' capi_ctype? tycl_hdr_inst constrs? derivings?)
     // For GADT
@@ -526,7 +526,7 @@ where_inst
 // Declarations in binding groups other than classes and instances
 //
 // canon: a declaration list may begin with semicolons, as ghc's compiler writes let { ; x = 1 }.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 /** The declarations of a binding group. */
 decls
     : semi* decl (semi+ decl)* semi*
@@ -1217,8 +1217,8 @@ activation
 // -------------------------------------------
 // Expressions
 
-// canon: the lexer reads a quasi-quotation whole. ref:DEC-haskell-grammar-fixes
-/** A quasi-quotation, which the lexer reads as one token. ref:DEC-haskell-grammar-fixes */
+// canon: the lexer reads a quasi-quotation whole. ref:dec/haskell-grammar-fixes
+/** A quasi-quotation, which the lexer reads as one token. ref:dec/haskell-grammar-fixes */
 quasiquote
     : QUASIQUOTE
     ;
@@ -1249,8 +1249,8 @@ exp10
     ;
 
 // canon: a type application may stand between arguments, as in ExG @Int 1 Nothing, not only last.
-// ref:DEC-haskell-grammar-fixes
-/** A function application: atomic expressions with type applications among them. ref:DEC-haskell-grammar-fixes */
+// ref:dec/haskell-grammar-fixes
+/** A function application: atomic expressions with type applications among them. ref:dec/haskell-grammar-fixes */
 fexp
     : aexp (aexp | '@' atype)*
     ;
@@ -1440,8 +1440,8 @@ guards
     : guard_ (',' guard_)*
     ;
 
-// canon: the expression of a pattern guard may carry a type annotation. ref:DEC-haskell-grammar-fixes
-/** One guard: a pattern guard, whose expression may carry a type annotation, a let, or a boolean. ref:DEC-haskell-grammar-fixes */
+// canon: the expression of a pattern guard may carry a type annotation. ref:dec/haskell-grammar-fixes
+/** One guard: a pattern guard, whose expression may carry a type annotation, a let, or a boolean. ref:dec/haskell-grammar-fixes */
 guard_
     : pat '<-' exp
     | 'let' decllist
@@ -1452,8 +1452,8 @@ guard_
 // Case alternatives
 
 // canon: an empty case, as EmptyCase allows, may hold the semicolon the layout algorithm puts before
-// its closing brace. ref:DEC-haskell-grammar-fixes
-/** The alternatives of a case, in a layout block, or none. ref:DEC-haskell-grammar-fixes */
+// its closing brace. ref:dec/haskell-grammar-fixes
+/** The alternatives of a case, in a layout block, or none. ref:dec/haskell-grammar-fixes */
 alts
     : (open_ (alt semi*)+ close)
     | (open_ semi* close)
@@ -1527,7 +1527,7 @@ stmtlist
     ;
 
 // canon: a statement list may begin with semicolons, as ghc's compiler writes do { ; x ; y }.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 /** One or more statements. */
 stmts
     : semi* stmt (semi+ stmt)* semi*
@@ -1550,8 +1550,8 @@ qual
 // -------------------------------------------
 // Record Field Update/Construction
 
-// canon: a record wildcard may follow named fields, as in GCFlags{ giveStats = x, .. }. ref:DEC-haskell-grammar-fixes
-/** The field bindings of a record construction or update, with an optional wildcard after them. ref:DEC-haskell-grammar-fixes */
+// canon: a record wildcard may follow named fields, as in GCFlags{ giveStats = x, .. }. ref:dec/haskell-grammar-fixes
+/** The field bindings of a record construction or update, with an optional wildcard after them. ref:dec/haskell-grammar-fixes */
 fbinds
     : (fbind (',' fbind)* (',' '..')?)
     | ('..')
@@ -1567,7 +1567,7 @@ fbinds
 // The renamer fills in the final value
 /** One field binding, possibly punned. */
 // canon: as in GHC, a field's pattern may be a view pattern, as in R { x = unLoc -> s }.
-// ref:DEC-layout-bars-commas-and-of
+// ref:dec/layout-bars-commas-and-of
 fbind
     : (qvar '=' texp)
     | qvar
@@ -1876,7 +1876,7 @@ qvarid
 // Note that 'role' and 'family' get lexed separately regardless of
 // the use of extensions. However, because they are listed here,
 // this is OK and they can be used as normal varids.
-/** A variable identifier, including the contextual keywords that stay usable as names. The list is longer than upstream so that by, group, using, pattern, family, role, and rec parse as ordinary names. ref:DEC-haskell-grammar-fixes */
+/** A variable identifier, including the contextual keywords that stay usable as names. The list is longer than upstream so that by, group, using, pattern, family, role, and rec parse as ordinary names. ref:dec/haskell-grammar-fixes */
 varid
     : (VARID | special_id) '#'*
     ;
@@ -1901,8 +1901,8 @@ varsym
 
 // canon: the lexer reads an operator by maximal munch, so an operator is one VARSYM token or one of
 // the operator characters and reserved operators that have tokens of their own, never a run of
-// tokens. ref:DEC-haskell-grammar-fixes
-/** A variable symbol other than minus: one operator token. ref:DEC-haskell-grammar-fixes */
+// tokens. ref:dec/haskell-grammar-fixes
+/** A variable symbol other than minus: one operator token. ref:dec/haskell-grammar-fixes */
 varsym_no_minus
     : VARSYM
     | DDollar
@@ -1931,7 +1931,7 @@ varsym_no_minus
 // except 'unsafe', 'interruptible', 'forall', 'family', 'role', 'stock', and
 // 'anyclass', whose treatment differs depending on context
 // canon: unsafe, safe, and interruptible are identifiers outside a foreign declaration, as the dialect
-// already read them. ref:DEC-haskell-grammar-fixes
+// already read them. ref:dec/haskell-grammar-fixes
 /** The contextual keywords accepted as identifiers. */
 special_id
     : 'as'
@@ -1965,7 +1965,7 @@ qconid
     : (modid '.')? conid
     ;
 
-/** A constructor identifier, including pragma names such as SCC that are legitimate constructor names. ref:DEC-haskell-grammar-fixes */
+/** A constructor identifier, including pragma names such as SCC that are legitimate constructor names. ref:dec/haskell-grammar-fixes */
 conid
     : CONID '#'*
     | 'SCC'

@@ -1,9 +1,9 @@
-/** The Makefile parser of the canonically commented dialect: a makefile is statements, each a rule, a variable, a conditional, an include, a define, an export, another directive, or a line that only expands references. A rule with a plain target is a unit that requires a canonical comment, its target the What and its recipe the How; a special or pattern rule and a variable are units whose comment is optional. ref:DEC-make-dialect */
+/** The Makefile parser of the canonically commented dialect: a makefile is statements, each a rule, a variable, a conditional, an include, a define, an export, another directive, or a line that only expands references. A rule with a plain target is a unit that requires a canonical comment, its target the What and its recipe the How; a special or pattern rule and a variable are units whose comment is optional. ref:dec/make-dialect */
 parser grammar MakefileParser;
 
 // canon: a canonical comment where the grammar accepts none, between recipe lines or above an
 // endif, is read as an orphan rather than failing the file, as the strayComment option says.
-// ref:DEC-stray-comments ref:DEC-make-dialect
+// ref:dec/stray-comments ref:dec/make-dialect
 options {
     tokenVocab = MakefileLexer;
     strayComment = canonicalComment;
@@ -12,10 +12,10 @@ options {
 /** A makefile: statements and blank lines to the end. */
 makefile : (statement | NEWLINE)* EOF ;
 
-/** One statement of a makefile. A recipe line that follows no rule and a help line on its own are statements too, since make reads a tab-indented line outside a rule as an ordinary line and a help line is a comment. ref:DEC-make-dialect */
+/** One statement of a makefile. A recipe line that follows no rule and a help line on its own are statements too, since make reads a tab-indented line outside a rule as an ordinary line and a help line is a comment. ref:dec/make-dialect */
 statement : rule | variable | conditional | include | define | export | directive | expansion | groupedWithoutTargets | strayRecipe | helpLine ;
 
-/** A rule: its canonical comment, after any that bind to nothing and are reported as orphans, its targets, the colon, its prerequisites or a target-specific assignment, an optional recipe after a semicolon, an optional help line, and its recipe. A rule with a plain target requires the comment; a special target such as .PHONY or a pattern rule may carry one. ref:DEC-make-dialect */
+/** A rule: its canonical comment, after any that bind to nothing and are reported as orphans, its targets, the colon, its prerequisites or a target-specific assignment, an optional recipe after a semicolon, an optional help line, and its recipe. A rule with a plain target requires the comment; a special target such as .PHONY or a pattern rule may carry one. ref:dec/make-dialect */
 rule
     : ((orphan = canonicalComment NEWLINE*)+ why = canonicalComment NEWLINE* | why = canonicalComment? NEWLINE*) what = (NAME | keyword) target* required = colon ruleTail ruleEnd how = recipes? # rule
     | ((orphan = canonicalComment NEWLINE*)+ why = canonicalComment NEWLINE* | why = canonicalComment? NEWLINE*) what = SPECIAL target* colon ruleTail ruleEnd how = recipes? # specialRule
@@ -25,7 +25,7 @@ rule
 /** The colon of a rule: single, double, or the grouped-targets colon. */
 colon : COLON | DCOLON | GROUPED ;
 
-/** What follows a rule's colon: prerequisites, with order-only ones after a bar and, in a static pattern rule, a target pattern and its prerequisite patterns after a second colon; or a target-specific variable assignment or export. ref:DEC-make-dialect */
+/** What follows a rule's colon: prerequisites, with order-only ones after a bar and, in a static pattern rule, a target pattern and its prerequisite patterns after a second colon; or a target-specific variable assignment or export. ref:dec/make-dialect */
 ruleTail
     : prerequisites (colon prerequisites)?
     | modifier* variableName ASSIGN VALUE?
@@ -44,10 +44,10 @@ modifier : OVERRIDE | PRIVATE | EXPORT ;
 /** A target or prerequisite name of any shape, including a word make otherwise reads as a modifier. */
 target : NAME | SPECIAL | PATTERN | keyword ;
 
-/** A word that is a modifier at the start of an assignment and a name elsewhere, as make reads export = 1 as an assignment to a variable named export. ref:DEC-make-dialect */
+/** A word that is a modifier at the start of an assignment and a name elsewhere, as make reads export = 1 as an assignment to a variable named export. ref:dec/make-dialect */
 keyword : EXPORT | OVERRIDE | PRIVATE ;
 
-/** The recipe lines of a rule, with blank lines, help lines, and conditionals among them, as make keeps reading a rule's recipe across a conditional. ref:DEC-make-dialect */
+/** The recipe lines of a rule, with blank lines, help lines, and conditionals among them, as make keeps reading a rule's recipe across a conditional. ref:dec/make-dialect */
 recipes : recipeLine ((NEWLINE | HELP)* recipeLine)* ;
 
 /** One recipe line, or a conditional whose branches are recipe lines. */
@@ -83,10 +83,10 @@ nestedDefine : NESTED_DEFINE DEFINE_NL defineBody ENDEF ;
 /** An export or unexport of variables without an assignment, or of every variable when it names none; an export with an assignment is a variable with the export modifier. */
 export : EXPORT target* HELP? NEWLINE? ;
 
-/** An undefine, vpath, or load directive, with its modifiers. ref:DEC-make-dialect */
+/** An undefine, vpath, or load directive, with its modifiers. ref:dec/make-dialect */
 directive : (OVERRIDE | PRIVATE | EXPORT)* (UNDEFINE | VPATH | LOAD) NEWLINE? ;
 
-/** A line of names with no separator, such as $(eval ...) or $(foreach ...), which make expands and reads again; it may also be a recipe line written with the prefix .RECIPEPREFIX sets, which begins with that character and may hold an assignment. ref:DEC-make-dialect */
+/** A line of names with no separator, such as $(eval ...) or $(foreach ...), which make expands and reads again; it may also be a recipe line written with the prefix .RECIPEPREFIX sets, which begins with that character and may hold an assignment. ref:dec/make-dialect */
 expansion : (NAME | SPECIAL | PATTERN | PIPE) (target | PIPE)* (ASSIGN VALUE? | SEMI VALUE?)? HELP? NEWLINE? ;
 
 /** A grouped-targets colon with no targets before it, which make allows and ignores. */

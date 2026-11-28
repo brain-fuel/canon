@@ -4,10 +4,10 @@
 literate form of Markdown with front matter, citations, and fenced blocks that
 tangle, under canon's MIT license. The plain grammar reads a page one token per
 line, and the page extraction, the tangler, and the site read its tree
-(`DEC-folio-language`). `canonically_commented/` holds the dialect, which reads
+(`dec/folio-language`). `canonically_commented/` holds the dialect, which reads
 a page as units by labels: the page a unit of kind `doc` whose Why is its front
 matter, and each section with prose a unit of kind `section` whose Why is its
-prose and whose How is its fenced blocks (`DEC-folio-dialect`).
+prose and whose How is its fenced blocks (`dec/folio-dialect`).
 
 ## Changes in canon
 

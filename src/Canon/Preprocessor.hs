@@ -3,8 +3,8 @@
 -- whose condition holds for some choice of the symbols the file does not define or undefine itself,
 -- or under a build, the branches one assignment of the symbols selects. Extraction parses a file
 -- once per build of a small set that together reads every branch some build compiles, and merges
--- what each finds, so no branch goes unread. ref:DEC-csharp-grammar ref:DEC-fsharp-grammar
--- ref:DEC-preprocessor-builds
+-- what each finds, so no branch goes unread. ref:dec/csharp-grammar ref:dec/fsharp-grammar
+-- ref:dec/preprocessor-builds
 module Canon.Preprocessor
   ( Condition (..)
   , Directive (..)
@@ -51,7 +51,7 @@ data Condition
 
 -- | How a language writes its conditional directives: as the C preprocessor does, which C#, F#, and
 -- Haskell's CPP follow, or as Swift does, with #elseif and compilation conditions such as
--- os(Linux), canImport(Darwin), and swift(>=5.9). ref:DEC-swift-grammar
+-- os(Linux), canImport(Darwin), and swift(>=5.9). ref:dec/swift-grammar
 data DirectiveSyntax = CDirectives | SwiftDirectives
   deriving (Eq, Show)
 
@@ -135,7 +135,7 @@ parseCondition toks = case orExpr (map simplify (filter significant toks)) of
 
 -- | The tokens of a condition written as text, named as the C# lexer names them so one parser reads
 -- conditions from either language. As the C preprocessor reads them, defined(X) is the symbol X and a
--- number is false when zero and true otherwise, so #if 0 hides its branch. ref:DEC-haskell-grammar-fixes
+-- number is false when zero and true otherwise, so #if 0 hides its branch. ref:dec/haskell-grammar-fixes
 conditionTokens :: Text -> [Token]
 conditionTokens text = go (T.stripStart text)
   where
@@ -199,7 +199,7 @@ evaluate env c = case c of
 
 -- | The conditional directive a line holds, if any. The C preprocessor's #ifdef and #ifndef, which
 -- Haskell's CPP extension uses, read as #if of the symbol and of its negation.
--- ref:DEC-haskell-grammar-fixes
+-- ref:dec/haskell-grammar-fixes
 directiveOf :: Text -> Maybe Directive
 directiveOf line = case T.stripPrefix "#" (T.stripStart line) of
   Just rest
@@ -222,7 +222,7 @@ directiveIn syntax = case syntax of
   SwiftDirectives -> swiftDirectiveOf
 
 -- | The Swift conditional compilation directive a line holds, if any: #if, #elseif, #else, or
--- #endif, its condition read to the end of the line or to a comment. ref:DEC-swift-grammar
+-- #endif, its condition read to the end of the line or to a comment. ref:dec/swift-grammar
 swiftDirectiveOf :: Text -> Maybe Directive
 swiftDirectiveOf line = case T.stripPrefix "#" (T.stripStart line) of
   Just rest
@@ -239,7 +239,7 @@ swiftDirectiveOf line = case T.stripPrefix "#" (T.stripStart line) of
 -- | The tokens of a Swift compilation condition, named as the C# lexer names them so one parser
 -- reads conditions from every language. A platform condition, such as os(Linux), canImport(Darwin),
 -- or swift(>=5.9), is one symbol written without its spaces, so each is decided as a whole, and so is
--- a name such as DEBUG or $Macros; true and false are constants. ref:DEC-swift-grammar
+-- a name such as DEBUG or $Macros; true and false are constants. ref:dec/swift-grammar
 swiftConditionTokens :: Text -> [Token]
 swiftConditionTokens text = go (T.stripStart text)
   where
@@ -275,7 +275,7 @@ inactiveLinesWith :: Choice -> Text -> Set.Set Int
 inactiveLinesWith = inactiveLinesIn CDirectives
 
 -- | The lines of a source that lie in a branch a choice does not read, its directives written in a
--- language's directive syntax. ref:DEC-swift-grammar
+-- language's directive syntax. ref:dec/swift-grammar
 inactiveLinesIn :: DirectiveSyntax -> Choice -> Text -> Set.Set Int
 inactiveLinesIn syntax choice source = fst (walkBranches syntax choice source)
 
@@ -309,7 +309,7 @@ builds :: Text -> [Choice]
 builds = buildsIn CDirectives
 
 -- | The builds a file is read under, its directives written in a language's directive syntax.
--- ref:DEC-swift-grammar
+-- ref:dec/swift-grammar
 buildsIn :: DirectiveSyntax -> Text -> [Choice]
 buildsIn syntax source
   | null conditions = [Nothing]

@@ -3,7 +3,7 @@
 # commented dialect, and report per repository how many files each parses and the slowest.
 # Usage: tools/corpus/kotlin.sh [CORPUS_DIR]   (default /tmp/corpus/kotlin; JOBS and TIMEOUT
 # may be set in the environment). Run from anywhere; the clones never enter the repository.
-# ref:DEC-kotlin-grammar
+# ref:dec/kotlin-grammar
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 
@@ -75,7 +75,7 @@ run_all() {
     printf '%s\n' "$EXCLUDES" | awk -v n="$name" '$1 == n {print $2}' >"$ex"
     corpus_run "$name" "$dir" "$lexer" "$parser" kotlinFile "$CORPUS/results/$name.$kind" "$ex" -name '*.kt'
     # A script is read from kotlinFile, as a profile reads it, which reads a file that is not a
-    # Kotlin file as a script, whose top level takes statements. ref:DEC-kotlin-script
+    # Kotlin file as a script, whose top level takes statements. ref:dec/kotlin-script
     corpus_run "$name (.kts)" "$dir" "$lexer" "$parser" kotlinFile "$CORPUS/results/$name.kts.$kind" "$ex" -name '*.kts'
   done
 }

@@ -1,4 +1,4 @@
-/** The Makefile lexer of the canonically commented dialect: GNU make as a line language. A canonical comment opens with a hash and a bar and continues on following hash lines, as the Haskell dialect's opens with two dashes and a bar; a recipe line is one token from its leading tab; an assignment sends the rest of the line into a value mode, since a value is text make expands and not names; and a rule line is names, a colon, and names. A name carries its variable references whole, nested to any depth, so a colon, an equals sign, a comma, a space, or a hash inside a reference is part of the name, as make reads it. ref:DEC-make-dialect */
+/** The Makefile lexer of the canonically commented dialect: GNU make as a line language. A canonical comment opens with a hash and a bar and continues on following hash lines, as the Haskell dialect's opens with two dashes and a bar; a recipe line is one token from its leading tab; an assignment sends the rest of the line into a value mode, since a value is text make expands and not names; and a rule line is names, a colon, and names. A name carries its variable references whole, nested to any depth, so a colon, an equals sign, a comma, a space, or a hash inside a reference is part of the name, as make reads it. ref:dec/make-dialect */
 lexer grammar MakefileLexer;
 
 // canon: grown on the corpus of tools/corpus/make.sh (Linux, CPython, git, GNU make's own test
@@ -6,18 +6,18 @@ lexer grammar MakefileLexer;
 // of their line, and override, private, undefine, vpath, load, and grouped targets are read. The
 // default mode is the start of a line, where make looks for directives and recipes; the first name
 // or separator of a line moves to the Body mode, where a word such as define or include is a name,
-// and the line break returns. ref:DEC-make-dialect
+// and the line break returns. ref:dec/make-dialect
 
-/** A canonical comment opens with a hash, optional spaces, and a bar, and its contents are tokenized in the DocLine mode so the parser can read the Why and the citations. ref:DEC-make-dialect */
+/** A canonical comment opens with a hash, optional spaces, and a bar, and its contents are tokenized in the DocLine mode so the parser can read the Why and the citations. ref:dec/make-dialect */
 DOC_OPEN : '#' ' '* '|' -> pushMode(DocLine);
 
 /** A help line, two hashes after a rule's prerequisites, is the rule's one-line What, which the help target prints; it is kept as a token so the parser can see it and the extractor can ignore it. */
 HELP : '##' ~[\r\n]* ;
 
-/** Any other comment is hidden. It may not begin with a bar after the hash and its spaces, so a canonical comment is never taken for a plain one by length; a backslash at the end of its line continues it on the next, as make reads a comment. ref:DEC-make-dialect */
+/** Any other comment is hidden. It may not begin with a bar after the hash and its spaces, so a canonical comment is never taken for a plain one by length; a backslash at the end of its line continues it on the next, as make reads a comment. ref:dec/make-dialect */
 COMMENT : '#' (' '* ~[ |\r\n] CommentChar* | ' '*) '\\'? -> channel(HIDDEN);
 
-/** A recipe line: a tab and the rest of the line, which is shell and never read further; a backslash at the end of the line continues the same recipe line on the next, whatever that line starts with. ref:DEC-make-dialect */
+/** A recipe line: a tab and the rest of the line, which is shell and never read further; a backslash at the end of the line continues the same recipe line on the next, whatever that line starts with. ref:dec/make-dialect */
 RECIPE : '\t' LineRest ;
 
 /** A backslash before a line break joins the next line to this one outside a value, with the next line's leading blanks, so a continued prerequisite list is never taken for a recipe. */
@@ -47,28 +47,28 @@ ENDIF : 'endif' ;
 /** An include of another makefile, in any of its three spellings. */
 INCLUDE : ('include' | '-include' | 'sinclude') [ \t]+ LineRest ;
 
-/** The removal of a variable, with the rest of its line. ref:DEC-make-dialect */
+/** The removal of a variable, with the rest of its line. ref:dec/make-dialect */
 UNDEFINE : 'undefine' [ \t]+ LineRest ;
 
-/** A search path for prerequisites matching a pattern, with the rest of its line. ref:DEC-make-dialect */
+/** A search path for prerequisites matching a pattern, with the rest of its line. ref:dec/make-dialect */
 VPATH : 'vpath' ([ \t]+ LineRest)? ;
 
-/** A load of a dynamic object that extends make, with the rest of its line. ref:DEC-make-dialect */
+/** A load of a dynamic object that extends make, with the rest of its line. ref:dec/make-dialect */
 LOAD : ('load' | '-load') [ \t]+ LineRest ;
 
 /** Exporting a variable to recipes, or withdrawing it. */
 EXPORT : 'export' | 'unexport' ;
 
-/** The override modifier, which sets a variable over the command line's value. ref:DEC-make-dialect */
+/** The override modifier, which sets a variable over the command line's value. ref:dec/make-dialect */
 OVERRIDE : 'override' ;
 
-/** The private modifier, which keeps a variable from the prerequisites' recipes. ref:DEC-make-dialect */
+/** The private modifier, which keeps a variable from the prerequisites' recipes. ref:dec/make-dialect */
 PRIVATE : 'private' ;
 
 /** An assignment operator in any of make's flavours; the value that follows is read in the Value mode to the end of the line. */
 ASSIGN : AssignOp -> pushMode(Value);
 
-/** The colon of grouped targets, which one recipe makes together. ref:DEC-make-dialect */
+/** The colon of grouped targets, which one recipe makes together. ref:dec/make-dialect */
 GROUPED : '&:' ':'? -> mode(Body);
 
 /** A double colon, for a rule that may have several definitions. */
@@ -116,7 +116,7 @@ fragment AssignOp : ':::=' | '::=' | ':=' | '?:=' | '?=' | '+=' | '!=' | '=' ;
 /** A character of a comment, with a backslash line break continuing it. */
 fragment CommentChar : ~[\r\n\\] | '\\' ~[\r\n] | '\\' '\r'? '\n' ;
 
-/** The rest of a line after its first name or separator, where directives are not recognised, so define, include, or else there is a name. ref:DEC-make-dialect */
+/** The rest of a line after its first name or separator, where directives are not recognised, so define, include, or else there is a name. ref:dec/make-dialect */
 mode Body;
 
 /** A help line after a rule's prerequisites. */
@@ -182,7 +182,7 @@ mode Define;
 /** The end of a define block, which may be indented and carry a comment. */
 ENDEF : [ \t]* 'endef' ([ \t] ~[\r\n]*)? -> popMode;
 
-/** A define inside a define block, which make counts so that its endef does not end the outer block. ref:DEC-make-dialect */
+/** A define inside a define block, which make counts so that its endef does not end the outer block. ref:dec/make-dialect */
 NESTED_DEFINE : [ \t]* 'define' [ \t]+ ~[\r\n]* -> pushMode(Define);
 
 /** A verbatim line of a define block. */
@@ -216,4 +216,7 @@ DOC_PUNCT : [,.;:()!?[\]{}"'`<>=+|];
 DOC_WORD : ~[ \t\r\n,.;:()!?[\]{}"'`<>=+|]+;
 
 /** The shape of a reference key. */
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;

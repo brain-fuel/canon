@@ -1,8 +1,8 @@
 {
   :version "0.3.0"
-  :registry "canonical_refs.yaml"
-  :decisions "canonical_decisions.yaml"
-  :exemptions "canonical_exemptions.yaml"
+  :registry "canonical_refs.edn"
+  :decisions "canonical_decisions.edn"
+  :exemptions "canonical_exemptions.edn"
   :ignore
   [
     "grammars/*/*.g4"

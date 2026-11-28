@@ -8,7 +8,7 @@
 -- in files it did not touch, and a release's version bump reports nothing by itself. The precedents
 -- are `git diff --name-status -M`, review tools that report only on changed lines, and lint
 -- baselines and SonarQube's new-code period, which report what is new since a reference point.
--- ref:DEC-check-diff-scope ref:DEC-check-sides
+-- ref:dec/check-diff-scope ref:dec/check-sides
 module Canon.Diff
   ( PathStatus (..)
   , Diff (..)
@@ -58,7 +58,7 @@ data Diff = Diff
 -- changed or is new, the material a kept finding is about, and the material of files added or
 -- renamed. A tool built on canon scopes its own view of the material by that, and by the paths that
 -- changed, relative to the project and not deleted.
--- ref:DEC-check-since-release
+-- ref:dec/check-since-release
 data Scoped = Scoped
   { scopedFindings :: [Finding]
   , scopedOutside :: Int
@@ -177,7 +177,7 @@ readSide directory side target = withSideProject directory side $ \root project 
   where
     spanLines (Span (Position from _) (Position to _)) = (from, max from to)
 
--- | Reads both sides and keeps the findings the diff between them bears on. ref:DEC-check-diff-scope
+-- | Reads both sides and keeps the findings the diff between them bears on. ref:dec/check-diff-scope
 scopedSurvey :: FilePath -> Side -> Side -> Maybe FilePath -> IO (Either Text Scoped)
 scopedSurvey directory base headSide target = do
   diffed <- diffSides directory base headSide

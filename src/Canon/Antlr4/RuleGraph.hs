@@ -1,6 +1,6 @@
 -- | The questions ANTLR's Grammar object answers about references, nullability, left recursion, and
 -- reachability are answered here over the reference graph, so the interpreter can plan around left
--- recursion. ref:DEC-precedence-climbing
+-- recursion. ref:dec/precedence-climbing
 module Canon.Antlr4.RuleGraph
   ( RuleGraph (..)
   , referenceGraph

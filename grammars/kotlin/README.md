@@ -26,13 +26,13 @@ Anastasiya Shadrina a.shadrina5@mail.ru
 `KotlinLexer.g4` and `KotlinParser.g4` are from
 [antlr/grammars-v4](https://github.com/antlr/grammars-v4/tree/master/kotlin/kotlin)
 under the Apache 2.0 license above. The README above is upstream's. Each change
-is marked `// canon:` in the grammar, recorded as `DEC-kotlin-grammar` unless
+is marked `// canon:` in the grammar, recorded as `dec/kotlin-grammar` unless
 said otherwise:
 
 - `whenSubject` may bind a value, `when (val x = ...)`, as Kotlin 1.3 allows,
-  recorded with the other patches of `DEC-more-languages`.
+  recorded with the other patches of `dec/more-languages`.
 - Each annotation is labeled `marker`, so canon recognises a function marked
-  `@Test` as a test, recorded as `DEC-kotlin-dialect`.
+  `@Test` as a test, recorded as `dec/kotlin-dialect`.
 - A letter is a character of the Unicode categories `Ll`, `Lm`, `Lo`, `Lt`,
   `Lu`, and `Nl`, and a digit one of `Nd`, written as `[\p{...}]` sets.
   Upstream imported them from `UnicodeClasses.g4`, a table of ranges whose
@@ -63,13 +63,13 @@ said otherwise:
   `.kt` and `.kts` files and every Kotlin file reads the tree it read before.
   An import may follow a statement in a script, as Gradle reads a build script
   whose imports follow its `plugins { }` block, which it compiles apart from
-  the rest. Recorded as `DEC-kotlin-script`, canon 0.2.2.
+  the rest. Recorded as `dec/kotlin-script`, canon 0.2.2.
 
 ## Canonically commented dialect
 
 `canonically_commented/KotlinLexer.g4` and `KotlinParser.g4` are the grammar
 above with KDoc comments as canonical comments, recorded as
-`DEC-kotlin-dialect`. Each change is marked `// canon:`:
+`dec/kotlin-dialect`. Each change is marked `// canon:`:
 
 - `/**` opens a KDoc comment on the default channel, in the default and
   `Inside` modes, and the `DocBlock` mode tokenizes prose, `ref:KEY`, and
@@ -96,7 +96,7 @@ above with KDoc comments as canonical comments, recorded as
 - The option `strayComment = canonicalComment` lets a KDoc comment stand
   anywhere else, as between two operands or two arguments: where the parse
   fails at such a comment or just after it, canon reads the file without it and
-  reports it as an orphan, under `DEC-stray-comments`.
+  reports it as an orphan, under `dec/stray-comments`.
 - A top-level declaration holds the empty rule `publicByDefault`, labeled
   `required`; class, interface, object, and enum bodies are labeled
   `inherited`; `private`, `internal`, `override`, and `actual` are labeled
@@ -117,7 +117,7 @@ above with KDoc comments as canonical comments, recorded as
   so one above it is recovered as a stray comment, an orphan; a Kotlin file
   that falls back to the script reading thus reaches no further past a KDoc
   comment than its first reading did, and a stray comment it needed recovered
-  is recovered still (`DEC-kotlin-script`).
+  is recovered still (`dec/kotlin-script`).
 - A class declared inside a function body is `localClassDeclaration`, no unit,
   whose body is `objectLiteralBody` as an object expression's is, so its
   members are units that inherit no requirement from the function around them.

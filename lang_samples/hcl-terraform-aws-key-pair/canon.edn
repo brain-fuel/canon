@@ -1,7 +1,7 @@
 {
   :version "0.1.0"
-  :registry "canonical_refs.yaml"
-  :decisions "canonical_decisions.yaml"
+  :registry "canonical_refs.edn"
+  :decisions "canonical_decisions.edn"
   :root "source"
   :languages
   {

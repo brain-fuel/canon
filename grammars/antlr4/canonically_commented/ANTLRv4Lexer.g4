@@ -101,7 +101,7 @@ channels {
 // -------------------------
 // Comments
 
-/** A comment opened with a slash and two stars is a canonical comment. Its contents are tokenized in the DocComment mode so the parser can read the Why, the references, and the licenses. ref:DEC-grammar-carries-extraction-rules */
+/** A comment opened with a slash and two stars is a canonical comment. Its contents are tokenized in the DocComment mode so the parser can read the Why, the references, and the licenses. ref:dec/grammar-carries-extraction-rules */
 DocOpen
     : '/**' -> pushMode (DocComment)
     ;
@@ -542,41 +542,42 @@ fragment NameStartChar
 
 mode DocComment;
 
-/** Closes a canonical comment and returns to the enclosing mode. ref:DEC-grammar-carries-extraction-rules */
+/** Closes a canonical comment and returns to the enclosing mode. ref:dec/grammar-carries-extraction-rules */
 DocClose
     : '*/' -> popMode
     ;
 
-/** A citation of a registry reference inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry reference inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DocRef
     : 'ref:' DocKey
     ;
 
-/** A citation of a registry license inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A citation of a registry license inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DocLicense
     : 'license:' DocKey
     ;
 
-/** A decorative star at the start of a comment line, dropped from the prose. ref:DEC-grammar-carries-extraction-rules */
+/** A decorative star at the start of a comment line, dropped from the prose. ref:dec/grammar-carries-extraction-rules */
 DocStar
     : '*' -> skip
     ;
 
-/** Whitespace inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** Whitespace inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DocWs
     : [ \t\r\n]+ -> skip
     ;
 
-/** Punctuation inside a canonical comment, kept separate so a citation followed by a comma is still a citation. ref:DEC-grammar-carries-extraction-rules */
+/** Punctuation inside a canonical comment, kept separate so a citation followed by a comma is still a citation. ref:dec/grammar-carries-extraction-rules */
 DocPunct
     : [,.;:()!?[\]{}"'`<>=+]
     ;
 
-/** A word of prose inside a canonical comment. ref:DEC-grammar-carries-extraction-rules */
+/** A word of prose inside a canonical comment. ref:dec/grammar-carries-extraction-rules */
 DocWord
     : ~ [ \t\r\n*,.;:()!?[\]{}"'`<>=+]+
     ;
 
 fragment DocKey
     : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
     ;

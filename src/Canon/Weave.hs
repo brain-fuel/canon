@@ -2,7 +2,7 @@
 -- its quadrant and an index of the four, deterministic down to the byte so two renders of one
 -- tree are one site. The renderer is canon's own, small and complete for what pages use:
 -- headings, paragraphs, lists, quotations, tables, fenced blocks, code spans, emphasis, links,
--- and citations, which link to what they cite. ref:DEC-site-renderer ref:DEC-docs-tree
+-- and citations, which link to what they cite. ref:dec/site-renderer ref:dec/docs-tree
 module Canon.Weave
   ( Resolve
   , Highlight
@@ -16,7 +16,7 @@ module Canon.Weave
 
 import Canon.Folio (Document (..), Element (..), quadrants)
 import Canon.Highlight (Piece (..))
-import Canon.Model.Id (ReferenceKey (..), isReferenceKey)
+import Canon.Model.Id (ReferenceKey (..), isReferenceKey, normalizeKey)
 import Data.Char (isDigit, isSpace)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
@@ -29,7 +29,7 @@ import System.FilePath (splitDirectories, takeFileName, (</>))
 type Resolve = ReferenceKey -> Maybe (Text, Text)
 
 -- | How a fenced block is highlighted: the fence's language word and the body's lines give the
--- pieces of each line, plain when the language is unknown. ref:DEC-highlight-by-lexer
+-- pieces of each line, plain when the language is unknown. ref:dec/highlight-by-lexer
 type Highlight = Text -> [Text] -> [[Piece]]
 
 -- | Where a page is published: its quadrant directory and its name, with index.html inside, so
@@ -237,7 +237,7 @@ inline resolve = T.concat . map piece . spans
     word w = case T.stripPrefix "ref:" w of
       Just k ->
         let (key, punctuation) = T.span (\c -> c /= ',' && c /= '.' && c /= ';' && c /= ')') k
-         in case (isReferenceKey key, resolve (ReferenceKey key)) of
+         in case (isReferenceKey key, resolve (ReferenceKey (normalizeKey key))) of
               (True, Just (title, locator)) -> "<a class=\"cite\" href=\"" <> escape locator <> "\" title=\"" <> escape title <> "\">" <> escape key <> "</a>" <> punctuation
               (True, Nothing) -> "<span class=\"cite unresolved\">" <> escape key <> "</span>" <> punctuation
               _ -> w

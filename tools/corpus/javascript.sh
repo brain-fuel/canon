@@ -9,8 +9,8 @@
 # profile would read it, is read by the TypeScript grammar's .tsx pair, which reads Flow's types and
 # JSX; any other file by the JavaScript grammar, which reads JSX. Large repositories are sampled by
 # subdirectory with a sparse checkout; the sampled paths are the patterns after the commit below.
-# See jsts-common.sh for the environment it reads. ref:DEC-more-languages ref:DEC-javascript-dialect
-# ref:DEC-javascript-jsx
+# See jsts-common.sh for the environment it reads. ref:dec/more-languages ref:dec/javascript-dialect
+# ref:dec/javascript-jsx
 . "$(dirname "$0")/process-group.sh"
 set -euo pipefail
 

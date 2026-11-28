@@ -7,7 +7,7 @@ brain-fuel) from the [YAML 1.2.2 specification](https://yaml.org/spec/1.2.2/).
 (checked at commit `7df52be94698550d219d299d04105c6bafadd9c3`), so no line is
 marked as changed. `canonically_commented/` holds the dialect canon reads
 Pulumi YAML programs with. The decision is recorded as
-`DEC-pulumi-yaml-grammar` in canon's `canonical_decisions.yaml`.
+`dec/pulumi-yaml-grammar` in canon's `canonical_decisions.edn`.
 
 ## What it reads
 

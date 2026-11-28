@@ -3,7 +3,7 @@
 -- interpolation hole so the closing brace returns to the string, counts the dollars and quotes of an
 -- interpolated raw string so its holes are parsed, and reads the branches of each conditional
 -- directive that a build selects, as Canon.Preprocessor chooses them, hiding the others.
--- ref:DEC-csharp-grammar
+-- ref:dec/csharp-grammar
 module Canon.Antlr4.Lex.CSharp
   ( CSharpLexerState (..)
   , Hole (..)
@@ -45,7 +45,7 @@ data Hole = Hole
   }
   deriving (Eq, Show)
 
--- | The hooks for the C# grammar, reading the branches a build selects. ref:DEC-preprocessor-builds
+-- | The hooks for the C# grammar, reading the branches a build selects. ref:dec/preprocessor-builds
 csharpLexerHooks :: Choice -> LexerHooks CSharpLexerState
 csharpLexerHooks choice = LexerHooks (CSharpLexerState [] [] 0 [] [] Map.empty choice False) onAction (\_ _ _ _ _ -> True) onEmit
 
@@ -93,7 +93,7 @@ onEmit token s0 = let (ended, s1) = endDoc token s0 in let (out, s2) = emitToken
 -- its rule could end after any word, and canon's parser, which keeps a tree for every end, took time
 -- and memory in the square of a comment's length. Where one ends, at its line break, before a ////
 -- line, or at the end of the file, this emits an empty DOC_END token, which the comment rule ends
--- at. The plain grammar has no doc comment tokens. ref:DEC-csharp-dialect ref:DEC-parser-memory
+-- at. The plain grammar has no doc comment tokens. ref:dec/csharp-dialect ref:dec/parser-memory
 endDoc :: Token -> CSharpLexerState -> ([Token], CSharpLexerState)
 endDoc token s
   | docOpen s && (isEofToken token || ty `elem` ["DOC_CLOSE", "DOC_PLAIN_AFTER"]) = ([docEnd], s {docOpen = False})

@@ -3,7 +3,7 @@
 -- survives a change of name or place, files git reports renamed, helpers whose body came out of a
 -- function that still calls them, and commit messages that announce a refactor. A person confirms
 -- a sample into the truth file, which is what precision and recall are measured against.
--- ref:DEC-replay-tuning
+-- ref:dec/replay-tuning
 module Canon.Replay.Corpus
   ( Ref (..)
   , Candidate (..)
@@ -73,7 +73,7 @@ data Candidate = Candidate
   deriving (Eq, Show)
 
 -- | A candidate a person confirmed, who confirmed it, and a note on why it is a refactor, so the
--- owner can check the author's reading. ref:DEC-replay-tuning
+-- owner can check the author's reading. ref:dec/replay-tuning
 data Truth = Truth
   { truthCandidate :: Candidate
   , truthConfirmedBy :: Text
@@ -136,7 +136,7 @@ renderTruths ts = renderEntries "truths" (map truthLines ts)
 
 -- | Rewrites a candidates or truth file in the layout its renderer writes, keeping the comment
 -- lines it opens with, so a file edited by hand is brought back to the one form. A file that is
--- neither is refused. ref:DEC-replay-tuning
+-- neither is refused. ref:dec/replay-tuning
 formatReplayFile :: BS.ByteString -> Either String BS.ByteString
 formatReplayFile bytes = do
   let (header, _) = span (\l -> "#" `T.isPrefixOf` l || T.null (T.strip l)) (T.lines (TE.decodeUtf8 bytes))
@@ -272,7 +272,7 @@ structural u = unitKind u `notElem` ["module", "doc"]
 -- | The candidates of one commit, from the units of the files it changed: units the baseline
 -- calls ended and new that read alike, renamed files, extractions and inlinings, and units
 -- paired because the message says a refactor happened. Every candidate is a suspicion, not a
--- finding. ref:DEC-replay-tuning
+-- finding. ref:dec/replay-tuning
 mineCommit :: Text -> CommitInfo -> [Change] -> [Unit] -> [Unit] -> [Candidate]
 mineCommit repo commit changes olds news = merge (concat [fileRenames, identical, extractions, inlinings, hints])
   where

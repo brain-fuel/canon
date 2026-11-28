@@ -1,6 +1,6 @@
 -- | Rice's Tax reads CALM architecture descriptions through canon with a JSON grammar of its own,
 -- so these properties read one through the same kind of grammar and check what canon makes of it.
--- ref:DEC-calm-ingestion ref:REQ-calm-ingestion
+-- ref:dec/calm-ingestion ref:req/calm-ingestion
 module Canon.Extract.CalmTest (tests) where
 
 import Canon.Antlr4.Interpret (Interpreter, loadCombinedInterpreter, renderInterpretError)
@@ -71,7 +71,7 @@ description destination secondId =
     [ "{"
     , "  \"$schema\": \"https://calm.finos.org/release/1.2/meta/calm.json\","
     , "  \"nodes\": ["
-    , "    {\"unique-id\": \"gateway\", \"node-type\": \"service\", \"name\": \"API Gateway\", \"description\": \"Routes public requests. ref:REQ-routing\"},"
+    , "    {\"unique-id\": \"gateway\", \"node-type\": \"service\", \"name\": \"API Gateway\", \"description\": \"Routes public requests. ref:req/routing\"},"
     , "    {\"unique-id\": \"" <> secondId <> "\", \"node-type\": \"database\", \"name\": \"Orders\", \"description\": \"Holds orders.\"}"
     , "  ],"
     , "  \"relationships\": ["
@@ -85,7 +85,7 @@ description destination secondId =
 
 -- | An architecture element is a unit whose Why is its description, so an architecture is
 -- documented and vetted like code, each element required to say why it exists.
--- ref:REQ-calm-ingestion ref:DEC-calm-ingestion
+-- ref:req/calm-ingestion ref:dec/calm-ingestion
 prop_aCalmDescriptionYieldsItsNodesRelationshipsAndFlowsWithTheirDescriptionsAsWhys :: Property
 prop_aCalmDescriptionYieldsItsNodesRelationshipsAndFlowsWithTheirDescriptionsAsWhys = withTests 1 $ property $ do
   result <- extractCalm "units" (description "orders" "orders")
@@ -99,15 +99,15 @@ prop_aCalmDescriptionYieldsItsNodesRelationshipsAndFlowsWithTheirDescriptionsAsW
         , ("calm/arch.calm.json/flow/place-order", Required)
         ]
   [(renderDecisionId (decisionId d), whyReferences (answerValue (decisionWhy d))) | d <- modelDecisions model]
-    === [ ("decision/calm/arch.calm.json/node/gateway", [ReferenceKey "REQ-routing"])
+    === [ ("decision/calm/arch.calm.json/node/gateway", [ReferenceKey "req/routing"])
         , ("decision/calm/arch.calm.json/node/orders", [])
         , ("decision/calm/arch.calm.json/relationship/gateway-orders", [])
         , ("decision/calm/arch.calm.json/flow/place-order", [])
         ]
 
 -- | A relationship to a node that does not exist, or two nodes with one id, describes no
--- architecture, so the description is refused rather than read in part. ref:REQ-calm-ingestion
--- ref:DEC-calm-ingestion
+-- architecture, so the description is refused rather than read in part. ref:req/calm-ingestion
+-- ref:dec/calm-ingestion
 prop_aCalmDescriptionWithADanglingReferenceOrARepeatedIdIsRefused :: Property
 prop_aCalmDescriptionWithADanglingReferenceOrARepeatedIdIsRefused = withTests 1 $ property $ do
   dangling <- extractCalm "dangling" (description "payments" "orders")

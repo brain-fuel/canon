@@ -1,5 +1,5 @@
 -- | The body of a canonical comment and its citations, normalised the same way whatever language it
--- came from. ref:DEC-comment-reasons
+-- came from. ref:dec/comment-reasons
 module Canon.CanonicalComment
   ( CanonicalComment (..)
   , docCommentBody
@@ -13,7 +13,7 @@ module Canon.CanonicalComment
   ) where
 
 import Canon.Model.Answer (Why (..))
-import Canon.Model.Id (ReferenceKey (..), isReferenceKey)
+import Canon.Model.Id (ReferenceKey (..), isReferenceKey, normalizeKey)
 import Data.Char (isAlpha, isAsciiLower, isDigit)
 import Data.List (nub)
 import Data.Maybe (mapMaybe)
@@ -30,13 +30,13 @@ data CanonicalComment = CanonicalComment
 
 -- | Strips the delimiters and line markers of every supported comment form, so the Why is prose
 -- alone. The /// and //! of Rust, C#, and F# doc lines are line markers, and so is the plain // of
--- a Go doc comment, whose block form opens with a plain /*. ref:DEC-rust-dialect ref:DEC-go-dialect
--- The %, %%, and %! of PlDoc lines are line markers too. ref:DEC-prolog-dialect A comment opened
+-- a Go doc comment, whose block form opens with a plain /*. ref:dec/rust-dialect ref:dec/go-dialect
+-- The %, %%, and %! of PlDoc lines are line markers too. ref:dec/prolog-dialect A comment opened
 -- with a hash, two slashes, or a slash and one star, as HCL and YAML write them, may be several
 -- comment lines joined, and each line loses its own markers, with the ! of an inner Rust doc line
 -- and the | of a Make or Haddock-style line.
--- A line comment opened with semicolons, as EDN writes them, loses them. ref:DEC-edn-grammar
--- ref:DEC-hcl-grammar ref:DEC-pulumi-yaml-grammar
+-- A line comment opened with semicolons, as EDN writes them, loses them. ref:dec/edn-grammar
+-- ref:dec/hcl-grammar ref:dec/pulumi-yaml-grammar
 docCommentBody :: Text -> Text
 docCommentBody raw
   | plainOpener (T.stripStart raw) = T.strip (T.intercalate "\n" (map stripPlainLine (filter (not . isDirective) (T.lines raw))))
@@ -56,7 +56,7 @@ docCommentBody raw
       | Just rest <- T.stripPrefix ";" trimmed = T.dropWhile (== ';') rest
       | otherwise = maybe trimmed id (T.stripPrefix "*" trimmed)
     -- A tool directive among // lines, such as //go:generate, //nolint, or // +build, is no prose,
-    -- as go/doc leaves it out of a doc comment. ref:DEC-go-dialect ref:go-doc-comments
+    -- as go/doc leaves it out of a doc comment. ref:dec/go-dialect ref:go-doc-comments
     isDirective line = case T.stripPrefix "//" (T.stripStart line) of
       Just rest ->
         let (word, after) = T.span (\c -> isAsciiLower c || isDigit c) rest
@@ -83,8 +83,8 @@ docCommentBody raw
 -- Erlang's -doc are, is the contents of its string, dedented; line comments opened with slashes, as
 -- Gleam's /// and ////, lose those marks on every line; every other form, among them Erlang's
 -- %% @doc and Prolog's %!, is read as docCommentBody reads it, line by line.
--- ref:DEC-elixir-dialect ref:DEC-gleam-dialect
--- ref:DEC-erlang-dialect
+-- ref:dec/elixir-dialect ref:dec/gleam-dialect
+-- ref:dec/erlang-dialect
 dialectCommentBody :: Text -> Text
 dialectCommentBody raw
   | Just body <- attributeBody stripped = body
@@ -123,7 +123,7 @@ dedent ls =
 
 -- | The prose of documentation written as data rather than as a comment: a quoted string, a
 -- heredoc, or a YAML block or plain scalar, as an HCL description or a Pulumi config description
--- is, without its quotes, header, or indentation. ref:DEC-hcl-grammar ref:DEC-pulumi-yaml-grammar
+-- is, without its quotes, header, or indentation. ref:dec/hcl-grammar ref:dec/pulumi-yaml-grammar
 docStringBody :: Text -> Text
 docStringBody raw = case T.uncons stripped of
   Just ('"', rest) | Just inner <- T.stripSuffix "\"" rest -> T.strip (unescape inner)
@@ -168,10 +168,11 @@ keyedTokens prefix = nub . mapMaybe keyOf . T.words
     keyOf token = do
       rest <- T.stripPrefix prefix token
       let key = T.dropWhileEnd (`elem` (".,;:)!?" :: String)) (T.takeWhile (/= '<') rest)
-      if isReferenceKey key then Just (ReferenceKey key) else Nothing
+      if isReferenceKey key then Just (ReferenceKey (normalizeKey key)) else Nothing
 
--- | The ref keys cited in a body, in order and without repeats. A key ends where markup starts, so a
--- key closed by an XML tag in a C# or F# doc comment is cited without the tag. ref:DEC-csharp-grammar
+-- | The ref keys cited in a body, in order and without repeats, an id as it was written before
+-- canon 0.4.0 (DEC-x) read as the id it has now (dec/x). A key ends where markup starts, so a
+-- key closed by an XML tag in a C# or F# doc comment is cited without the tag. ref:dec/csharp-grammar
 referenceTokens :: Text -> [ReferenceKey]
 referenceTokens = keyedTokens referencePrefix
 

@@ -6,7 +6,7 @@
 -- commit elsewhere in the repository leaves them valid. The precedents are git's own commit-graph,
 -- which numbers commits so reachability is answered without walking history again, and name-rev
 -- and describe --contains, which name a commit by the first tag that holds it.
--- ref:DEC-repository-facts ref:DEC-git-runner
+-- ref:dec/repository-facts ref:dec/git-runner
 module Canon.Git.Facts
   ( Facts (..)
   , Releases

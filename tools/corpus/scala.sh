@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Reproduces the Scala corpus run recorded in grammars/scala/README.md and DEC-scala-grammar: clones
+# Reproduces the Scala corpus run recorded in grammars/scala/README.md and dec/scala-grammar: clones
 # each repository at its pinned commit into a directory (default /tmp/scala-corpus), parses every
 # .scala file with canon's Scala grammar, plain or canonically commented, under a per-file timeout,
 # and prints the files parsed per repository. Files in the excluded classes listed below are counted
-# apart. Run it from the root of canon after `stack build`. ref:DEC-scala-grammar
+# apart. Run it from the root of canon after `stack build`. ref:dec/scala-grammar
 #
 # Usage: tools/corpus/scala.sh [corpus-dir] [plain|dialect] [jobs]
 . "$(dirname "$0")/process-group.sh"

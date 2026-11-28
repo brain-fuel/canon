@@ -6,10 +6,10 @@
 [antlr/grammars-v4](https://github.com/antlr/grammars-v4/tree/master/java/java),
 by Terence Parr, Sam Harwell, Ivan Kochurkin, and Michał Lorek, under the BSD
 licence in their headers. canon gave every parser rule and every non-fragment
-lexer rule a canonical comment, recorded as `DEC-java-grammar-comments`, and
+lexer rule a canonical comment, recorded as `dec/java-grammar-comments`, and
 changed the grammar where Java syntax newer than upstream's needed it. Each
 change is marked `// canon:` above the rule's comment and recorded as
-`DEC-java-grammar`:
+`dec/java-grammar`:
 
 - A component of a record pattern may declare its variable with `var`, as in
   `case Point(var x, var y)` (Java 21), or be the unnamed pattern `_` (Java

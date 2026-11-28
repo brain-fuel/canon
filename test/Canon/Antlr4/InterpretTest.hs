@@ -1,5 +1,5 @@
 -- | The interpreter must give the trees ANTLR gives, including for left recursion and for the
--- canonically commented dialects. ref:DEC-precedence-climbing ref:DEC-haskell-dialect
+-- canonically commented dialects. ref:dec/precedence-climbing ref:dec/haskell-dialect
 module Canon.Antlr4.InterpretTest (tests) where
 
 import Canon.Antlr4.Grammar (parseGrammarText)
@@ -147,7 +147,7 @@ ambiguousLoopGrammar =
 
 -- | A loop whose items can split its input in exponentially many ways must fail in time linear in
 -- its input, because canon reads a file that does not parse to report where it stops, and must
--- still give the tree it gave before loops were memoised. ref:DEC-loop-memo
+-- still give the tree it gave before loops were memoised. ref:dec/loop-memo
 ambiguousLoopFailsFast :: Property
 ambiguousLoopFailsFast = withTests 1 $ property $ do
   g <- grammarOrFail ambiguousLoopGrammar
@@ -201,7 +201,7 @@ canonicalSelfHosting = withTests 1 $ property $ do
 
 -- | grammars-v4's grammars carry no canonical comments, and the dialect must read every one, so a
 -- rule without a comment parses and the check reports the comment missing through the rule's
--- required label. ref:REQ-antlr4-support ref:DEC-grammar-carries-extraction-rules
+-- required label. ref:req/antlr4-support ref:dec/grammar-carries-extraction-rules
 canonicalParsesUpstream :: Property
 canonicalParsesUpstream = withTests 1 $ property $ do
   result <- interpretWith canonicalDir "grammars/prolog/prolog.g4"
@@ -293,7 +293,7 @@ haskellLayout = withTests 1 $ property $ do
 
 -- | A fragment cut from the middle of a file starts wherever its first token is; a later line
 -- indented less than that has no block to close, and the layout must say so and go on rather
--- than emit virtual braces without end. ref:DEC-haskell-grammar-fixes
+-- than emit virtual braces without end. ref:dec/haskell-grammar-fixes
 haskellFragmentDedentsBelowStart :: Property
 haskellFragmentDedentsBelowStart = withTests 1 $ property $ do
   loaded <- evalIO (loadInterpreter "grammars/haskell/canonically_commented/HaskellLexer.g4" "grammars/haskell/canonically_commented/HaskellParser.g4")
@@ -443,7 +443,7 @@ strayGrammar withOption =
 -- names its comment rule in a strayComment option must read a file with one where its grammar takes
 -- none, report that comment as an orphan, and leave every other parse and every syntax error as it
 -- was, at the token the parse stopped at; a grammar without the option is unchanged.
--- ref:REQ-rust-support ref:REQ-csharp-support ref:DEC-stray-comments
+-- ref:req/rust-support ref:req/csharp-support ref:dec/stray-comments
 prop_aStrayCommentWhereTheGrammarTakesNoneIsAnOrphanAndASyntaxErrorIsStillReportedWhereItIs :: Property
 prop_aStrayCommentWhereTheGrammarTakesNoneIsAnOrphanAndASyntaxErrorIsStillReportedWhereItIs = withTests 1 $ property $ do
   with <- grammarOrFail (strayGrammar True)
@@ -486,7 +486,7 @@ prop_aStrayCommentWhereTheGrammarTakesNoneIsAnOrphanAndASyntaxErrorIsStillReport
 -- identifier part that is both a letter and a connector, and a backtracking lexer that continued
 -- once per way of reaching a position doubled its work with each such character; canon reads the
 -- grammars-v4 lexers as they are, so the loop must be linear however its alternatives overlap.
--- ref:REQ-javascript-support ref:DEC-lexer-performance
+-- ref:req/javascript-support ref:dec/lexer-performance
 prop_aLexerLoopWhoseAlternativesMatchTheSameCharactersStaysLinear :: Property
 prop_aLexerLoopWhoseAlternativesMatchTheSameCharactersStaysLinear = withTests 1 $ property $ do
   g <- grammarOrFail (T.unlines ["lexer grammar Overlap;", "ID : [a-z] ([a-z_] | '_' | [_a-z])* ;", "WS : [ ]+ -> skip ;"])
@@ -505,8 +505,8 @@ allocationOf value = do
 -- times the file, and a TypeScript checker of 53,000 lines with 40 such comments took three
 -- minutes. A round reads only what the dropped comment changed, so twice the statements, each with a
 -- stray comment, costs about twice the work, every comment is an orphan in order, and a syntax error
--- after them is reported where it is. ref:REQ-javascript-support ref:REQ-typescript-support
--- ref:DEC-stray-comments
+-- after them is reported where it is. ref:req/javascript-support ref:req/typescript-support
+-- ref:dec/stray-comments
 prop_manyStrayCommentsAreRecoveredInOneParseWhoseCostGrowsWithTheFileNotWithTheCommentsTimesTheFile :: Property
 prop_manyStrayCommentsAreRecoveredInOneParseWhoseCostGrowsWithTheFileNotWithTheCommentsTimesTheFile = withTests 1 $ property $ do
   g <- grammarOrFail (strayGrammar True)
@@ -532,7 +532,7 @@ prop_manyStrayCommentsAreRecoveredInOneParseWhoseCostGrowsWithTheFileNotWithTheC
 -- trees; the recognizer keeps ends only and the tree is built along the one parse returned, so the
 -- work of a file of simple statements grows with its length. Twice the statements cost about twice
 -- the allocation, and each statement stays within a bound the old parser exceeded tenfold.
--- ref:REQ-csharp-support ref:DEC-parser-memory
+-- ref:req/csharp-support ref:dec/parser-memory
 prop_aLongGeneratedFileParsesInWorkLinearInItsLength :: Property
 prop_aLongGeneratedFileParsesInWorkLinearInItsLength = withTests 1 $ property $ do
   loaded <- evalIO (loadInterpreter "grammars/csharp/CSharpLexer.g4" "grammars/csharp/CSharpParser.g4")
@@ -554,7 +554,7 @@ prop_aLongGeneratedFileParsesInWorkLinearInItsLength = withTests 1 $ property $ 
 -- | The grammars-v4 lexers spell a character class as a fragment of alternatives, some one character
 -- and some longer, as JavaScript's identifier start is a letter, a dollar, or a backslash escape. The
 -- one-character alternatives are read as one test, which must give the tokens the fragment as written
--- gives. ref:REQ-javascript-support ref:DEC-lexer-performance
+-- gives. ref:req/javascript-support ref:dec/lexer-performance
 prop_aLexerFragmentOfOneCharacterAlternativesAndLongerOnesLexesAsWritten :: Property
 prop_aLexerFragmentOfOneCharacterAlternativesAndLongerOnesLexesAsWritten = withTests 1 $ property $ do
   g <-

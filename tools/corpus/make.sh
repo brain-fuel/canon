@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Corpus check for canon's Makefile grammar (REQ-make-support, DEC-make-dialect).
+# Corpus check for canon's Makefile grammar (req/make-support, dec/make-dialect).
 # Clones widely used projects' makefiles, each pinned to a commit, shallow and blob-filtered, and
 # sparse to their makefiles; extracts the makefiles GNU make's own test suite embeds in Perl; parses
 # every makefile with the Makefile grammar (grammars/make/canonically_commented, which is both the

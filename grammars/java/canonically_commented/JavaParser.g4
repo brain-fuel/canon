@@ -39,7 +39,7 @@ parser grammar JavaParser;
 
 // canon: a Javadoc comment may stand between any two tokens, as inside an expression or between
 // arguments; where the grammar does not accept one, canon reads the file without it and reports it
-// as an orphan, as the strayComment option says. ref:DEC-stray-comments
+// as an orphan, as the strayComment option says. ref:dec/stray-comments
 options {
     tokenVocab = JavaLexer;
     superClass = JavaParserBase;
@@ -49,7 +49,7 @@ options {
 // canon: a compact source file (Java 25) declares methods and fields at the top level, in a class the compiler declares.
 // canon: the comment that documents a module stands just above the module declaration, after any
 // imports, as javadoc reads it; one before an import is an orphan.
-/** A source file is an ordinary compilation unit, with an optional package, imports, and type declarations up to end of input, or a modular one holding a module declaration. A compact source file declares methods and fields at the top level too, each a unit as in a class body. In the dialect a canonical comment before the package declaration is the Why of the package unit, whose What is the package name, a comment before an import is an orphan, and a modular unit binds the comment above its module declaration, after its imports, to the module. ref:DEC-grammar-carries-extraction-rules */
+/** A source file is an ordinary compilation unit, with an optional package, imports, and type declarations up to end of input, or a modular one holding a module declaration. A compact source file declares methods and fields at the top level too, each a unit as in a class body. In the dialect a canonical comment before the package declaration is the Why of the package unit, whose What is the package name, a comment before an import is an orphan, and a modular unit binds the comment above its module declaration, after its imports, to the module. ref:dec/grammar-carries-extraction-rules */
 compilationUnit
     : (why = canonicalComment? packageDeclaration)? ((orphan = canonicalComment)* importDeclaration | ';')* (typeDeclaration | classBodyDeclaration | ';')* EOF # package
     | ((orphan = canonicalComment)* importDeclaration)* ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) modularCompulationUnit EOF # module
@@ -72,7 +72,7 @@ importDeclaration
     | IMPORT MODULE qualifiedName ';'
     ;
 
-/** A top-level class, enum, interface, annotation type, or record, with the modifiers that apply to types. Each alternative is a unit of its kind: a canonical comment before the modifiers is its Why, public among the modifiers makes that comment required, and of two comments in a row the last one binds. ref:DEC-marker-label An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:DEC-marker-label */
+/** A top-level class, enum, interface, annotation type, or record, with the modifiers that apply to types. Each alternative is a unit of its kind: a canonical comment before the modifiers is its Why, public among the modifiers makes that comment required, and of two comments in a row the last one binds. ref:dec/marker-label An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:dec/marker-label */
 typeDeclaration
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (required = PUBLIC | marker = annotation | classOrInterfaceModifier | orphan = canonicalComment)* classDeclaration # class
     | ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (required = PUBLIC | marker = annotation | classOrInterfaceModifier | orphan = canonicalComment)* enumDeclaration # enum
@@ -168,7 +168,7 @@ interfaceBody
     : '{' interfaceBodyDeclaration* '}'
     ;
 
-/** One member of a class body: an empty declaration, an initializer block, or a modified member declaration. Each member alternative is a unit of its kind: a comment before the modifiers is the Why, public makes it required, a comment after an annotation or before an initializer is an orphan, and of two comments in a row the last one binds. ref:DEC-marker-label An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:DEC-marker-label */
+/** One member of a class body: an empty declaration, an initializer block, or a modified member declaration. Each member alternative is a unit of its kind: a comment before the modifiers is the Why, public makes it required, a comment after an annotation or before an initializer is an orphan, and of two comments in a row the last one binds. ref:dec/marker-label An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:dec/marker-label */
 classBodyDeclaration
     : ';' # emptyMember
     | (orphan = canonicalComment)* STATIC? block # initializer
@@ -235,7 +235,7 @@ constructorDeclaration
     : what = identifier formalParameters (THROWS qualifiedNameList)? how = block
     ;
 
-/** The compact canonical constructor of a record, which has no parameter list because the record header supplies it. It is a unit whose comment is required when it is public. An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:DEC-marker-label */
+/** The compact canonical constructor of a record, which has no parameter list because the record header supplies it. It is a unit whose comment is required when it is public. An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:dec/marker-label */
 compactConstructorDeclaration
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (required = PUBLIC | marker = annotation | modifier | orphan = canonicalComment)* what = identifier how = block # compactConstructor
     ;
@@ -245,7 +245,7 @@ fieldDeclaration
     : typeType variableDeclarators ';'
     ;
 
-/** One member of an interface body: a modified member declaration or an empty declaration. Every member alternative is a unit whose comment is required, because interface members are public. ref:DEC-marker-label An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:DEC-marker-label */
+/** One member of an interface body: a modified member declaration or an empty declaration. Every member alternative is a unit whose comment is required, because interface members are public. ref:dec/marker-label An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:dec/marker-label */
 interfaceBodyDeclaration
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (marker = annotation | modifier | orphan = canonicalComment)* required = recordDeclaration # record
     | ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (marker = annotation | modifier | orphan = canonicalComment)* required = constDeclaration # constant
@@ -484,7 +484,7 @@ annotationTypeBody
     : '{' annotationTypeElementDeclaration* '}'
     ;
 
-/** One element of an annotation type, or an empty declaration, which the compiler accepts although the specification does not. An element is a unit whose comment is required. An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:DEC-marker-label */
+/** One element of an annotation type, or an empty declaration, which the compiler accepts although the specification does not. An element is a unit whose comment is required. An annotation among the modifiers is a marker, which canon reads to recognise tests. ref:dec/marker-label */
 annotationTypeElementDeclaration
     : ((orphan = canonicalComment)+ why = canonicalComment | why = canonicalComment?) (marker = annotation | modifier | orphan = canonicalComment)* required = annotationTypeElementRest # annotationElement
     | ';' # emptyElement // this is not allowed by the grammar, but apparently allowed by the actual compiler
@@ -985,12 +985,12 @@ arguments
     : '(' expressionList? ')'
     ;
 
-/** A canonical comment: the Why of the unit it precedes, holding prose, reference citations, and license citations between its delimiters. A comment the grammar accepts but binds to nothing is labeled orphan and reported. ref:DEC-comment-reasons ref:DEC-grammar-carries-extraction-rules */
+/** A canonical comment: the Why of the unit it precedes, holding prose, reference citations, and license citations between its delimiters. A comment the grammar accepts but binds to nothing is labeled orphan and reported. ref:dec/comment-reasons ref:dec/grammar-carries-extraction-rules */
 canonicalComment
     : DOC_OPEN docPart* DOC_CLOSE
     ;
 
-/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:DEC-grammar-carries-extraction-rules */
+/** One piece of a canonical comment: a reference citation, a license citation, or prose. ref:dec/grammar-carries-extraction-rules */
 docPart
     : ref = DOC_REF
     | license = DOC_LICENSE

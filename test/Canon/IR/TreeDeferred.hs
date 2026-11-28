@@ -2,7 +2,7 @@
 
 -- | Compiles, with type errors deferred, the mistake the tree's type variable exists to prevent:
 -- asking one tree about a node of another. Evaluating it throws the type error the compiler found,
--- so the module shows by a test that the mix is refused and is not only a comment. ref:DEC-data-oriented-tree
+-- so the module shows by a test that the mix is refused and is not only a comment. ref:dec/data-oriented-tree
 module Canon.IR.TreeDeferred (crossingIsATypeError) where
 
 import Canon.IR.Tree (SomeTree (..), Tree, children, root)

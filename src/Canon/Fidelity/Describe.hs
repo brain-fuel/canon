@@ -1,7 +1,7 @@
 -- | What `canon describe --fidelity` prints: the table a language has once the default of its
 -- grammar and the project's own table are merged, each line saying which of the two it came from,
 -- and the check that every reorderable set names a rule of the language's grammar, reported at the
--- place of the name in canon.edn. ref:DEC-fidelity-tables
+-- place of the name in canon.edn. ref:dec/fidelity-tables
 module Canon.Fidelity.Describe
   ( Effective (..)
   , Source (..)

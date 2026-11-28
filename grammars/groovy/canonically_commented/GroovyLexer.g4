@@ -988,7 +988,10 @@ DOC_BLOCK_WS    : [ \t\r\n\u000C]+ -> skip;
 DOC_PUNCT       : [,.;:()!?[\]{}"'`<>=+|/];
 DOC_WORD        : ~[ \t\r\n\u000C*,.;:()!?[\]{}"'`<>=+|/]+;
 
-fragment DocKey : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?;
+fragment DocKey
+    : [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    | ('dec' | 'req') '/' [A-Za-z0-9] ([A-Za-z0-9._-]* [A-Za-z0-9])?
+    ;
 
 // canon: the string modes, moved here from after GStringBegin's siblings above.
 mode DQ_GSTRING_MODE;

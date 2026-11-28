@@ -4,7 +4,7 @@
 -- the file does not define, such as ?MODULE or one from an included header, is left to the grammar,
 -- which reads a macro call where an expression, a pattern, a type, a form, or a clause may be. The
 -- -define itself is passed on unchanged, so the grammar still reads it as an attribute.
--- ref:DEC-erlang-grammar
+-- ref:dec/erlang-grammar
 module Canon.Antlr4.Lex.Erlang
   ( ErlangPreprocessorState (..)
   , Macro (..)
@@ -126,7 +126,7 @@ parseDefine toks = case toks of
 -- argument as a string, every token placed at the call so spans stay in order. A call of an unknown
 -- macro is kept, and so is a call of a macro inside its own expansion, which epp refuses rather
 -- than expands; expansion also stops after a fixed depth.
--- ref:DEC-erlang-grammar
+-- ref:dec/erlang-grammar
 expandMacros :: Map.Map Text [Macro] -> [Token] -> [Token]
 expandMacros = expand (16 :: Int)
   where

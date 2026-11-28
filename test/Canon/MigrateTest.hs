@@ -2,7 +2,7 @@
 -- canon 0.4.0 to it. A migration must say what the YAML said, in the YAML's order with its comments
 -- above their entries, must remove canon.yaml only once the written file reads back as the same
 -- configuration, and must change nothing the second time; a mistake in canon.edn must be reported
--- where it is. ref:DEC-canon-edn-config
+-- where it is. ref:dec/canon-edn-config
 module Canon.MigrateTest (tests) where
 
 import Canon.Config

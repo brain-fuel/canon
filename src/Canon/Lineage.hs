@@ -9,7 +9,7 @@
 -- it does not change when the decision is reversed, and an asserted decision keeps the id the
 -- derived one had. A unit is named by its address: the semantic hash of its green node, the
 -- one canon spit --view ir prints as its :sem, or, for a unit with no green tree, a differently
--- tagged hash of its text form, so the two are never compared. Its path and name tell copies apart. ref:DEC-lineage-assertions
+-- tagged hash of its text form, so the two are never compared. Its path and name tell copies apart. ref:dec/lineage-assertions
 module Canon.Lineage
   ( Params (..)
   , UnitInfo (..)
@@ -128,7 +128,7 @@ addressDigest a = case a of
 -- unit it names is found on the side it names it for, is skipped silently when one is not there,
 -- since most assertions concern other changes, and is reported when its address matches several
 -- units that its path and name do not tell apart, or when it contradicts an earlier assertion,
--- earlier meaning the smaller file digest. ref:DEC-lineage-assertions
+-- earlier meaning the smaller file digest. ref:dec/lineage-assertions
 analyse :: Params -> [(FilePath, Piece)] -> [(FilePath, Piece)] -> [Unit] -> [Unit] -> Analysis
 analyse params oldTrees newTrees olds news = Analysis decisions applied infosOld infosNew result
   where
