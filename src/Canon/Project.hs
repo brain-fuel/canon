@@ -7,6 +7,8 @@ module Canon.Project
   , loadProject
   , loadProjectWith
   , projectFiles
+  , projectBinaryFiles
+  , renderSkippedBinary
   , checkProject
   , findingFails
   , Survey (..)
@@ -195,7 +197,23 @@ loadOptional path isDefault empty reader wrap = do
 -- | The files a check visits, honouring git's ignores and canon's own patterns, and stopping at
 -- nested projects. ref:DEC-honour-gitignore
 projectFiles :: Project -> Maybe FilePath -> IO Walked
-projectFiles project target = do
+projectFiles project target = fst <$> projectWalk project target
+
+-- | The files a language profile owns that are binary, so left out of the walk, each with the name of
+-- the profile's language, for the line that says each was skipped. A grammar file has no profile
+-- and so is reported as antlr. ref:DEC-opaque-files
+projectBinaryFiles :: Project -> Maybe FilePath -> IO [(FilePath, Text)]
+projectBinaryFiles project target = do
+  (_, binary) <- projectWalk project target
+  pure [(f, maybe "antlr" fst (profileForPath (configLanguages (projectConfig project)) f)) | f <- binary]
+
+-- | The line that says a file was skipped as binary, for check and fmt, which exit as if the file
+-- were not there. ref:DEC-opaque-files
+renderSkippedBinary :: (FilePath, Text) -> Text
+renderSkippedBinary (path, lang) = T.concat ["info: ", T.pack path, ": skipped as binary (not UTF-8 / NUL in first 8 KB); its language profile ", lang, " does not apply"]
+
+projectWalk :: Project -> Maybe FilePath -> IO (Walked, [FilePath])
+projectWalk project target = do
   let config = projectConfig project
       patterns = defaultIgnorePatterns ++ parseIgnorePatterns (configIgnore config)
       supported entry = takeExtension entry == grammarExtension || any (`profileOwns` entry) (Map.elems (configLanguages config))
@@ -204,8 +222,8 @@ projectFiles project target = do
   if isDirectory
     then do
       gitIgnored <- maybe (gitIgnoredPaths root) pure (projectIgnored project)
-      walkProjectExcluding gitIgnored patterns supported configFileName root >>= withoutBinary
-    else withoutBinary (Walked [root] [])
+      walkProjectExcluding gitIgnored patterns supported configFileName root >>= splitBinary
+    else splitBinary (Walked [root] [])
 
 -- | Checks a project, with project-wide findings decided after every file has been seen.
 checkProject :: Project -> Maybe FilePath -> IO [Finding]

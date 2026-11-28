@@ -8,7 +8,8 @@ import Canon.IR.Classify (Classified (..), binaryProbe, classifyBytes)
 import Canon.IR.Edn (printIr, readIr)
 import Canon.IR.Green
 import Canon.Git.Shell (runGit)
-import Canon.Project (loadProject, greenOfProjectFile)
+import Canon.Project (loadProject, greenOfProjectFile, projectBinaryFiles, projectFiles, renderSkippedBinary)
+import Canon.Walk (Walked (..))
 import Canon.Replay.Git (changesOf, commitsIn)
 import Canon.Replay.Opaque (OpaqueOutcome (..), opaqueDelta, opaqueOutcomes)
 import Canon.Scratch (withScratch)
@@ -36,6 +37,7 @@ tests =
     , testProperty "different texts have different semantic hashes, whitespace alone included" prop_differentTextsHaveDifferentSemanticHashesWhitespaceAloneIncluded
     , testProperty "opaque files map by presentation hash alone" prop_opaqueFilesMapByPresentationHashAlone
     , testProperty "the replay finds a moved opaque file continued and an edited one ended and started, and leaves binary files out" prop_theReplayFindsAMovedOpaqueFileContinuedAndAnEditedOneEndedAndStarted
+    , testProperty "a binary file a profile owns is reported as skipped and left out of the walk" prop_aBinaryFileAProfileOwnsIsReportedAsSkippedAndLeftOutOfTheWalk
     , testProperty "a file with no profile is opaque and a binary one has no tree" prop_aFileWithNoProfileIsOpaqueAndABinaryOneHasNoTree
     ]
 
@@ -154,3 +156,20 @@ prop_theReplayFindsAMovedOpaqueFileContinuedAndAnEditedOneEndedAndStarted = with
         either (pure . Left) (fmap Right . opaqueDelta (const True) root Nothing) changes
       other -> pure (Left (T.pack (show other)))
   found === Right [OpaqueContinued "notes.zzz" "moved.zzz", OpaqueEnded "edit.zzz", OpaqueStarted "edit.zzz"]
+
+-- | A Haskell file that is Latin-1 is not walked, and is named with its language and the reason, so
+-- that it does not drop out silently. ref:DEC-opaque-files
+prop_aBinaryFileAProfileOwnsIsReportedAsSkippedAndLeftOutOfTheWalk :: Property
+prop_aBinaryFileAProfileOwnsIsReportedAsSkippedAndLeftOutOfTheWalk = withTests 1 . property $ do
+  loaded <- evalIO (loadProject ".")
+  project <- either (const failure) pure loaded
+  (walked, skipped) <- evalIO $ withScratch "binary-profile" $ \root -> do
+    B.writeFile (root </> "Good.hs") (TE.encodeUtf8 "x :: Int\nx = 1\n")
+    B.writeFile (root </> "Bad.hs") (B.pack [0x2d, 0x2d, 0x20, 0xe9, 0x0a])
+    w <- projectFiles project (Just root)
+    s <- projectBinaryFiles project (Just root)
+    pure (map (drop (length root + 1)) (walkedFiles w), [(drop (length root + 1) p, l) | (p, l) <- s])
+  walked === ["Good.hs"]
+  skipped === [("Bad.hs", "haskell")]
+  map renderSkippedBinary skipped
+    === ["info: Bad.hs: skipped as binary (not UTF-8 / NUL in first 8 KB); its language profile haskell does not apply"]

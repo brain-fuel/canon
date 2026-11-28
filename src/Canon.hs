@@ -195,9 +195,13 @@ runCommand command = case command of
         BS.putStr (encodeModel (applyAssessments assessments (extractionModel extraction)))
         pure ExitSuccess
   CommandCheck target -> withProject $ \project -> do
+    skipped <- projectBinaryFiles project target
+    mapM_ (TIO.putStrLn . renderSkippedBinary) skipped
     findings <- checkProject project target
     reportFindings project findings
   CommandCheckScoped scope target -> withScope scope target $ \project scoped -> do
+    skipped <- projectBinaryFiles project target
+    mapM_ (TIO.putStrLn . renderSkippedBinary) skipped
     exit <- reportFindings project (scopedFindings scoped)
     TIO.putStrLn (T.concat ["info: ", T.pack (show (scopedOutside scoped)), " findings outside the diff and ", T.pack (show (scopedResolved scoped)), " resolved by it; canon check --all reports every finding"])
     pure exit
@@ -244,6 +248,8 @@ runCommand command = case command of
     -- Formatting families are not adopted yet, so this is the path that reads each file and says
     -- where and why it does not parse; --check changes nothing because nothing is written.
     files <- if null targets then walkedFiles <$> projectFiles project Nothing else concat <$> mapM (\t -> walkedFiles <$> projectFiles project (Just t)) targets
+    skipped <- if null targets then projectBinaryFiles project Nothing else concat <$> mapM (projectBinaryFiles project . Just) targets
+    mapM_ (TIO.hPutStrLn stderr . renderSkippedBinary) skipped
     results <- mapM (syntaxErrorsOfProjectFile project) files
     let problems = concat [either pure id r | r <- results]
     mapM_ (TIO.hPutStrLn stderr) problems
