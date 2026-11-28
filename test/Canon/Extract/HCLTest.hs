@@ -193,7 +193,7 @@ prop_hclDialectNamesBlocksByTheirLabelsAndReadsDescriptionsAsTheirWhy = withTest
         , ("block", "check.health")
         ]
   whyOf "region" === ["The region every resource lives in, as ref:REQ-region requires."]
-  map whyReferences (whys "region") === [[ReferenceKey "REQ-region"]]
+  map whyReferences (whys "region") === [[ReferenceKey "req/region"]]
   whyOf "owners" === ["The accounts whose images may be used,\nsince only they are trusted."]
   whyOf "prefix" === ["Every name starts with the region, so names never collide across regions."]
   whyOf "plan_succeeds" === ["The plan must succeed before anything is applied. ref:REQ-plan"]

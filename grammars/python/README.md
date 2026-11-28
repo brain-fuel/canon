@@ -22,7 +22,7 @@ another target should not have much difficulty.
 
 `canonically_commented/Python3Lexer.g4` and `Python3Parser.g4` are the
 grammar above with docstrings as canonical comments, recorded as
-`DEC-python-dialect` in canon's `canonical_decisions.yaml`. Each change is
+`DEC-python-dialect` in canon's `canonical_decisions.edn`. Each change is
 marked `// canon:`:
 
 - The lexer is the plain one. A docstring stays a `STRING` token, since only

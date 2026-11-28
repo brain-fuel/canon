@@ -5,6 +5,7 @@ import Canon.Config
 import Canon.Config.Read (readConfigFile)
 import Canon.Model.Gen (genConfig, genRegistry)
 import Canon.Model.Id (ReferenceKey (..))
+import Canon.Edn.Print (printEdn)
 import Canon.Model.Yaml (decodeSorted, encodeSorted)
 import Canon.Registry
 import qualified Data.Map.Strict as Map
@@ -17,7 +18,8 @@ tests :: TestTree
 tests =
   testGroup
     "registry and config"
-    [ testProperty "registry yaml round trip" registryRoundTrip
+    [ testProperty "registry edn round trip" registryRoundTrip
+    , testProperty "a registry of before canon 0.4.0 reads with its keys in the new form" legacyRegistryReads
     , testProperty "config yaml round trip" configRoundTrip
     , testProperty "every reference kind reads from its text" kindsRead
     , testProperty "the repository registry loads" repositoryRegistryLoads
@@ -27,7 +29,12 @@ tests =
 registryRoundTrip :: Property
 registryRoundTrip = property $ do
   r <- forAll genRegistry
-  decodeSorted (encodeSorted r) === Right r
+  parseRegistry (printEdn (registryToValue r)) === Right r
+
+legacyRegistryReads :: Property
+legacyRegistryReads = withTests 1 $ property $ do
+  let old = "REQ-a:\n  kind: requirement\n  locator: l\n  title: t\nBSD-3-Clause:\n  kind: license\n  locator: l\n  title: t\n"
+  fmap (Map.keys . registryEntries) (decodeSorted old) === Right [ReferenceKey "BSD-3-Clause", ReferenceKey "req/a"]
 
 configRoundTrip :: Property
 configRoundTrip = property $ do
@@ -38,8 +45,8 @@ configRoundTrip = property $ do
 kindsRead :: Property
 kindsRead = withTests 1 $ property $ do
   let words' = ["article", "paper", "ticket", "requirement", "package", "discussion", "license", "video", "code", "documentation"]
-      entry w = "k:\n  kind: " <> w <> "\n  locator: l\n  title: t\n"
-      kindOf w = fmap (fmap referenceKind . lookupReference (ReferenceKey "k")) (decodeSorted (entry w) :: Either String Registry)
+      entry w = "{:ref/k {:kind :" <> w <> " :locator \"l\" :title \"t\"}}"
+      kindOf w = fmap (fmap referenceKind . lookupReference (ReferenceKey "k")) (parseRegistry (entry w))
   fmap kindOf words' === fmap (Right . Just) [minBound .. maxBound]
 
 repositoryRegistryLoads :: Property

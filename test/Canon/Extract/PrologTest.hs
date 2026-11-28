@@ -193,7 +193,7 @@ prop_thePrologDialectBindsPlDocCommentsToPredicatesAndReportsMisplacedOnes = wit
         , ("prolog/lists.pl/predicate/last/2", "last(?List, ?Last) is semidet.\nLast is the last element.")
         , ("prolog/lists.pl/test/append_empty", "The empty list appended to itself is empty. ref:REQ-append")
         ]
-  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "some-key"], [ReferenceKey "append-key"], [], [ReferenceKey "REQ-append"]]
+  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "some-key"], [ReferenceKey "append-key"], [], [ReferenceKey "req/append"]]
   [renderUnitId (unitId u) | u <- modelAllUnits model, unitTest u] === ["prolog/lists.pl/test/append_empty", "prolog/lists.pl/test/last_one"]
   length [() | OrphanDocComment _ _ <- findings] === 1
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]

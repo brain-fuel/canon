@@ -447,7 +447,7 @@ prop_theSwiftProfileRequiresPublicApiHidesPrivateAndRecognisesTests = withTests 
           ]
       )
   [(whatName (answerValue (unitWhat u)), unitTest u) | u <- modelAllUnits xctest, unitTest u] === [("testSquareArea", True)]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) xctest] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) xctest] === []
   Extraction testing _ <-
     extractAt
       "Sources/Checks/Checks.swift"

@@ -18,7 +18,7 @@ those classes, so the lexer's members are ported as the
 `Canon.Antlr4.Lex.Groovy` hook, the parser's predicates as the
 `Canon.Antlr4.Predicate.Groovy` hook, and what neither can express is rewritten in
 the grammar. Every change is marked `// canon:` in the grammar and recorded as
-`DEC-groovy-grammar` in canon's `canonical_decisions.yaml`:
+`DEC-groovy-grammar` in canon's `canonical_decisions.edn`:
 
 - The superclasses are renamed `GroovyLexerBase` and `GroovyParserBase`, the
   names that select the two hooks, since another grammar whose superclass has

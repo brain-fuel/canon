@@ -38,6 +38,7 @@ import Canon.Model.Yaml (encodeModel)
 import Canon.Project
 import Canon.Folio (Block (..), Document (..))
 import Canon.Migrate (Migration (..), migrateDirectory, renderMigration)
+import Canon.Migrate.Ledgers (LedgersMigration (..), migrateLedgers, renderLedgersMigration)
 import Canon.Registry (Reference (..), Registry (..))
 import Canon.IR.Edn (printIr, readIr)
 import Canon.Lineage (LineageCommand, parseLineage)
@@ -86,6 +87,7 @@ data Command
   | CommandNameRefactor Text Text
   | CommandFmt Bool [FilePath]
   | CommandMigrate Bool FilePath
+  | CommandMigrateLedgers Bool [Text] FilePath
   | CommandDescribeFidelity Text FidelityFormat
   | CommandUsage
   deriving (Eq, Show)
@@ -128,7 +130,7 @@ parseCommand arguments = case arguments of
   ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
   ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
-  ("migrate" : rest) | all (== "--check") (filter isFlag rest), length (filter (not . isFlag) rest) <= 1 -> CommandMigrate ("--check" `elem` rest) (case filter (not . isFlag) rest of { [dir] -> dir; _ -> "." })
+  ("migrate" : rest) | Just (ledgers, check, skips, directory) <- migrateArguments rest -> if ledgers then CommandMigrateLedgers check (map T.pack skips) directory else CommandMigrate check directory
   ["describe", "--fidelity", lang] -> CommandDescribeFidelity (T.pack lang) FidelityText
   ["describe", "--fidelity", lang, "--json"] -> CommandDescribeFidelity (T.pack lang) FidelityJson
   ["describe", "--fidelity", lang, "--edn"] -> CommandDescribeFidelity (T.pack lang) FidelityEdn
@@ -136,6 +138,20 @@ parseCommand arguments = case arguments of
   where
     isFlag = ("--" `isPrefixOf`)
     known f = f `elem` ["--check", "--manifest"]
+    -- migrate: --ledgers, --check, any number of --skip patterns, and at most one directory
+    migrateArguments = goMigrate False False [] []
+      where
+        goMigrate ledgers check skips directories arguments' = case arguments' of
+          [] | not ledgers && not (null skips) -> Nothing
+          [] -> case directories of
+            [] -> Just (ledgers, check, reverse skips, ".")
+            [directory] -> Just (ledgers, check, reverse skips, directory)
+            _ -> Nothing
+          ("--ledgers" : more) -> goMigrate True check skips directories more
+          ("--check" : more) -> goMigrate ledgers True skips directories more
+          ("--skip" : pattern : more) -> goMigrate ledgers check (pattern : skips) directories more
+          (flag : _) | isFlag flag -> Nothing
+          (directory : more) -> goMigrate ledgers check skips (directory : directories) more
     -- --base and --head name the sides; --staged and --unstaged are the two everyday ones. With
     -- no --base the earlier side is the last release, and with no --head the later is the
     -- working tree. ref:DEC-check-since-release
@@ -188,7 +204,8 @@ usage =
     , "  canon merge <old-unit>... into <new-unit>             assert that the first old unit continues as the new one and the rest end into it"
     , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
     , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
-    , "  canon migrate [--check] [<directory>]                 convert the directory's canon.edn to canon.edn, which canon 0.4.0 reads instead, and remove canon.edn once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
+    , "  canon migrate [--check] [<directory>]                 convert the directory's canon.yaml to canon.edn, which canon 0.4.0 reads instead, and remove canon.yaml once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
+    , "  canon migrate --ledgers [--check] [--skip <pattern>]... [<directory>]  convert the YAML ledgers and verdict files to EDN, each key a keyword (dec/x, req/x, ref/x), remove the YAML, and write the ids that cite a decision or a requirement in the new form, DEC-name as dec/name, in every tracked text file, apart from those a pattern skips; run it again after a rebase to carry what a branch added"
     , "  canon describe --fidelity <language> [--json|--edn]   print the fidelity table of a language: what each kind of value does in the format and which sets of siblings may be reordered, the default of its grammar merged with the project's own, and fail if a reorderable set names a rule the grammar does not have"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
@@ -280,6 +297,14 @@ runCommand command = case command of
     let problems = concat [either pure id r | r <- results]
     mapM_ (TIO.hPutStrLn stderr) problems
     pure (if null problems then ExitSuccess else ExitFailure 1)
+  CommandMigrateLedgers check skips directory -> do
+    migration <- migrateLedgers check skips directory
+    case migrationProblems migration of
+      [] -> do
+        mapM_ TIO.putStrLn (renderLedgersMigration check migration)
+        let changed = not (null (migratedLedgers migration) && migratedVerdictFiles migration == 0 && not (migratedConfig migration) && null (migratedFiles migration))
+        pure (if check && changed then ExitFailure 1 else ExitSuccess)
+      problems -> mapM_ report problems >> pure (ExitFailure 1)
   CommandMigrate check directory -> do
     migration <- migrateDirectory check directory
     case migration of

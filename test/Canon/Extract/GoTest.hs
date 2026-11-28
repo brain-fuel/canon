@@ -133,7 +133,7 @@ prop_theGoProfileBindsCommentsToDeclarationsAndRecognisesTests = withTests 1 $ p
   whyOf "Shape" === ["Shape is anything with an area."]
   whyOf "Area" === ["Area is pi r squared."]
   whyOf "TestSquareArea" === ["Squares have the area of their side squared. ref:REQ-1"]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | Doc comments are tokens of the dialect, so real Go must still parse whole with them wherever go/doc
 -- reads them, and a license header or build constraint parted from the package clause by a blank line

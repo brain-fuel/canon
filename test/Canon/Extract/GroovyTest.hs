@@ -272,7 +272,7 @@ prop_theGroovyProfileBindsGroovydocAboveAnnotationsRequiresItOnPublicDeclaration
         , "groovy/src/test/groovy/ShapeSpec.groovy/class/ShapeSpec"
         , "groovy/src/test/groovy/ShapeSpec.groovy/class/ShapeSpec/method/uncommentedJUnitTest"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | The canonically commented dialect of the Groovy grammar, with no units of a profile, so every unit
 -- comes from the grammar's labels.

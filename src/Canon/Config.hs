@@ -102,7 +102,7 @@ data Runtime = Runtime
 
 -- | The default exemptions file name. ref:DEC-exemptions
 defaultExemptionsFileName :: FilePath
-defaultExemptionsFileName = "canonical_exemptions.yaml"
+defaultExemptionsFileName = "canonical_exemptions.edn"
 
 -- | The default runs file name, where the tax tools record every run verdicts were decided
 -- against. ref:DEC-canon-is-the-format
@@ -156,11 +156,11 @@ legacyConfigFileName = "canon.yaml"
 
 -- | The default registry file name, used when the configuration names none.
 defaultRegistryFileName :: FilePath
-defaultRegistryFileName = "canonical_refs.yaml"
+defaultRegistryFileName = "canonical_refs.edn"
 
 -- | The default ledger file name.
 defaultDecisionsFileName :: FilePath
-defaultDecisionsFileName = "canonical_decisions.yaml"
+defaultDecisionsFileName = "canonical_decisions.edn"
 
 -- | The default vetting directory, which holds a file per kind and subject. ref:DEC-vetting-layout
 defaultVettingDirectory :: FilePath

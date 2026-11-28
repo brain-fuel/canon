@@ -4,7 +4,7 @@
 MIT license, because [antlr/grammars-v4](https://github.com/antlr/grammars-v4)
 has no F# grammar (checked at commit
 `7df52be94698550d219d299d04105c6bafadd9c3`). They are recorded as
-`DEC-fsharp-grammar` in canon's `canonical_decisions.yaml`.
+`DEC-fsharp-grammar` in canon's `canonical_decisions.edn`.
 
 ## What it reads
 

@@ -139,7 +139,7 @@ prop_thePythonProfileBindsDocstringsToDefinitionsAndRecognisesTests = withTests 
   whyOf "area" === ["The area of the shape."]
   whyOf "test_area_is_zero" === ["A bare shape has no area. ref:REQ-1"]
   whyOf "helper" === []
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "areas" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "areas" "here"))) model] === []
 
 -- | Docstrings are strings the dialect places, so real Python must still parse whole with every
 -- module, class, and function body read for one, and find the definitions the profile finds.
@@ -247,7 +247,7 @@ prop_thePythonDialectBindsDocstringsThatOpenABodyAndRequiresThemOnPublicNames = 
         , "python/shapes.py/class/TestShape"
         , "python/shapes.py/class/TestShape/function/test_uncommented"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "areas" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "areas" "here"))) model] === []
 
 -- | A module exports what it defines outside every def and class, inside a module-level if, try, or
 -- with block as much as at its first column, so such a definition requires a docstring, while a

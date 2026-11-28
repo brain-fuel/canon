@@ -15,7 +15,7 @@ Both files were written for canon, under canon's MIT license (Copyright (c)
 [Gleam compiler](https://github.com/gleam-lang/gleam/tree/v1.19.0/compiler-core/src/parse)
 at v1.19.0. No ANTLR grammar for Gleam existed to vendor, so no line is marked
 as changed. The decision is recorded as `DEC-gleam-grammar` in canon's
-`canonical_decisions.yaml`.
+`canonical_decisions.edn`.
 
 ## Design
 

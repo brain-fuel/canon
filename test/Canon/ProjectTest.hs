@@ -93,7 +93,7 @@ profileExtraction = withTests 1 $ property $ do
     Left err -> annotate (show err) >> failure
     Right loaded -> do
       let profile = Profile [".tiny"] (CombinedGrammarFile "Tiny.g4") (Name "file_") [UnitRule (Name "definition") "function" (NameFromToken (Name "NAME") 1) True Nothing False] (CommentSyntax (Just "#") Nothing Nothing ["\""] [] [] [] [] Nothing False []) Map.empty Map.empty Map.empty [] Map.empty []
-          source = "# tiny module license:MIT\n\n# why alpha ref:REQ-1\ndef alpha() { def inner() {} }\n\ndef beta() {}\ndef beta() {}\n"
+          source = "# tiny module license:MIT\n\n# why alpha ref:req/1\ndef alpha() { def inner() {} }\n\ndef beta() {}\ndef beta() {}\n"
       result <- evalIO (extractWithProfileText (staticGitProvider []) defaultConfig "tiny" profile loaded "src/x.tiny" "src/x.tiny" source)
       case result of
         Left err -> annotate (T.unpack (renderGrammarExtractError err)) >> failure
@@ -102,9 +102,9 @@ profileExtraction = withTests 1 $ property $ do
           map (renderUnitId . unitId) (modelAllUnits model) === ["tiny/src/x.tiny", "tiny/src/x.tiny/function/alpha", "tiny/src/x.tiny/function/alpha/function/inner", "tiny/src/x.tiny/function/beta", "tiny/src/x.tiny/function/beta#2"]
           [whatName (answerValue (unitWhat u)) | u <- modelAllUnits model, renderUnitId (unitId u) == "tiny/src/x.tiny/function/beta#2"] === ["beta"]
           map (renderDecisionId . decisionId) (modelDecisions model) === ["decision/tiny/src/x.tiny", "decision/tiny/src/x.tiny/function/alpha"]
-          map (whyReferences . answerValue . decisionWhy) (modelDecisions model) === [[], [ReferenceKey "REQ-1"]]
+          map (whyReferences . answerValue . decisionWhy) (modelDecisions model) === [[], [ReferenceKey "req/1"]]
           map (whyLicenses . answerValue . decisionWhy) (modelDecisions model) === [[ReferenceKey "MIT"], []]
-          map (whyText . answerValue . decisionWhy) (modelDecisions model) === ["tiny module license:MIT", "why alpha ref:REQ-1"]
+          map (whyText . answerValue . decisionWhy) (modelDecisions model) === ["tiny module license:MIT", "why alpha ref:req/1"]
           [howText u | u <- modelAllUnits model, renderUnitId (unitId u) == "tiny/src/x.tiny/function/beta"] === ["def beta() {}"]
   where
     howText u = case answerValue (unitHow u) of
@@ -206,39 +206,39 @@ requirementAcrossFiles = withTests 1 $ property $ do
   found <- evalIO $ withScratch "requirement" $ \root -> do
     createDirectoryIfMissing True (root </> "src/test")
     writeFile (root </> "canon.edn") ("{:languages {:java {:extensions [\".java\"] :lexer \"" ++ grammar "JavaLexer.g4" ++ "\" :parser \"" ++ grammar "JavaParser.g4" ++ "\" :start \"compilationUnit\"}}}\n")
-    writeFile (root </> "canonical_refs.yaml") (unlines ["REQ-1:", "  kind: requirement", "  title: one", "  locator: here", "REQ-2:", "  kind: requirement", "  title: two", "  locator: here"])
-    writeFile (root </> "src/test/A.java") (unlines ["package p;", "public class A {", "  /** Verifies one. ref:REQ-1 */", "  @Test void a() {}", "}"])
+    writeFile (root </> "canonical_refs.edn") "{:req/1 {:kind :requirement :title \"one\" :locator \"here\"} :req/2 {:kind :requirement :title \"two\" :locator \"here\"}}\n"
+    writeFile (root </> "src/test/A.java") (unlines ["package p;", "public class A {", "  /** Verifies one. ref:req/1 */", "  @Test void a() {}", "}"])
     writeFile (root </> "src/test/B.java") (unlines ["package p;", "public class B {", "  /** Verifies nothing in particular. */", "  @Test void b() {}", "}"])
     loaded <- loadProject root
     case loaded of
       Left _ -> pure []
       Right project -> checkProject project Nothing
-  [k | RequirementUntested k <- found] === [ReferenceKey "REQ-2"]
+  [k | RequirementUntested k <- found] === [ReferenceKey "req/2"]
   length [() | TestWithoutRequirement _ _ <- found] === 1
 
 materialPending :: Property
 materialPending = withTests 1 $ property $ do
   found <- evalIO $ withScratch "material" $ \root -> do
     writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
-    writeFile (root </> "canonical_refs.yaml") (unlines ["paper-1:", "  kind: paper", "  title: A paper", "  locator: here"])
-    writeFile (root </> "canonical_decisions.yaml") (unlines ["DEC-x:", "  status: decided", "  question: Why?", "  answer: Because.", "  opened: 0.1.0", "  decided: 0.1.0"])
+    writeFile (root </> "canonical_refs.edn") "{:ref/paper-1 {:kind :paper :title \"A paper\" :locator \"here\"}}\n"
+    writeFile (root </> "canonical_decisions.edn") "{:dec/x {:status :decided :question \"Why?\" :answer \"Because.\" :opened \"0.1.0\" :decided \"0.1.0\"}}\n"
     before <- either (const []) id <$> (loadProject root >>= either (const (pure (Right []))) (\p -> Right <$> checkProject p Nothing))
     ingested <- loadProject root >>= either (const (pure ("", 0, 0, [], [], ["load"]))) ingestProject
     afterIngest <- loadProject root >>= either (const (pure [])) (\p -> checkProject p Nothing)
     let sign path = do
           signedFile <- readFile path
-          let signed = concatMap (\l -> if l == "  verdict: pending" then "  verdict: good\n" else l ++ "\n") (lines signedFile)
+          let signed = unlines (map (replaceVerdict ":verdict :pending" ":verdict :good") (lines signedFile))
           length signed `seq` writeFile path signed
-    sign (root </> "canonical_vetting/ledger/canonical_decisions.yaml")
-    sign (root </> "canonical_vetting/registry/canonical_refs.yaml")
+    sign (root </> "canonical_vetting/ledger/canonical_decisions.edn")
+    sign (root </> "canonical_vetting/registry/canonical_refs.edn")
     afterSigning <- loadProject root >>= either (const (pure [])) (\p -> checkProject p Nothing)
     pure ([k | MaterialPending k <- before], (\(_, _, _, fresh, _, _) -> fresh) ingested, [k | MaterialPending k <- afterIngest], [k | MaterialPending k <- afterSigning], [k | VerdictUncommitted k <- afterSigning])
   let (before, fresh, pending, signedPending, uncommitted) = found
   before === []
-  Set.fromList fresh === Set.fromList [LedgerKey (ReferenceKey "DEC-x"), RegistryKey (ReferenceKey "paper-1")]
-  Set.fromList pending === Set.fromList [LedgerKey (ReferenceKey "DEC-x"), RegistryKey (ReferenceKey "paper-1")]
+  Set.fromList fresh === Set.fromList [LedgerKey (ReferenceKey "dec/x"), RegistryKey (ReferenceKey "paper-1")]
+  Set.fromList pending === Set.fromList [LedgerKey (ReferenceKey "dec/x"), RegistryKey (ReferenceKey "paper-1")]
   signedPending === []
-  Set.fromList uncommitted === Set.fromList [LedgerKey (ReferenceKey "DEC-x"), RegistryKey (ReferenceKey "paper-1")]
+  Set.fromList uncommitted === Set.fromList [LedgerKey (ReferenceKey "dec/x"), RegistryKey (ReferenceKey "paper-1")]
 
 -- | Ids and digests are only comparable within one canon version, so a project that names the
 -- version its rows were written with fails the check under any other, and passes the lockstep
@@ -297,9 +297,9 @@ prop_everyPendingRowIsASurveyMaterialIngestRecords = withTests 1 $ property $ do
   found <- evalIO $ withScratch "survey" $ \root -> do
     createDirectoryIfMissing True (root </> "src")
     writeFile (root </> "canon.edn") ("{:version \"0.1.0\" :languages {:java {:extensions [\".java\"] :lexer \"" ++ grammar "JavaLexer.g4" ++ "\" :parser \"" ++ grammar "JavaParser.g4" ++ "\" :start \"compilationUnit\"}}}\n")
-    writeFile (root </> "canonical_refs.yaml") (unlines ["paper-1:", "  kind: paper", "  title: A paper", "  locator: here"])
-    writeFile (root </> "canonical_decisions.yaml") (unlines ["DEC-x:", "  status: decided", "  question: Why?", "  answer: Because.", "  opened: 0.1.0", "  decided: 0.1.0", "  refs: [paper-1]"])
-    writeFile (root </> "src/A.java") (unlines ["package p;", "/** A holds one thing. ref:DEC-x */", "public class A {", "  /** The thing, for callers. ref:paper-1 */", "  public int a() { return 1; }", "}"])
+    writeFile (root </> "canonical_refs.edn") "{:ref/paper-1 {:kind :paper :title \"A paper\" :locator \"here\"}}\n"
+    writeFile (root </> "canonical_decisions.edn") "{:dec/x {:status :decided :question \"Why?\" :answer \"Because.\" :opened \"0.1.0\" :decided \"0.1.0\" :refs [:ref/paper-1]}}\n"
+    writeFile (root </> "src/A.java") (unlines ["package p;", "/** A holds one thing. ref:dec/x */", "public class A {", "  /** The thing, for callers. ref:paper-1 */", "  public int a() { return 1; }", "}"])
     _ <- loadProject root >>= either (const (pure ("", 0, 0, [], [], []))) ingestProject
     loaded <- loadProject root
     case loaded of
@@ -328,3 +328,9 @@ taxOptOut = property $ do
       with tax = defaultConfig {configTaxes = Taxes tax}
   findingFails (with TaxPaid) f === (findingPending f || failing)
   findingFails (with TaxOptedOut) f === (not (findingPending f) && failing)
+
+-- A line with the first occurrence of a word of it replaced by another.
+replaceVerdict :: String -> String -> String -> String
+replaceVerdict from to line = case T.breakOn (T.pack from) (T.pack line) of
+  (before, rest) | not (T.null rest) -> T.unpack (before <> T.pack to <> T.drop (length from) rest)
+  _ -> line

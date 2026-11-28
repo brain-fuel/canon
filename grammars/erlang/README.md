@@ -10,7 +10,7 @@
 under the BSD license in its header (Copyright (c) 2013 Terence Parr). As
 vendored it parsed 6 of the 16 files of recon. canon changed it where Erlang
 or canon requires. Every change is marked `// canon:` in the grammar and
-recorded as `DEC-erlang-grammar` in canon's `canonical_decisions.yaml`:
+recorded as `DEC-erlang-grammar` in canon's `canonical_decisions.edn`:
 
 - A number has no sign, so `X-1` is a subtraction. Digits may be grouped with
   underscores, and a float may have a base, as in `2#1.0#e-53`. A character may be a control escape such as `$\^A` or a

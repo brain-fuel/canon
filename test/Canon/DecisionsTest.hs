@@ -6,7 +6,8 @@ import Canon.Decisions
 import Canon.Version
 import Canon.Model.Gen (genLedger, genVersion)
 import Canon.Model.Id (ReferenceKey (..))
-import Canon.Model.Yaml (decodeSorted, encodeSorted)
+import Canon.Edn.Print (printEdn)
+import Canon.Model.Yaml (decodeSorted)
 import qualified Data.ByteString.Char8 as BS8
 import qualified Data.Map.Strict as Map
 import Hedgehog (Property, assert, evalIO, forAll, property, withTests, (===))
@@ -18,7 +19,9 @@ tests :: TestTree
 tests =
   testGroup
     "decisions"
-    [ testProperty "ledger yaml round trip" ledgerRoundTrip
+    [ testProperty "ledger edn round trip" ledgerRoundTrip
+    , testProperty "a ledger of before canon 0.4.0 reads with its keys in the new form" legacyLedgerReads
+    , testProperty "an error in a ledger is placed at its line and column" ledgerErrorsAreLocated
     , testProperty "version parse after render" versionRoundTrip
     , testProperty "an open decision without a revisit version is rejected" openNeedsRevisit
     , testProperty "the repository ledger loads with its open and decided entries" repositoryLedgerLoads
@@ -30,7 +33,18 @@ tests =
 ledgerRoundTrip :: Property
 ledgerRoundTrip = property $ do
   ledger <- forAll genLedger
-  decodeSorted (encodeSorted ledger) === Right ledger
+  parseLedger (printEdn (ledgerToValue ledger)) === Right ledger
+
+legacyLedgerReads :: Property
+legacyLedgerReads = withTests 1 $ property $ do
+  let old = BS8.pack ("DEC-a:\n  status: decided\n  question: q\n  answer: see " <> "ref:" <> "DEC-b\n  opened: 0.1.0\n  decided: 0.1.0\n  refs: [REQ-c, paper-1]\n")
+  fmap (Map.keys . ledgerEntries) (decodeSorted old) === Right [ReferenceKey "dec/a"]
+  fmap (fmap entryRefs . Map.elems . ledgerEntries) (decodeSorted old) === Right [[ReferenceKey "req/c", ReferenceKey "paper-1"]]
+
+ledgerErrorsAreLocated :: Property
+ledgerErrorsAreLocated = withTests 1 $ property $ do
+  parseLedger "{\n  :dec/a\n  {\n    :status :decided\n    :quesion \"q\"\n  }\n}\n" === Left "5:5: unknown key :quesion; did you mean :question?"
+  parseLedger "{:a {:status :open}}" === Left "1:2: expected a keyword with a namespace, as :dec/name or :ref/name, found :a"
 
 versionRoundTrip :: Property
 versionRoundTrip = property $ do
@@ -39,10 +53,10 @@ versionRoundTrip = property $ do
 
 openNeedsRevisit :: Property
 openNeedsRevisit = withTests 1 $ property $ do
-  let bad = BS8.pack "K:\n  status: open\n  question: q\n  opened: 0.1.0\n"
-      good = BS8.pack "K:\n  status: open\n  question: q\n  opened: 0.1.0\n  revisit: 0.2.0\n"
-  assert (either (const True) (const False) (decodeSorted bad :: Either String Ledger))
-  fmap (Map.keys . ledgerEntries) (decodeSorted good) === Right [ReferenceKey "K"]
+  let bad = "{:dec/k {:status :open :question \"q\" :opened \"0.1.0\"}}"
+      good = "{:dec/k {:status :open :question \"q\" :opened \"0.1.0\" :revisit \"0.2.0\"}}"
+  assert (either (const True) (const False) (parseLedger bad))
+  fmap (Map.keys . ledgerEntries) (parseLedger good) === Right [ReferenceKey "dec/k"]
 
 repositoryLedgerLoads :: Property
 repositoryLedgerLoads = withTests 1 $ property $ do
@@ -50,9 +64,9 @@ repositoryLedgerLoads = withTests 1 $ property $ do
   case result of
     Left err -> fail (show err)
     Right ledger -> do
-      fmap entryStatus (lookupDecision (ReferenceKey "DEC-parser-foundation") ledger) === Just Decided
-      fmap entryStatus (lookupDecision (ReferenceKey "DEC-precedence-climbing") ledger) === Just Decided
-      fmap entryStatus (lookupDecision (ReferenceKey "DEC-comment-attachment") ledger) === Just Open
+      fmap entryStatus (lookupDecision (ReferenceKey "dec/parser-foundation") ledger) === Just Decided
+      fmap entryStatus (lookupDecision (ReferenceKey "dec/precedence-climbing") ledger) === Just Decided
+      fmap entryStatus (lookupDecision (ReferenceKey "dec/comment-attachment") ledger) === Just Open
       assert (Map.size (ledgerEntries ledger) >= 8)
 
 semverPrecedence :: Property

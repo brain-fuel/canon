@@ -223,7 +223,7 @@ prop_rustProfileBindsDocCommentsAcrossAttributesAndRecognisesTests = withTests 1
         , "rust/lib.rs/struct/Point/field/1"
         , "rust/lib.rs/module/tests/function/uncommented_test"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | A profile-path extraction of a Rust fixture through the sample's profile.
 extractFixture :: Text -> PropertyT IO (Model Evidence)

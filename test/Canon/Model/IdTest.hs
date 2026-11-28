@@ -22,7 +22,30 @@ tests =
     "ids"
     [ testProperty "a path without whitespace is its own id segments" prop_aPathWithoutWhitespaceIsItsOwnIdSegments
     , testProperty "a path with whitespace gives an id that reads back" prop_aPathWithWhitespaceGivesAnIdThatReadsBack
+    , testProperty "an id of before canon 0.4.0 is the id it has now, and back" prop_anOldIdIsTheNewIdAndBack
     ]
+
+-- | A decision is DEC-x in the ledgers and citations of before canon 0.4.0 and dec/x since, a
+-- requirement REQ-x and req/x, and any other key is its own name; a key reads in either form and is
+-- kept in the new one. ref:DEC-edn-ledgers
+prop_anOldIdIsTheNewIdAndBack :: Property
+prop_anOldIdIsTheNewIdAndBack = withTests 1 $ property $ do
+  normalizeKey "DEC-lossless-green-tree" === "dec/lossless-green-tree"
+  normalizeKey "REQ-x" === "req/x"
+  normalizeKey "dec/x" === "dec/x"
+  normalizeKey "BSD-3-Clause" === "BSD-3-Clause"
+  normalizeKey "stardust-reference" === "stardust-reference"
+  normalizeKey "DEC-" === "DEC-"
+  legacyKey "dec/lossless-green-tree" === "DEC-lossless-green-tree"
+  legacyKey "paper-1" === "paper-1"
+  map isReferenceKey ["dec/x", "req/a.b-c", "x", "dec/", "/x", "foo/bar", "dec/x/y", "dec/-x"] === [True, True, True, False, False, False, False, False]
+  referenceKeyword (ReferenceKey "dec/x") === "dec/x"
+  referenceKeyword (ReferenceKey "paper-1") === "ref/paper-1"
+  keywordReferenceKey "ref/paper-1" === Just (ReferenceKey "paper-1")
+  keywordReferenceKey "req/x" === Just (ReferenceKey "req/x")
+  keywordReferenceKey "paper-1" === Nothing
+  legacyCitations "see dec/x, and a/dec/y and req/z." === "see DEC-x, and a/dec/y and REQ-z."
+  parseVettingKey "ledger/DEC-x" === Just (LedgerKey (ReferenceKey "dec/x"))
 
 -- | Every path canon has given an id so far holds no whitespace, and its segments must stay what
 -- they were, the path's directories and file name, so no existing id or digest changes.

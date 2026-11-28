@@ -2,6 +2,7 @@
 -- revisit version. ref:DEC-exemptions
 module Canon.ExemptionsTest (tests) where
 
+import Canon.Edn.Print (printEdn)
 import Canon.Exemptions
 import Canon.Model.Finding (Finding (..))
 import Canon.Version (parseVersion)
@@ -18,6 +19,7 @@ tests =
     [ testProperty "a pattern covers its paths for its kinds and a key covers itself" coverage
     , testProperty "an exemption at its revisit version is expired" expiry
     , testProperty "the revisit line of each entry is found" revisitScan
+    , testProperty "exemptions read back from the EDN they are written as" exemptionsRoundTrip
     ]
 
 v :: String -> Maybe a -> a
@@ -43,5 +45,11 @@ expiry = withTests 1 $ property $ do
 
 revisitScan :: Property
 revisitScan = withTests 1 $ property $ do
-  let source = "\"lang_samples/**\":\n  reason: samples\n  revisit: 1.0.0\nsrc/A.hs:\n  kinds: [mutant]\n  reason: x\n  revisit: 0.3.0\n"
-  revisitLines source === Map.fromList [("lang_samples/**", 3), ("src/A.hs", 7)]
+  let source = "{\n  \"lang_samples/**\"\n  {\n    :reason \"samples\"\n    :revisit \"1.0.0\"\n  }\n  \"src/A.hs\"\n  {\n    :kinds [:mutant]\n    :reason \"x\"\n    :revisit \"0.3.0\"\n  }\n}\n"
+  revisitLines source === Map.fromList [("lang_samples/**", 5), ("src/A.hs", 11)]
+
+exemptionsRoundTrip :: Property
+exemptionsRoundTrip = withTests 1 $ property $ do
+  let at = v "version" (parseVersion "0.3.0")
+      ex = Exemptions (Map.fromList [("lang_samples/**", Exemption [] "samples\nacross lines" at), ("ledger/dec/x", Exemption ["ledger"] "not yet" at)])
+  parseExemptions (printEdn (exemptionsToValue ex)) === Right ex

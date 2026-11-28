@@ -14,7 +14,7 @@ The file is one map. Its keys are keywords in kebab case, and a key the schema d
 ```edn
 {
   :version "0.3.0"
-  :registry "canonical_refs.yaml"
+  :registry "canonical_refs.edn"
   :ignore ["*.md" "!docs/**/*.md"]
   :languages
   {
@@ -38,10 +38,10 @@ Every field is optional, and the default is what a project without the field has
 | --- | --- | --- |
 | `:version` | the project's version, a string | none |
 | `:canon` | the canon version the vetting files were written with | none |
-| `:registry` | the reference registry file | `"canonical_refs.yaml"` |
-| `:decisions` | the decision ledger file | `"canonical_decisions.yaml"` |
+| `:registry` | the reference registry file ([ledgers](ledgers.md)) | `"canonical_refs.edn"` |
+| `:decisions` | the decision ledger file | `"canonical_decisions.edn"` |
 | `:vetting` | the vetting directory | `"canonical_vetting"` |
-| `:exemptions` | the exemptions file | `"canonical_exemptions.yaml"` |
+| `:exemptions` | the exemptions file | `"canonical_exemptions.edn"` |
 | `:runs` | the file of the runs verdicts were decided against | `"canonical_runs.yaml"` |
 | `:ignore` | a vector of ignore patterns, gitignore style, `!` to re-include | `[]` |
 | `:root` | where the sources are, relative to the file | `"."` |
@@ -80,3 +80,5 @@ The files canon writes use one layout, the Allman layout of the owner's brace pr
 ## Moving from canon.yaml
 
 `canon migrate [--check] [DIR]` converts the `canon.yaml` of a directory, and not of the nested projects below it. It keeps the order of the entries and the comments, which it writes above the entry they belong to, and it deletes `canon.yaml` only after the `canon.edn` it wrote has been read back as the configuration `canon.yaml` held. A second run changes nothing. With `--check` it writes nothing, says what would change, and exits with failure if anything would. ref:DEC-canon-edn-config
+
+The ledgers move separately: `canon migrate --ledgers` converts the YAML ledgers and verdict files, names the EDN files here, and rewrites the ids that cite them, and [the ledgers' reference](ledgers.md) describes what it produces. Run `canon migrate` first. ref:DEC-edn-ledgers

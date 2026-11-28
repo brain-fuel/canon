@@ -40,6 +40,7 @@ import Canon.Cache
 import Canon.Config
 import Canon.Config.Read (readConfigFile)
 import Canon.Decisions
+import Canon.Ledger.Edn (isLegacyFile)
 import Canon.Exemptions
 import Canon.Version (canonVersion, patchCompatible, renderVersion)
 import Canon.Extract.Grammar
@@ -84,7 +85,7 @@ import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import System.Directory (doesDirectoryExist, doesFileExist, listDirectory, removeFile)
-import System.FilePath (makeRelative, normalise, takeExtension, takeFileName, (</>))
+import System.FilePath (makeRelative, normalise, replaceExtension, takeExtension, takeFileName, (</>))
 
 -- | A project with its three canonical files and its vetting directory loaded, the git provider
 -- that answers for the side of the repository it was read from, and, for a snapshot of the index
@@ -153,14 +154,16 @@ loadProjectWith side ignored directory = do
   case configResult of
     Left err -> pure (Left (ProjectConfigError err))
     Right config -> do
-      registry <- loadOptional (directory </> configRegistry config) (configRegistry config == defaultRegistryFileName) emptyRegistry readRegistryFile ProjectRegistryError
-      ledger <- loadOptional (directory </> configDecisions config) (configDecisions config == defaultDecisionsFileName) emptyLedger readLedgerFile ProjectLedgerError
-      vetting <- loadVetting (directory </> configVetting config) (configVetting config == defaultVettingDirectory)
-      exemptions <- loadOptional (directory </> configExemptions config) (configExemptions config == defaultExemptionsFileName) emptyExemptions readExemptionsFile ProjectExemptionsError
+      -- The ledgers of a revision from before canon 0.4.0 are YAML, and are read as they were
+      -- written; the working tree must hold EDN. ref:DEC-edn-ledgers
+      registry <- loadLedger earlier directory (configRegistry config) (configRegistry config == defaultRegistryFileName) emptyRegistry (readRegistryFile, readLegacyRegistryFile) ProjectRegistryError
+      ledger <- loadLedger earlier directory (configDecisions config) (configDecisions config == defaultDecisionsFileName) emptyLedger (readLedgerFile, readLegacyLedgerFile) ProjectLedgerError
+      vetting <- loadVetting earlier (directory </> configVetting config) (configVetting config == defaultVettingDirectory)
+      exemptions <- loadLedger earlier directory (configExemptions config) (configExemptions config == defaultExemptionsFileName) emptyExemptions (readExemptionsFile, readLegacyExemptionsFile) ProjectExemptionsError
       pure ((\r l v e -> Project directory config r l v e (sideGitProvider side) side ignored directory) <$> registry <*> ledger <*> vetting <*> exemptions)
 
-loadVetting :: FilePath -> Bool -> IO (Either ProjectError (Maybe Vetting))
-loadVetting path isDefault = do
+loadVetting :: Bool -> FilePath -> Bool -> IO (Either ProjectError (Maybe Vetting))
+loadVetting earlier path isDefault = do
   isDirectory <- doesDirectoryExist path
   isFile <- doesFileExist path
   oldFile <- doesFileExist (path ++ ".yaml")
@@ -168,7 +171,7 @@ loadVetting path isDefault = do
     then pure (Left (ProjectVettingError (VettingIsFile (if isFile then path else path ++ ".yaml"))))
     else
       if isDirectory
-        then either (Left . ProjectVettingError) (Right . Just) <$> readVettingDirectory path
+        then either (Left . ProjectVettingError) (Right . Just) <$> readVettingDirectory earlier path
         else pure (if isDefault then Right Nothing else Left (ProjectVettingError (VettingUnreadable path "directory not found")))
 
 -- | The assessor of every verdict, read once per project from a blame of each vetting file.
@@ -188,12 +191,22 @@ projectMaterials project decisions =
   where
     config = projectConfig project
 
-loadOptional :: FilePath -> Bool -> a -> (FilePath -> IO (Either e a)) -> (e -> ProjectError) -> IO (Either ProjectError a)
-loadOptional path isDefault empty reader wrap = do
+-- A ledger as a revision holds it. A file that exists is read by its extension, EDN, or YAML where
+-- the revision is from before canon 0.4.0; a ledger with its default name that is absent is the
+-- YAML file of that name in such a revision, and an empty ledger otherwise.
+loadLedger :: Bool -> FilePath -> FilePath -> Bool -> a -> (FilePath -> IO (Either e a), FilePath -> IO (Either e a)) -> (e -> ProjectError) -> IO (Either ProjectError a)
+loadLedger earlier directory name isDefault empty (readEdn, readYaml) wrap = do
+  let path = directory </> name
+      yamlPath = directory </> replaceExtension name ".yaml"
   present <- doesFileExist path
-  if not present && isDefault
-    then pure (Right empty)
-    else either (Left . wrap) Right <$> reader path
+  yamlPresent <- doesFileExist yamlPath
+  let read' p = either (Left . wrap) Right <$> (if isLegacyFile p && earlier then readYaml p else readEdn p)
+  if present
+    then read' path
+    else
+      if isDefault && yamlPresent
+        then read' yamlPath
+        else if isDefault then pure (Right empty) else read' path
 
 -- | The files a check visits, honouring git's ignores and canon's own patterns, and stopping at
 -- nested projects. ref:DEC-honour-gitignore
@@ -248,7 +261,7 @@ surveyProject unread target = do
   (project, facts) <- withFacts unread
   walked <- projectFiles project target
   assessments <- projectAssessments project
-  extracted <- linkSignatures (configLanguages (projectConfig project)) <$> extractAllWith facts project walked
+  extracted <- map (quietLedger project) . linkSignatures (configLanguages (projectConfig project)) <$> extractAllWith facts project walked
   -- Each file is checked on its own, so the files are checked at once, each result forced where
   -- it is made rather than where it is read.
   checked <- mapConcurrently (forced . checkExtraction project assessments) extracted
@@ -273,6 +286,18 @@ surveyProject unread target = do
       , surveyMaterials = projectMaterials project decisions
       , surveyFindings = [(f, exemptFinding project f) | f <- own ++ signOff]
       }
+
+-- | A ledger file is an EDN file whose entries read as decisions, each :answer a Why, but its
+-- entries are signed as ledger material under the key of each, once, and what a Why in them cites
+-- was never counted: so the comments of the project's own ledger files are left out of the check,
+-- the vetting and the citations, as they were while the ledgers were YAML. ref:DEC-edn-ledgers
+quietLedger :: Project -> (FilePath, Either Text Extraction) -> (FilePath, Either Text Extraction)
+quietLedger project (path, extraction)
+  | normalise path `elem` ledgerPaths = (path, fmap (\e -> e {extractionModel = (extractionModel e) {modelDecisions = []}}) extraction)
+  | otherwise = (path, extraction)
+  where
+    config = projectConfig project
+    ledgerPaths = map (resolvePath project) [configDecisions config, configRegistry config, configExemptions config]
 
 -- | A file's check with its findings and key sets evaluated.
 forced :: ([Finding], Set.Set ReferenceKey, Set.Set VettingKey, Set.Set ReferenceKey) -> IO ([Finding], Set.Set ReferenceKey, Set.Set VettingKey, Set.Set ReferenceKey)
@@ -320,10 +345,13 @@ exemptFinding project = exempt
     vetting = maybe emptyVetting id (projectVetting project)
     relative w = T.pack (makeRelative (normalise (projectDirectory project)) (normalise (wherePath w)))
     subjectOfKind k = case fileOf vetting k of
-      Just shard -> T.pack (maybe shard id (stripSuffix ".yaml" (dropKind shard)))
+      Just shard -> T.pack (maybe shard id (stripVerdictSuffix (dropKind shard)))
       Nothing -> renderVettingKey k
     dropKind shard = drop 1 (dropWhile (/= '/') shard)
     stripSuffix suffix s = if suffix `isSuffixOf'` s then Just (take (length s - length suffix) s) else Nothing
+    stripVerdictSuffix s = case stripSuffix ".edn" s of
+      Just t -> Just t
+      Nothing -> stripSuffix ".yaml" s
     isSuffixOf' suffix s = reverse suffix == take (length suffix) (reverse s)
     -- A page is exempted by its path, like a comment; the other materials by their key.
     subjectOfMaterial k = case k of

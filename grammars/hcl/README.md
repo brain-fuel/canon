@@ -7,7 +7,7 @@ written in. They are written for canon, under canon's MIT license (Copyright
 [HCL native syntax specification](https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md).
 `canonically_commented/` holds the dialect canon extracts Terraform units
 with. The decision is recorded as `DEC-hcl-grammar` in canon's
-`canonical_decisions.yaml`.
+`canonical_decisions.edn`.
 
 ## Why not the grammars-v4 grammar
 

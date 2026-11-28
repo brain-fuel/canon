@@ -146,7 +146,7 @@ pageExtraction config doc = Extraction (Model "folio" (configVersion config) Not
     why = (toWy (proseText (docProse doc))) {whyReferences = whyReferences (toWy (proseText (docProse doc))) ++ mapMaybe videoKey [Map.lookup "video" (docFront doc)]}
     toWy = toWhy . parseCanonicalComment
     videoKey v = case v of
-      Just k | isReferenceKey k -> Just (ReferenceKey k)
+      Just k | isReferenceKey k -> Just (ReferenceKey (normalizeKey k))
       _ -> Nothing
     root =
       CodeUnit

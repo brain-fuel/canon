@@ -255,7 +255,7 @@ prop_fsharpProfileBindsDocCommentsExemptsPrivateDeclarationsAndRecognisesTests =
         , "fsharp/Shapes.fs/module/Shapes.Drawing/function/``uncommented property``"
         , "fsharp/Shapes.fs/module/Shapes.Drawing/value/tests"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | An F# fixture extracted through the sample's profile under a path.
 extractAt :: FilePath -> Text -> PropertyT IO Extraction

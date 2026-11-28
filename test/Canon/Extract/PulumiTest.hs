@@ -176,7 +176,7 @@ prop_pulumiDialectMakesUnitsOfResourcesVariablesOutputsAndConfigKeys = withTests
         ]
   whyOf "instanceType" === ["The size of every instance. ref:REQ-size"]
   whyOf "region" === ["The region every resource lives in,\nas ref:REQ-region requires."]
-  map whyReferences (whys "region") === [[ReferenceKey "REQ-region"]]
+  map whyReferences (whys "region") === [[ReferenceKey "req/region"]]
   whyOf "ami" === ["Looked up once, so every instance shares one image."]
   whyOf "site-bucket" === ["The bucket the site is served from,\none per stack."]
   whyOf "index.html" === []

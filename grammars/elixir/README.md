@@ -22,7 +22,7 @@ a newline (87), such as one before a leading `|>` (20 more stopped at the
 `|>` itself), or at a quoted keyword key such as `"bench.encode": [...]`.
 Its strings have no interpolation, so a quote inside `#{...}` ends them.
 The decision is recorded as `DEC-elixir-grammar` in canon's
-`canonical_decisions.yaml`.
+`canonical_decisions.edn`.
 
 ## Design
 

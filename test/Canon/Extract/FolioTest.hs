@@ -73,7 +73,7 @@ prop_theFolioDialectReadsCanonsPagesIntoADocUnitAndItsSections = withTests 1 $ p
         ]
   take 1 (whysOf model) === [("folio/docs/explanation/folio.md/doc/canon.folio", "id: canon.folio\nkind: explanation\ntitle: The Folio, or why a page can be the source of its code")]
   [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model]
-    === [[], [ReferenceKey "DEC-folio-language"], [ReferenceKey "DEC-section-prose-is-why"], [ReferenceKey "DEC-units-by-tangled-path"], map ReferenceKey ["DEC-docs-tree", "DEC-doc-kind", "DEC-video-reference", "diataxis"]]
+    === [[], [ReferenceKey "dec/folio-language"], [ReferenceKey "dec/section-prose-is-why"], [ReferenceKey "dec/units-by-tangled-path"], map ReferenceKey ["dec/docs-tree", "dec/doc-kind", "dec/video-reference", "diataxis"]]
   let howTo = "docs/how-to/tangle.md"
   tangle <- evalIO (T.pack <$> readFile howTo)
   Extraction tangleModel tangleFindings <- extractDialect howTo tangle
@@ -122,7 +122,7 @@ prop_theFolioDialectBindsFrontMatterToThePageOnlyAtItsTop = withTests 1 $ proper
     === [ ("folio/docs/how-to/draw.md/doc/shapes.how-to.draw", "id: shapes.how-to.draw\nkind: how-to\ntitle: Draw a shape\nvideo: draw-video")
         , ("folio/docs/how-to/draw.md/doc/shapes.how-to.draw/section/Draw", "Drawing needs a canvas. ref:DEC-canvas\nWrite `ref:not-a-citation` to cite.")
         ]
-  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "draw-video"], [ReferenceKey "DEC-canvas"]]
+  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "draw-video"], [ReferenceKey "dec/canvas"]]
   map (whatName . answerValue . unitWhat) (modelAllUnits model) === ["docs/how-to/draw.md", "shapes.how-to.draw", "Draw"]
   length [() | OrphanDocComment _ _ <- findings] === 0
 
@@ -153,7 +153,7 @@ prop_theFolioDialectReadsAllOfASectionsProseAsItsWhyAndItsBlocksAsItsHow = withT
           ]
       )
   whysOf model === [("folio/docs/how-to/draw.md/section/Draw", "Drawing needs a canvas. ref:DEC-canvas\n\nProse after the block. ref:DEC-after\n\nThe last word.")]
-  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "DEC-canvas", ReferenceKey "DEC-after"]]
+  [whyReferences (answerValue (decisionWhy d)) | d <- modelDecisions model] === [[ReferenceKey "dec/canvas", ReferenceKey "dec/after"]]
   [howText (answerValue (unitHow u)) | u <- modelAllUnits model, whatName (answerValue (unitWhat u)) == "Draw"]
     === ["```haskell file=src/Draw.hs def=draw\ndraw = undefined\n```\n\n```haskell file=src/Draw.hs def=erase\nerase = undefined\n```"]
   length [() | OrphanDocComment _ _ <- findings] === 0

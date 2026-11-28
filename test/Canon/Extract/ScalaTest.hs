@@ -466,7 +466,7 @@ prop_theScalaProfileBindsScaladocAcrossAnnotationsExemptsPrivateAndOverridingMem
         ]
   [() | OrphanDocComment _ _ <- findings] === []
   [(whatName (answerValue (unitWhat u)), unitTest u) | u <- modelAllUnits model, unitTest u] === [("squareArea", True), ("uncommented", True)]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
   Extraction suite _ <-
     extractAt
       "src/test/scala/shapes/ShapesSuite.scala"

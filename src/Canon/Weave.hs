@@ -16,7 +16,7 @@ module Canon.Weave
 
 import Canon.Folio (Document (..), Element (..), quadrants)
 import Canon.Highlight (Piece (..))
-import Canon.Model.Id (ReferenceKey (..), isReferenceKey)
+import Canon.Model.Id (ReferenceKey (..), isReferenceKey, normalizeKey)
 import Data.Char (isDigit, isSpace)
 import Data.List (sortOn)
 import qualified Data.Map.Strict as Map
@@ -237,7 +237,7 @@ inline resolve = T.concat . map piece . spans
     word w = case T.stripPrefix "ref:" w of
       Just k ->
         let (key, punctuation) = T.span (\c -> c /= ',' && c /= '.' && c /= ';' && c /= ')') k
-         in case (isReferenceKey key, resolve (ReferenceKey key)) of
+         in case (isReferenceKey key, resolve (ReferenceKey (normalizeKey key))) of
               (True, Just (title, locator)) -> "<a class=\"cite\" href=\"" <> escape locator <> "\" title=\"" <> escape title <> "\">" <> escape key <> "</a>" <> punctuation
               (True, Nothing) -> "<span class=\"cite unresolved\">" <> escape key <> "</span>" <> punctuation
               _ -> w

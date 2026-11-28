@@ -108,7 +108,7 @@ and has no port of the `CSharpLexerBase` and `CSharpParserBase` classes, so
 the lexer's base class is ported as the `Canon.Antlr4.Lex.CSharp` hook, the
 lexer's predicates are replaced, and C# 8 to 14 syntax is added. Every change
 is marked `// canon:` in the grammar and recorded as `DEC-csharp-grammar`
-in canon's `canonical_decisions.yaml`:
+in canon's `canonical_decisions.edn`:
 
 - The hook tracks the braces of each interpolation hole, so the brace that
   closes a hole returns to the string, and switches to the format mode at a

@@ -38,11 +38,11 @@ bodyStripped :: Property
 bodyStripped = withTests 1 $ property $ do
   docCommentBody "/** Match stuff like @init {int i;} */" === "Match stuff like @init {int i;}"
   docCommentBody "/**\n * first line\n * second ref:REQ-42\n */" === "first line\nsecond ref:REQ-42"
-  canonicalReferences (parseCanonicalComment "/** because of ref:REQ-42 and ref:warth-2008 */") === [ReferenceKey "REQ-42", ReferenceKey "warth-2008"]
+  canonicalReferences (parseCanonicalComment "/** because of ref:REQ-42 and ref:warth-2008 */") === [ReferenceKey "req/42", ReferenceKey "warth-2008"]
 
 trailingPunctuation :: Property
 trailingPunctuation = withTests 1 $ property $ do
-  referenceTokens "see ref:REQ-42, then ref:warth-2008." === [ReferenceKey "REQ-42", ReferenceKey "warth-2008"]
+  referenceTokens "see ref:REQ-42, then ref:warth-2008." === [ReferenceKey "req/42", ReferenceKey "warth-2008"]
   referenceTokens "ref: nothing ref:bad/key ref:" === []
 
 licenseKeys :: Property

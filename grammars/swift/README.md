@@ -14,7 +14,7 @@ chapter and the compiler's lexer, and the `#if` reading follows the
 [Compiler Control Statements](https://docs.swift.org/swift-book/documentation/the-swift-programming-language/statements/#Compiler-Control-Statements)
 section. The grammar, its hook, and the profile are recorded as
 `DEC-swift-grammar` and the dialect as `DEC-swift-dialect` in canon's
-`canonical_decisions.yaml`, and these sources as `swift-grammar-summary`,
+`canonical_decisions.edn`, and these sources as `swift-grammar-summary`,
 `swift-lexical-structure`, `swift-statements`, `swift-compiler-control`,
 `swift-access-control`, `swift-regex-literals`, `swift-syntax-parser`, and
 `docc` in its registry.

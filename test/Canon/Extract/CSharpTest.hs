@@ -254,7 +254,7 @@ prop_csharpProfileBindsXmlDocsRequiresThemOnPublicMembersAndRecognisesTests = wi
         , "csharp/Shapes.cs/namespace/Shapes/class/ShapeTests/method/NUnitCase"
         , "csharp/Shapes.cs/namespace/Shapes/class/ShapeTests/method/MsTestMethod"
         ]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "squares" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "squares" "here"))) model] === []
 
 -- | A C# fixture extracted through the sample's profile.
 extractFixture :: Text -> PropertyT IO (Extraction)

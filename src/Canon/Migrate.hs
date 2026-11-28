@@ -10,6 +10,7 @@ module Canon.Migrate
   , migrateDirectory
   , renderMigration
   , yamlToEdn
+  , yamlComments
   ) where
 
 import Canon.Config (configFileName, legacyConfigFileName, readLegacyConfigFile, renderConfigError)

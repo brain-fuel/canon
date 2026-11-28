@@ -241,7 +241,7 @@ prop_theClojureDialectBindsDocstringsToDefinitionsRequiresThemOnPublicApiAndRepo
         , ("clojure/shapes.clj/deftest/square-area", "Squares have area w*h. ref:REQ-area")
         ]
   [(renderUnitId (NonEmpty.head (decisionUnits d)), whyReferences (answerValue (decisionWhy d))) | d <- take 2 (modelDecisions model)]
-    === [("clojure/shapes.clj", [ReferenceKey "some-key"]), ("clojure/shapes.clj/function/area", [ReferenceKey "REQ-area"])]
+    === [("clojure/shapes.clj", [ReferenceKey "some-key"]), ("clojure/shapes.clj/function/area", [ReferenceKey "req/area"])]
   length [() | OrphanDocComment _ _ <- findings] === 1
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model]
     === [ "clojure/shapes.clj/function/perimeter"
@@ -297,7 +297,7 @@ prop_theClojureDialectReadsLibraryDefinitionMacrosAndDefmethodsAsUnitsAndComment
         , ("method", "render.\"square\"")
         ]
   [(renderUnitId u, whyText (answerValue (decisionWhy d)), whyReferences (answerValue (decisionWhy d))) | d <- modelDecisions model, u <- NonEmpty.toList (decisionUnits d)]
-    === [("clojure/elements.clj/def/link-to", "Wraps content in a link. ref:REQ-links", [ReferenceKey "REQ-links"])]
+    === [("clojure/elements.clj/def/link-to", "Wraps content in a link. ref:REQ-links", [ReferenceKey "req/links"])]
   length [() | OrphanDocComment _ _ <- findings] === 0
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model] === ["clojure/elements.clj/multimethod/render"]
 

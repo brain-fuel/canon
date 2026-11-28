@@ -14,7 +14,7 @@ and the indentation hook follows `Scanners.scala` and the reference's
 section. [PLDB's Scala entry](https://pldb.io/concepts/scala.html) was
 consulted for Scala's keywords and comment forms. The grammar is recorded as
 `DEC-scala-grammar`, the hook as `DEC-scala-indentation`, and the dialect as
-`DEC-scala-dialect` in canon's `canonical_decisions.yaml`, and these sources as
+`DEC-scala-dialect` in canon's `canonical_decisions.edn`, and these sources as
 `scala3-syntax`, `scala3-compiler-parser`, `scala3-compiler-scanners`,
 `scala3-indentation`, and `pldb-scala` in its registry.
 

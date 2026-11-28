@@ -51,17 +51,17 @@ itself.
    is not written down in canonical form, or in `to_be_removed/` pending a
    canonical place, it cannot be trusted. Tool memory, chat history, and
    recollection do not count.
-5. **`canon.edn` and `canonical_refs.yaml` live at the project root.**
+5. **`canon.edn` and `canonical_refs.edn` live at the project root.**
    `canon.edn` is canon's configuration: the project version, the paths of
    the registry, the ledger, and the vetting directory, the languages, and
-   the kinds of vetting rows other tools raise. `canonical_refs.yaml` is the reference registry, the single
+   the kinds of vetting rows other tools raise. `canonical_refs.edn` is the reference registry, the single
    canonical source for every article, paper, ticket, requirement, package,
    discussion, license, video, piece of code, or piece of documentation that
    a comment cites. Each entry maps a key to a kind, a title,
    and a locator. Comments cite keys only. Neither file carries comments.
-6. **Decisions live in `canonical_decisions.yaml` at the project root.** Every
+6. **Decisions live in `canonical_decisions.edn` at the project root.** Every
    decision, open or closed, is an entry keyed like a reference, so a comment
-   cites it with the same `ref:KEY` form. An entry is never deleted; its
+   cites it with the same `ref:KEY` form, which is `dec/name` for a decision, `req/name` for a requirement and the bare name for any other entry (the ledgers are EDN since canon 0.4.0, keyed by `:dec/name`, `:req/name` and `:ref/name`, and `canon migrate --ledgers` converts YAML ones). An entry is never deleted; its
    status moves from `open` to `decided`, or to `superseded` by another key.
    An open entry names the version by which it must be revisited, and
    `canon check` fails once the project version reaches it. A decided entry
@@ -97,7 +97,7 @@ itself.
    its trailers. An edit to signed material makes its verdict stale, and the
    report is invalid while anything is pending.
 
-10. **A subject may be exempt until a version, in `canonical_exemptions.yaml`.**
+10. **A subject may be exempt until a version, in `canonical_exemptions.edn`.**
     A project just adopted owes more than anyone can pay at once. An entry
     names a subject, a path pattern in gitignore form or a key written in
     full, the kinds it covers, a reason, and the version to revisit by, and
@@ -277,12 +277,12 @@ counts until a human has read it. The flow is:
    the path it judges and a review tool can read and rewrite exactly the
    files `canon` checks. Comment verdicts mirror the source tree under
    `comment/`, so the comments of `src/Canon/Walk.hs` are judged in
-   `canonical_vetting/comment/src/Canon/Walk.hs.yaml`; the ledger's verdicts
-   are in `canonical_vetting/ledger/canonical_decisions.yaml` and the
-   registry's in `canonical_vetting/registry/canonical_refs.yaml`. Every file
-   keeps one key per line with the verdict on its own line, which is what
-   `git blame` is asked about, and keys are written in full so a file reads
-   alone. A `canonical_vetting.yaml` from before this layout is refused with
+   `canonical_vetting/comment/src/Canon/Walk.hs.edn`; the ledger's verdicts
+   are in `canonical_vetting/ledger/canonical_decisions.edn` and the
+   registry's in `canonical_vetting/registry/canonical_refs.edn`. Every file
+   is EDN, one map of its keys, each written in full so a file reads alone,
+   and each record on one line where it fits, so the verdict is on a line
+   that `git blame` is asked about. A `canonical_vetting.yaml` from before this layout is refused with
    the instruction to delete it and ingest again.
 
    Other tools raise other kinds of material, such as the surviving mutants
@@ -412,7 +412,7 @@ unavailable.
 
 ## Decisions
 
-`canonical_decisions.yaml` is the ledger of decisions. Each entry has a
+`canonical_decisions.edn` is the ledger of decisions. Each entry has a
 `status`, a `question`, the version it was `opened` in, and then either a
 `revisit` version while open, an `answer` and a `decided` version once
 decided, or the key it is superseded `by`. It may cite registry `refs` and
@@ -2110,8 +2110,8 @@ canon/
 ├── README.md              # this file
 ├── CHANGELOG.md           # release history; required for Hackage-publishable projects
 ├── canon.edn             # canon configuration
-├── canonical_refs.yaml    # the reference registry
-├── canonical_decisions.yaml  # the decision ledger
+├── canonical_refs.edn    # the reference registry
+├── canonical_decisions.edn  # the decision ledger
 ├── LICENSE
 ├── install_toolchain.sh   # installs the build toolchain
 ├── Makefile               # the front door: make and a verb runs the Stack commands below
@@ -2127,9 +2127,9 @@ canon/
 │   ├── Canon/Model.hs     # the canonical model root and its parts under Canon/Model/
 │   ├── Canon/Model/       # ids, evidence, answers, units, decisions, YAML, findings, checks
 │   ├── Canon/Git/         # commits, log and blame parsing, the git provider and its shell implementation
-│   ├── Canon/Registry.hs  # canonical_refs.yaml
-│   ├── Canon/Decisions.hs # canonical_decisions.yaml
-│   ├── Canon/Exemptions.hs # canonical_exemptions.yaml: subjects not owed until a version
+│   ├── Canon/Registry.hs  # canonical_refs.edn
+│   ├── Canon/Decisions.hs # canonical_decisions.edn
+│   ├── Canon/Exemptions.hs # canonical_exemptions.edn: subjects not owed until a version
 │   ├── Canon/Vetting.hs   # canonical_vetting/: verdicts per kind and subject, digests, assessors from git blame
 │   ├── Canon/Version.hs   # semantic versions and their precedence
 │   ├── Canon/Ignore.hs    # gitignore-style patterns
@@ -2173,8 +2173,8 @@ canon/
 ├── lang_samples/          # nested sample projects in other languages, sources as submodules
 │   └── <sample>/
 │       ├── canon.edn     # root: source, plus the language profile
-│       ├── canonical_refs.yaml
-│       ├── canonical_decisions.yaml
+│       ├── canonical_refs.edn
+│       ├── canonical_decisions.edn
 │       └── source/        # the upstream project, a git submodule
 ├── grammars/              # language grammars canon uses to extract meaning from code
 │   ├── antlr4/            # ANTLR's own meta-grammar, which canon reads first

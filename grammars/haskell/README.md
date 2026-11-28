@@ -4,7 +4,7 @@
 [antlr/grammars-v4](https://github.com/antlr/grammars-v4) (BSD-3-Clause,
 Copyright (c) 2020 Evgeniy Slobodkin), with canon's changes. Every change is
 marked `// canon:` in the grammar and recorded as `DEC-haskell-grammar-fixes`
-in canon's `canonical_decisions.yaml`. The layout algorithm that the
+in canon's `canonical_decisions.edn`. The layout algorithm that the
 upstream port's `HaskellBaseLexer` implements is ported as a lexer hook,
 `src/Canon/Antlr4/Lex/Haskell.hs`, selected by the lexer's `superClass`.
 `canonically_commented/` holds the dialect canon extracts Haskell units with,

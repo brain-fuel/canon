@@ -99,7 +99,7 @@ prop_aCalmDescriptionYieldsItsNodesRelationshipsAndFlowsWithTheirDescriptionsAsW
         , ("calm/arch.calm.json/flow/place-order", Required)
         ]
   [(renderDecisionId (decisionId d), whyReferences (answerValue (decisionWhy d))) | d <- modelDecisions model]
-    === [ ("decision/calm/arch.calm.json/node/gateway", [ReferenceKey "REQ-routing"])
+    === [ ("decision/calm/arch.calm.json/node/gateway", [ReferenceKey "req/routing"])
         , ("decision/calm/arch.calm.json/node/orders", [])
         , ("decision/calm/arch.calm.json/relationship/gateway-orders", [])
         , ("decision/calm/arch.calm.json/flow/place-order", [])

@@ -26,7 +26,7 @@ their headers (Copyright (c) 2010 The Rust Project Developers, Copyright (c)
 2020-2022 Student Main). The README above is upstream's. canon interprets the
 grammar itself and has no port of the `RustLexerBase` and `RustParserBase`
 classes, so every change is marked `// canon:` in the grammar and recorded as
-`DEC-rust-grammar` in canon's `canonical_decisions.yaml`:
+`DEC-rust-grammar` in canon's `canonical_decisions.edn`:
 
 - `SHEBANG` loses its start-of-file predicate and may not continue with `[`,
   so `#![no_std]` stays an inner attribute.

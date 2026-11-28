@@ -13,7 +13,7 @@ module Canon.CanonicalComment
   ) where
 
 import Canon.Model.Answer (Why (..))
-import Canon.Model.Id (ReferenceKey (..), isReferenceKey)
+import Canon.Model.Id (ReferenceKey (..), isReferenceKey, normalizeKey)
 import Data.Char (isAlpha, isAsciiLower, isDigit)
 import Data.List (nub)
 import Data.Maybe (mapMaybe)
@@ -168,9 +168,10 @@ keyedTokens prefix = nub . mapMaybe keyOf . T.words
     keyOf token = do
       rest <- T.stripPrefix prefix token
       let key = T.dropWhileEnd (`elem` (".,;:)!?" :: String)) (T.takeWhile (/= '<') rest)
-      if isReferenceKey key then Just (ReferenceKey key) else Nothing
+      if isReferenceKey key then Just (ReferenceKey (normalizeKey key)) else Nothing
 
--- | The ref keys cited in a body, in order and without repeats. A key ends where markup starts, so a
+-- | The ref keys cited in a body, in order and without repeats, an id as it was written before
+-- canon 0.4.0 (DEC-x) read as the id it has now (dec/x). A key ends where markup starts, so a
 -- key closed by an XML tag in a C# or F# doc comment is cited without the tag. ref:DEC-csharp-grammar
 referenceTokens :: Text -> [ReferenceKey]
 referenceTokens = keyedTokens referencePrefix

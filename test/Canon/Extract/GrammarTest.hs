@@ -336,7 +336,7 @@ javaDialect = withTests 1 $ property $ do
   length [() | OrphanDocComment _ _ <- findings] === 3
   [renderUnitId u | MissingCanonicalComment u _ <- checkModel emptyRegistry emptyLedger model] === ["java/A.java/package/p/class/A/method/n", "java/A.java/package/p/class/A/method/u", "java/A.java/package/p/interface/I/method/k"]
   [renderUnitId u | TestWithoutRequirement u _ <- checkTests emptyRegistry model] === ["java/A.java/package/p/class/A/method/t"]
-  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "REQ-1") (Reference Requirement "t" "here"))) model] === []
+  [renderUnitId u | TestWithoutRequirement u _ <- checkTests (Registry (Map.singleton (ReferenceKey "req/1") (Reference Requirement "t" "here"))) model] === []
 
 -- | Javadoc may stand anywhere a comment may, and one inside an expression or between arguments
 -- documents nothing, so it must not stop a Java project's check: the file parses, each member keeps
