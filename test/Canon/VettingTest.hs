@@ -9,7 +9,7 @@ import Canon.Model.Finding (Finding (..), Severity (..), findingSeverity)
 import Canon.Config (Config (..), Disposition (..), defaultConfig)
 import Canon.Decisions (DecisionEntry (entryQuestion), Ledger (..), emptyLedger)
 import Canon.Model.Gen (genDecisionEntry, genDecisionId, genModel, genReference, genVetting, genVettingEntries, genVersion, genWhere, genWhy)
-import Canon.Registry (Reference (..), Registry (..), emptyRegistry)
+import Canon.Registry (Reference (..), ReferenceKind (..), Registry (..), emptyRegistry)
 import Canon.Model.Yaml (decodeSorted, encodeSorted)
 import Canon.Span (Position (..), Span (..))
 import Canon.Version (parseVersion)
@@ -38,6 +38,7 @@ tests =
     , testProperty "the assessor is the author of the commit that wrote the verdict" assessorFromBlame
     , testProperty "an entry whose decision no longer exists is an orphan verdict" orphanVerdicts
     , testProperty "ledger and registry entries are material: pending until signed, stale when edited" materialSignOff
+    , testProperty "the digest of a registry row reads the ids of its title and its locator in the old form" registryDigestKeepsLegacyIds
     , testProperty "the old comment-only key form still reads" legacyKeys
     , testProperty "rows of a declared kind are pending while open and reported when unknown" declaredKinds
     , testProperty "a pending row of vanished material is dropped and a signed one never is" prop_aPendingRowOfVanishedMaterialIsDroppedAndASignedOneNeverIs
@@ -81,6 +82,15 @@ materialSignOff = property $ do
   let edited = Ledger (Map.singleton key entry {entryQuestion = entryQuestion entry <> "?"})
   [k | MaterialStale k <- materialFindings Nothing signed Map.empty edited registry] === [LedgerKey key]
   [k | VerdictOrphan k <- orphanVerdictFindings signed (Set.singleton (LedgerKey key))] === [RegistryKey refKey]
+
+-- | A verdict signed over a registry row before its ids were rewritten still applies after: the
+-- digest of a locator that says canonical_decisions.yaml#dec/a is the one of canonical_decisions.yaml#DEC-a.
+-- ref:dec/edn-ledgers
+registryDigestKeepsLegacyIds :: Property
+registryDigestKeepsLegacyIds = withTests 1 $ property $ do
+  let row title locator = Reference Requirement title locator
+  registryDigest (row "One, see dec/a" "canonical_decisions.yaml#dec/a") === registryDigest (row "One, see DEC-a" "canonical_decisions.yaml#DEC-a")
+  assert (registryDigest (row "One" "canonical_decisions.yaml#dec/a") /= registryDigest (row "One" "canonical_decisions.yaml#dec/b"))
 
 legacyKeys :: Property
 legacyKeys = withTests 1 $ property $ do

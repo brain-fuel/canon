@@ -21,6 +21,7 @@ and this project adheres to
 
 ### Fixed
 
+- `canon migrate --ledgers` rewrites the ids in the locator of a registry entry, as `canonical_decisions.yaml#DEC-x` is `canonical_decisions.yaml#dec/x`, as it did those of a title, so that a second run finds nothing left to rewrite; a registry with such locators was left with them for the second run to find. The digest of a registry row reads the ids of its locator in the old form, as those of its title, so rewriting them does not change a digest a verdict was signed over.
 - `canon migrate` converts a canon.yaml written as JSON, whose words are quoted: canon.edn reads the dispositions of `:kinds`, the `:sign-off` setting and `:ledger-order` as a keyword or as a string, as it reads any other name, where it read only a keyword and so refused the string the conversion of a quoted word gives (the `canon.yaml` scaffolds of Rice's Tax's examples failed to convert, with the configuration not reading back).
 
 ### Changed

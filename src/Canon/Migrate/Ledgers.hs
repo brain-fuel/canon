@@ -163,7 +163,9 @@ convertDecisions known path = do
           text = printMapWithComments rows
        in verified (length rows == Map.size new) (fmap (Map.map legacyDecision . ledgerEntries) (parseLedger text) == Right (Map.map legacyDecision old) && parseLedger text == Right (Ledger new)) text
 
--- | The EDN text of a YAML registry, on the same terms.
+-- | The EDN text of a YAML registry, on the same terms: the ids in a title and in a locator, which
+-- points into a ledger as canonical_decisions.yaml#DEC-x does, are written the new way, so that a
+-- second migration finds nothing left to rewrite.
 convertRegistry :: Set Text -> FilePath -> IO (Either Text Text)
 convertRegistry known path = do
   legacy <- readLegacyRegistryFile path
@@ -174,7 +176,7 @@ convertRegistry known path = do
     (_, Left err) -> Left err
     (Right (Registry old), Right keys) ->
       let rw = fst . rewriteText known
-          new = Map.map (\r -> r {referenceTitle = rw (referenceTitle r)}) old
+          new = Map.map (\r -> r {referenceTitle = rw (referenceTitle r), referenceLocator = rw (referenceLocator r)}) old
           rows = [(map rw (Map.findWithDefault [] raw comments), keyValue key, referenceToValue r) | raw <- keys, let key = ReferenceKey (normalizeKey raw), Just r <- [Map.lookup key new]]
           text = printMapWithComments rows
        in verified (length rows == Map.size new) (fmap (Map.map legacyReference . registryEntries) (parseRegistry text) == Right (Map.map legacyReference old) && parseRegistry text == Right (Registry new)) text

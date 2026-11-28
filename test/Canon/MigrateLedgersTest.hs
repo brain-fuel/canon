@@ -102,7 +102,7 @@ yamlRegistry =
     , "REQ-1:"
     , "  kind: requirement"
     , "  title: One, see DEC-a"
-    , "  locator: here"
+    , "  locator: canonical_decisions.yaml#DEC-a"
     , "BSD-3-Clause:"
     , "  kind: license"
     , "  title: BSD"
@@ -185,7 +185,7 @@ migratesAProject = withTests 1 $ property $ do
   assert (T.isInfixOf "  ;; The first of the decisions is listed second, as the file wrote it. See dec/a.\n  :dec/b\n" decisions)
   assert (T.length (fst (T.breakOn "\n  :dec/b\n" decisions)) < T.length (fst (T.breakOn "\n  :dec/a\n" decisions)))
   fmap (Map.keys . registryEntries) (parseRegistry registry) === Right [ReferenceKey "BSD-3-Clause", ReferenceKey "paper-1", ReferenceKey "req/1"]
-  assert ("\"One, see dec/a\"" `T.isInfixOf` registry && ":ref/BSD-3-Clause" `T.isInfixOf` registry && "https://example.test/dec/x" `T.isInfixOf` registry)
+  assert ("\"One, see dec/a\"" `T.isInfixOf` registry && ":ref/BSD-3-Clause" `T.isInfixOf` registry && "https://example.test/dec/x" `T.isInfixOf` registry && "canonical_decisions.yaml#dec/a" `T.isInfixOf` registry)
   fmap (Map.keys . exemptionEntries) (parseExemptions exemptions) === Right ["/src/", "ledger/dec/a"]
   fmap (Map.map exemptionReason . exemptionEntries) (parseExemptions exemptions) === Right (Map.fromList [("/src/", "later"), ("ledger/dec/a", "not yet, see dec/b")])
   -- the verdicts keep their words and digests under keys that are written the new way
