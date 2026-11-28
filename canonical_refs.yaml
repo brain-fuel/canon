@@ -497,3 +497,15 @@ matklad-resilient-ll:
   kind: article
   title: Resilient LL Parsing Tutorial
   locator: https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html
+edn-format-spec:
+  kind: documentation
+  title: "edn, the extensible data notation: the specification of its elements, tags and comments"
+  locator: https://github.com/edn-format/edn
+clojure-tools-reader:
+  kind: code
+  title: "clojure/tools.reader, the Clojure reader and its EDN reader in Clojure, which read the same forms the grammar does"
+  locator: https://github.com/clojure/tools.reader
+rewrite-clj:
+  kind: code
+  title: "rewrite-clj, a lossless tree of EDN and Clojure source that keeps whitespace and comments beside the forms"
+  locator: https://github.com/clj-commons/rewrite-clj

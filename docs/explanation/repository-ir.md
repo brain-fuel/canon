@@ -355,6 +355,12 @@ A step needs grammar labels saying what a call, binding, parameter, clause or in
 
 The names appear in check output, as in `renderHeader: Extract Function from render (derived)`, and as a relation `refactored(new, old, name)` for queries.
 
+## 10. EDN is read by the tree (decided, owner, 2026-11-27)
+
+canon 0.4.0 moves its configuration to `canon.edn` and its ledgers to EDN maps keyed by namespaced keywords, with prose as literal multi-line strings. Their values are read from canon's own lossless tree, not by an EDN library, so a ledger is a file like any other: it has a green tree, its entries are units, and a syntax error is an error node with a line and a column (DEC-edn-grammar).
+
+`grammars/edn` is the grammar, with a plain and a canonically commented form like every language's. A keyword is a colon and its name as two adjacent tokens, so the entry `:dec/lossless-green-tree` is the unit `dec/lossless-green-tree`, and the comment above it is its Why. `Canon.Edn.Value` folds the tree into a typed value (keeping the `N` and `M` suffixes, a map's order and tagged elements uninterpreted) and `Canon.Edn.Print` writes a value in the one layout a generator should use: one map entry to a line, two-space indentation, a string with line breaks as a literal multi-line string, a final newline. Reading what was printed gives the value back, and printing is stable. The grammar is embedded in the executable, so reading a value needs no project. [rewrite-clj](https://github.com/clj-commons/rewrite-clj) is the precedent for a lossless tree of EDN and [tools.reader](https://github.com/clojure/tools.reader) for the values.
+
 ## Open choices
 
 1. ~~Lineage granularity~~: decided, node-level and whole-file, in passes (§6).

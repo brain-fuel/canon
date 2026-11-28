@@ -1,0 +1,20 @@
+;; Decisions are entries of one map, keyed by a namespaced keyword. ref:DEC-edn-grammar
+{;; The tree keeps every byte.
+ :dec/lossless-green-tree
+ {:status :decided
+  :question "Is the tree lossless?"
+  :answer "Yes.
+
+Every byte of the source belongs to one leaf, so the file prints back unchanged.
+  Indented prose and \"quotes\" stay as written."
+  :opened "0.4.0"
+  :refs [:dec/ir-edn-encoding]}
+
+ ;; A second decision, with its comment above it.
+ ;; It has two lines.
+ :dec/edn-grammar {:status :open :question "Which grammar?" :answer nil}
+
+ :plain-key-without-comment 1
+ "string-key" 2
+ sym-key 3 ; trailing comment
+ 42 :integer-key}

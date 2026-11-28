@@ -1,0 +1,11 @@
+;; Every kind of scalar the EDN specification defines.
+[nil true false
+ "a string" "with \"escapes\" and \\ and \t and \n and \u00e9"
+ "a literal
+multi-line string"
+ \a \space \newline \return \tab \u0041 \(
+ 0 42 -17 +5 123N -9N
+ 0.5 -1.5e10 3e2 1.0E-3 12M 3.14M -0.5M
+ foo bar-baz + - . ... foo.bar/baz-qux * ! ? $ % & = < > _x
+ / ns/name
+ :kw :ns/kw :a.b/c-d :1.8]

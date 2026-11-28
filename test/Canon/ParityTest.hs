@@ -37,10 +37,11 @@ data Parity = Parity
   { parityCurrent :: [Text]
   , parityPlanned :: [Text]
   , parityPending :: Map Text [Text]
+  , parityInternal :: [Text]
   }
 
 instance FromJSON Parity where
-  parseJSON = withObject "Parity" $ \o -> Parity <$> o .: "current" <*> o .: "planned" <*> (fromMaybe Map.empty <$> o .:? "pending")
+  parseJSON = withObject "Parity" $ \o -> Parity <$> o .: "current" <*> o .: "planned" <*> (fromMaybe Map.empty <$> o .:? "pending") <*> (fromMaybe [] <$> o .:? "internal")
 
 -- | The root configuration's parity section, which canon itself does not read.
 newtype Root = Root Parity
@@ -116,13 +117,15 @@ prop_everyLawSpecTargetHasAGrammarAProfileADialectAndASample = withTests 1 $ pro
     holdsGrammarOrDialect d = (||) <$> holdsGrammar d <*> holdsGrammar (d </> "canonically_commented")
 
 -- | A grammar no listed language uses is a language canon reads that LawSpec does not target, or a
--- target missing from the list; either way the list and the repository have drifted.
+-- target missing from the list; either way the list and the repository have drifted. A language
+-- canon reads for its own files, as it reads EDN for its configuration and ledgers, is listed under
+-- internal, which names a grammar directory without making the language a LawSpec target.
 -- ref:REQ-lawspec-parity ref:DEC-lawspec-parity
 prop_everyGrammarDirectoryBelongsToALawSpecTarget :: Property
 prop_everyGrammarDirectoryBelongsToALawSpecTarget = withTests 1 $ property $ do
   parity <- readParity
   found <- projects
   directories <- evalIO (sort <$> listDirectory "grammars")
-  let listed = Set.fromList (parityCurrent parity ++ parityPlanned parity)
+  let listed = Set.fromList (parityCurrent parity ++ parityPlanned parity ++ parityInternal parity)
       used = Set.fromList ([g | (_, langs) <- found, (lang, g) <- Map.toList langs, Set.member lang listed] ++ ["grammars" </> T.unpack l | l <- Set.toList listed])
   [d | d <- directories, not (Set.member ("grammars" </> d) used)] === []

@@ -8,6 +8,10 @@ and this project adheres to
 
 ## [Unreleased]
 
+### Added
+
+- EDN is a language canon knows (DEC-edn-grammar; P1 step 3, the foundation for moving the configuration and the ledgers to EDN). `grammars/edn` holds a plain lexer and parser and a `canonically_commented` dialect for the whole of the EDN specification (nil, booleans, multi-line strings, characters, integers with N, floats and decimals with M, symbols, namespaced keywords, lists, vectors, maps, sets, tagged elements, `#_` discard, comments, commas), declared in canon's own `canon.yaml` as the language `edn` for `.edn` files. Each entry of a map at the top of a file is a unit named by its key, a keyword's name without its colon, so `:dec/lossless-green-tree` is the unit `dec/lossless-green-tree`. `Canon.Edn.Value` reads a typed value by folding canon's lossless tree, with the line and column of a syntax error, and has the decoders a configuration or a ledger needs; `Canon.Edn.Print` writes a value in one stable layout, with a string written as a literal multi-line string. The grammar is embedded in the executable (`Canon.Embed`, `Canon.Antlr4.Interpret.interpreterFromSources`), so no library and no file beside the binary is in the read path. Nothing reads canon's configuration or ledgers through it yet.
+
 ### Changed
 
 - The owner reviewed the 11 entries of `test/replay/holdout-2.yaml` where the mining agent and node-passes disagreed (DEC-replay-holdout-2, DEC-replay-negatives): 9 kept their label and 2 negatives were flipped to renames, each confirmed-by owner with the owner's reason as its note. Re-scored with the matcher untouched, node-passes on holdout-2 has precision 0.984 (0.952), recall 0.886 (0.882) and rejection 0.974 (0.925). `canon-replay fmt` now tells a truth file from a candidates file by its top-level key, so a file another YAML tool wrote with quoted keys is recognised.
