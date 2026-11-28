@@ -159,7 +159,7 @@ convertDecisions known path = do
     (Right (Ledger old), Right keys) ->
       let rw = fst . rewriteText known
           new = Map.map (\e -> e {entryQuestion = rw (entryQuestion e), entryAnswer = rw <$> entryAnswer e}) old
-          rows = [(Map.findWithDefault [] raw comments, keyValue key, entryToValue e) | raw <- keys, let key = ReferenceKey (normalizeKey raw), Just e <- [Map.lookup key new]]
+          rows = [(map rw (Map.findWithDefault [] raw comments), keyValue key, entryToValue e) | raw <- keys, let key = ReferenceKey (normalizeKey raw), Just e <- [Map.lookup key new]]
           text = printMapWithComments rows
        in verified (length rows == Map.size new) (fmap (Map.map legacyDecision . ledgerEntries) (parseLedger text) == Right (Map.map legacyDecision old) && parseLedger text == Right (Ledger new)) text
 
@@ -175,7 +175,7 @@ convertRegistry known path = do
     (Right (Registry old), Right keys) ->
       let rw = fst . rewriteText known
           new = Map.map (\r -> r {referenceTitle = rw (referenceTitle r)}) old
-          rows = [(Map.findWithDefault [] raw comments, keyValue key, referenceToValue r) | raw <- keys, let key = ReferenceKey (normalizeKey raw), Just r <- [Map.lookup key new]]
+          rows = [(map rw (Map.findWithDefault [] raw comments), keyValue key, referenceToValue r) | raw <- keys, let key = ReferenceKey (normalizeKey raw), Just r <- [Map.lookup key new]]
           text = printMapWithComments rows
        in verified (length rows == Map.size new) (fmap (Map.map legacyReference . registryEntries) (parseRegistry text) == Right (Map.map legacyReference old) && parseRegistry text == Right (Registry new)) text
 
@@ -198,7 +198,7 @@ convertExemptions known path = do
             ((p, r) : _) -> p <> legacyKey r
             [] -> s
           new = Map.fromList [(subject k, e {exemptionReason = rw (exemptionReason e)}) | (k, e) <- Map.toList old]
-          rows = [(Map.findWithDefault [] raw comments, EStr (subject raw), exemptionToValue e) | raw <- keys, Just e <- [Map.lookup (subject raw) new]]
+          rows = [(map rw (Map.findWithDefault [] raw comments), EStr (subject raw), exemptionToValue e) | raw <- keys, Just e <- [Map.lookup (subject raw) new]]
           text = printMapWithComments rows
           back = Map.fromList [(oldSubject k, e) | (k, e) <- Map.toList (either (const Map.empty) exemptionEntries (parseExemptions text))]
           sameButReason a b = Map.map (\e -> e {exemptionReason = T.empty}) a == Map.map (\e -> e {exemptionReason = T.empty}) b

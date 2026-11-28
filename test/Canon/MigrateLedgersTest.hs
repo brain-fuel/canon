@@ -73,7 +73,7 @@ rewriteIsReversible = property $ do
 yamlDecisions :: Text
 yamlDecisions =
   T.unlines
-    [ "# The first of the decisions is listed second, as the file wrote it."
+    [ "# The first of the decisions is listed second, as the file wrote it. See DEC-a."
     , "DEC-b:"
     , "  status: decided"
     , "  question: Why b?"
@@ -182,7 +182,7 @@ migratesAProject = withTests 1 $ property $ do
   fmap (fmap entryAnswer . Map.lookup (ReferenceKey "dec/b") . ledgerEntries) decoded === Right (Just (Just ("Because of ref:dec/a and ref:req/1,\nover two lines, and dec/a again.\n")))
   fmap (fmap entryBy . Map.lookup (ReferenceKey "dec/a") . ledgerEntries) decoded === Right (Just (Just (ReferenceKey "dec/b")))
   -- in the order the YAML had, with the comment above its entry
-  assert (T.isInfixOf "  ;; The first of the decisions is listed second, as the file wrote it.\n  :dec/b\n" decisions)
+  assert (T.isInfixOf "  ;; The first of the decisions is listed second, as the file wrote it. See dec/a.\n  :dec/b\n" decisions)
   assert (T.length (fst (T.breakOn "\n  :dec/b\n" decisions)) < T.length (fst (T.breakOn "\n  :dec/a\n" decisions)))
   fmap (Map.keys . registryEntries) (parseRegistry registry) === Right [ReferenceKey "BSD-3-Clause", ReferenceKey "paper-1", ReferenceKey "req/1"]
   assert ("\"One, see dec/a\"" `T.isInfixOf` registry && ":ref/BSD-3-Clause" `T.isInfixOf` registry && "https://example.test/dec/x" `T.isInfixOf` registry)
