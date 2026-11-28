@@ -30,13 +30,13 @@ tests =
 -- kept in the new one. ref:DEC-edn-ledgers
 prop_anOldIdIsTheNewIdAndBack :: Property
 prop_anOldIdIsTheNewIdAndBack = withTests 1 $ property $ do
-  normalizeKey "DEC-lossless-green-tree" === "dec/lossless-green-tree"
+  normalizeKey "DEC-example-name" === "dec/example-name"
   normalizeKey "REQ-x" === "req/x"
   normalizeKey "dec/x" === "dec/x"
   normalizeKey "BSD-3-Clause" === "BSD-3-Clause"
   normalizeKey "stardust-reference" === "stardust-reference"
   normalizeKey "DEC-" === "DEC-"
-  legacyKey "dec/lossless-green-tree" === "DEC-lossless-green-tree"
+  legacyKey "dec/example-name" === "DEC-example-name"
   legacyKey "paper-1" === "paper-1"
   map isReferenceKey ["dec/x", "req/a.b-c", "x", "dec/", "/x", "foo/bar", "dec/x/y", "dec/-x"] === [True, True, True, False, False, False, False, False]
   referenceKeyword (ReferenceKey "dec/x") === "dec/x"

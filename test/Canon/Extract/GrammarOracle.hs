@@ -493,7 +493,7 @@ unitsFromTree language profile plans exportsDeclared idPath path source tree
       RuleNode (Name r) _ _ -> r `notElem` ["templateExpr", "docScalar"]
       Labeled _ inner -> isComment inner
       _ -> True
-    keys label prefix n = dedupe [ReferenceKey (maybe t id (T.stripPrefix prefix t)) | t <- labeledTokens label n]
+    keys label prefix n = dedupe [ReferenceKey (normalizeKey (maybe t id (T.stripPrefix prefix t))) | t <- labeledTokens label n]
     dedupe = foldr (\k acc -> k : filter (/= k) acc) []
     labeledTokens wanted n = case n of
       Labeled l inner | l == wanted -> [tokensText inner]
