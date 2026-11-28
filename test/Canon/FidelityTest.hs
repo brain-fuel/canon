@@ -7,7 +7,7 @@ module Canon.FidelityTest (tests) where
 import Canon.Antlr4.Interpret (loadCombinedInterpreter, loadInterpreter)
 import Canon.Config (Config (..), defaultConfig, renderConfigError)
 import Canon.Config.Read (parseConfig)
-import Canon.Edn.Decode (DecodeError (..), renderDecodeError)
+import Canon.Edn.Decode (renderDecodeError)
 import Canon.Edn.Print (printEdn)
 import Canon.Edn.Value (Problem (..), readEdnValue)
 import Canon.Fidelity
@@ -35,7 +35,7 @@ tests =
     [ testProperty "every grammar canon ships, and the opaque file, has a default table of all nine core kinds" prop_everyGrammarHasADefaultTable
     , testProperty "the defaults are in canon's layout, so printing what is read gives the file back" prop_theDefaultsAreInCanonsLayout
     , testProperty "every reorderable set of a default is a rule of the grammar it is written against" prop_theDefaultReorderableSetsAreRulesOfTheirGrammars
-    , testProperty "an opaque file keeps its text and refuses every other kind, and edn refuses a code block" prop_theClaimsThatMustHold
+    , testProperty "an opaque file keeps its text and refuses every other kind, and a kind a format has no construct for is not applicable" prop_theClaimsThatMustHold
     , testProperty "a mistake in a table is reported where it is, with the nearest name where one is close" prop_aMistakeInATableIsReportedWhereItIs
     , testProperty "a project's table is merged over the default, kind by kind" prop_aProjectTableIsMergedOverTheDefault
     , testProperty "an unknown language is an error that suggests the nearest" prop_anUnknownLanguageIsAnError
@@ -43,6 +43,8 @@ tests =
     , testProperty "a project switches a default set off, replaces it, or adds one, and a set that is not there cannot be switched off" prop_aProjectSwitchesSetsOffAndOn
     , testProperty "the shapes of the reorderable key are read and their mistakes are located" prop_theShapesOfReorderableAreRead
     , testProperty "the sets that keep an order are not declared, and the sets with a reason are" prop_theReorderableDeclarationsHold
+    , testProperty "a step of a path may carry a token or a has condition, and the defaults use them where the rule cannot tell" prop_aStepMayCarryACondition
+    , testProperty "a condition is checked against the grammar and a clause set the profile does not support is held" prop_conditionsAreCheckedAndUnsupportedClauseSetsAreHeld
     , testProperty "the table prints as aligned text, as EDN that reads back, and as JSON" prop_theTableIsPrinted
     ]
 
@@ -89,7 +91,7 @@ prop_theDefaultReorderableSetsAreRulesOfTheirGrammars = withTests 1 . property $
             -- Every set applies to the grammar the default is written for, and every path of it is a path
             -- of that grammar or of the plain one beside it, so none is dead in both.
             [T.unpack key ++ ": the set " ++ T.unpack (reorderableNameText r) ++ " applies to no grammar of its language" | r <- rs, all (\g -> applicableSet g r == Nothing) (canonical : others)]
-              ++ [T.unpack key ++ ": a path of " ++ T.unpack (reorderableNameText r) ++ " is in no grammar: " ++ show (map atText p) | r <- rs, p <- reorderablePaths r, all (\g -> any (== p) (deadPaths g r)) (canonical : others)]
+              ++ [T.unpack key ++ ": a path of " ++ T.unpack (reorderableNameText r) ++ " is in no grammar: " ++ show (map stepRule p) | r <- rs, p <- reorderablePaths r, all (\g -> any (== p) (deadPaths g r)) (canonical : others)]
     plainSource source = case source of
       CombinedGrammarFile g -> pure [CombinedGrammarFile p | let p = unCommented g, p /= g]
       SplitGrammarFiles l p -> do
@@ -103,7 +105,7 @@ prop_theDefaultReorderableSetsAreRulesOfTheirGrammars = withTests 1 . property $
       loaded <- case source of
         CombinedGrammarFile g -> loadCombinedInterpreter g
         SplitGrammarFiles l p -> loadInterpreter l p
-      pure (either (Left . show) (Right . parserRuleChildren) loaded)
+      pure (either (Left . show) (Right . parserRules) loaded)
 
 prop_theClaimsThatMustHold :: Property
 prop_theClaimsThatMustHold = withTests 1 . property $ do
@@ -113,8 +115,12 @@ prop_theClaimsThatMustHold = withTests 1 . property $ do
       let outcomes k = maybe Map.empty (tableOutcomes . defaultTable) (Map.lookup k tables)
       Map.lookup (Core KindText) (outcomes "opaque") === Just RoundTrip
       [k | (Core k, o) <- Map.toList (outcomes "opaque"), k /= KindText, o /= Refused] === []
-      Map.lookup (Core KindCodeBlock) (outcomes "edn") === Just Refused
-      Map.lookup (Core KindCodeBlock) (outcomes "yaml") === Just Refused
+      -- A kind a format has no construct for is not applicable there, which is not a refusal.
+      mapM_ (\k -> Map.lookup (Core KindCodeBlock) (outcomes k) === Just NotApplicable) ["edn", "yaml", "hcl", "make", "antlr4"]
+      Map.lookup (Core KindMap) (outcomes "make") === Just NotApplicable
+      [k | (Core k, Refused) <- Map.toList (outcomes "yaml")] === []
+      -- ANTLR parser rules are never reordered: the first is the start rule and lexer order is priority.
+      fmap (tableReorderable . defaultTable) (Map.lookup "antlr4" tables) === Just []
       [r | (_, Changed r) <- Map.toList (outcomes "haskell"), T.null (T.strip r)] === []
       -- Statements, rules, and list items are ordered, so they are declared nowhere.
       fmap (tableReorderable . defaultTable) (Map.lookup "python" tables) === Just []
@@ -131,7 +137,7 @@ prop_aMistakeInATableIsReportedWhereItIs = withTests 1 . property $ do
   assert ("unknown outcome :maybe; the outcomes are" `T.isInfixOf` message (language ":fidelity {:text :maybe}"))
   assert ("unknown key :chnaged; did you mean :changed?" `T.isInfixOf` message (language ":fidelity {:text {:chnaged \"x\"}}"))
   assert ("the rule is empty" `T.isInfixOf` message (language ":fidelity {:text {:changed \" \"}}"))
-  assert ("expected :round-trip, :refused, or {:changed \"rule\"}, found a string" `T.isInfixOf` message (language ":fidelity {:text \"x\"}"))
+  assert ("expected :round-trip, :refused, :not-applicable, or {:changed \"rule\"}, found a string" `T.isInfixOf` message (language ":fidelity {:text \"x\"}"))
   assert ("the kind text is written twice" `T.isInfixOf` message (language ":fidelity {:text :refused \"text\" :round-trip}"))
   assert ("expected a map, found a vector" `T.isInfixOf` message (language ":fidelity [:text]"))
 
@@ -172,7 +178,7 @@ prop_aMistakeInAReorderableSetIsReportedWhereItIs = withTests 1 . property $ do
   loaded <- evalIO (loadInterpreter "grammars/haskell/canonically_commented/HaskellLexer.g4" "grammars/haskell/canonically_commented/HaskellParser.g4")
   let problems extra = case (loaded, parseConfig "canon.edn" (haskellProfile extra)) of
         (Right i, Right config) -> case Map.lookup "haskell" (configLanguages config) of
-          Just profile -> [renderDecodeError "canon.edn" e | ReorderOn r <- profileReorderable profile, e <- checkReorderable (parserRuleChildren i) r]
+          Just profile -> [renderDecodeError "canon.edn" e | ReorderOn r <- profileReorderable profile, e <- checkReorderable (parserRules i) r]
           Nothing -> ["no profile"]
         (_, Left e) -> [renderConfigError e]
         (Left e, _) -> [T.pack (show e)]
@@ -198,7 +204,7 @@ prop_aProjectSwitchesSetsOffAndOn = withTests 1 . property $ do
       case parseConfig "canon.edn" (haskellProfile ":reorderable {:topdecls {:fixed [\"topdecl\"] :why \"mine\"}}") of
         Right config -> case effectiveTable tables config "haskell" of
           Right e -> do
-            [(reorderableItems r, reorderableWhy r, s) | (r, s) <- effectiveReorderable e, reorderableNameText r == "topdecls"] === [(Fixed [[At "topdecl" 0 0]], Just "mine", OverridesDefault)]
+            [(reorderableItems r, reorderableWhy r, s) | (r, s) <- effectiveReorderable e, reorderableNameText r == "topdecls"] === [(Fixed [[plainStep (At "topdecl" 0 0)]], Just "mine", OverridesDefault)]
             effectiveReorderable e `seq` pure ()
           Left _ -> failure
         Left _ -> failure
@@ -219,7 +225,10 @@ prop_theShapesOfReorderableAreRead = withTests 1 . property $ do
   assert (isRight (parseConfig "canon.edn" (language ":reorderable {:a false :b true :c {:rule \"r\" :fixed [\"f\"]}}")))
   assert ("expected a vector or a map, found an integer" `T.isInfixOf` message (language ":reorderable 3"))
   assert ("the set a is written twice" `T.isInfixOf` message (language ":reorderable [\"a\" :a]"))
-  assert ("a set names :movable or :fixed, not both" `T.isInfixOf` message (language ":reorderable [{:rule \"a\" :movable [\"b\"] :fixed [\"c\"]}]"))
+  assert (isRight (parseConfig "canon.edn" (language ":reorderable [{:rule \"a\" :movable [\"b\"] :fixed [{:rule \"c\" :has [\"d\" {:rule \"e\" :token \"t\"}]}] :attached [\"f\"]}]")))
+  assert ("unknown key :tokn; did you mean :token?" `T.isInfixOf` message (language ":reorderable [{:rule \"a\" :fixed [{:rule \"c\" :tokn \"t\"}]}]"))
+  assert ("a token condition names the text of a token" `T.isInfixOf` message (language ":reorderable [{:rule \"a\" :fixed [{:rule \"c\" :token \"\"}]}]"))
+  assert ("missing :rule" `T.isInfixOf` message (language ":reorderable [{:rule \"a\" :fixed [{:token \"t\"}]}]"))
   assert ("unknown key :movble; did you mean :movable?" `T.isInfixOf` message (language ":reorderable [{:rule \"a\" :movble [\"b\"]}]"))
   assert ("a set names the :rule of its parent" `T.isInfixOf` message (language ":reorderable [{:movable [\"b\"]}]"))
   assert ("a path names at least one rule" `T.isInfixOf` message (language ":reorderable [{:rule \"a\" :movable [[]]}]"))
@@ -241,7 +250,7 @@ prop_theReorderableDeclarationsHold = withTests 1 . property $ do
       names "haskell" === ["topdecls", "impdecls", "decls", "decls_cls", "decls_inst"]
       names "java" === ["imports", "types", "classBody", "enumBodyDeclarations", "recordBody", "interfaceBody"]
       -- Fields with initialisers stay in place: no class body of Java, C#, Kotlin, Scala or Groovy names one.
-      let movedNames k = [atText n | r <- sets k, p <- reorderablePaths r, n <- p]
+      let movedNames k = [stepRule n | r <- sets k, p <- reorderablePaths r, n <- p]
       mapM_ (\k -> assert (not (any (`elem` ["fieldDeclaration", "field_declaration", "propertyDeclaration", "property_declaration", "valDefinition", "varDefinition"]) (movedNames k)))) ["java", "csharp", "kotlin", "scala", "groovy"]
       assert ("methodDeclaration" `elem` movedNames "java")
       -- Clauses of one function are one unit wherever a set holds functions of a language that has clauses.
@@ -265,3 +274,72 @@ prop_theTableIsPrinted = withTests 1 . property $ do
         Set.size outcomeColumns === 1
         assert (isRight (readEdnValue (effectiveEdn e)))
         Aeson.decode (Aeson.encode (effectiveJson e)) === Just (effectiveJson e)
+
+prop_aStepMayCarryACondition :: Property
+prop_aStepMayCarryACondition = withTests 1 . property $ do
+  case defaultTables of
+    Left e -> annotate (show e) >> failure
+    Right tables -> do
+      let sets k = maybe [] (tableReorderable . defaultTable) (Map.lookup k tables)
+          conditions k = [s | r <- sets k, p <- reorderablePaths r, s <- p, stepConditional s]
+          tokens k = [atText t | s <- conditions k, Just t <- [stepToken s]] ++ [atText t | s <- conditions k, Just h <- [stepHas s], x <- h, Just t <- [stepToken x]]
+      -- Go: a function named init stays; Rust: a module marked macro_use stays; F#: member val stays.
+      tokens "golang" === ["init"]
+      tokens "rust" === ["macro_use", "macro_use"]
+      tokens "fsharp" === ["val"]
+      -- Scala: an end marker is attached to the definition before it, in all three sets.
+      [map stepRule p | r <- sets "scala", p <- reorderableAttached r] === [["topStat", "endMarker"], ["topStat", "endMarker"], ["templateStat", "endMarker"]]
+      -- A set may carry both: the member definitions move, except a member val.
+      assert (any (\r -> case reorderableItems r of { MovableExcept _ _ -> True; _ -> False }) (sets "fsharp"))
+      -- The condition is shown in the text, the EDN and the JSON of describe.
+      case effectiveTable tables defaultConfig "go" of
+        Right e -> do
+          let text = renderEffective e
+          assert ("functionDecl that has declaredName with the token \"init\"" `T.isInfixOf` text)
+          assert (":token \"init\"" `T.isInfixOf` effectiveEdn e)
+          assert (isRight (readEdnValue (effectiveEdn e)))
+        Left _ -> failure
+      case effectiveTable tables defaultConfig "scala" of
+        Right e -> assert ("endMarker stays with the child before it" `T.isInfixOf` renderEffective e)
+        Left _ -> failure
+
+prop_conditionsAreCheckedAndUnsupportedClauseSetsAreHeld :: Property
+prop_conditionsAreCheckedAndUnsupportedClauseSetsAreHeld = withTests 1 . property $ do
+  loaded <- evalIO (loadInterpreter "grammars/rust/canonically_commented/RustLexer.g4" "grammars/rust/canonically_commented/RustParser.g4")
+  let rustProfile extra = "{:languages\n {:rust\n  {:extensions [\".rs\"] :lexer \"grammars/rust/canonically_commented/RustLexer.g4\" :parser \"grammars/rust/canonically_commented/RustParser.g4\" :start \"crate\"\n   " <> extra <> "}}}"
+      problems extra = case (loaded, parseConfig "canon.edn" (rustProfile extra)) of
+        (Right i, Right config) -> case Map.lookup "rust" (configLanguages config) of
+          Just profile -> [renderDecodeError "canon.edn" e | ReorderOn r <- profileReorderable profile, e <- checkReorderable (parserRules i) r]
+          Nothing -> ["no profile"]
+        (_, Left e) -> [renderConfigError e]
+        (Left e, _) -> [T.pack (show e)]
+  -- A token of a rule that writes literals is one of them, and the nearest is suggested.
+  problems ":reorderable {:m {:rule \"module\" :fixed [[\"itemPrefix\" {:rule \"macroExportAttribute\" :token \"macro_exportt\"}]]}}"
+    === ["canon.edn:4:96: a node of macroExportAttribute has no token \"macro_exportt\"; its tokens are \"#\", \"[\", \"]\", \"macro_export\"; did you mean \"macro_export\"?"]
+  assert (null (problems ":reorderable {:m {:rule \"module\" :fixed [[\"itemPrefix\" {:rule \"macroExportAttribute\" :token \"macro_export\"}]]}}"))
+  -- A rule that refers to no token has no token to name.
+  assert (any ("has no token of its own" `T.isInfixOf`) (problems ":reorderable {:m {:rule \"module\" :fixed [{:rule \"item\" :token \"fn\"}]}}"))
+  -- A has path is walked: each rule must be a child of the one before, and a condition inside it is checked.
+  assert (any ("a node of module has no child of the rule visItem" `T.isInfixOf`) (problems ":reorderable {:m {:rule \"module\" :fixed [{:rule \"item\" :has [\"visItem\" \"module\" \"visItem\"]}]}}"))
+  assert (any ("a node of item has no child of the rule itemPrefix" `T.isInfixOf`) (problems ":reorderable {:m {:rule \"module\" :fixed [{:rule \"item\" :has [\"itemPrefix\"]}]}}"))
+  -- A clause set the profile does not support is held: the profile names units and none merges the clauses.
+  case defaultTables of
+    Left _ -> failure
+    Right tables -> do
+      let prolog units = "{:languages {:prolog {:extensions [\".pl\"] :grammar \"g\" :start \"p_text\" " <> units <> "}}}"
+          held extra = case parseConfig "canon.edn" (prolog extra) of
+            Right config -> either (const Map.empty) effectiveHeld (effectiveTable tables config "prolog")
+            Left _ -> Map.fromList [("error", "parse")]
+          unit merge = ":units [{:rule \"predicateClause\" :kind \"clause\" :name {:rule \"atom\"} :required true" <> merge <> "}]"
+      held "" === Map.empty
+      Map.keys (held (unit "")) === ["p_text"]
+      held (unit " :merge-clauses true") === Map.empty
+      -- The held set is said in describe, and a set the project writes is an error at its name.
+      case parseConfig "canon.edn" (prolog (unit "" <> " :reorderable {:mine {:rule \"p_text\" :clauses true :movable [\"item\"]}}")) of
+        Right config -> case effectiveTable tables config "prolog" of
+          Right e -> do
+            assert ("held: the profile names units and none merges the clauses of item" `T.isInfixOf` renderEffective e)
+            map (renderDecodeError "canon.edn") (fst (heldMessages e)) === ["canon.edn:1:172: the set mine has :clauses true and the profile names units and none merges the clauses of item (a unit rule with :merge-clauses true), so a formatter must not reorder this set"]
+            assert (any ("info: the default set p_text of prolog has :clauses true" `T.isPrefixOf`) (snd (heldMessages e)))
+          Left _ -> failure
+        Left _ -> failure

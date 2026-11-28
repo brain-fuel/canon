@@ -2,14 +2,18 @@
 -- when a view or a codec moves it into the format and back, and which sets of siblings a formatter
 -- may reorder. The lossless tree of every format gives back its bytes; a table is about values, not
 -- bytes, so it says where a value of a kind keeps its meaning (:round-trip), is changed by a rule
--- that is written down (@{:changed "rule"}@), or cannot be carried at all (:refused). The precedent
--- is the fidelity table of Stardust, whose conversion between formats declares per value what it
--- keeps and what it alters. ref:DEC-fidelity-tables
+-- that is written down (@{:changed "rule"}@), is declined by canon (:refused) or does not exist in the
+-- format (:not-applicable). The precedent is the fidelity table of Stardust, whose conversion between
+-- formats declares per value what it keeps and what it alters. ref:DEC-fidelity-tables
 module Canon.Fidelity.Types
   ( CoreKind (..)
   , ValueKind (..)
   , Outcome (..)
   , At (..)
+  , Step (..)
+  , plainStep
+  , stepRule
+  , stepConditional
   , Reorderable (..)
   , Items (..)
   , ReorderEntry (..)
@@ -18,6 +22,7 @@ module Canon.Fidelity.Types
   , reorderableNameText
   , reorderableWithinText
   , reorderablePaths
+  , itemPaths
   , applyReorderEntries
   , FidelityTable (..)
   , emptyTable
@@ -55,11 +60,14 @@ data ValueKind
   | Named Text
   deriving (Eq, Ord, Show)
 
--- | What a format does to a value of a kind it is given.
+-- | What a format does to a value of a kind it is given. 'Refused' is a value the format has a place
+-- for and canon declines to convert; 'NotApplicable' is a kind that does not exist in the format
+-- (Stardust's "Not applicable"), so there is nothing to convert.
 data Outcome
   = RoundTrip
   | Changed Text
   | Refused
+  | NotApplicable
   deriving (Eq, Show)
 
 -- | A name written in a table with the line and column where it is written, so that a mistake in it is
@@ -77,14 +85,41 @@ instance Eq At where
 instance Ord At where
   compare a b = compare (atText a) (atText b)
 
+-- | One step of a path: a grammar rule, and optionally a condition on the node of that rule. A
+-- condition says what the rule's name cannot, as that a function is named @init@ or a module has an
+-- attribute @macro_use@. @:token@ is a token among the node's own children whose text is this; @:has@
+-- is a path of rules below the node, each of which may carry a condition itself, that must reach a
+-- node. A step with no condition is written as the rule's name.
+data Step = Step
+  { stepRuleAt :: At
+  , stepToken :: Maybe At
+  , stepHas :: Maybe [Step]
+  }
+  deriving (Eq, Show)
+
+-- | A step that is a rule and nothing more.
+plainStep :: At -> Step
+plainStep a = Step a Nothing Nothing
+
+-- | The rule of a step as text.
+stepRule :: Step -> Text
+stepRule = atText . stepRuleAt
+
+-- | Whether a step has a condition.
+stepConditional :: Step -> Bool
+stepConditional s = stepToken s /= Nothing || stepHas s /= Nothing
+
 -- | Which children of a set may move. A path starts at the child itself and goes down through the
--- rules it is made of, each a child of the one before it, so that @["classBodyDeclaration",
+-- steps it is made of, each a child of the one before it, so that @["classBodyDeclaration",
 -- "memberDeclaration", "methodDeclaration"]@ is a class member that is a method. A child that
--- matches no path of @Movable@ stays where it is, and so does a child that matches a path of @Fixed@.
+-- matches no path of @Movable@ stays where it is, and so does a child that matches a path of @Fixed@;
+-- @MovableExcept@ moves the children of its first paths except those of its second, so that a method
+-- moves and a method named @init@ does not.
 data Items
   = AllItems
-  | Movable [[At]]
-  | Fixed [[At]]
+  | Movable [[Step]]
+  | Fixed [[Step]]
+  | MovableExcept [[Step]] [[Step]]
   deriving (Eq, Show)
 
 -- | A set of siblings a formatter may put in another order: the children of the nodes of a grammar
@@ -99,6 +134,9 @@ data Reorderable = Reorderable
   , reorderableWithin :: Maybe At
   -- ^ The rule the parent must itself be a child of, for a rule that appears at more than one level.
   , reorderableItems :: Items
+  , reorderableAttached :: [[Step]]
+  -- ^ Children that stay with the sibling before them, as a Scala end marker stays with its
+  -- definition: they move when it moves, and do not end a run.
   , reorderableClauses :: Bool
   -- ^ Whether children that define the same name, as clauses of one function, are one child wherever
   -- they stand, in the order they have (the clauses canon's units merge).
@@ -115,7 +153,7 @@ data ReorderEntry
 
 -- | A set of every child of the nodes of a rule.
 bareReorderable :: Text -> Reorderable
-bareReorderable rule = Reorderable (At rule 0 0) (At rule 0 0) Nothing AllItems False Nothing
+bareReorderable rule = Reorderable (At rule 0 0) (At rule 0 0) Nothing AllItems [] False Nothing
 
 -- | The rule of a set as text.
 reorderableRule :: Reorderable -> Text
@@ -129,12 +167,17 @@ reorderableNameText = atText . reorderableName
 reorderableWithinText :: Reorderable -> Maybe Text
 reorderableWithinText = fmap atText . reorderableWithin
 
--- | The paths of the children a set names, whether as movable or as fixed.
-reorderablePaths :: Reorderable -> [[At]]
-reorderablePaths r = case reorderableItems r of
+-- | The paths of the children a set names, whether as movable, as fixed or as attached.
+reorderablePaths :: Reorderable -> [[Step]]
+reorderablePaths r = itemPaths (reorderableItems r) ++ reorderableAttached r
+
+-- | The paths of the movable and fixed children of a set.
+itemPaths :: Items -> [[Step]]
+itemPaths items = case items of
   AllItems -> []
   Movable ps -> ps
   Fixed ps -> ps
+  MovableExcept ms fs -> ms ++ fs
 
 -- | A project's entries over the default sets: a set of the same name replaces the default's in its
 -- place, a new set is added at the end, and an entry that switches a set off removes it. An entry that
@@ -192,6 +235,7 @@ outcomeName :: Outcome -> Text
 outcomeName o = case o of
   RoundTrip -> ":round-trip"
   Refused -> ":refused"
+  NotApplicable -> ":not-applicable"
   Changed r -> ":changed " <> T.pack (show (T.unpack r))
 
 -- | A project's table over a default one: its outcome wins for each kind it states, a kind it adds
