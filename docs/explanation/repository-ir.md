@@ -362,6 +362,20 @@ canon 0.4.0 moves its configuration to `canon.edn` and its ledgers to EDN maps k
 
 `grammars/edn` is the grammar, with a plain and a canonically commented form like every language's. A keyword is a colon and its name as two adjacent tokens, so the entry `:dec/lossless-green-tree` is the unit `dec/lossless-green-tree`, and the comment above it is its Why. A comment is the entry's Why only when it stands on its own lines directly above the entry; a comment after a value, inside a collection, or parted by a blank line is a note. An entry whose key is not a keyword is no unit, and for now the `:answer` string of a ledger entry is its Why. `canon.edn` is the first file read this way: `Canon.Edn.Value` keeps where each value starts and `Canon.Edn.Decode` reports a mistake at that line and column (DEC-canon-edn-config, [the file's reference](../reference/config.md)), and `canon migrate` converts a `canon.yaml`. `Canon.Edn.Value` folds the tree into a typed value (keeping the `N` and `M` suffixes, a map's order and tagged elements uninterpreted) and `Canon.Edn.Print` writes a value in the one layout a generator should use: one map entry to a line, two-space indentation, a string with line breaks as a literal multi-line string, a final newline. Reading what was printed gives the value back, and printing is stable. The grammar is embedded in the executable, so reading a value needs no project. [rewrite-clj](https://github.com/clj-commons/rewrite-clj) is the precedent for a lossless tree of EDN and [tools.reader](https://github.com/clojure/tools.reader) for the values.
 
+## 11. Codecs and fidelity (decided, owner, 2026-11-27)
+
+Every file has a lossless tree and the tree prints its bytes back, in every format. That is the one claim canon makes about a file's bytes. A view or a codec that moves a value from one format to another, a link out of a Haskell comment or a map into YAML, is a second claim, and it is not the same: each format has kinds of value it carries as they are, kinds it changes, and kinds it cannot carry. A **fidelity table** states which, per format, as data, so a tool that moves a value can say what it keeps before it moves it, and refuses a value the format cannot hold instead of writing something near it. The model is the fidelity table of Stardust, adapted as a model only (no Stardust code is used).
+
+A table has a fixed core of kinds, text, prose, comment, code-block, link, number, list, map and unit, plus the kinds a format adds by name. Each kind has one outcome in a format:
+
+- `:round-trip`: a value of the kind written into the format reads back the same;
+- `{:changed "rule"}`: it reads back changed, in the way the rule says (a long line re-wrapped, a language tag dropped, a link written as a citation the registry resolves);
+- `:refused`: the format has no place for it, so it is not written.
+
+The table also names the sets of siblings a formatter may reorder, by the grammar rule of their parent. That is the declaration `canon fmt` will use for the newspaper order of section 5: the top-level declarations of a Haskell module (`topdecls`), the entries of an EDN map (`mapForm`) and of a YAML block mapping (`blockMapping`) are sets, and the statements of a Python module, the rules of a makefile and the items of a list are not, since their order is a meaning.
+
+canon ships a default table for each grammar in `defaults/fidelity.edn`, and a project's `canon.edn` states its own beside each language profile, merged over the default (reference: [config](../reference/config.md)). `canon describe --fidelity <language>` prints the merged table. A default is a statement of what a codec for that format must meet, and a codec is not written yet; a `:round-trip` there is a claim that a property test of the codec will have to hold, and the entries that depend on a library or a convention are the ones to vet first (DEC-fidelity-tables lists them). ref:DEC-fidelity-tables
+
 ## Open choices
 
 1. ~~Lineage granularity~~: decided, node-level and whole-file, in passes (§6).

@@ -30,6 +30,7 @@ module Canon.Project
   , folioProfiles
   , tangleProject
   , projectInterpreters
+  , loadProjectInterpreter
   , grammarFingerprint
   ) where
 

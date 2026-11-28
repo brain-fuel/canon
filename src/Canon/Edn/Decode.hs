@@ -20,6 +20,7 @@ module Canon.Edn.Decode
   , optional
   , required
   , isNil
+  , nearestOf
   ) where
 
 import Canon.Edn.Value (Loc (..), Shape (..), Value (..))
@@ -145,10 +146,7 @@ record known loc = case locShape loc of
     suggestion key = case nearest key of
       Just near -> ["; did you mean :", near, "?"]
       Nothing -> ["; the keys here are ", T.intercalate ", " [":" <> k | k <- sort known]]
-    nearest key =
-      let scored = [(distance key k, k) | k <- known]
-          (best, close) = minimumBy (comparing fst) scored
-       in if not (null known) && best <= max 2 (T.length key `div` 3) then Just close else Nothing
+    nearest key = nearestOf key known
 
 -- | A field the record may leave out, or write as nil.
 optional :: Record -> Text -> (Loc -> Either DecodeError a) -> Either DecodeError (Maybe a)
@@ -162,6 +160,15 @@ required :: Record -> Text -> (Loc -> Either DecodeError a) -> Either DecodeErro
 required r key decode = case Map.lookup key (recordFields r) of
   Just (_, v) | not (isNil v) -> decode v
   _ -> failAt (recordLoc r) ("missing :" <> key)
+
+-- | The known name nearest to a name, when one is close enough that a person may have meant it.
+nearestOf :: Text -> [Text] -> Maybe Text
+nearestOf key known
+  | null known = Nothing
+  | best <= max 2 (T.length key `div` 3) = Just close
+  | otherwise = Nothing
+  where
+    (best, close) = minimumBy (comparing fst) [(distance key k, k) | k <- known]
 
 -- The edit distance of two texts, for suggestions.
 distance :: Text -> Text -> Int

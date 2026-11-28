@@ -8,13 +8,13 @@ module Canon.Profile
   , CommentSyntax (..)
   , Embedding (..)
   , DocStyle (..)
-  , FidelityRule (..)
   , defaultCommentSyntax
   , profileForPath
   , profileOwns
   ) where
 
 import Canon.Antlr4.Syntax (Name (..))
+import Canon.Fidelity.Types (Outcome (..), Reorderable (..), ValueKind, kindName)
 import Canon.Ignore (globMatches)
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.:?), (.=))
 import Data.Map.Strict (Map)
@@ -139,18 +139,9 @@ data Profile = Profile
   , profileEmbeds :: Map Text Embedding
   , profileHighlight :: Map Text [Text]
   , profileFiles :: [Text]
-  , profileFidelity :: Map Text FidelityRule
-  , profileReorderable :: [Text]
+  , profileFidelity :: Map ValueKind Outcome
+  , profileReorderable :: [Reorderable]
   }
-  deriving (Eq, Show)
-
--- | What a format does to a kind of value it holds, which a language's fidelity table declares per
--- kind: keeps it as it is, changes it by a rule, or refuses it. Only the shape is read so far; what a
--- table means is for the branches that use it. ref:DEC-canon-edn-config
-data FidelityRule
-  = RoundTrip
-  | Changed Text
-  | Refused
   deriving (Eq, Show)
 
 -- | The profile that owns a file: the first whose file name patterns match its name, or else the
@@ -262,7 +253,7 @@ instance FromJSON Embedding where
   parseJSON = withObject "Embedding" $ \o ->
     Embedding <$> o .: "language" <*> (fromMaybe defaultCommentSyntax <$> o .:? "comments") <*> (fromMaybe 98 <$> o .:? "width") <*> o .: "doc"
 
-fidelityJson :: FidelityRule -> Text
+fidelityJson :: Outcome -> Text
 fidelityJson rule = case rule of
   RoundTrip -> "round-trip"
   Refused -> "refused"
@@ -280,8 +271,8 @@ instance ToJSON Profile where
           ++ (if Map.null (profileEmbeds p) then [] else ["embeds" .= profileEmbeds p])
           ++ (if Map.null (profileHighlight p) then [] else ["highlight" .= profileHighlight p])
           ++ ["files" .= profileFiles p | not (null (profileFiles p))]
-          ++ ["fidelity" .= fmap fidelityJson (profileFidelity p) | not (Map.null (profileFidelity p))]
-          ++ ["reorderable" .= profileReorderable p | not (null (profileReorderable p))]
+          ++ ["fidelity" .= Map.mapKeys kindName (fmap fidelityJson (profileFidelity p)) | not (Map.null (profileFidelity p))]
+          ++ ["reorderable" .= map reorderableRule (profileReorderable p) | not (null (profileReorderable p))]
           ++ case profileGrammar p of
             CombinedGrammarFile path -> ["grammar" .= path]
             SplitGrammarFiles lexer parser -> ["lexer" .= lexer, "parser" .= parser]

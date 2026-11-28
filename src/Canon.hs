@@ -20,7 +20,16 @@ import Canon.Decisions
 import Canon.Diff (Scoped (..), scopedSurvey)
 import Canon.Snapshot (SideSpec (..), parseSide, resolveSideNamed)
 import Canon.Extract.Grammar (Extraction (..))
-import Canon.Config (Config (..), Tax (..), Taxes (..))
+import Canon.Config (Config (..), Tax (..), Taxes (..), configFileName)
+import Canon.Edn.Decode (renderDecodeError)
+import Canon.Edn.Value (readEdnLocated)
+import Canon.Fidelity (Reorderable (..))
+import Canon.Fidelity.Defaults (defaultTables)
+import Canon.Fidelity.Describe (Effective (..), Source (..), effectiveEdn, effectiveJson, effectiveTable, parserRuleNames, projectReorderableLocs, renderEffective, reorderableErrors)
+import Control.Exception (IOException, catch)
+import qualified Data.Aeson as Aeson
+import qualified Data.ByteString.Lazy as BL
+import qualified Data.Set as Set
 import Canon.Git.Commit (CommitHash (..), Person (..))
 import Canon.Model
 import Canon.Vetting (applyAssessments, attention, materialFindings)
@@ -77,7 +86,12 @@ data Command
   | CommandNameRefactor Text Text
   | CommandFmt Bool [FilePath]
   | CommandMigrate Bool FilePath
+  | CommandDescribeFidelity Text FidelityFormat
   | CommandUsage
+  deriving (Eq, Show)
+
+-- | How `canon describe --fidelity` prints a table. ref:DEC-fidelity-tables
+data FidelityFormat = FidelityText | FidelityJson | FidelityEdn
   deriving (Eq, Show)
 
 -- | The two sides a check or vet is scoped to: the earlier and the later. ref:DEC-check-diff-scope
@@ -115,6 +129,9 @@ parseCommand arguments = case arguments of
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
   ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
   ("migrate" : rest) | all (== "--check") (filter isFlag rest), length (filter (not . isFlag) rest) <= 1 -> CommandMigrate ("--check" `elem` rest) (case filter (not . isFlag) rest of { [dir] -> dir; _ -> "." })
+  ["describe", "--fidelity", lang] -> CommandDescribeFidelity (T.pack lang) FidelityText
+  ["describe", "--fidelity", lang, "--json"] -> CommandDescribeFidelity (T.pack lang) FidelityJson
+  ["describe", "--fidelity", lang, "--edn"] -> CommandDescribeFidelity (T.pack lang) FidelityEdn
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
@@ -172,6 +189,7 @@ usage =
     , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
     , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
     , "  canon migrate [--check] [<directory>]                 convert the directory's canon.edn to canon.edn, which canon 0.4.0 reads instead, and remove canon.edn once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
+    , "  canon describe --fidelity <language> [--json|--edn]   print the fidelity table of a language: what each kind of value does in the format and which sets of siblings may be reordered, the default of its grammar merged with the project's own, and fail if a reorderable set names a rule the grammar does not have"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
 
@@ -260,6 +278,7 @@ runCommand command = case command of
       Failed {} -> report (renderMigration check migration) >> pure (ExitFailure 1)
       NothingToMigrate -> TIO.putStrLn (renderMigration check migration) >> pure ExitSuccess
       _ -> TIO.putStrLn (renderMigration check migration) >> pure (if check then ExitFailure 1 else ExitSuccess)
+  CommandDescribeFidelity lang format -> runDescribeFidelity lang format
   CommandSlurp path -> do
     bytes <- BS.readFile path
     case TE.decodeUtf8' bytes of
@@ -286,6 +305,45 @@ runCommand command = case command of
         signed = Map.mapMaybe signOffText (Map.fromList [(k, a) | (LedgerKey k, a) <- Map.toList assessments])
     TIO.putStr (renderLedger (projectLedger project) (Map.union states signed))
     pure ExitSuccess
+
+-- | Prints the fidelity table of a language and checks that each set of siblings its configuration
+-- declares reorderable names a rule of the language's grammar, reporting a name that is not one at its
+-- line and column in canon.edn. ref:DEC-fidelity-tables
+runDescribeFidelity :: Text -> FidelityFormat -> IO ExitCode
+runDescribeFidelity lang format = withProject $ \project -> case defaultTables of
+  Left err -> report (renderDecodeError "defaults/fidelity.edn" err) >> pure (ExitFailure 1)
+  Right defaults -> case effectiveTable defaults (projectConfig project) lang of
+    Left err -> report err >> pure (ExitFailure 1)
+    Right effective -> do
+      problems <- fidelityProblems project effective
+      mapM_ report problems
+      case format of
+        FidelityText -> TIO.putStr (renderEffective effective)
+        FidelityEdn -> TIO.putStr (effectiveEdn effective)
+        FidelityJson -> BL.putStr (Aeson.encode (effectiveJson effective) <> "\n")
+      pure (if null problems then ExitSuccess else ExitFailure 1)
+
+-- The errors in the reorderable sets of a table: a name that is no rule of the grammar of a project's
+-- language, at its place in canon.edn. A table of a grammar the project does not declare is checked
+-- against the grammar files the default names where they are found here, and otherwise not checked.
+fidelityProblems :: Project -> Effective -> IO [Text]
+fidelityProblems project effective = do
+  interpreter <- case effectiveProfile effective of
+    Just profile -> either (const Nothing) Just <$> loadProjectInterpreter project profile
+    Nothing -> pure Nothing
+  case interpreter of
+    Nothing -> pure []
+    Just i -> do
+      text <- either (const T.empty) id <$> tryRead configFileName
+      let rules = parserRuleNames i
+          located = case readEdnLocated text of
+            Right [loc] -> projectReorderableLocs loc (effectiveLanguage effective)
+            _ -> []
+          fromDefault = [r | (Reorderable r, FromDefault) <- effectiveReorderable effective]
+      pure ([renderDecodeError configFileName e | e <- reorderableErrors rules located] ++ [T.concat [configFileName', ": the default table names the rule ", r, ", which the grammar of ", effectiveLanguage effective, " does not have"] | r <- fromDefault, not (Set.member r rules)])
+  where
+    configFileName' = T.pack configFileName
+    tryRead path = (Right <$> TIO.readFile path) `catch` (\e -> pure (Left (show (e :: IOException))))
 
 -- | Renders a project's pages to a directory: one page per document under its quadrant and an
 -- index, with citations resolved against the registry and the ledger. Returns how many pages
