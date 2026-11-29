@@ -127,7 +127,7 @@ jsonConfigToEdn value = case value of
       Left err -> Left (T.concat ["the configuration does not read back as one: ", T.pack (show err)])
   _ -> Left "the configuration is not a map of settings"
   where
-    schemaOrder = ["version", "registry", "decisions", "vetting", "exemptions", "runs", "ignore", "root", "releases", "canon", "taxes", "languages", "runtime", "kinds", "parity"] :: [Text]
+    schemaOrder = ["version", "registry", "decisions", "vetting", "exemptions", "runs", "ignore", "include", "root", "releases", "canon", "taxes", "languages", "runtime", "kinds", "parity"] :: [Text]
 
 jsonValue :: [Text] -> Aeson.Value -> Either Text Value
 jsonValue path node = case node of

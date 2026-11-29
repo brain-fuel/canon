@@ -5,6 +5,8 @@
 -- ref:dec/lossless-green-tree
 module Canon.IR.Load
   ( greenOfText
+  , greenAndUnits
+  , UnitsRead
   , greenOfFile
   , opaqueOfFile
   , Classified (..)
@@ -20,7 +22,7 @@ import Canon.Antlr4.Resilient (SyntaxError, renderSyntaxError)
 import Canon.Antlr4.Lexical (lineTable, positionAt)
 import Canon.Antlr4.Token (Token (..), defaultChannelName, isEofToken)
 import Canon.CommentScan (scanCommentsWith)
-import Canon.Extract.Grammar (alternativePlans, exportLabelsDeclared, unitsFromEventsOver)
+import Canon.Extract.Grammar (GrammarExtractError, alternativePlans, exportLabelsDeclared, unitsFromEventsOver)
 import Canon.IR.Build
 import Canon.IR.Classify (Classified (..), classifyBytes)
 import Canon.IR.Green (Green, Unit (..), opaqueGreen)
@@ -41,12 +43,27 @@ import Data.Text (Text)
 -- path and the display path are the ones extraction takes.
 greenOfText :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text Built
 greenOfText interpreter language profile idPath path source = do
+  (built, _, _) <- greenAndUnits interpreter language profile idPath path source
+  pure built
+
+-- | The units extraction finds in one reading of a file: the root, the decisions, the doc comments
+-- that document nothing, and the hidden units.
+type UnitsRead = Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)
+
+-- | The same, with the units that reading found and how many syntax errors it repaired. Extraction
+-- reads units from the same events the tree is built over, so a caller that has no errors to report
+-- takes its units from here and parses the file once, and the units are found once for the tags of
+-- the tree and for the extraction. ref:dec/round-trip-gate
+greenAndUnits :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Either Text (Built, UnitsRead, Int)
+greenAndUnits interpreter language profile idPath path source = do
   (allTokens, treeSource, errors) <- either (Left . renderInterpretError) Right (interpretEventsStream Nothing interpreter (map unitRuleName (profileUnits profile)) (profileStart profile) path source)
   let identifiers = identifierTokenTypes (interpreterLexer interpreter)
       isIdentifier ty text = Set.member ty identifiers && identifierShaped text
       hidden = streamOffChannel defaultChannelName allTokens
       (events, toks) = treeSourceStream treeSource
-  pure (buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile idPath path source events toks) (commentRanges profile source) hidden (errorMessage errors)) source (eventTreeOver events toks))
+      units = unitsFromEventsOver language profile (alternativePlans (interpreterParser interpreter)) (exportLabelsDeclared (interpreterParser interpreter)) idPath path source events toks
+      built = buildGreen (BuildOptions isIdentifier (unitSpans interpreter language profile units source toks) (commentRanges profile source) hidden (errorMessage errors)) source (eventTreeOver events toks)
+  pure (built, units, length errors)
 
 -- | The message of the error a repair's error node stands for: where it is and what the grammar
 -- expected there. ref:dec/resilient-recovery
@@ -76,14 +93,13 @@ opaqueOfFile path = do
 -- | The spans of a file's units, as offsets. Extraction reports a span as a line and column of a
 -- token's start and of a token's end, so each is turned back into an offset through the tokens
 -- the tree holds.
-unitSpans :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> Text -> Events -> TokenStream -> [UnitSpan]
-unitSpans interpreter language profile idPath path source events toks
+unitSpans :: Interpreter -> Text -> Profile -> UnitsRead -> Text -> TokenStream -> [UnitSpan]
+unitSpans interpreter language profile units source toks
   | language == "folio" || not (Map.null (profileEmbeds profile)) = []
   | otherwise = case root of
       Nothing -> []
       Just r -> let us = drop 1 (allUnits r) in mapMaybe (spanOf (lookups us)) us
   where
-    parser = interpreterParser interpreter
     table = lineTable source
     -- The tokens are made from the stream each time they are read, so none is held between the two passes.
     tokens () = [t | t <- streamTokens toks, not (isEofToken t)]
@@ -91,7 +107,7 @@ unitSpans interpreter language profile idPath path source events toks
     key (Position line column) = line * 16777216 + column
     -- Only the positions the units name are looked up, so one pass over the tokens finds each, the
     -- first token that has it, and no map of every token's position is held.
-    root = case unitsFromEventsOver language profile (alternativePlans parser) (exportLabelsDeclared parser) idPath path source events toks of
+    root = case units of
       Left _ -> Nothing
       Right (r, _, _, _) -> Just r
     spanOf (startOffsets, endOffsets) u = do

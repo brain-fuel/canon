@@ -47,6 +47,7 @@ data Config = Config
   , configDecisions :: FilePath
   , configVetting :: FilePath
   , configIgnore :: [Text]
+  , configInclude :: [Text]
   , configRoot :: FilePath
   , configLanguages :: Map Text Profile
   , configKinds :: Map Text (Map Text Disposition)
@@ -168,7 +169,7 @@ defaultVettingDirectory = "canonical_vetting"
 
 -- | The configuration of a directory without canon.edn.
 defaultConfig :: Config
-defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases LedgerFanIn Map.empty
+defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases LedgerFanIn Map.empty
 
 -- | The tags a project's releases carry, as a git glob: a check with no --base is scoped to what
 -- changed since the newest one HEAD holds. ref:dec/check-since-release
@@ -187,13 +188,14 @@ renderConfigError (ConfigUnreadable path message) = T.concat [T.pack path, ":", 
 renderConfigError (ConfigLegacy path) = T.concat [T.pack path, " is no longer read: canon 0.4.0 reads canon.edn. Run `canon migrate` in its directory to convert it"]
 
 instance ToJSON Config where
-  toJSON (Config version registry decisions vetting ignore root languages kinds exemptions runs runtime canon taxes releases _ parity) =
+  toJSON (Config version registry decisions vetting ignore include root languages kinds exemptions runs runtime canon taxes releases _ parity) =
     object
       [ "canon" .= canon
       , "decisions" .= decisions
       , "exemptions" .= exemptions
       , "vetting" .= vetting
       , "ignore" .= ignore
+      , "include" .= include
       , "kinds" .= kinds
       , "languages" .= languages
       , "parity" .= parity
@@ -241,6 +243,7 @@ instance FromJSON Config where
       <*> (fromMaybe defaultDecisionsFileName <$> o .:? "decisions")
       <*> (fromMaybe defaultVettingDirectory <$> o .:? "vetting")
       <*> (fromMaybe [] <$> o .:? "ignore")
+      <*> (fromMaybe [] <$> o .:? "include")
       <*> (fromMaybe "." <$> o .:? "root")
       <*> (fromMaybe Map.empty <$> o .:? "languages")
       <*> (flip Map.union builtinKinds . fromMaybe Map.empty <$> o .:? "kinds")

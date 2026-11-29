@@ -5,6 +5,8 @@ module Canon.Walk
   , findSupportedFiles
   , walkProject
   , walkProjectExcluding
+  , WalkRules (..)
+  , walkProjectWith
   , withoutBinary
   , splitBinary
   , grammarExtension
@@ -12,7 +14,7 @@ module Canon.Walk
 
 import Canon.Config (configFileName)
 import Canon.IR.Classify (isBinaryFile)
-import Canon.Ignore (IgnorePattern, isIgnored)
+import Canon.Ignore (IgnorePattern, isIgnored, isIncluded, mayIncludeBelow)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -57,13 +59,34 @@ walkProject = walkProjectExcluding Set.empty
 -- root: those git ignores, so a project's generated files need not be listed twice.
 -- ref:dec/honour-gitignore
 walkProjectExcluding :: Set [Text] -> [IgnorePattern] -> (FilePath -> Bool) -> FilePath -> FilePath -> IO Walked
-walkProjectExcluding excluded patterns supported marker root = go []
+walkProjectExcluding excluded patterns = walkProjectWith (WalkRules excluded patterns [] [])
+
+-- | What a walk leaves out and what it takes back. A path is left out when git ignores it, when the
+-- patterns of the walk ignore it (the built-in directories that never hold a project's own sources,
+-- and the project's :ignore), unless the project's :include opts it back in, and an opt-in never
+-- reaches a path the project's own :ignore names, nor one git ignores. ref:dec/include-opt-in
+data WalkRules = WalkRules
+  { rulesGitIgnored :: Set [Text]
+  , rulesPatterns :: [IgnorePattern]
+  , rulesIgnore :: [IgnorePattern]
+  , rulesInclude :: [IgnorePattern]
+  }
+
+-- | Walks a project root under rules. A directory that the patterns skip is still read when an include
+-- pattern could name something below it, and each file below is then judged on its own, so one file
+-- deep in a skipped directory can be opted in and its neighbours stay out.
+walkProjectWith :: WalkRules -> (FilePath -> Bool) -> FilePath -> FilePath -> IO Walked
+walkProjectWith rules supported marker root = go []
   where
+    excluded = rulesGitIgnored rules
     go relative = do
       let directory = joined relative
       entries <- sort <$> listDirectory directory
       results <- mapM (visit relative) entries
       pure (Walked (concatMap walkedFiles results) (concatMap walkedProjects results))
+    skipped isDirectory segments =
+      isIgnored (rulesPatterns rules) isDirectory segments
+        && not (isIncluded (rulesInclude rules) isDirectory segments && not (isIgnored (rulesIgnore rules) isDirectory segments))
     visit relative entry = do
       let relative' = relative ++ [entry]
           segments = map T.pack (concatMap splitDirectories relative')
@@ -71,7 +94,7 @@ walkProjectExcluding excluded patterns supported marker root = go []
       isDirectory <- doesDirectoryExist path
       if isDirectory
         then
-          if isIgnored patterns True segments || Set.member segments excluded
+          if Set.member segments excluded || (skipped True segments && not (readsBelow segments))
             then pure (Walked [] [])
             else do
               nested <- doesFileExist (path </> marker)
@@ -81,9 +104,12 @@ walkProjectExcluding excluded patterns supported marker root = go []
             ( Walked
                 [ path
                 | supported entry
-                , not (isIgnored patterns False segments)
+                , not (skipped False segments)
                 , not (Set.member segments excluded)
                 ]
                 []
             )
+    -- A skipped directory is read only for what an include could name in it, never for what the
+    -- project's own :ignore keeps out.
+    readsBelow segments = mayIncludeBelow (rulesInclude rules) segments && not (isIgnored (rulesIgnore rules) True segments)
     joined relative = if null relative then root else root </> foldr1 (</>) relative

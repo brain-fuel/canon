@@ -12,6 +12,7 @@ module Canon.Config.Read
 
 import Canon.Config
 import Canon.Edn.Decode
+import Canon.Ignore (validateIncludePattern)
 import Canon.Edn.Value (Loc (..), Problem (..), readEdnLocated)
 import Canon.Profile.Edn (decodeProfile)
 import qualified Data.Map.Strict as Map
@@ -23,7 +24,7 @@ import System.Directory (doesFileExist)
 
 -- | The keys of the configuration.
 configKeys :: [Text]
-configKeys = ["version", "registry", "decisions", "vetting", "ignore", "root", "languages", "kinds", "exemptions", "runs", "runtime", "canon", "taxes", "releases", "ledger-order", "parity"]
+configKeys = ["version", "registry", "decisions", "vetting", "ignore", "include", "root", "languages", "kinds", "exemptions", "runs", "runtime", "canon", "taxes", "releases", "ledger-order", "parity"]
 
 -- | Reads and validates a configuration file.
 readConfigFile :: FilePath -> IO (Either ConfigError Config)
@@ -51,6 +52,7 @@ decodeConfig loc = do
   decisions <- optional r "decisions" string
   vetting <- optional r "vetting" string
   ignore <- optional r "ignore" (sequenceOf string)
+  include <- optional r "include" (sequenceOf includePattern)
   root <- optional r "root" string
   languages <- optional r "languages" (named decodeProfile)
   kinds <- optional r "kinds" (named (named decodeDisposition))
@@ -69,6 +71,7 @@ decodeConfig loc = do
       , configDecisions = maybe defaultDecisionsFileName T.unpack decisions
       , configVetting = maybe defaultVettingDirectory T.unpack vetting
       , configIgnore = fromMaybe [] ignore
+      , configInclude = fromMaybe [] include
       , configRoot = maybe "." T.unpack root
       , configLanguages = maybe Map.empty Map.fromList languages
       , configKinds = Map.union (maybe Map.empty (Map.fromList . map (fmap Map.fromList)) kinds) builtinKinds
@@ -81,6 +84,12 @@ decodeConfig loc = do
       , configLedgerOrder = fromMaybe LedgerFanIn ledgerOrder
       , configParity = maybe Map.empty Map.fromList parity
       }
+
+-- | One pattern of :include, which says what is wrong with it at its own place. ref:dec/include-opt-in
+includePattern :: Loc -> Either DecodeError Text
+includePattern loc = do
+  text <- string loc
+  either (failAt loc) (const (Right text)) (validateIncludePattern text)
 
 decodeDisposition :: Loc -> Either DecodeError Disposition
 decodeDisposition loc = do
