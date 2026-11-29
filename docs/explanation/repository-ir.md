@@ -381,6 +381,18 @@ The table also names the sets of siblings a formatter may reorder, by the gramma
 
 canon ships a default table for each grammar in `defaults/fidelity.edn`, and a project's `canon.edn` states its own beside each language profile, merged over the default (reference: [config](../reference/config.md)). `canon describe --fidelity <language>` prints the merged table. A default is a statement of what a codec for that format must meet, and a codec is not written yet; a `:round-trip` there is a claim that a property test of the codec will have to hold, and the entries that depend on a library or a convention are the ones to vet first (dec/fidelity-tables lists them). ref:dec/fidelity-tables
 
+## 12. The round-trip gate (decided, owner, 2026-11-28)
+
+The IR is only the repository's if every byte of it is in the tree, so that is checked in each repository and not only in canon's own tests (dec/round-trip-gate). `canon check` reads every text file of the project into the IR, through the profile that owns it or as one opaque node when none does, prints the tree back and compares the bytes with the bytes it read. The first byte that differs is reported as `file:line:column`, with a short excerpt of what was expected and what the tree printed, and the check fails. A binary file is left out and counted, and one line says how many files were read, so a gate that read nothing shows.
+
+Three choices keep it from repeating or hiding anything:
+
+- *A syntax error is not a round-trip failure.* Recovery keeps every byte of a file that does not parse, in an error node, so it prints back exactly and the extraction already reports its syntax error, once, with the tokens the grammar expected. The gate adds a finding only when bytes are lost, and when no tree could be built it reports that unless the extraction failed too.
+- *The files are the repository's, not the check's.* The walk is git's own (git's ignores, nested projects, which have a check of their own, submodules left to their repository) and reads every name, so a file no profile owns is one the gate reads as opaque. The project's `:ignore` keeps a file out of the comment check, not out of the IR, so it does not apply.
+- *Cost follows the check's scope.* A scoped check reads both sides, as it does for every finding, and keeps the round-trip findings of the files the diff touches; `canon check --all` reports all of them. Each outcome is cached under the file's bytes, its path, the grammar and fixities that read it and the canon that read it, so an unchanged file is not parsed again.
+
+A failure is a bug in canon's grammar or printer: it is fixed there, or the file is exempted for a time with a ledger note, and the file is never reshaped to pass.
+
 ## Open choices
 
 1. ~~Lineage granularity~~: decided, node-level and whole-file, in passes (§6).

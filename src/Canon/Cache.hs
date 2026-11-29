@@ -12,6 +12,8 @@ module Canon.Cache
   , cacheKey
   , lookupCached
   , storeCached
+  , lookupEntry
+  , storeEntry
   , sharedPath
   ) where
 
@@ -116,6 +118,34 @@ storeCached root directory key extraction = do
       value = toJSON (CachedExtraction extraction)
       shared = if atHere root then value else reroot (rootPrefix root) "./" value
   result <- try (LBS.writeFile partial (encode shared) >> renameFile partial final)
+  case result of
+    Left (_ :: IOException) -> pure ()
+    Right () -> pure ()
+
+-- | An answer of any kind other than an extraction, kept under a key of its own: read back when
+-- present, and an entry that cannot be read is a miss. The answer holds no path, so it is shared
+-- by every file and side with the same key. ref:dec/extraction-cache
+lookupEntry :: FromJSON a => FilePath -> CacheKey -> IO (Maybe a)
+lookupEntry directory key = do
+  let path = cachePath directory key
+  present <- doesFileExist path
+  if not present
+    then pure Nothing
+    else do
+      bytes <- try (BS.readFile path)
+      pure $ case bytes of
+        Left (_ :: IOException) -> Nothing
+        Right content -> either (const Nothing) Just (eitherDecodeStrict content)
+
+-- | Writes an answer under its key, to a name of its own renamed into place.
+storeEntry :: ToJSON a => FilePath -> CacheKey -> a -> IO ()
+storeEntry directory key value = do
+  createDirectoryIfMissing True (directory </> cacheDirectoryName)
+  writer <- myThreadId
+  stamp <- (round . (* 1000000000) <$> getPOSIXTime) :: IO Integer
+  let final = cachePath directory key
+      partial = final ++ "." ++ filter isDigit (show writer) ++ "-" ++ show stamp ++ ".partial"
+  result <- try (LBS.writeFile partial (encode value) >> renameFile partial final)
   case result of
     Left (_ :: IOException) -> pure ()
     Right () -> pure ()

@@ -18,6 +18,7 @@ import qualified Canon.Edn.ValueTest
 import qualified Canon.IR.EdnTest
 import qualified Canon.IR.GreenTest
 import qualified Canon.IR.OpaqueTest
+import qualified Canon.RoundTripTest
 import qualified Canon.IR.TreeTest
 import qualified Canon.CanonicalCommentTest
 import qualified Canon.DatalogTest
@@ -125,6 +126,7 @@ suite =
             , Canon.Blake3Test.tests
             , Canon.IR.GreenTest.tests
             , Canon.IR.OpaqueTest.tests
+            , Canon.RoundTripTest.tests
             , Canon.Extract.OracleTest.tests
             , Canon.IR.EdnTest.tests
             , Canon.Edn.ValueTest.tests
