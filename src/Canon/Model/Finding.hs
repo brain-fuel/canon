@@ -70,6 +70,8 @@ data Finding
   | DocIdInvalid FilePath Text
   | DocIdDuplicate Text FilePath FilePath
   | VideoKeyNotVideo FilePath ReferenceKey
+  | RoundTripDiffers FilePath Int Int Text Text
+  | RoundTripNoTree FilePath Text
   deriving (Eq, Ord, Show)
 
 -- | Failing findings fail the check; informational ones do not.
@@ -152,6 +154,9 @@ renderFinding f = case f of
   DocQuadrantMismatch path k -> T.pack path <> ": a page of kind " <> k <> " lives under the directory of that kind"
   DocIdInvalid path i -> T.pack path <> ": the id " <> i <> " is not lowercase words joined by dots"
   DocIdDuplicate i a b -> T.concat ["the id ", i, " names two pages: ", T.pack a, " and ", T.pack b]
+  RoundTripDiffers path line column expected got ->
+    T.concat [T.pack path, ":", T.pack (show line), ":", T.pack (show column), ": round trip: the tree prints back differently, expected ", expected, " but got ", got]
+  RoundTripNoTree path message -> T.concat [T.pack path, ": round trip: no tree was built for the file, so its bytes are not in the repository IR: ", message]
   VideoKeyNotVideo path k -> T.pack path <> ": video names " <> referenceKeyText k <> ", which is not a reference of kind video"
   where
     materialName k = case k of
@@ -215,6 +220,8 @@ instance ToJSON Finding where
     DocQuadrantMismatch path k -> object ["docKind" .= k, "kind" .= ("docQuadrantMismatch" :: Text), "path" .= path]
     DocIdInvalid path i -> object ["id" .= i, "kind" .= ("docIdInvalid" :: Text), "path" .= path]
     DocIdDuplicate i a b -> object ["id" .= i, "kind" .= ("docIdDuplicate" :: Text), "path" .= a, "second" .= b]
+    RoundTripDiffers path line column expected got -> object ["column" .= column, "expected" .= expected, "got" .= got, "kind" .= ("roundTripDiffers" :: Text), "line" .= line, "path" .= path]
+    RoundTripNoTree path message -> object ["kind" .= ("roundTripNoTree" :: Text), "message" .= message, "path" .= path]
     VideoKeyNotVideo path k -> object ["key" .= k, "kind" .= ("videoKeyNotVideo" :: Text), "path" .= path]
 
 instance FromJSON Finding where
@@ -247,6 +254,8 @@ instance FromJSON Finding where
       "docQuadrantMismatch" -> DocQuadrantMismatch <$> o .: "path" <*> o .: "docKind"
       "docIdInvalid" -> DocIdInvalid <$> o .: "path" <*> o .: "id"
       "docIdDuplicate" -> DocIdDuplicate <$> o .: "id" <*> o .: "path" <*> o .: "second"
+      "roundTripDiffers" -> RoundTripDiffers <$> o .: "path" <*> o .: "line" <*> o .: "column" <*> o .: "expected" <*> o .: "got"
+      "roundTripNoTree" -> RoundTripNoTree <$> o .: "path" <*> o .: "message"
       "videoKeyNotVideo" -> VideoKeyNotVideo <$> o .: "path" <*> o .: "key"
       "decisionSuccessorNotDecided" -> DecisionSuccessorNotDecided <$> o .: "key" <*> o .: "by"
       "decisionCitedWhileOpen" -> DecisionCitedWhileOpen <$> o .: "decision" <*> o .: "where" <*> o .: "key"
@@ -343,6 +352,8 @@ findingLocation f = case f of
   DocIdInvalid path _ -> file path
   DocIdDuplicate _ path _ -> file path
   VideoKeyNotVideo path _ -> file path
+  RoundTripDiffers path _ _ _ _ -> file path
+  RoundTripNoTree path _ -> file path
   _ -> Nothing
   where
     at w = Just (wherePath w, Just (spanLines (whereSpan w)))

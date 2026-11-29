@@ -14,6 +14,9 @@ module Canon.Project
   , Survey (..)
   , surveyProject
   , surveyReport
+  , surveyRoundTrip
+  , checkProjectSummarised
+  , RoundTripSummary (..)
   , exemptFinding
   , lockstepFindings
   , extractFile
@@ -54,12 +57,12 @@ import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
 import Control.Concurrent.QSem (newQSem, signalQSem, waitQSem)
 import Control.Concurrent.MVar (modifyMVar, newMVar)
-import Control.Exception (bracket_)
+import Control.Exception (IOException, bracket_, try)
 import Control.Monad (filterM, forM_)
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.Text.Encoding as TE
 import System.FilePath (takeDirectory)
-import Canon.Ignore (defaultIgnorePatterns, parseIgnorePatterns)
+import Canon.Ignore (IgnorePattern, defaultIgnorePatterns, parseIgnorePatterns)
 import Data.Maybe (isJust)
 import Canon.Model.Check (checkFile, checkProjectWide, requirementsCitedByTests)
 import Canon.Model
@@ -71,7 +74,7 @@ import Canon.Folio (Block (..), Document (..), scanDocument)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Green (Green)
 import Canon.IR.Classify (Classified (..), classifyBytes)
-import Canon.IR.Load (greenOfFile, opaqueOfFile)
+import Canon.IR.Load (greenOfFile, greenOfText, opaqueOfFile)
 import Canon.Tangle (Tangled (..), assemble)
 import Canon.Profile
 import Canon.Signature (linkSignatures)
@@ -81,6 +84,9 @@ import qualified Data.Text.IO as TIO
 import Canon.Span (Located (..), Position (..), Span (..))
 import Canon.CommentScan (scanCommentsWith)
 import Canon.Walk
+import Canon.RoundTrip (Outcome (..), judge, outcomeFinding, submodulePaths)
+import Canon.IR.Green (render, opaqueGreen)
+import qualified Data.ByteString as BS
 import Control.Exception (evaluate)
 import Data.List (isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map
@@ -231,19 +237,55 @@ renderSkippedBinary (path, lang) = T.concat ["info: ", T.pack path, ": skipped a
 projectWalk :: Project -> Maybe FilePath -> IO (Walked, [FilePath])
 projectWalk project target = do
   let config = projectConfig project
-      patterns = defaultIgnorePatterns ++ parseIgnorePatterns (configIgnore config)
       supported entry = takeExtension entry == grammarExtension || any (`profileOwns` entry) (Map.elems (configLanguages config))
+  walkedWith project target (defaultIgnorePatterns ++ parseIgnorePatterns (configIgnore config)) supported >>= splitBinary
+
+-- | The files the round-trip gate reads: every file under the project that git does not ignore,
+-- tracked or not, whatever its name and whatever the project's own :ignore says, which keeps files
+-- out of the comment check and not out of the repository, apart from the directories canon never
+-- reads (.git, node_modules, vendor and the like), the nested
+-- projects, which have a check of their own, and the submodules, which are other repositories.
+-- ref:dec/round-trip-gate
+projectAllFiles :: Project -> Maybe FilePath -> IO Walked
+projectAllFiles project target = do
+  walked <- walkedWith project target defaultIgnorePatterns (const True)
+  modules <- either (const "") id <$> try' (TIO.readFile (resolvePath project ".gitmodules"))
+  let held = map normalise (submodulePaths modules)
+      inSubmodule f = any (\m -> (m ++ "/") `isPrefixOf` idPathOf project f) held
+  pure walked {walkedFiles = filter (not . inSubmodule) (walkedFiles walked)}
+  where
+    try' :: IO a -> IO (Either IOException a)
+    try' = try
+
+walkedWith :: Project -> Maybe FilePath -> [IgnorePattern] -> (FilePath -> Bool) -> IO Walked
+walkedWith project target patterns supported = do
+  let config = projectConfig project
       root = resolvePath project (maybe (configRoot config) id target)
   isDirectory <- doesDirectoryExist root
   if isDirectory
     then do
       gitIgnored <- maybe (gitIgnoredPaths root) pure (projectIgnored project)
-      walkProjectExcluding gitIgnored patterns supported configFileName root >>= splitBinary
-    else splitBinary (Walked [root] [])
+      walkProjectExcluding gitIgnored patterns supported configFileName root
+    else pure (Walked [root] [])
 
 -- | Checks a project, with project-wide findings decided after every file has been seen.
 checkProject :: Project -> Maybe FilePath -> IO [Finding]
 checkProject project target = surveyReport project <$> surveyProject project target
+
+-- | A check as checkProject makes it, with what the round-trip gate read, for the line that says it
+-- ran. ref:dec/round-trip-gate
+checkProjectSummarised :: Project -> Maybe FilePath -> IO ([Finding], RoundTripSummary)
+checkProjectSummarised project target = do
+  survey <- surveyProject project target
+  pure (surveyReport project survey, surveyRoundTrip survey)
+
+-- | What the round-trip gate read: the text files it printed back and compared, and the binary files
+-- it left out.
+data RoundTripSummary = RoundTripSummary
+  { roundTripRead :: Int
+  , roundTripBinary :: Int
+  }
+  deriving (Eq, Show)
 
 -- | One reading of a project: the files walked, each extraction with signatures linked, the
 -- assessors from blame, the materials, and every finding before and after exemptions. check,
@@ -255,6 +297,7 @@ data Survey = Survey
   , surveyAssessments :: Map.Map VettingKey (Answer Assessment Evidence)
   , surveyMaterials :: [Material]
   , surveyFindings :: [(Finding, Finding)]
+  , surveyRoundTrip :: RoundTripSummary
   }
 
 -- | Reads a project once, in full or under a target. ref:dec/canon-lockstep
@@ -264,7 +307,10 @@ surveyProject unread target = do
   walked <- projectFiles project target
   assessments <- projectAssessments project
   ledgerProse <- ledgerCitationFindings project target
-  extracted <- map (quietLedger project) . linkSignatures (configLanguages (projectConfig project)) <$> extractAllWith facts project walked
+  interpreters <- lazyInterpreters project
+  grammarBytes <- Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> profileBytes project profile) (Map.toList (configLanguages (projectConfig project)))
+  extracted <- map (quietLedger project) . linkSignatures (configLanguages (projectConfig project)) <$> extractAllShared facts project interpreters grammarBytes walked
+  (roundTrip, roundSummary) <- roundTripFiles project target interpreters grammarBytes extracted
   -- Each file is checked on its own, so the files are checked at once, each result forced where
   -- it is made rather than where it is read.
   checked <- mapConcurrently (forced . checkExtraction project assessments) extracted
@@ -275,7 +321,7 @@ surveyProject unread target = do
       known = Set.fromList [unitId u | (_, Right e) <- extracted, u <- modelAllUnits (extractionModel e)]
       -- Each file's own findings, then the project's, which are answered once from what every
       -- file cites, tests, and defines. ref:dec/decision-ledger
-      own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ ledgerProse ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
+      own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ ledgerProse ++ roundTrip ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
       live = Set.unions [seen, Set.map LedgerKey (Map.keysSet (ledgerEntries (projectLedger project))), Set.map RegistryKey (Map.keysSet (registryEntries (projectRegistry project)))]
       signOff = case projectVetting project of
         Nothing -> []
@@ -288,6 +334,7 @@ surveyProject unread target = do
       , surveyAssessments = assessments
       , surveyMaterials = projectMaterials project decisions
       , surveyFindings = [(f, exemptFinding project f) | f <- own ++ signOff]
+      , surveyRoundTrip = roundSummary
       }
 
 -- | A ledger file is an EDN file whose entries read as decisions, each :answer a Why, but its
@@ -499,6 +546,12 @@ extractAllWith facts project walked = do
   let config = projectConfig project
   interpreters <- lazyInterpreters project
   grammarBytes <- Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> profileBytes project profile) (Map.toList (configLanguages config))
+  extractAllShared facts project interpreters grammarBytes walked
+
+-- | Extraction with the interpreters and grammar bytes already made, which the round-trip gate
+-- shares, so each interpreter is built once for both.
+extractAllShared :: Maybe Facts -> Project -> Map.Map Text (IO (Either InterpretError Interpreter)) -> Map.Map Text LBS.ByteString -> Walked -> IO [(FilePath, Either Text Extraction)]
+extractAllShared facts project interpreters grammarBytes walked = do
   let projectParts = projectCacheParts
   (folio, consumed) <- folioExtractions facts project walked interpreters grammarBytes projectParts
   let rest = [p | p <- walkedFiles walked, not (Set.member (idPathOf project p) consumed)]
@@ -815,3 +868,55 @@ findingFails :: Config -> Finding -> Bool
 findingFails config f
   | findingPending f = taxSignOff (configTaxes config) == TaxPaid
   | otherwise = findingSeverity f == Failing
+
+-- | The round-trip gate: each file of the project read through the profile that owns it, or as one
+-- opaque node, printed back and compared byte for byte with the bytes read; a binary file is left
+-- out and counted. An outcome is kept in the cache under the file's bytes, the grammar and the
+-- canon that read it, so a file that has not changed is not parsed again. A file with no tree whose
+-- extraction already failed is reported there and not here. ref:dec/round-trip-gate
+roundTripFiles :: Project -> Maybe FilePath -> Map.Map Text (IO (Either InterpretError Interpreter)) -> Map.Map Text LBS.ByteString -> [(FilePath, Either Text Extraction)] -> IO ([Finding], RoundTripSummary)
+roundTripFiles project target interpreters grammarBytes extracted = do
+  walked <- projectAllFiles project target
+  workers <- getNumCapabilities
+  slots <- newQSem (max 1 workers)
+  results <- mapConcurrently (\path -> bracket_ (waitQSem slots) (signalQSem slots) ((,) path <$> one path)) (walkedFiles walked)
+  let failedExtraction = Set.fromList [normalise p | (p, Left _) <- extracted]
+      keep (path, outcome) = case outcome of
+        Just (NoTree _) | normalise path `Set.member` failedExtraction -> Nothing
+        Just o -> outcomeFinding path o
+        Nothing -> Nothing
+  pure (concatMap (maybe [] pure . keep) results, RoundTripSummary (length [() | (_, Just _) <- results]) (length [() | (_, Nothing) <- results]))
+  where
+    config = projectConfig project
+    one path = do
+      bytes <- BS.readFile path
+      case classifyBytes bytes of
+        Binary -> pure Nothing
+        Textual source -> Just <$> case profileForPath (configLanguages config) path of
+          Nothing -> evaluated (judge bytes (Right (render (opaqueGreen source))))
+          Just (lang, profile) -> do
+            loaded <- sequence (Map.lookup lang interpreters)
+            let fixities = case loaded of
+                  Just (Right i) -> renderFixities (interpreterFixities i path)
+                  _ -> ""
+                key =
+                  cacheKey
+                    ( projectCacheParts
+                        ++ [ "roundtrip-1"
+                           , LBS.fromStrict bytes
+                           , Map.findWithDefault LBS.empty lang grammarBytes
+                           , LBS.fromStrict (TE.encodeUtf8 (T.pack (sharedPath (projectDirectory project) path)))
+                           , LBS.fromStrict (TE.encodeUtf8 fixities)
+                           ]
+                    )
+            cached <- lookupEntry (projectDirectory project) key
+            case cached of
+              Just outcome -> pure outcome
+              Nothing -> do
+                outcome <- evaluated $ case loaded of
+                  Just (Right interpreter) -> judge bytes (render . builtGreen <$> greenOfText interpreter lang profile (idPathOf project path) path source)
+                  Just (Left err) -> NoTree (renderInterpretError err)
+                  Nothing -> NoTree ("no interpreter for " <> lang)
+                storeEntry (projectDirectory project) key outcome
+                pure outcome
+    evaluated outcome = outcome <$ evaluate (length (show outcome))

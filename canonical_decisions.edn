@@ -2150,4 +2150,29 @@ The file names follow the format (owner follow-up, 2026-11-28). The default runs
       :dec/vetting-layout
     ]
   }
+  :dec/round-trip-gate
+  {
+    :status :decided
+    :question "Where does the guarantee that the repository IR holds every file's bytes get checked in a project, given that the corpus properties cover only canon and its samples and a project's own files were never read back?"
+    :answer "In canon check, in each repository (owner decision 2026-11-28, P1 step 6): every text file the project holds is read into the IR through the language profile that owns it, or as one opaque node when none does (dec/opaque-files), printed back with Canon.IR.Green.render, and the bytes printed are compared with the bytes read. A file whose tree prints differently is the finding RoundTripDiffers, at file:line:column of the first differing byte, with a short excerpt of the expected and the printed bytes. A file for which no tree could be built is RoundTripNoTree. canon's own corpus properties stay, and the gate is the same check over the files of any project.
+
+The files are the walk's own over every name, not only the names a profile owns, so a file that is tracked and no profile reads is read as an opaque file. The walk honours git's ignores, so a tracked file is read wherever the ignore files would hide it, and the directories canon never reads (.git, .canon-cache, node_modules, vendor, third_party, .stack-work and the like), and stops at nested projects, which have a check of their own. It does not honour the project's :ignore, which keeps a file out of the comment check, not out of the repository. A submodule listed in .gitmodules is another repository and is not read. Binary files (dec/opaque-files) are left out; canon check prints one line that counts the files read and the binary ones left out, so a gate that ran over nothing shows. The files are read by the one function that builds the tree for spit, the replay and the corpus properties (Canon.IR.Load.greenOfText), so the gate checks the tree every other consumer reads.
+
+A file that does not parse under its profile is not a round-trip failure. Recovery (dec/resilient-recovery) keeps every byte of it in an error node, so it prints back exactly, and the extraction already reports its syntax error as ExtractionFailed, once; the gate adds nothing to it. Only a tree that prints different bytes is a failure, and a file that cannot be given a tree at all is RoundTripNoTree, unless its extraction failed too, in which case the extraction's finding stands alone and is not repeated.
+
+Scope and cost follow the check. The gate is part of the survey every check reads (surveyProject), so a scoped check (since the release, a diff, staged or unstaged) reads both sides, filters the findings of each with the same diff scoping as every finding, and keeps a round-trip finding for a file the diff touches or one that is new, whole-file as a finding with no lines is; canon check --all reports every one. Each file's outcome is kept in the cache (Canon.Cache.lookupEntry) under a key made of the file's bytes, its path, the grammar that reads it, the fixities that reach it and the canon that read it, so a file that has not changed is not parsed again and the two sides of a diff share the entries. A cached outcome holds no path.
+
+The gate is not a formatter and does not reorder or rewrite anything; the exit status is that of the findings, and a RoundTripDiffers or RoundTripNoTree finding fails the check and is a bug in canon's grammar or printer, to be fixed there, never by reshaping the file. An exemption can name the file for a time, as for every finding."
+    :opened "0.4.0"
+    :decided "0.4.0"
+    :refs
+    [
+      :dec/lossless-green-tree
+      :dec/opaque-files
+      :dec/resilient-recovery
+      :dec/extraction-cache
+      :dec/check-diff-scope
+      :dec/honour-gitignore
+    ]
+  }
 }

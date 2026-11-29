@@ -232,7 +232,8 @@ runCommand command = case command of
   CommandCheck target -> withProject $ \project -> do
     skipped <- projectBinaryFiles project target
     mapM_ (TIO.putStrLn . renderSkippedBinary) skipped
-    findings <- checkProject project target
+    (findings, summary) <- checkProjectSummarised project target
+    TIO.putStrLn (renderRoundTripSummary summary)
     exit <- reportFindings project findings
     (mistakes, infos) <- reorderableProblems project
     mapM_ report mistakes
@@ -544,6 +545,10 @@ withScope (Scope baseSpec headSpec) target continue = withProject $ \project -> 
       case scoped of
         Left err -> report err >> pure (ExitFailure 1)
         Right s -> continue project s
+
+-- | The line that says the round-trip gate ran, and over how many files. ref:dec/round-trip-gate
+renderRoundTripSummary :: RoundTripSummary -> Text
+renderRoundTripSummary (RoundTripSummary read' binary) = T.concat ["info: round trip: ", T.pack (show read'), " text files printed back byte for byte, ", T.pack (show binary), " binary files left out"]
 
 withProject :: (Project -> IO ExitCode) -> IO ExitCode
 withProject continue = do
