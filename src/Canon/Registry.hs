@@ -14,6 +14,7 @@ module Canon.Registry
   , referenceToValue
   , legacyReference
   , migratedLedgerFile
+  , ledgerFileMentions
   , renderRegistryError
   ) where
 
@@ -116,8 +117,16 @@ legacyLedgerFile = swapLedgerFile ".edn#" ".yaml#"
 migratedLedgerFile :: Text -> Text
 migratedLedgerFile = swapLedgerFile ".yaml#" ".edn#"
 
+-- | How many locators in a text name a YAML ledger with the id of an entry, which
+-- migratedLedgerFile would change.
+ledgerFileMentions :: Text -> Int
+ledgerFileMentions text = sum [T.count (".yaml#" <> p) text | p <- ledgerEntryPrefixes]
+
+ledgerEntryPrefixes :: [Text]
+ledgerEntryPrefixes = ["dec/", "req/", "DEC-", "REQ-"]
+
 swapLedgerFile :: Text -> Text -> Text -> Text
-swapLedgerFile from to text = foldl (\t p -> T.replace (from <> p) (to <> p) t) text ["dec/", "req/", "DEC-", "REQ-"]
+swapLedgerFile from to text = foldl (\t p -> T.replace (from <> p) (to <> p) t) text ledgerEntryPrefixes
 
 
 -- | A registry as the EDN map of its entries, in key order.

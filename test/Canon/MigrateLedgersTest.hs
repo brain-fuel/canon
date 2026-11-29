@@ -15,7 +15,7 @@ import Canon.Model.Yaml (encodeSorted)
 import Canon.Registry (Reference (..), Registry (..), legacyReference, parseRegistry)
 import Canon.Scratch (withScratch)
 import Canon.Version (parseVersion)
-import Canon.Vetting (VettingEntry (..), parseVetting, vettingEntries)
+import Canon.Vetting (VettingEntry (..), parseVetting, registryDigest, vettingEntries)
 import Canon.Model (VettingKey (..), Verdict (..))
 import qualified Data.ByteString as BS
 import qualified Data.Map.Strict as Map
@@ -39,6 +39,7 @@ tests =
     [ testProperty "an id after ref: is rewritten, and elsewhere only an id of a ledger is" rewriteCases
     , testProperty "rewriting ids is undone by writing them the old way again, whatever the text" rewriteIsReversible
     , testProperty "a project's ledgers, verdicts, canon.edn and citations are migrated, and a second run changes nothing" migratesAProject
+    , testProperty "the file part of a locator in an EDN registry is migrated once, in place, and no verdict's digest changes" locatorFilePartIsMigrated
     , testProperty "a working tree with a YAML ledger is told to migrate, and an earlier revision's is read as it was" legacyLedgersAreReadOnEarlierSides
     , testProperty "a check changes nothing and a ledger that is generated decodes to the same values" valuesArePreserved
     ]
@@ -211,6 +212,34 @@ migratesAProject = withTests 1 $ property $ do
   again === LedgersMigration [] 0 False [] []
   checkedAgain === LedgersMigration [] 0 False [] []
   decisionsAgain === decisions
+
+-- | A project whose ledgers are EDN already, with locators that name a YAML ledger: the file part is
+-- rewritten in place, the rest of the registry file is as it was, a second run finds nothing, and the
+-- digest of every row, which a verdict is signed over, is the same before and after.
+locatorFilePartIsMigrated :: Property
+locatorFilePartIsMigrated = withTests 1 $ property $ do
+  let registry = "{\n  ;; kept as it is\n  :ref/a\n  {\n    :kind :requirement\n    :title \"A\"\n    :locator \"canonical_decisions.yaml#dec/a\"\n  }\n  :ref/b\n  {\n    :kind :paper\n    :title \"B\"\n    :locator \"https://example.test/notes.yaml#section\"\n  }\n}\n"
+  found <- evalIO $ withScratch "migrate-locators" $ \root -> do
+    TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+    TIO.writeFile (root </> "canonical_refs.edn") registry
+    let rows path = either (const Map.empty) registryEntries . parseRegistry <$> TIO.readFile path
+    before <- rows (root </> "canonical_refs.edn")
+    checked <- migrateLedgers True [] root
+    untouched <- TIO.readFile (root </> "canonical_refs.edn")
+    done <- migrateLedgers False [] root
+    after <- rows (root </> "canonical_refs.edn")
+    text <- TIO.readFile (root </> "canonical_refs.edn")
+    again <- migrateLedgers False [] root
+    pure (before, checked, untouched, done, after, text, again)
+  let (before, checked, untouched, done, after, text, again) = found
+  untouched === registry
+  migratedFiles checked === migratedFiles done
+  map fst (migratedFiles done) === ["canonical_refs.edn"]
+  text === T.replace "canonical_decisions.yaml#dec/a" "canonical_decisions.edn#dec/a" registry
+  again === LedgersMigration [] 0 False [] []
+  -- the digest a verdict was signed over is the digest of the migrated row
+  Map.map registryDigest after === Map.map registryDigest before
+  Map.size after === 2
 
 valuesArePreserved :: Property
 valuesArePreserved = withTests 20 $ property $ do

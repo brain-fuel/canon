@@ -90,7 +90,7 @@ renderLedgersMigration check m
       [T.concat [verb "convert" "converted", " ", T.pack from, " to ", T.pack to] | (from, to) <- migratedLedgers m]
         ++ [T.concat [verb "convert" "converted", " ", T.pack (show (migratedVerdictFiles m)), " verdict files of the vetting directory"] | migratedVerdictFiles m > 0]
         ++ [T.concat [verb "update" "updated", " ", T.pack configFileName, " to name the EDN ledgers"] | migratedConfig m]
-        ++ [ T.concat [verb "rewrite" "rewrote", " ", T.pack (show (length rs)), " ids in ", T.pack (show (length (migratedFiles m))), " files, ", T.intercalate ", " [T.pack (show n) <> " ref:" <> T.toLower p <> "/ citations" | (p, n) <- Map.toList (citationCounts m)]]
+        ++ [ T.concat [verb "rewrite" "rewrote", " ", T.pack (show (length rs)), " ids and locators in ", T.pack (show (length (migratedFiles m))), " files, ", T.intercalate ", " [T.pack (show n) <> " ref:" <> T.toLower p <> "/ citations" | (p, n) <- Map.toList (citationCounts m)]]
            | let rs = concatMap snd (migratedFiles m)
            , not (null rs)
            ]
@@ -309,7 +309,7 @@ migrateOne check skips excluded directory = do
               configText <- configUpdate ([(n, snd (pair n)) | n <- [configDecisions config, configRegistry config, configExemptions config], isLegacyFile n] ++ [(runsOld, runsNew) | runsConverted])
               let doomed = Set.fromList (map (normalise . convertedFrom) allSteps)
                   overrides = maybe Map.empty (Map.singleton configFileName) configText
-              rewrites <- citations known overrides doomed
+              rewrites <- citations (snd (pair (configRegistry config))) known overrides doomed
               let writes =
                     Map.toList . Map.fromList $
                       [(convertedTo s, convertedText s) | s <- allSteps]
@@ -384,7 +384,7 @@ migrateOne check skips excluded directory = do
           pure (if null [() | Left _ <- results] then Right [c | Right c <- results] else Left [e | Left e <- results])
 
     -- the tracked text files whose ids are rewritten, with the text they are to have
-    citations known overrides doomed = do
+    citations registryEdn known overrides doomed = do
       listed <- trackedFiles
       let patterns = mapMaybe parseIgnorePattern skips
           skipped path = any (\p -> isIgnored [p] False (filter (not . T.null) (T.splitOn "/" (T.pack path)))) patterns
@@ -399,8 +399,10 @@ migrateOne check skips excluded directory = do
             case classifyBytes bytes of
               Binary -> pure Nothing
               Textual original -> do
-                let (new, rs) = rewriteText known (fromMaybe original (Map.lookup p overrides))
-                pure (if new /= original then Just (p, new, rs) else Nothing)
+                let (ids, rs) = rewriteText known (fromMaybe original (Map.lookup p overrides))
+                    -- the locators of the registry that point into a ledger name its EDN file
+                    (new, files) = if normalise p == normalise registryEdn then (migratedLedgerFile ids, [Rewrite False ".yaml#" | _ <- [1 .. ledgerFileMentions ids]]) else (ids, [])
+                pure (if new /= original then Just (p, new, rs ++ files) else Nothing)
       pure (catMaybes results)
 
     trackedFiles = trackedFilesOf directory
