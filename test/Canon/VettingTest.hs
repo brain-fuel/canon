@@ -91,6 +91,11 @@ registryDigestKeepsLegacyIds = withTests 1 $ property $ do
   let row title locator = Reference Requirement title locator
   registryDigest (row "One, see dec/a" "canonical_decisions.yaml#dec/a") === registryDigest (row "One, see DEC-a" "canonical_decisions.yaml#DEC-a")
   assert (registryDigest (row "One" "canonical_decisions.yaml#dec/a") /= registryDigest (row "One" "canonical_decisions.yaml#dec/b"))
+  -- and so is the file part: the migrated locator has the digest of the one before the migration
+  registryDigest (row "One" "canonical_decisions.edn#dec/a") === registryDigest (row "One" "canonical_decisions.yaml#DEC-a")
+  registryDigest (row "One" "canonical_refs.edn#req/a") === registryDigest (row "One" "canonical_refs.yaml#REQ-a")
+  -- a locator at another EDN file is not a ledger's and keeps its name
+  assert (registryDigest (row "One" "notes.edn#section") /= registryDigest (row "One" "notes.yaml#section"))
 
 legacyKeys :: Property
 legacyKeys = withTests 1 $ property $ do

@@ -38,6 +38,7 @@ tests =
     , testProperty "a directory with canon.yaml and no canon.edn fails, naming canon migrate" prop_aDirectoryWithOnlyCanonYamlFailsNamingMigrate
     , testProperty "a mistake in canon.edn is reported at its line and column, with a suggestion where one is close" prop_aMistakeInCanonEdnIsReportedWhereItIs
     , testProperty "a canon.yaml written as JSON, its words quoted, migrates, and canon.edn reads a word as a keyword or as a string" prop_aCanonYamlWrittenAsJsonMigrates
+    , testProperty "a configuration held as JSON is written as a canon.edn that reads back as the profile it holds" prop_aConfigurationHeldAsJsonIsWrittenAsEdn
     , testProperty "the fidelity, reorderable, and ledger-order placeholders are read and their shape is checked" prop_thePlaceholdersAreReadAndTheirShapeIsChecked
     ]
 
@@ -58,6 +59,18 @@ prop_migratingAProfileKeepsEveryFieldOfIt = property $ do
   assert (case migrated of Converted {} -> True; _ -> False)
   assert gone
   fmap (Map.lookup "lang" . configLanguages) config === Right (Just profile)
+
+prop_aConfigurationHeldAsJsonIsWrittenAsEdn :: Property
+prop_aConfigurationHeldAsJsonIsWrittenAsEdn = property $ do
+  profile <- forAll genProfile
+  let json = object ["version" .= ("0.1.0" :: Text), "ignore" .= (["node_modules"] :: [Text]), "languages" .= object ["lang" .= profile], "kinds" .= object ["mutant" .= object ["unreviewed" .= ("open" :: Text)]]]
+  case jsonConfigToEdn json of
+    Left err -> annotate (T.unpack err) >> failure
+    Right text -> do
+      annotate (T.unpack text)
+      fmap (Map.lookup "lang" . configLanguages) (located text) === Right (Just profile)
+      fmap configIgnore (located text) === Right ["node_modules"]
+      assert (T.isPrefixOf "{\n  :version \"0.1.0\"" text)
 
 sampleYaml :: Text
 sampleYaml =
