@@ -42,7 +42,7 @@ Every field is optional, and the default is what a project without the field has
 | `:decisions` | the decision ledger file | `"canonical_decisions.edn"` |
 | `:vetting` | the vetting directory | `"canonical_vetting"` |
 | `:exemptions` | the exemptions file | `"canonical_exemptions.edn"` |
-| `:runs` | the file of the runs verdicts were decided against | `"canonical_runs.yaml"` |
+| `:runs` | the file of the runs verdicts were decided against | `"canonical_runs.edn"` |
 | `:ignore` | a vector of ignore patterns, gitignore style, `!` to re-include | `[]` |
 | `:root` | where the sources are, relative to the file | `"."` |
 | `:releases` | the git glob of the tags that are releases | `"v*"` |

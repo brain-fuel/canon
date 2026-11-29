@@ -13,6 +13,7 @@ module Canon.Registry
   , registryToValue
   , referenceToValue
   , legacyReference
+  , migratedLedgerFile
   , renderRegistryError
   ) where
 
@@ -100,7 +101,24 @@ referenceToValue (Reference kind title locator) =
 -- form, so that a digest of it is the one a verdict was signed over.
 -- ref:dec/edn-ledgers
 legacyReference :: Reference -> Reference
-legacyReference r = r {referenceTitle = legacyCitations (referenceTitle r), referenceLocator = legacyCitations (referenceLocator r)}
+legacyReference r = r {referenceTitle = legacyCitations (referenceTitle r), referenceLocator = legacyCitations (legacyLedgerFile (referenceLocator r))}
+
+-- | A locator that points into a ledger with the file part written as EDN, canonical_decisions.edn#dec/x,
+-- as it was written before the ledger was migrated: canonical_decisions.yaml#dec/x. Only a file
+-- part followed by the id of a ledger entry is a ledger's, so another EDN file a locator names is
+-- left alone. ref:dec/edn-ledgers
+legacyLedgerFile :: Text -> Text
+legacyLedgerFile = swapLedgerFile ".edn#" ".yaml#"
+
+-- | A locator that points into a ledger with the file part written as YAML, as the file part of it
+-- after migration: canonical_decisions.yaml#dec/x is canonical_decisions.edn#dec/x. Applying it
+-- twice changes nothing. ref:dec/edn-ledgers
+migratedLedgerFile :: Text -> Text
+migratedLedgerFile = swapLedgerFile ".yaml#" ".edn#"
+
+swapLedgerFile :: Text -> Text -> Text -> Text
+swapLedgerFile from to text = foldl (\t p -> T.replace (from <> p) (to <> p) t) text ["dec/", "req/", "DEC-", "REQ-"]
+
 
 -- | A registry as the EDN map of its entries, in key order.
 registryToValue :: Registry -> Value

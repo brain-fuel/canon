@@ -107,7 +107,7 @@ defaultExemptionsFileName = "canonical_exemptions.edn"
 -- | The default runs file name, where the tax tools record every run verdicts were decided
 -- against. ref:dec/canon-is-the-format
 defaultRunsFileName :: FilePath
-defaultRunsFileName = "canonical_runs.yaml"
+defaultRunsFileName = "canonical_runs.edn"
 
 -- | What a verdict word of a declared kind does to its row: open leaves the material pending,
 -- closed retires it, work leaves something to do, and deferred parks it. canon knows a kind only

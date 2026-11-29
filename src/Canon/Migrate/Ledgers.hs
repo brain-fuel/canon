@@ -176,7 +176,7 @@ convertRegistry known path = do
     (_, Left err) -> Left err
     (Right (Registry old), Right keys) ->
       let rw = fst . rewriteText known
-          new = Map.map (\r -> r {referenceTitle = rw (referenceTitle r), referenceLocator = rw (referenceLocator r)}) old
+          new = Map.map (\r -> r {referenceTitle = rw (referenceTitle r), referenceLocator = migratedLedgerFile (rw (referenceLocator r))}) old
           rows = [(map rw (Map.findWithDefault [] raw comments), keyValue key, referenceToValue r) | raw <- keys, let key = ReferenceKey (normalizeKey raw), Just r <- [Map.lookup key new]]
           text = printMapWithComments rows
        in verified (length rows == Map.size new) (fmap (Map.map legacyReference . registryEntries) (parseRegistry text) == Right (Map.map legacyReference old) && parseRegistry text == Right (Registry new)) text
@@ -298,7 +298,15 @@ migrateOne check skips excluded directory = do
           if not (null clashes)
             then pure (failed clashes)
             else do
-              configText <- configUpdate [(n, snd (pair n)) | n <- [configDecisions config, configRegistry config, configExemptions config], isLegacyFile n]
+              -- the runs file is written by the tools that record runs, not by canon; once the file
+              -- an explicit YAML name stands for has been converted by one, canon.edn names the EDN file
+              let runsOld = configRuns config
+                  runsNew = snd (pair runsOld)
+              runsConverted <-
+                if isLegacyFile runsOld
+                  then (\oldHere newHere -> not oldHere && newHere) <$> doesFileExist (directory </> runsOld) <*> doesFileExist (directory </> runsNew)
+                  else pure False
+              configText <- configUpdate ([(n, snd (pair n)) | n <- [configDecisions config, configRegistry config, configExemptions config], isLegacyFile n] ++ [(runsOld, runsNew) | runsConverted])
               let doomed = Set.fromList (map (normalise . convertedFrom) allSteps)
                   overrides = maybe Map.empty (Map.singleton configFileName) configText
               rewrites <- citations known overrides doomed

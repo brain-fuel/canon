@@ -140,7 +140,8 @@ migratesAProject = withTests 1 $ property $ do
     createDirectoryIfMissing True (root </> "skipped")
     createDirectoryIfMissing True (root </> "canonical_vetting/ledger")
     createDirectoryIfMissing True (root </> "nested/canonical_vetting/ledger")
-    TIO.writeFile (root </> "canon.edn") "{\n  :version \"0.1.0\"\n  :registry \"canonical_refs.yaml\"\n  :decisions \"canonical_decisions.yaml\"\n  :exemptions \"canonical_exemptions.yaml\"\n}\n"
+    TIO.writeFile (root </> "canon.edn") "{\n  :version \"0.1.0\"\n  :runs \"canonical_runs.yaml\"\n  :registry \"canonical_refs.yaml\"\n  :decisions \"canonical_decisions.yaml\"\n  :exemptions \"canonical_exemptions.yaml\"\n}\n"
+    TIO.writeFile (root </> "canonical_runs.edn") "{}\n"
     TIO.writeFile (root </> "canonical_decisions.yaml") yamlDecisions
     TIO.writeFile (root </> "canonical_refs.yaml") yamlRegistry
     TIO.writeFile (root </> "canonical_exemptions.yaml") yamlExemptions
@@ -185,7 +186,7 @@ migratesAProject = withTests 1 $ property $ do
   assert (T.isInfixOf "  ;; The first of the decisions is listed second, as the file wrote it. See dec/a.\n  :dec/b\n" decisions)
   assert (T.length (fst (T.breakOn "\n  :dec/b\n" decisions)) < T.length (fst (T.breakOn "\n  :dec/a\n" decisions)))
   fmap (Map.keys . registryEntries) (parseRegistry registry) === Right [ReferenceKey "BSD-3-Clause", ReferenceKey "paper-1", ReferenceKey "req/1"]
-  assert ("\"One, see dec/a\"" `T.isInfixOf` registry && ":ref/BSD-3-Clause" `T.isInfixOf` registry && "https://example.test/dec/x" `T.isInfixOf` registry && "canonical_decisions.yaml#dec/a" `T.isInfixOf` registry)
+  assert ("\"One, see dec/a\"" `T.isInfixOf` registry && ":ref/BSD-3-Clause" `T.isInfixOf` registry && "https://example.test/dec/x" `T.isInfixOf` registry && "canonical_decisions.edn#dec/a" `T.isInfixOf` registry && not ("canonical_decisions.yaml#" `T.isInfixOf` registry))
   fmap (Map.keys . exemptionEntries) (parseExemptions exemptions) === Right ["/src/", "ledger/dec/a"]
   fmap (Map.map exemptionReason . exemptionEntries) (parseExemptions exemptions) === Right (Map.fromList [("/src/", "later"), ("ledger/dec/a", "not yet, see dec/b")])
   -- the verdicts keep their words and digests under keys that are written the new way
@@ -197,6 +198,8 @@ migratesAProject = withTests 1 $ property $ do
       fmap entryNote (Map.lookup (LedgerKey (ReferenceKey "dec/b")) entries) === Just (Just "checked against dec/a")
   -- canon.edn names the EDN files, and the citations of a tracked text file are rewritten
   assert (T.isInfixOf "\"canonical_decisions.edn\"" config && T.isInfixOf "\"canonical_refs.edn\"" config && T.isInfixOf "\"canonical_exemptions.edn\"" config)
+  -- the runs file, converted by the tool that records runs, is named by its EDN name too
+  assert (T.isInfixOf ":runs \"canonical_runs.edn\"" config && not (T.isInfixOf "canonical_runs.yaml" config))
   source === "/** A holds one thing. ref:dec/a and dec/b. */\nclass A {}\n"
   -- but not a file a pattern skips, nor one that is binary
   skipped === "/** B. " <> old "DEC-a" <> " */\nclass B {}\n"
