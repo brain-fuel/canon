@@ -10,6 +10,7 @@ module Canon.Migrate
   , migrateDirectory
   , renderMigration
   , yamlToEdn
+  , jsonConfigToEdn
   , yamlComments
   ) where
 
@@ -19,8 +20,10 @@ import Canon.Edn.Print (printMapWithComments)
 import Canon.Edn.Value (Value (..))
 import Control.Exception (SomeException, try)
 import qualified Data.Aeson as Aeson
+import qualified Data.Aeson.Key as Key
+import qualified Data.Aeson.KeyMap as KeyMap
 import Data.Char (isAscii, isAlphaNum, isUpper, toLower)
-import Data.List (foldl')
+import Data.List (foldl', sortOn)
 import qualified Data.Map.Strict as Map
 import Data.Maybe (fromMaybe)
 import Data.Ratio (denominator, numerator)
@@ -106,6 +109,34 @@ yamlToEdn comments value = case value of
     entry (key, v) = do
       v' <- convert [key] v
       pure (fromMaybe [] (Map.lookup key comments), EKeyword (kebab key), v')
+
+-- | The canon.edn text of a configuration given as JSON, in the shape canon.yaml had: the keys in
+-- camel case, the languages a map from a name to a profile. A new project's configuration is
+-- written this way, by a tool that holds it as JSON, so that the keys, the names and the words
+-- that are keywords are written as they are in a canon.edn that canon migrate wrote. The top-level
+-- entries are in the order of the schema, the rest in key order. The text is only returned if
+-- canon reads it back as a configuration.
+jsonConfigToEdn :: Aeson.Value -> Either Text Text
+jsonConfigToEdn value = case value of
+  Aeson.Object o -> do
+    let top = sortOn (\(k, _) -> (maybe (length schemaOrder) id (lookup (Key.toText k) (zip schemaOrder [0 ..])), Key.toText k)) (KeyMap.toList o)
+    entries <- mapM (\(k, v) -> (,,) [] (EKeyword (kebab (Key.toText k))) <$> jsonValue [Key.toText k] v) top
+    let text = printMapWithComments entries
+    case parseConfig configFileName text of
+      Right _ -> Right text
+      Left err -> Left (T.concat ["the configuration does not read back as one: ", T.pack (show err)])
+  _ -> Left "the configuration is not a map of settings"
+  where
+    schemaOrder = ["version", "registry", "decisions", "vetting", "exemptions", "runs", "ignore", "root", "releases", "canon", "taxes", "languages", "runtime", "kinds", "parity"] :: [Text]
+
+jsonValue :: [Text] -> Aeson.Value -> Either Text Value
+jsonValue path node = case node of
+  Aeson.Object o -> EMap <$> mapM (\(k, v) -> (,) (keyOf path (Key.toText k)) <$> jsonValue (path ++ [Key.toText k]) v) (KeyMap.toList o)
+  Aeson.Array items -> EVector <$> mapM (jsonValue (path ++ ["*"])) (foldr (:) [] items)
+  Aeson.String t -> Right (if enumeratedPath path then EKeyword t else EStr t)
+  Aeson.Bool b -> Right (EBool b)
+  Aeson.Null -> Right ENil
+  Aeson.Number n -> let r = toRational n in Right (if denominator r == 1 then EInt (numerator r) else EFloat (fromRational r))
 
 -- The value of a YAML node as EDN, the path being the keys above it as the YAML wrote them.
 convert :: [Text] -> YamlValue -> Either Text Value
