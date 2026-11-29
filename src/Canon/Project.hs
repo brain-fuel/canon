@@ -40,7 +40,8 @@ import Canon.Cache
 import Canon.Config
 import Canon.Config.Read (readConfigFile)
 import Canon.Decisions
-import Canon.Ledger.Edn (isLegacyFile)
+import Canon.Edn.Decode (nearestOf)
+import Canon.Ledger.Edn (LedgerCitation (..), isLegacyFile, ledgerCitations)
 import Canon.Exemptions
 import Canon.Version (canonVersion, patchCompatible, renderVersion)
 import Canon.Extract.Grammar
@@ -54,11 +55,12 @@ import Control.Concurrent.Async (mapConcurrently)
 import Control.Concurrent.QSem (newQSem, signalQSem, waitQSem)
 import Control.Concurrent.MVar (modifyMVar, newMVar)
 import Control.Exception (bracket_)
-import Control.Monad (forM_)
+import Control.Monad (filterM, forM_)
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.Text.Encoding as TE
 import System.FilePath (takeDirectory)
 import Canon.Ignore (defaultIgnorePatterns, parseIgnorePatterns)
+import Data.Maybe (isJust)
 import Canon.Model.Check (checkFile, checkProjectWide, requirementsCitedByTests)
 import Canon.Model
 import Canon.Model.Finding (Finding (..), Severity (..), findingKey, findingPending, findingSeverity, renderFinding)
@@ -80,7 +82,7 @@ import Canon.Span (Located (..), Position (..), Span (..))
 import Canon.CommentScan (scanCommentsWith)
 import Canon.Walk
 import Control.Exception (evaluate)
-import Data.List (nub, sort)
+import Data.List (isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
@@ -261,6 +263,7 @@ surveyProject unread target = do
   (project, facts) <- withFacts unread
   walked <- projectFiles project target
   assessments <- projectAssessments project
+  ledgerProse <- ledgerCitationFindings project target
   extracted <- map (quietLedger project) . linkSignatures (configLanguages (projectConfig project)) <$> extractAllWith facts project walked
   -- Each file is checked on its own, so the files are checked at once, each result forced where
   -- it is made rather than where it is read.
@@ -272,7 +275,7 @@ surveyProject unread target = do
       known = Set.fromList [unitId u | (_, Right e) <- extracted, u <- modelAllUnits (extractionModel e)]
       -- Each file's own findings, then the project's, which are answered once from what every
       -- file cites, tests, and defines. ref:dec/decision-ledger
-      own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
+      own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ ledgerProse ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
       live = Set.unions [seen, Set.map LedgerKey (Map.keysSet (ledgerEntries (projectLedger project))), Set.map RegistryKey (Map.keysSet (registryEntries (projectRegistry project)))]
       signOff = case projectVetting project of
         Nothing -> []
@@ -298,6 +301,42 @@ quietLedger project (path, extraction)
   where
     config = projectConfig project
     ledgerPaths = map (resolvePath project) [configDecisions config, configRegistry config, configExemptions config]
+
+-- | The paths of the project's own ledger files: the decisions, the registry and the exemptions.
+ledgerFilePaths :: Project -> [FilePath]
+ledgerFilePaths project = map (normalise . resolvePath project) [configDecisions config, configRegistry config, configExemptions config]
+  where
+    config = projectConfig project
+
+-- | What the prose of the ledger files cites that is neither a decision nor a registry entry. The
+-- comments of a ledger file are left out of the check as comments (quietLedger), but a ref: in any
+-- string value of its entries must resolve, as one in a comment must, and is reported at its line
+-- and column with the nearest known key when one is close. A ledger citation is not counted as
+-- citing: a decision is cited by a comment in the project's files, not by another entry's prose,
+-- so it does not answer a decision that is decided and cited by no comment. ref:dec/edn-ledgers
+ledgerCitationFindings :: Project -> Maybe FilePath -> IO [Finding]
+ledgerCitationFindings project target = do
+  present <- filterM doesFileExist [p | p <- ledgerFilePaths project, inScope p]
+  fmap concat (mapM one present)
+  where
+    -- a ledger is read whether or not a language profile reads EDN, and under a target only when it stands below it
+    inScope p = case target of
+      Nothing -> True
+      Just t -> normalise (resolvePath project t) `isPrefixOf` p
+    registry = projectRegistry project
+    ledger = projectLedger project
+    known = map fst (Map.toList (registryEntries registry)) ++ map fst (Map.toList (ledgerEntries ledger))
+    resolves key = isJust (lookupReference key registry) || isJust (lookupDecision key ledger)
+    one path = do
+      text <- readSourceFile path
+      pure $ case ledgerCitations text of
+        Left _ -> []
+        Right cites ->
+          [ UnresolvedLedgerReference path (Span (Position line column) (Position line (column + width))) key near
+          | LedgerCitation line column width key <- cites
+          , not (resolves key)
+          , let near = fmap ReferenceKey (nearestOf (referenceKeyText key) (map referenceKeyText known))
+          ]
 
 -- | A file's check with its findings and key sets evaluated.
 forced :: ([Finding], Set.Set ReferenceKey, Set.Set VettingKey, Set.Set ReferenceKey) -> IO ([Finding], Set.Set ReferenceKey, Set.Set VettingKey, Set.Set ReferenceKey)

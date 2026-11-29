@@ -96,10 +96,11 @@ referenceToValue :: Reference -> Value
 referenceToValue (Reference kind title locator) =
   EMap [(EKeyword "kind", EKeyword (referenceKindText kind)), (EKeyword "title", EStr title), (EKeyword "locator", EStr locator)]
 
--- | A reference as canon wrote it before 0.4.0: the ids its title cites in the old form.
+-- | A reference as canon wrote it before 0.4.0: the ids its title and its locator cite in the old
+-- form, so that a digest of it is the one a verdict was signed over.
 -- ref:dec/edn-ledgers
 legacyReference :: Reference -> Reference
-legacyReference r = r {referenceTitle = legacyCitations (referenceTitle r)}
+legacyReference r = r {referenceTitle = legacyCitations (referenceTitle r), referenceLocator = legacyCitations (referenceLocator r)}
 
 -- | A registry as the EDN map of its entries, in key order.
 registryToValue :: Registry -> Value

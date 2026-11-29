@@ -334,6 +334,7 @@ genFinding :: Gen Finding
 genFinding =
   Gen.choice
     [ UnresolvedReference <$> genDecisionId <*> genWhere <*> genReferenceKey
+    , UnresolvedLedgerReference <$> genPath <*> genSpan <*> genReferenceKey <*> Gen.maybe genReferenceKey
     , DanglingDecision <$> genDecisionId <*> genWhere <*> genUnitId
     , BlockUndeclared <$> genPath <*> Gen.int (Range.linear 1 500)
     , BlockDoesNotDefine <$> genPath <*> Gen.int (Range.linear 1 500) <*> genIdSegment

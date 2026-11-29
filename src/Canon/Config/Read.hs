@@ -84,14 +84,14 @@ decodeConfig loc = do
 
 decodeDisposition :: Loc -> Either DecodeError Disposition
 decodeDisposition loc = do
-  word <- keyword loc
+  word <- name loc
   maybe (failAt loc ("unknown disposition :" <> word <> "; the dispositions are :open, :closed, :work, and :deferred")) Right (parseDisposition word)
 
 decodeTaxes :: Loc -> Either DecodeError Taxes
 decodeTaxes loc = do
   r <- record ["sign-off"] loc
   signOff <- optional r "sign-off" $ \l -> do
-    word <- keyword l
+    word <- name l
     case word of
       "paid" -> Right TaxPaid
       "opted-out" -> Right TaxOptedOut
@@ -110,7 +110,7 @@ decodeRuntime loc = do
 
 decodeLedgerOrder :: Loc -> Either DecodeError LedgerOrder
 decodeLedgerOrder loc = do
-  word <- keyword loc
+  word <- name loc
   case [o | o <- [minBound .. maxBound], ledgerOrderText o == word] of
     (o : _) -> Right o
     [] -> failAt loc ("unknown ledger order :" <> word <> "; the orders are :fan-in and :recency")

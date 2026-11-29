@@ -11,7 +11,7 @@ import Canon.Git.Fill (fillGitFromBlame)
 import Canon.Git.Provider (GitError (..), GitProvider (..), staticGitProvider)
 import Canon.Git.Shell (runGit)
 import Canon.Model
-import Canon.Model.Finding (Finding (..), Severity (..), findingKey, findingPending, findingSeverity)
+import Canon.Model.Finding (Finding (..), Severity (..), findingKey, findingPending, findingSeverity, renderFinding)
 import Canon.Model.Gen (genFinding, genModel, genProfile)
 import Canon.Cache
 import Canon.Model.Yaml (decodeSorted, encodeSorted)
@@ -53,6 +53,8 @@ tests =
     , testProperty "a cache entry is shared by every side, with each side's paths" cacheSharedAcrossSides
     , testProperty "a requirement cited by a test in any file of the project is tested" requirementAcrossFiles
     , testProperty "ledger and registry entries are pending sign-off once a vetting file exists" materialPending
+    , testProperty "a ref: in the prose of a ledger that resolves to nothing fails the check at its line and column, with the nearest key" prop_aRefInLedgerProseThatResolvesToNothingFailsTheCheck
+    , testProperty "a ref: in the prose of a ledger counts as no citation, and a placeholder written <KEY> is no citation" prop_ledgerProseCitationsAreNotCounted
     , testProperty "a canon.edn naming another canon version fails the check, and naming this one does not" prop_aCanonEdnNamingAnotherCanonVersionFailsTheCheck
     , testProperty "a canon.edn naming any patch of this canon's minor passes the lockstep, and another minor fails it" prop_aCanonEdnNamingAnyPatchOfThisMinorPassesTheLockstep
     , testProperty "every row the check counts as pending is a material of the survey that ingest records under the same key and digest" prop_everyPendingRowIsASurveyMaterialIngestRecords
@@ -239,6 +241,61 @@ materialPending = withTests 1 $ property $ do
   Set.fromList pending === Set.fromList [LedgerKey (ReferenceKey "dec/x"), RegistryKey (ReferenceKey "paper-1")]
   signedPending === []
   Set.fromList uncommitted === Set.fromList [LedgerKey (ReferenceKey "dec/x"), RegistryKey (ReferenceKey "paper-1")]
+
+-- | A string of a ledger entry that cites a key no entry has fails the check, wherever the string
+-- is: the answer, the question, an exemption's reason. The finding is at the line and column of the
+-- citation in the file, the second line of a multi-line string counted from its own start, and it
+-- names the nearest key. ref:dec/edn-ledgers
+prop_aRefInLedgerProseThatResolvesToNothingFailsTheCheck :: Property
+prop_aRefInLedgerProseThatResolvesToNothingFailsTheCheck = withTests 1 $ property $ do
+  found <- evalIO $ withScratch "ledgerprose" $ \root -> do
+    writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+    writeFile (root </> "canonical_refs.edn") "{:ref/paper-1 {:kind :paper :title \"A paper\" :locator \"here\"}}\n"
+    writeFile
+      (root </> "canonical_decisions.edn")
+      ( unlines
+          [ "{"
+          , "  :dec/x {:status :open :question \"Why? See ref:paper-2.\" :opened \"0.1.0\" :revisit \"0.2.0\"}"
+          , "  :dec/y"
+          , "  {"
+          , "    :status :open"
+          , "    :question \"Which of ref:dec/x and ref:dec/z?\""
+          , "    :answer \"First line"
+          , "  then ref:dec/q, and ref:paper-1 and <ref:dec/x> fine and ref:<KEY> is an example.\""
+          , "    :opened \"0.1.0\""
+          , "    :revisit \"0.2.0\""
+          , "  }"
+          , "}"
+          ]
+      )
+    loaded <- loadProject root
+    either (const (pure [])) (\p -> checkProject p Nothing) loaded
+  let at fs = [(positionLine (spanStart sp), positionColumn (spanStart sp), k, near) | UnresolvedLedgerReference _ sp k near <- fs]
+  at found
+    === [ (2, 45, ReferenceKey "paper-2", Just (ReferenceKey "paper-1"))
+        , (6, 39, ReferenceKey "dec/z", Just (ReferenceKey "dec/x"))
+        , (8, 8, ReferenceKey "dec/q", Just (ReferenceKey "dec/x"))
+        ]
+  map findingSeverity [f | f@UnresolvedLedgerReference {} <- found] === [Failing, Failing, Failing]
+  map (snd . T.breakOn "canonical_decisions" . renderFinding) [f | f@UnresolvedLedgerReference {} <- found]
+    === [ "canonical_decisions.edn:2:45: unresolved reference paper-2 in the prose of a ledger; did you mean paper-1?"
+        , "canonical_decisions.edn:6:39: unresolved reference dec/z in the prose of a ledger; did you mean dec/x?"
+        , "canonical_decisions.edn:8:8: unresolved reference dec/q in the prose of a ledger; did you mean dec/x?"
+        ]
+
+-- | The citations of ledger prose resolve, but they do not cite: a decision that is decided and
+-- cited by nothing but another entry's prose is still uncited. ref:dec/edn-ledgers
+prop_ledgerProseCitationsAreNotCounted :: Property
+prop_ledgerProseCitationsAreNotCounted = withTests 1 $ property $ do
+  found <- evalIO $ withScratch "ledgercount" $ \root -> do
+    writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+    writeFile
+      (root </> "canonical_decisions.edn")
+      "{:dec/a {:status :decided :question \"Why?\" :answer \"Because of ref:dec/b.\" :opened \"0.1.0\" :decided \"0.1.0\"} :dec/b {:status :decided :question \"Why?\" :answer \"Because.\" :opened \"0.1.0\" :decided \"0.1.0\"}}\n"
+    loaded <- loadProject root
+    either (const (pure [])) (\p -> checkProject p Nothing) loaded
+  [f | f@UnresolvedLedgerReference {} <- found] === []
+  Set.fromList [k | DecisionUncited k <- found] === Set.fromList [ReferenceKey "dec/a", ReferenceKey "dec/b"]
 
 -- | Ids and digests are only comparable within one canon version, so a project that names the
 -- version its rows were written with fails the check under any other, and passes the lockstep

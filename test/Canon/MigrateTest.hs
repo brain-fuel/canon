@@ -37,6 +37,7 @@ tests =
     , testProperty "a check reports the change and makes none, and a canon.edn that differs is never overwritten" prop_aCheckMakesNoChangeAndADifferingCanonEdnIsNotOverwritten
     , testProperty "a directory with canon.yaml and no canon.edn fails, naming canon migrate" prop_aDirectoryWithOnlyCanonYamlFailsNamingMigrate
     , testProperty "a mistake in canon.edn is reported at its line and column, with a suggestion where one is close" prop_aMistakeInCanonEdnIsReportedWhereItIs
+    , testProperty "a canon.yaml written as JSON, its words quoted, migrates, and canon.edn reads a word as a keyword or as a string" prop_aCanonYamlWrittenAsJsonMigrates
     , testProperty "the fidelity, reorderable, and ledger-order placeholders are read and their shape is checked" prop_thePlaceholdersAreReadAndTheirShapeIsChecked
     ]
 
@@ -149,6 +150,25 @@ prop_aDirectoryWithOnlyCanonYamlFailsNamingMigrate = withTests 1 . property $ do
       assert ("canon migrate" `T.isInfixOf` message && "canon.yaml" `T.isInfixOf` message)
     Left other -> annotate (show other) >> failure
     Right project -> annotate (show (projectConfig project)) >> failure
+
+-- | A canon.yaml written as one JSON object, as Rice's Tax's scaffolds are, quotes every word, so the
+-- dispositions, the tax setting and the ledger order are strings after the conversion; canon.edn
+-- reads them as it reads the keywords, and the migration of such a file succeeds.
+-- ref:dec/canon-edn-config
+prop_aCanonYamlWrittenAsJsonMigrates :: Property
+prop_aCanonYamlWrittenAsJsonMigrates = withTests 1 . property $ do
+  found <- evalIO $ withScratch "migrate-json" $ \root -> do
+    TIO.writeFile (root </> "canon.yaml") "{\"version\": \"0.1.0\", \"kinds\": {\"mutant\": {\"unreviewed\": \"open\", \"needs-research\": \"deferred\"}}, \"taxes\": {\"sign-off\": \"opted-out\"}}\n"
+    migrated <- migrateDirectory False root
+    back <- readConfigFile (root </> "canon.edn")
+    pure (migrated, back)
+  let (migrated, back) = found
+  assert (case migrated of Converted {} -> True; _ -> False)
+  let kindsOf = either (const Nothing) (Map.lookup "mutant" . configKinds)
+      keywordForm = either (const Nothing) Just (located "{:kinds {:mutant {:unreviewed :open :needs-research :deferred}}}")
+  assert (kindsOf back /= Nothing)
+  kindsOf back === maybe Nothing (Map.lookup "mutant" . configKinds) keywordForm
+  either (const Nothing) (Just . taxSignOff . configTaxes) back === Just TaxOptedOut
 
 located :: Text -> Either Text Config
 located text = either (Left . renderConfigError) Right (parseConfig "canon.edn" text)
