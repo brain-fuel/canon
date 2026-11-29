@@ -245,6 +245,7 @@ genConfig =
     <*> genPath
     <*> genPath
     <*> Gen.list (Range.linear 0 3) (T.pack <$> genPath)
+    <*> Gen.list (Range.linear 0 3) (Gen.element ["vendor/", "!vendor/gen/", "third_party/**/*.proto", "src/a.txt", "/node_modules"])
     <*> genPath
     <*> (Map.fromList <$> Gen.list (Range.linear 0 2) ((,) <$> genIdSegment <*> genProfile))
     <*> (flip Map.union builtinKinds . Map.fromList <$> Gen.list (Range.linear 0 2) ((,) <$> genKindWord <*> (Map.fromList <$> Gen.list (Range.linear 1 3) ((,) <$> genKindWord <*> Gen.enumBounded))))

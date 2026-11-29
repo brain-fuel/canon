@@ -6,6 +6,9 @@ module Canon.Ignore
   , renderIgnorePattern
   , defaultIgnorePatterns
   , isIgnored
+  , validateIncludePattern
+  , isIncluded
+  , mayIncludeBelow
   , matchesPattern
   , globMatches
   ) where
@@ -97,6 +100,68 @@ isIgnored patterns isDirectory segments = any ancestorIgnored (drop 1 (inits seg
     decide directory path = case [patternNegated p | p <- patterns, matchesPattern p directory path] of
       [] -> False
       verdicts -> not (last verdicts)
+
+-- | Parses one pattern of an include list, which unlike an ignore list says what is wrong with a
+-- pattern rather than leave it out: a blank or comment line, a negation of nothing, an unclosed
+-- character class and a backslash with nothing to escape are each a reason. ref:dec/include-opt-in
+validateIncludePattern :: Text -> Either Text IgnorePattern
+validateIncludePattern raw
+  | T.null trimmed = Left "an empty pattern includes nothing"
+  | T.isPrefixOf "#" trimmed = Left "a pattern that starts with # is a comment in gitignore and includes nothing; write \\# for a path that starts with #"
+  | otherwise = case parseIgnorePattern trimmed of
+      Nothing -> Left (T.concat ["the pattern ", trimmed, " names no path"])
+      Just p
+        | any unclosedClass (patternSegments p) -> Left (T.concat ["the pattern ", trimmed, " opens a character class [ that is never closed"])
+        | any danglingEscape (patternSegments p) -> Left (T.concat ["the pattern ", trimmed, " ends in a backslash with nothing to escape"])
+        | otherwise -> Right p
+  where
+    trimmed = T.strip raw
+    unclosedClass segment = go (T.unpack segment)
+      where
+        go cs = case cs of
+          [] -> False
+          ('\\' : _ : rest) -> go rest
+          ('[' : rest) -> case break (== ']') (dropFirstClose rest) of
+            (_, ']' : after) -> go after
+            _ -> True
+          (_ : rest) -> go rest
+        -- A ] straight after [ or [! is a member, as in gitignore.
+        dropFirstClose rest = case rest of
+          ('!' : ']' : more) -> '!' : '_' : more
+          ('^' : ']' : more) -> '^' : '_' : more
+          (']' : more) -> '_' : more
+          _ -> rest
+    danglingEscape segment = odd (T.length (T.takeWhileEnd (== '\\') segment))
+
+-- | Whether the include patterns opt a path in. The deepest path that any pattern names decides,
+-- and among the patterns that name it the last one, so a directory opted in stays in until a
+-- deeper pattern, a negation, opts a part of it out, and a negation is opted back in by a later
+-- pattern that names something under it. This is gitignore read the other way round, except that
+-- git cannot return a file whose parent is excluded and a pattern here can, which is what makes an
+-- exclusion inside an opted-in subtree possible. ref:dec/include-opt-in
+isIncluded :: [IgnorePattern] -> Bool -> [Text] -> Bool
+isIncluded patterns isDirectory segments = foldl decide False (drop 1 (inits segments))
+  where
+    decide verdict prefix =
+      let directory = isDirectory || length prefix < length segments
+       in case [patternNegated p | p <- patterns, matchesPattern p directory prefix] of
+            [] -> verdict
+            verdicts -> not (last verdicts)
+
+-- | Whether a pattern that opts in could name something below a directory, so that a directory canon
+-- would skip must still be read for it. A pattern with no leading slash and no inner slash matches
+-- a name at any depth.
+mayIncludeBelow :: [IgnorePattern] -> [Text] -> Bool
+mayIncludeBelow patterns directory = any possible [p | p <- patterns, not (patternNegated p)]
+  where
+    possible p
+      | patternAnchored p = compatible (patternSegments p) directory
+      | otherwise = True
+    compatible pattern path = case (pattern, path) of
+      ([], _) -> False
+      ("**" : _, _) -> True
+      (_, []) -> True
+      (p : rest, d : more) -> globMatches p d && compatible rest more
 
 -- | Matches one pattern against path segments.
 matchesPattern :: IgnorePattern -> Bool -> [Text] -> Bool

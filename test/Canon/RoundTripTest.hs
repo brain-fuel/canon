@@ -4,7 +4,8 @@
 module Canon.RoundTripTest (tests) where
 
 import Canon.Model.Finding (Finding (..), findingLocation, findingSeverity, renderFinding, Severity (..))
-import Canon.Project (RoundTripSummary (..), checkProjectSummarised, loadProject)
+import Canon.Config (Config (..))
+import Canon.Project (Project (..), RoundTripSummary (..), Survey (..), checkProjectSummarised, extractAll, loadProject, projectFiles, surveyProject)
 import Canon.RoundTrip
 import Canon.Scratch (withScratch)
 import Data.Aeson (decode, encode)
@@ -14,7 +15,10 @@ import qualified Data.Text.Encoding as TE
 import Hedgehog (Property, evalIO, failure, forAll, property, withTests, (===), assert)
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
-import System.FilePath ((</>))
+import System.Directory (createDirectoryIfMissing, getCurrentDirectory, listDirectory)
+import Data.List (sort)
+import System.FilePath (takeDirectory, (</>))
+import System.Process (callProcess)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testProperty)
 
@@ -27,6 +31,9 @@ tests =
     , testProperty "a difference is located by line and byte column with an excerpt of each side" prop_aDifferenceIsLocatedByLineAndByteColumnWithAnExcerptOfEachSide
     , testProperty "an outcome becomes a failing finding at the file, and a finding is written and read back" prop_anOutcomeBecomesAFailingFindingAtTheFileAndAFindingIsWrittenAndReadBack
     , testProperty "a submodule is named by its path in .gitmodules" prop_aSubmoduleIsNamedByItsPathInGitmodules
+    , testProperty "a submodule is found by its path from the repository's top level, and a project in a subdirectory finds its own" prop_aSubmoduleIsFoundByItsPathFromTheRepositorysTopLevel
+    , testProperty "an include opts a file of vendor into the extraction and the gate alike" prop_anIncludeOptsAFileOfVendorIntoTheExtractionAndTheGateAlike
+    , testProperty "the gate reads what the extraction left in the cache and says what a parse of its own does" prop_theGateReadsWhatTheExtractionLeftInTheCache
     , testProperty "the gate reads every text file, leaves a binary one out, and reports a syntax error once" prop_theGateReadsEveryTextFileLeavesABinaryOneOutAndReportsASyntaxErrorOnce
     ]
 
@@ -101,3 +108,88 @@ prop_theGateReadsEveryTextFileLeavesABinaryOneOutAndReportsASyntaxErrorOnce = wi
   -- the syntax error is the extraction's finding, once, and the gate adds none
   length [() | ExtractionFailed p _ <- findings, "Broken.hs" `T.isSuffixOf` T.pack p] === 1
   again === (findings, summary)
+
+writeAll :: FilePath -> [(FilePath, String)] -> IO ()
+writeAll root files = mapM_ (\(f, c) -> createDirectoryIfMissing True (takeDirectory (root </> f)) >> B.writeFile (root </> f) (TE.encodeUtf8 (T.pack c))) files
+
+-- | A project in a directory that reads Java by the grammar canon ships, and what else its canon.edn says.
+javaProject :: FilePath -> String -> IO Project
+javaProject root extra = do
+  here <- getCurrentDirectory
+  let grammar name = here </> "grammars/java/canonically_commented" </> name
+  writeAll root [("canon.edn", "{:languages {:java {:extensions [\".java\"] :lexer \"" ++ grammar "JavaLexer.g4" ++ "\" :parser \"" ++ grammar "JavaParser.g4" ++ "\" :start \"compilationUnit\"}} " ++ extra ++ "}\n")]
+  loaded <- loadProject root
+  either (const (fail "the project does not load")) pure loaded
+
+prop_aSubmoduleIsFoundByItsPathFromTheRepositorysTopLevel :: Property
+prop_aSubmoduleIsFoundByItsPathFromTheRepositorysTopLevel = withTests 1 . property $ do
+  (inSubdirectory, atTop, outsideRepository) <- evalIO $ withScratch "gate-submodule" $ \top -> do
+    callProcess "git" ["-C", top, "init", "-q"]
+    -- .gitmodules is at the top of the repository and names the submodule from there
+    writeAll top [(".gitmodules", "[submodule \"lib\"]\n\tpath = app/lib\n\turl = https://example.com/lib.git\n"), ("app/canon.edn", "{}\n"), ("app/own.zzz", "own\n"), ("app/lib/theirs.zzz", "theirs\n"), ("app/lib/more.zzz", "more\n")]
+    app <- either (const (fail "app")) pure =<< loadProject (top </> "app")
+    (_, below) <- checkProjectSummarised app Nothing
+    -- a project at the top of its repository names its submodule as before
+    writeAll top [("canon.edn", "{}\n"), ("lib/x.zzz", "x\n")]
+    root <- either (const (fail "top")) pure =<< loadProject top
+    -- app is a nested project here, so the walk stops at it
+    (_, above) <- checkProjectSummarised root Nothing
+    -- no repository: a .gitmodules beside the project is read
+    outside <- withScratch "gate-submodule-bare" $ \bare -> do
+      writeAll bare [("canon.edn", "{}\n"), (".gitmodules", "[submodule \"lib\"]\n\tpath = lib\n"), ("own.zzz", "own\n"), ("lib/theirs.zzz", "theirs\n")]
+      bareProject <- either (const (fail "bare")) pure =<< loadProject bare
+      snd <$> checkProjectSummarised bareProject Nothing
+    pure (below, above, outside)
+  -- app/canon.edn and app/own.zzz are read, and app/lib, the submodule, is not; the path from the
+  -- project's directory (lib) names nothing there, so both of its files were read before
+  inSubdirectory === RoundTripSummary 2 0
+  -- canon.edn, .gitmodules and lib/x.zzz; app is a nested project and left to its own check
+  atTop === RoundTripSummary 3 0
+  -- canon.edn, .gitmodules and own.zzz; lib is the submodule
+  outsideRepository === RoundTripSummary 3 0
+
+prop_anIncludeOptsAFileOfVendorIntoTheExtractionAndTheGateAlike :: Property
+prop_anIncludeOptsAFileOfVendorIntoTheExtractionAndTheGateAlike = withTests 1 . property $ do
+  let source name = "package p;\npublic class " ++ name ++ " {}\n"
+      readIn root extra = do
+        project <- javaProject root extra
+        survey <- surveyProject project Nothing
+        pure (sort (map (drop (length root + 1) . fst) (surveyExtracted survey)), surveyRoundTrip survey)
+  (without, single, subtree, ignoredStill) <- evalIO $ withScratch "gate-include" $ \root -> do
+    writeAll root [("Own.java", source "Own"), ("vendor/a/A.java", source "A"), ("vendor/a/b.zzz", "b\n"), ("vendor/c/C.java", source "C"), ("vendor/ignored/I.java", source "I"), ("vendor/ignored/i.zzz", "i\n")]
+    w <- readIn root ""
+    one <- readIn root ":include [\"vendor/a/A.java\"]"
+    tree' <- readIn root ":include [\"vendor/a/\" \"!vendor/a/b.zzz\"]"
+    stillIgnored <- readIn root ":ignore [\"vendor/ignored/\"] :include [\"vendor/ignored/\" \"vendor/c/\"]"
+    pure (w, one, tree', stillIgnored)
+  -- the gate reads canon.edn and Own.java, with the extraction; nothing of vendor
+  without === (["Own.java"], RoundTripSummary 2 0)
+  -- one file deep in vendor: the extraction and the gate both read it, and nothing beside it
+  single === (["Own.java", "vendor/a/A.java"], RoundTripSummary 3 0)
+  -- a subtree with a part of it opted out again
+  subtree === (["Own.java", "vendor/a/A.java"], RoundTripSummary 3 0)
+  -- the project's :ignore is not undone by an include: the extraction leaves vendor/ignored out, and
+  -- the gate, which :ignore does not apply to, reads the built-in skip alone, which the include of
+  -- vendor/ignored/ reverses, so it reads its two files, vendor/c/C.java, Own.java and canon.edn
+  ignoredStill === (["Own.java", "vendor/c/C.java"], RoundTripSummary 5 0)
+
+prop_theGateReadsWhatTheExtractionLeftInTheCache :: Property
+prop_theGateReadsWhatTheExtractionLeftInTheCache = withTests 1 . property $ do
+  (afterExtraction, cold, warm) <- evalIO $ withScratch "gate-shared" $ \root -> do
+    writeAll root [("Good.java", "package p;\npublic class Good {}\n"), ("Other.java", "package p;\npublic class Other {}\n"), ("Broken.java", "package p;\npublic class { = = }\n")]
+    project <- javaProject root ""
+    let outcomes = do
+          names <- listDirectory (root </> ".canon-cache")
+          texts <- mapM (\n -> B.readFile (root </> ".canon-cache" </> n)) names
+          pure (length [() | t <- texts, "\"outcome\"" `B.isInfixOf` t])
+    walked <- projectFiles project Nothing
+    _ <- extractAll project walked
+    kept <- outcomes
+    first <- checkProjectSummarised project Nothing
+    second <- checkProjectSummarised project Nothing
+    pure (kept, first, second)
+  -- the extraction alone kept the outcome of the two files that parse, parsing each once for both; the
+  -- file with a syntax error is read by the gate, and the second check says what the first did
+  afterExtraction === 2
+  warm === cold
+  assert (null [f | f@(RoundTripDiffers {}) <- fst cold])

@@ -52,7 +52,7 @@ import Canon.Fixity (importedFixities)
 import Canon.Antlr4.Pratt (renderFixities)
 import Canon.Git.Facts (Facts, bareProvider, factsProvider, factsStamp, repositoryFacts, stampExtraction)
 import Canon.Git.Provider (GitProvider)
-import Canon.Git.Shell (GitSide (..), gitIgnoredPaths, sideGitProvider)
+import Canon.Git.Shell (GitSide (..), gitIgnoredPaths, runGit, sideGitProvider)
 import Control.Concurrent (getNumCapabilities)
 import Control.Concurrent.Async (mapConcurrently)
 import Control.Concurrent.QSem (newQSem, signalQSem, waitQSem)
@@ -61,6 +61,7 @@ import Control.Exception (IOException, bracket_, try)
 import Control.Monad (filterM, forM_)
 import qualified Data.ByteString.Lazy as LBS
 import qualified Data.Text.Encoding as TE
+import qualified Data.Text.Encoding.Error as TEE
 import System.FilePath (takeDirectory)
 import Canon.Ignore (IgnorePattern, defaultIgnorePatterns, parseIgnorePatterns)
 import Data.Maybe (isJust)
@@ -74,7 +75,7 @@ import Canon.Folio (Block (..), Document (..), scanDocument)
 import Canon.IR.Build (Built (..))
 import Canon.IR.Green (Green)
 import Canon.IR.Classify (Classified (..), classifyBytes)
-import Canon.IR.Load (greenOfFile, greenOfText, opaqueOfFile)
+import Canon.IR.Load (greenAndUnits, greenOfFile, greenOfText, opaqueOfFile)
 import Canon.Tangle (Tangled (..), assemble)
 import Canon.Profile
 import Canon.Signature (linkSignatures)
@@ -84,6 +85,7 @@ import qualified Data.Text.IO as TIO
 import Canon.Span (Located (..), Position (..), Span (..))
 import Canon.CommentScan (scanCommentsWith)
 import Canon.Walk
+import Canon.Extract.Grammar (extractWithProfileTextFrom)
 import Canon.RoundTrip (Outcome (..), judge, outcomeFinding, submodulePaths)
 import Canon.IR.Green (render, opaqueGreen)
 import qualified Data.ByteString as BS
@@ -92,8 +94,8 @@ import Data.List (isPrefixOf, nub, sort)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
-import System.Directory (doesDirectoryExist, doesFileExist, listDirectory, removeFile)
-import System.FilePath (makeRelative, normalise, replaceExtension, takeExtension, takeFileName, (</>))
+import System.Directory (canonicalizePath, doesDirectoryExist, doesFileExist, listDirectory, removeFile)
+import System.FilePath (isAbsolute, makeRelative, normalise, replaceExtension, takeExtension, takeFileName, (</>))
 
 -- | A project with its three canonical files and its vetting directory loaded, the git provider
 -- that answers for the side of the repository it was read from, and, for a snapshot of the index
@@ -238,34 +240,54 @@ projectWalk :: Project -> Maybe FilePath -> IO (Walked, [FilePath])
 projectWalk project target = do
   let config = projectConfig project
       supported entry = takeExtension entry == grammarExtension || any (`profileOwns` entry) (Map.elems (configLanguages config))
-  walkedWith project target (defaultIgnorePatterns ++ parseIgnorePatterns (configIgnore config)) supported >>= splitBinary
+      ignore = parseIgnorePatterns (configIgnore config)
+  walkedWith project target (\git -> WalkRules git (defaultIgnorePatterns ++ ignore) ignore (parseIgnorePatterns (configInclude config))) supported >>= splitBinary
 
 -- | The files the round-trip gate reads: every file under the project that git does not ignore,
 -- tracked or not, whatever its name and whatever the project's own :ignore says, which keeps files
 -- out of the comment check and not out of the repository, apart from the directories canon never
--- reads (.git, node_modules, vendor and the like), the nested
+-- reads (.git, node_modules, vendor and the like) unless :include opts them in, the nested
 -- projects, which have a check of their own, and the submodules, which are other repositories.
--- ref:dec/round-trip-gate
+-- A submodule is named by its path from the repository's top level, which is where .gitmodules is,
+-- so a project in a subdirectory of its repository finds its own. ref:dec/round-trip-gate
+-- ref:dec/include-opt-in
 projectAllFiles :: Project -> Maybe FilePath -> IO Walked
 projectAllFiles project target = do
-  walked <- walkedWith project target defaultIgnorePatterns (const True)
-  modules <- either (const "") id <$> try' (TIO.readFile (resolvePath project ".gitmodules"))
+  walked <- walkedWith project target (\git -> WalkRules git defaultIgnorePatterns [] (parseIgnorePatterns (configInclude (projectConfig project)))) (const True)
+  (top, below) <- repositoryTop project
+  modules <- either (const "") id <$> try' (TIO.readFile (top </> ".gitmodules"))
   let held = map normalise (submodulePaths modules)
-      inSubmodule f = any (\m -> (m ++ "/") `isPrefixOf` idPathOf project f) held
-  pure walked {walkedFiles = filter (not . inSubmodule) (walkedFiles walked)}
+      inSubmodule f = any (\m -> (m ++ "/") `isPrefixOf` normalise (below </> idPathOf project f)) held
+  pure walked {walkedFiles = if null held then walkedFiles walked else filter (not . inSubmodule) (walkedFiles walked)}
   where
     try' :: IO a -> IO (Either IOException a)
     try' = try
 
-walkedWith :: Project -> Maybe FilePath -> [IgnorePattern] -> (FilePath -> Bool) -> IO Walked
-walkedWith project target patterns supported = do
+-- | The top level of the repository a project lies in, and the project's directory below it. The
+-- working tree's is the one git names for the directory; a snapshot of the index or of a commit is
+-- the repository's top level in itself, which is where it holds .gitmodules. A project git does not
+-- hold, or with no git, is taken as its own top level, so a .gitmodules beside canon.edn is read.
+repositoryTop :: Project -> IO (FilePath, FilePath)
+repositoryTop project = do
+  let directory = projectDirectory project
+  top <- case projectSide project of
+    WorkTreeSide -> either (const directory) (T.unpack . T.strip) <$> runGit directory ["rev-parse", "--show-toplevel"]
+    IndexSide _ snapshot -> pure snapshot
+    CommitSide _ _ snapshot -> pure snapshot
+  canonicalTop <- canonicalizePath top
+  canonicalDirectory <- canonicalizePath directory
+  let below = makeRelative canonicalTop canonicalDirectory
+  pure (top, if below == "." || isAbsolute below then "" else below)
+
+walkedWith :: Project -> Maybe FilePath -> (Set.Set [Text] -> WalkRules) -> (FilePath -> Bool) -> IO Walked
+walkedWith project target rules supported = do
   let config = projectConfig project
       root = resolvePath project (maybe (configRoot config) id target)
   isDirectory <- doesDirectoryExist root
   if isDirectory
     then do
       gitIgnored <- maybe (gitIgnoredPaths root) pure (projectIgnored project)
-      walkProjectExcluding gitIgnored patterns supported configFileName root
+      walkProjectWith (rules gitIgnored) supported configFileName root
     else pure (Walked [root] [])
 
 -- | Checks a project, with project-wide findings decided after every file has been seen.
@@ -744,7 +766,7 @@ extractCached facts project interpreters grammarBytes projectParts path = do
     Just (lang, profile) -> sequence (Map.lookup lang interpreters) >>= \loaded -> case loaded of
       Just (Right interpreter) ->
         either (Left . renderGrammarExtractError) Right
-          <$> extractWithProfile provider config lang profile interpreter (idPathOf project path) path
+          <$> extractAndRoundTrip project provider config lang profile interpreter path (LBS.toStrict content) (roundTripKey project (Map.findWithDefault LBS.empty lang grammarBytes) path (LBS.toStrict content) fixities)
       Just (Left err) -> pure (Left (renderInterpretError err))
       Nothing -> pure (Left "no interpreter for language")
     Nothing -> pure (Left "no language profile matches this path")
@@ -899,16 +921,7 @@ roundTripFiles project target interpreters grammarBytes extracted = do
             let fixities = case loaded of
                   Just (Right i) -> renderFixities (interpreterFixities i path)
                   _ -> ""
-                key =
-                  cacheKey
-                    ( projectCacheParts
-                        ++ [ "roundtrip-1"
-                           , LBS.fromStrict bytes
-                           , Map.findWithDefault LBS.empty lang grammarBytes
-                           , LBS.fromStrict (TE.encodeUtf8 (T.pack (sharedPath (projectDirectory project) path)))
-                           , LBS.fromStrict (TE.encodeUtf8 fixities)
-                           ]
-                    )
+                key = roundTripKey project (Map.findWithDefault LBS.empty lang grammarBytes) path bytes fixities
             cached <- lookupEntry (projectDirectory project) key
             case cached of
               Just outcome -> pure outcome
@@ -920,3 +933,39 @@ roundTripFiles project target interpreters grammarBytes extracted = do
                 storeEntry (projectDirectory project) key outcome
                 pure outcome
     evaluated outcome = outcome <$ evaluate (length (show outcome))
+
+-- | Where a file's round-trip outcome is kept: under its bytes, its path, the grammar and the
+-- fixities that read it, and the canon that read it. Extraction stores the outcome under this key
+-- when it reads the file for the gate too, and the gate reads it from here. ref:dec/round-trip-gate
+roundTripKey :: Project -> LBS.ByteString -> FilePath -> BS.ByteString -> Text -> CacheKey
+roundTripKey project grammar path bytes fixities =
+  cacheKey
+    ( projectCacheParts
+        ++ [ "roundtrip-1"
+           , LBS.fromStrict bytes
+           , grammar
+           , LBS.fromStrict (TE.encodeUtf8 (T.pack (sharedPath (projectDirectory project) path)))
+           , LBS.fromStrict (TE.encodeUtf8 fixities)
+           ]
+    )
+
+-- | Extracts a file as extractWithProfile does and, where the file has one build and no syntax
+-- error, from the same parse prints the tree back and keeps the round-trip gate's outcome for it,
+-- so a check parses each file once for both. A file with an outcome kept already, with conditional
+-- builds, that a page of a Folio embeds, or that has a syntax error is read as before, and the gate
+-- reads it itself. ref:dec/round-trip-gate
+extractAndRoundTrip :: Project -> GitProvider -> Config -> Text -> Profile -> Interpreter -> FilePath -> BS.ByteString -> CacheKey -> IO (Either GrammarExtractError Extraction)
+extractAndRoundTrip project provider config lang profile interpreter path bytes key = do
+  let idPath = idPathOf project path
+      plain = extractWithProfileText provider config lang profile interpreter idPath path . TE.decodeUtf8With TEE.lenientDecode
+      single = lang /= "folio" && Map.null (profileEmbeds profile) && not (interpreterPreprocesses interpreter)
+  kept <- if single then lookupEntry (projectDirectory project) key else pure (Just RoundTrips)
+  case (classifyBytes bytes, kept :: Maybe Outcome) of
+    (Textual source, Nothing) -> case greenAndUnits interpreter lang profile idPath path source of
+      Right (built, units, 0) -> do
+        let outcome = judge bytes (Right (render (builtGreen built)))
+        _ <- evaluate (length (show outcome))
+        storeEntry (projectDirectory project) key outcome
+        extractWithProfileTextFrom (Just units) provider config lang profile interpreter idPath path source
+      _ -> plain bytes
+    _ -> plain bytes

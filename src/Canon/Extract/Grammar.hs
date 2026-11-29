@@ -8,6 +8,7 @@ module Canon.Extract.Grammar
   , loadProfileInterpreter
   , extractWithProfile
   , extractWithProfileText
+  , extractWithProfileTextFrom
   , renderGrammarExtractError
   , alternativePlans
   , exportLabelsDeclared
@@ -97,7 +98,13 @@ extractWithProfile provider config language profile interpreter idPath path =
 -- first build's winning; a doc comment is an orphan only when every build that reads it leaves it
 -- unbound. ref:dec/preprocessor-builds
 extractWithProfileText :: GitProvider -> Config -> Text -> Profile -> Interpreter -> FilePath -> FilePath -> Text -> IO (Either GrammarExtractError Extraction)
-extractWithProfileText provider config language profile interpreter idPath path source =
+extractWithProfileText = extractWithProfileTextFrom Nothing
+
+-- | The same, taking the units of the one build of a file that has no conditional builds from a
+-- reading a caller made of it already, which holds no syntax error, so the file is not parsed
+-- again. ref:dec/round-trip-gate
+extractWithProfileTextFrom :: Maybe (Either GrammarExtractError (CodeUnit Evidence, [Decision Evidence], [Span], Set.Set UnitId)) -> GitProvider -> Config -> Text -> Profile -> Interpreter -> FilePath -> FilePath -> Text -> IO (Either GrammarExtractError Extraction)
+extractWithProfileTextFrom preread provider config language profile interpreter idPath path source =
   case mapM readBuild choices of
     Left err -> pure (Left err)
     Right readings -> do
@@ -115,8 +122,11 @@ extractWithProfileText provider config language profile interpreter idPath path 
     choices = if preprocessed then buildsIn (interpreterDirectives interpreter) source else [Nothing]
     comments = scanCommentsWith (profileComments profile) source
     readBuild choice = do
-      tree <- either (Left . GrammarInterpretError) Right (interpretTextWith choice interpreter (profileStart profile) path source)
-      (root, labeled, unbound, hiddenOwn) <- unitsFromTree language profile (alternativePlans (interpreterParser interpreter)) (exportLabelsDeclared (interpreterParser interpreter)) idPath path source tree
+      (root, labeled, unbound, hiddenOwn) <- case preread of
+        Just units | not preprocessed -> units
+        _ -> do
+          tree <- either (Left . GrammarInterpretError) Right (interpretTextWith choice interpreter (profileStart profile) path source)
+          unitsFromTree language profile (alternativePlans (interpreterParser interpreter)) (exportLabelsDeclared (interpreterParser interpreter)) idPath path source tree
       let unread = if preprocessed then inactiveLinesIn (interpreterDirectives interpreter) choice source else Set.empty
           (attached, orphans) = extractDecisionsFor (profileComments profile) unread path source root (Set.fromList [decisionIdFor u | d <- labeled, u <- toList (decisionUnits d)]) hiddenOwn comments
       Right (unread, root, labeled ++ attached, unbound ++ map locatedSpan orphans)

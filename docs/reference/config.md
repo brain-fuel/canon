@@ -44,6 +44,7 @@ Every field is optional, and the default is what a project without the field has
 | `:exemptions` | the exemptions file | `"canonical_exemptions.edn"` |
 | `:runs` | the file of the runs verdicts were decided against | `"canonical_runs.edn"` |
 | `:ignore` | a vector of ignore patterns, gitignore style, `!` to re-include | `[]` |
+| `:include` | a vector of gitignore-style patterns that opt paths back in that canon skips by default, `!` to opt out again ([below](#opting-vendored-code-in)) | `[]` |
 | `:root` | where the sources are, relative to the file | `"."` |
 | `:releases` | the git glob of the tags that are releases | `"v*"` |
 | `:languages` | a map from a language name to a profile | `{}` |
@@ -54,6 +55,30 @@ Every field is optional, and the default is what a project without the field has
 | `:ledger-order` | `:fan-in` or `:recency` | `:fan-in` |
 
 The names a project chooses, a language, a kind, a verdict word, are keywords or strings. ref:dec/canon-edn-config
+
+## Opting vendored code in
+
+canon never reads some directories: `.git`, `.canon-cache`, `.mut`, `.hg`, `.svn`, `node_modules`, `bower_components`, `vendor`, `third_party`, `.terraform`, `.stack-work`, `dist`, `dist-newstyle`, `.cabal-sandbox`, `target`, `build`, `out`, `.venv`, `venv`, `__pycache__`, `.idea`, `.vscode`, and files named `.DS_Store`. They hold what is not the project's own, or what a build made. `:include` is the opposite of a gitignore: a vector of patterns in gitignore syntax that name paths canon reads although the list above skips them. It applies to everything canon walks, the extraction and the comment check, the round-trip gate and the fixities read from a language's modules, so one setting says what the project holds. ref:dec/include-opt-in
+
+```clojure
+{:include ["vendor/acme/"                  ; a directory, with everything below it
+           "!vendor/acme/generated/"       ; except this subtree
+           "vendor/acme/generated/api.go"  ; but this one file of it
+           "third_party/**/*.proto"        ; a glob, at any depth
+           "/node_modules/left-pad"]}      ; a directory at the root, by name
+```
+
+The syntax is gitignore's, read by the same matcher as `:ignore`: a pattern with no slash matches a name at any depth; one with a slash, or a leading slash, is anchored at the project root; a trailing slash matches directories only; `*`, `?`, `[a-z]` and `**` work as they do there; `!` negates. The patterns are read in order and the last one that names a path decides it. Where two patterns name different depths of one path the deeper one decides, so `!vendor/acme/generated/` opts that subtree out of `vendor/acme/` whichever is written first, and a later pattern can opt one file of it back in. This differs from git in one way: git cannot return a file whose directory it excluded, and an opted-in directory here can have a part opted out.
+
+`:include` only reverses canon's built-in list. It does not reach:
+
+- a path git ignores and does not track. `.gitignore` stays in force, as it does for the rest of canon (dec/honour-gitignore); to read an ignored directory, stop ignoring it, or track the files;
+- a path the project's own `:ignore` names. `:ignore` keeps files out of the comment check, and an `:include` of the same path does not return them to it;
+- a directory with its own `canon.edn`, which has a check of its own, and a submodule, which is another repository.
+
+A tracked file under `vendor` is not git ignored, so `:include` is what makes canon read it. A skipped directory is read only when a pattern could name something in it, and each file in it is then judged alone, so `["vendor/acme/lib.go"]` reads that file and none of its neighbours. A pattern with no slash, such as `"*.proto"`, could name a file in any skipped directory and so makes canon list them all.
+
+A pattern that cannot be read is an error at its own line and column, as every error in `canon.edn` is: an empty pattern, one that is a lone `!`, one that starts with `#` (a comment in gitignore; write `\#` for a path that does), an unclosed `[`, and a trailing backslash. `:ignore` drops such patterns silently, as it always did.
 
 ## A language profile
 
