@@ -1,45 +1,169 @@
 {
-  :ref/grampa-2017
+  :req/haskell-support
   {
-    :kind :paper
-    :title "Grampa: a packrat parser combinator library with left recursion and grammar composition"
-    :locator "https://hackage.haskell.org/package/grammatical-parsers"
+    :kind :requirement
+    :title "canon reads Haskell, parsing every module GHC accepts under the layout rule, including the blocks its parse-error rule closes, taking the declarations of a module as units, binding -- | and {-| to the declaration below, requiring a comment on what the export list exports, and reporting a Haddock comment that documents nothing"
+    :locator "README.md"
   }
-  :ref/warth-2008
+  :req/rust-support
   {
-    :kind :paper
-    :title "Packrat Parsers Can Support Left Recursion"
-    :locator "https://doi.org/10.1145/1328408.1328424"
+    :kind :requirement
+    :title "canon reads Rust, parsing every stable Rust source file, taking functions, types, traits, impls, modules, constants, statics, macros, variants, and fields as units, binding /// to the item below its attributes and //! to the enclosing module or file, requiring a comment on what is visible outside the crate, naming a trait impl by its trait and self type, and recognising test functions by their attribute"
+    :locator "README.md"
   }
-  :ref/antlr-haskell
+  ;; if that some build compiles, parsing the holes of interpolated strings, raw ones included, and recognising xUnit, NUnit, and MSTest test methods by their attribute
+  :req/csharp-support
   {
-    :kind :package
-    :title "antlr-haskell on Hackage"
-    :locator "https://hackage.haskell.org/package/antlr-haskell"
+    :kind :requirement
+    :title "canon reads C#, parsing every C# 7 to 14 source file, taking namespaces, types, and members as units, binding /// and /** to the declaration below its attributes, requiring a comment on what is visible outside the assembly, interface and enum members included, reading every branch of an"
+    :locator "README.md"
   }
-  :ref/grammars-v4
+  :req/javascript-support
   {
-    :kind :article
-    :title "The ANTLR grammars-v4 repository"
-    :locator "https://github.com/antlr/grammars-v4"
+    :kind :requirement
+    :title "canon reads JavaScript, parsing every file of a real package, taking functions, classes, methods, accessors, fields, module-level bindings, and export default as units, binding a JSDoc comment to the declaration below it and a file's first one, when tagged @file, @module, or @license, set apart by a blank line, or above the imports, to the file, requiring a comment on what a module exports and on the members of an exported class other than"
+    :locator "README.md"
   }
-  :ref/stardust-reference
+  ;; if that some build compiles, and recognising xUnit, NUnit, FsCheck, and Expecto tests by their attribute
+  :req/fsharp-support
   {
-    :kind :documentation
-    :title "Stardust reference, Formats and conversion (the fidelity table by value kind and format)"
-    :locator "https://www.stardustdb.com/reference/formats"
+    :kind :requirement
+    :title "canon reads F#, parsing F# source files by its offside rule, taking namespaces, modules, bindings, types, members, fields, and cases as units, binding /// to the declaration below its attributes, local lets included, requiring a comment on what is not private or internal, and on a signature file rather than its implementation, reading every branch of an"
+    :locator "README.md"
   }
-  :ref/canon-provisional-syntax
+  :req/groovy-support
   {
-    :kind :discussion
-    :title "Provisional canonical comment syntax for ANTLR grammar files"
-    :locator "to_be_removed/provisional_canonical_comment_syntax.md"
+    :kind :requirement
+    :title "canon reads Groovy, parsing every Groovy source file with Apache Groovy's own grammar, taking classes, interfaces, traits, enums and their constants, annotation types, records, constructors, methods, and fields as units, binding /** Groovydoc to the declaration below its annotations, requiring a comment on every declaration that is not private, and recognising JUnit test methods by their annotation and Spock feature methods by their string names"
+    :locator "README.md"
   }
-  :ref/semver-2
+  :req/erlang-support
   {
-    :kind :article
-    :title "Semantic Versioning 2.0.0"
-    :locator "https://semver.org/spec/v2.0.0.html"
+    :kind :requirement
+    :title "canon reads Erlang, parsing real Erlang files with their macros and the syntax of OTP 24 to 28, taking functions, types, records, and callbacks as units, binding EDoc comments and -doc strings to the unit below its -spec and attributes and -moduledoc to the file, and hiding what -doc false hides"
+    :locator "README.md"
+  }
+  :req/kotlin-support
+  {
+    :kind :requirement
+    :title "canon reads Kotlin, parsing every Kotlin source file, taking classes, interfaces, objects, companion objects, functions, properties, constructor properties, secondary constructors, enum entries, and type aliases as units, binding KDoc to the declaration below its annotations and modifiers, requiring it on what is public or protected, a member as its class does, but not on an override or an actual declaration, and recognising kotlin.test and JUnit tests by their annotation or their source set"
+    :locator "README.md"
+  }
+  :req/typescript-support
+  {
+    :kind :requirement
+    :title "canon reads TypeScript, parsing every file of a real package in seconds, taking functions, classes, interfaces, type aliases, enums, namespaces, module-level bindings, export default, class members, enum members, and the members of object types as units, binding a TSDoc comment to the declaration or member below it and a file's first one, when tagged @packageDocumentation, @module, or @license, set apart by a blank line, or above the imports, to the file, requiring a comment on what a module exports and on the members of an exported class, interface, object type, or enum other than private, protected, and"
+    :locator "README.md"
+  }
+  :req/go-support
+  {
+    :kind :requirement
+    :title "canon reads Go, parsing every Go source file, taking functions, methods, types, constants, variables, grouped declarations, struct fields, and interface elements as units, binding the comment directly above a declaration as go/doc does, requiring a comment on exported names as revive's exported rule does, and recognising Test, Benchmark, Example, and Fuzz functions in _test.go files as tests"
+    :locator "README.md"
+  }
+  :req/hcl-support
+  {
+    :kind :requirement
+    :title "canon reads HCL, parsing Terraform configurations, variable files, and other .hcl files, taking each top-level block as a unit named by its labels joined with a dot and each entry of a locals block as a unit, binding a comment to the block directly below it, reading the description of a variable or an output as its Why, requiring a Why on variables and outputs, and recognising the run blocks of a Terraform test file as tests"
+    :locator "README.md"
+  }
+  :req/python-support
+  {
+    :kind :requirement
+    :title "canon reads Python, parsing every Python 3 source file, taking functions and classes as units with their decorators, binding the docstring that opens a module, class, or function body, requiring one on public names as PEP 257 asks, and recognising pytest and unittest tests by their test_ and Test names"
+    :locator "README.md"
+  }
+  :req/pulumi-yaml-support
+  {
+    :kind :requirement
+    :title "canon reads Pulumi YAML programs, owning Pulumi.yaml, Main.yaml, and stack files by name, taking each resource, variable, output, and config key as a unit named by its key, binding a comment to the entry directly below it, reading the description of a config key as its Why, and requiring a Why on outputs and on config keys that declare a type or a default"
+    :locator "README.md"
+  }
+  ;; comment as no documentation
+  :req/elixir-support
+  {
+    :kind :requirement
+    :title "canon reads Elixir, parsing real Elixir source files, taking modules, protocols, implementations, functions, macros, guards, delegates, structs, exceptions, types, callbacks, and ExUnit tests and describe blocks as units, merging the clauses of a function, binding @doc and @typedoc to the definition below its attributes and @moduledoc to the enclosing module, and treating a"
+    :locator "README.md"
+  }
+  ;; if branches each build compiles, taking structs, classes, actors, enums and their cases, protocols and their requirements, extensions, functions, initializers, deinitializers, subscripts, variables, constants, type aliases, associated types, macros, operators, and precedence groups as units, binding /// and /** to the declaration below its attributes and modifiers, requiring a comment on what is public or open, hiding what is private, fileprivate, or @_spi, and recognising Swift Testing tests by @Test and @Suite and XCTest tests by their test* names in test targets
+  :req/swift-support
+  {
+    :kind :requirement
+    :title "canon reads Swift 6, parsing Swift source files by the line breaks that end their statements and the"
+    :locator "README.md"
+  }
+  :req/clojure-support
+  {
+    :kind :requirement
+    :title "canon reads Clojure, parsing every Clojure source file the reader accepts, taking each function, macro, multimethod, protocol and its methods, record, type, def, and deftest as a unit, binding the docstring after its name or its :doc metadata and the ns docstring to the file, requiring one on public functions, macros, multimethods, and protocols but not on private ones, reporting a docstring after the parameters, and recognising deftest units as tests"
+    :locator "README.md"
+  }
+  :req/scala-support
+  {
+    :kind :requirement
+    :title "canon reads Scala 3, parsing Scala source files by their optional braces and significant indentation, taking objects, package objects, classes, case classes, traits, enums and their cases, defs, vals, vars, givens, extensions, and type aliases as units, binding /** to the definition below its annotations and modifiers, requiring a comment on what is neither private, protected, nor an override, and recognising JUnit tests by their annotation and munit, ScalaTest, and utest suites by their file"
+    :locator "README.md"
+  }
+  :req/gleam-support
+  {
+    :kind :requirement
+    :title "canon reads Gleam, parsing every Gleam module, taking functions, types, constructors, labelled fields, and constants as units, requiring a comment on public functions, types, and constants, binding /// to the item below its attributes and //// to the file, and recognising gleeunit test functions by their _test suffix"
+    :locator "README.md"
+  }
+  :req/prolog-support
+  {
+    :kind :requirement
+    :title "canon reads Prolog, parsing every Prolog file of the marelle sample, taking a predicate's clauses as one unit named name/arity, binding a PlDoc comment to the clauses below it and a <module> comment to the file, requiring a comment on what a module exports, and on every predicate of a file that is no module, and recognising plunit tests"
+    :locator "README.md"
+  }
+  :req/folio-support
+  {
+    :kind :requirement
+    :title "canon reads a Folio page through a canonically commented dialect, taking the page as a unit of kind doc named by its id whose Why is its front matter, and each section with prose as a unit whose Why is that prose, and reporting front matter below the top of a page as misplaced"
+    :locator "README.md"
+  }
+  :req/antlr4-support
+  {
+    :kind :requirement
+    :title "canon reads ANTLR 4 grammars, parsing every grammar of grammars-v4 the ANTLR tool accepts with the plain meta-grammar and its canonically commented dialect, taking the grammar, its parser rules, lexer rules, fragments, and modes as units, binding /** to the rule below it, and requiring a comment on every parser rule and non-fragment lexer rule"
+    :locator "README.md"
+  }
+  :req/human-vetting
+  {
+    :kind :requirement
+    :title "canon records every piece of canonical material for a human verdict, keeps each verdict as a signed record, reports material whose verdict is missing, stale, or overdue, and keeps its records in step with the material as it is renamed or removed"
+    :locator "README.md"
+  }
+  :req/make-support
+  {
+    :kind :requirement
+    :title "canon reads GNU make, parsing every makefile make accepts in the Linux, CPython, and git trees and GNU make's own test suite, taking rules and variables as units, binding"
+    :locator "README.md"
+  }
+  :req/calm-ingestion
+  {
+    :kind :requirement
+    :title "canon reads a CALM 1.2 architecture description through a JSON grammar as units for its nodes, relationships, and flows, each required to carry its description as a Why, and refuses a description with a dangling reference or a repeated id"
+    :locator "README.md"
+  }
+  :req/lawspec-parity
+  {
+    :kind :requirement
+    :title "canon reads every language LawSpec targets, now or by plan, each with a grammar, a profile, a canonically commented dialect, and a sample, and reads no language outside that list"
+    :locator "README.md"
+  }
+  :req/path-ids
+  {
+    :kind :requirement
+    :title "canon gives every file a unit id that its vetting files can be read back with, a path holding whitespace included, without changing the id of any path that holds none"
+    :locator "README.md"
+  }
+  :req/java-support
+  {
+    :kind :requirement
+    :title "canon reads Java, parsing every Java source file of widely used projects through the grammars-v4 Java grammar and its canonically commented dialect, Java 21 to 25 syntax included, taking packages, modules, types, members, enum constants, and compact constructors as units and binding Javadoc to the declaration below it"
+    :locator "README.md"
   }
   :ref/BSD-3-Clause
   {
@@ -53,41 +177,89 @@
     :title "MIT License"
     :locator "https://spdx.org/licenses/MIT.html"
   }
-  :ref/grammars-v4-rust
+  :ref/acton-data-oriented-design
+  {
+    :kind :documentation
+    :title "Data-Oriented Design and C++, Mike Acton, CppCon 2014: lay data out for the passes that read it"
+    :locator "https://www.youtube.com/watch?v=rX0ItVEVjHc"
+  }
+  :ref/antlr-haskell
   {
     :kind :package
-    :title "The grammars-v4 Rust grammar, RustLexer.g4 and RustParser.g4, MIT, at commit 8af0d4c26c796ea27c15c3d85418f2d0f77c3adb"
-    :locator "https://github.com/antlr/grammars-v4/tree/8af0d4c26c796ea27c15c3d85418f2d0f77c3adb/rust"
+    :title "antlr-haskell on Hackage"
+    :locator "https://hackage.haskell.org/package/antlr-haskell"
   }
-  :ref/rust-reference-comments
-  {
-    :kind :article
-    :title "The Rust Reference, Comments, on outer and inner doc comments"
-    :locator "https://doc.rust-lang.org/reference/comments.html"
-  }
-  :ref/rust-missing-docs
-  {
-    :kind :article
-    :title "The rustc book, the missing_docs lint, on which public items need documentation"
-    :locator "https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html#missing-docs"
-  }
-  :req/rust-support
-  {
-    :kind :requirement
-    :title "canon reads Rust, parsing every stable Rust source file, taking functions, types, traits, impls, modules, constants, statics, macros, variants, and fields as units, binding /// to the item below its attributes and //! to the enclosing module or file, requiring a comment on what is visible outside the crate, naming a trait impl by its trait and self type, and recognising test functions by their attribute"
-    :locator "README.md"
-  }
-  :ref/grammars-v4-csharp
+  :ref/apache-groovy-grammar
   {
     :kind :package
-    :title "The grammars-v4 C# 7 grammar, CSharpLexer.g4 and CSharpParser.g4, MIT and EPL-1.0, at commit 7df52be94698550d219d299d04105c6bafadd9c3"
-    :locator "https://github.com/antlr/grammars-v4/tree/7df52be94698550d219d299d04105c6bafadd9c3/csharp/v7"
+    :title "Apache Groovy's ANTLR 4 grammar, GroovyLexer.g4 and GroovyParser.g4, Apache-2.0, at commit 84b0d5072e2d8d02d10720b8a337493af1bda9fe"
+    :locator "https://github.com/apache/groovy/tree/84b0d5072e2d8d02d10720b8a337493af1bda9fe/src/antlr"
   }
-  :ref/csharp-xml-documentation
+  :ref/apt-blair-walker-1988
+  {
+    :kind :paper
+    :title "Towards a Theory of Declarative Knowledge"
+    :locator "https://doi.org/10.1016/B978-0-934613-40-8.50006-3"
+  }
+  :ref/blake3-spec
   {
     :kind :article
-    :title "C# language reference, Documentation comments, on /// and /** XML doc comments and where they attach"
-    :locator "https://learn.microsoft.com/dotnet/csharp/language-reference/xmldoc/"
+    :title "The BLAKE3 specification and official test vectors"
+    :locator "https://github.com/BLAKE3-team/BLAKE3"
+  }
+  :ref/blake3sum
+  {
+    :kind :package
+    :title "blake3sum: BLAKE3 library and b3sum-compatible CLI with a batch HashMany API"
+    :locator "https://goforge.dev/blake3sum"
+  }
+  :ref/calm-1-2
+  {
+    :kind :article
+    :title "FINOS CALM 1.2, the Common Architecture Language Model meta-schema for nodes, relationships, and flows"
+    :locator "https://calm.finos.org/release/1.2/meta/calm.json"
+  }
+  :ref/canon-provisional-syntax
+  {
+    :kind :discussion
+    :title "Provisional canonical comment syntax for ANTLR grammar files"
+    :locator "to_be_removed/provisional_canonical_comment_syntax.md"
+  }
+  :ref/carbon-toolchain
+  {
+    :kind :code
+    :title "The Carbon toolchain's lexer and parse tree, stored as flat arrays indexed by node id"
+    :locator "https://github.com/carbon-language/carbon-lang/tree/trunk/toolchain"
+  }
+  :ref/clj-kondo-misplaced-docstring
+  {
+    :kind :article
+    :title "clj-kondo linters, Misplaced docstring, on a string after a function's parameters"
+    :locator "https://github.com/clj-kondo/clj-kondo/blob/master/doc/linters.md#misplaced-docstring"
+  }
+  :ref/clojure-docstrings
+  {
+    :kind :article
+    :title "Clojure API, defn, on the docstring after a function's name and the attribute map after it"
+    :locator "https://clojure.github.io/clojure/clojure.core-api.html#clojure.core/defn"
+  }
+  :ref/clojure-reader
+  {
+    :kind :article
+    :title "Clojure reference, The Reader, on symbols, keywords, strings, and metadata"
+    :locator "https://clojure.org/reference/reader"
+  }
+  :ref/clojure-special-forms
+  {
+    :kind :article
+    :title "Clojure reference, Special Forms, on def with a docstring and the :doc and :private metadata of a var"
+    :locator "https://clojure.org/reference/special_forms#def"
+  }
+  :ref/clojure-tools-reader
+  {
+    :kind :code
+    :title "clojure/tools.reader, the Clojure reader and its EDN reader in Clojure, which read the same forms the grammar does"
+    :locator "https://github.com/clojure/tools.reader"
   }
   ;; if, #elif, #else, and #define
   :ref/csharp-preprocessor-directives
@@ -102,97 +274,35 @@
     :title "C# language reference, Raw string literals, on the dollars and braces of interpolated raw strings"
     :locator "https://learn.microsoft.com/dotnet/csharp/language-reference/tokens/raw-string"
   }
-  ;; if that some build compiles, parsing the holes of interpolated strings, raw ones included, and recognising xUnit, NUnit, and MSTest test methods by their attribute
-  :req/csharp-support
-  {
-    :kind :requirement
-    :title "canon reads C#, parsing every C# 7 to 14 source file, taking namespaces, types, and members as units, binding /// and /** to the declaration below its attributes, requiring a comment on what is visible outside the assembly, interface and enum members included, reading every branch of an"
-    :locator "README.md"
-  }
-  :ref/fsharp-xml-documentation
+  :ref/csharp-xml-documentation
   {
     :kind :article
-    :title "F# language guide, XML documentation, on /// doc comments and where they attach"
-    :locator "https://learn.microsoft.com/dotnet/fsharp/language-reference/xml-documentation"
+    :title "C# language reference, Documentation comments, on /// and /** XML doc comments and where they attach"
+    :locator "https://learn.microsoft.com/dotnet/csharp/language-reference/xmldoc/"
   }
-  :ref/fsharp-offside-rule
+  :ref/diataxis
   {
     :kind :article
-    :title "F# language specification, the offside rule for indentation-aware syntax"
-    :locator "https://fsharp.github.io/fslang-spec/lexical-filtering/"
+    :title "Diátaxis, a systematic approach to technical documentation authoring"
+    :locator "https://diataxis.fr"
   }
-  :ref/fsharp-signature-files
+  :ref/docc
   {
     :kind :article
-    :title "F# language guide, Signature files, on .fsi files and the documentation and accessibility they give an implementation"
-    :locator "https://learn.microsoft.com/dotnet/fsharp/language-reference/signature-files"
+    :title "DocC, Writing Symbol Documentation in Your Source Files, on /// and /** comments above a declaration and the symbols DocC documents"
+    :locator "https://www.swift.org/documentation/docc/writing-symbol-documentation-in-your-source-files"
   }
-  ;; if that some build compiles, and recognising xUnit, NUnit, FsCheck, and Expecto tests by their attribute
-  :req/fsharp-support
+  :ref/edn-format-spec
   {
-    :kind :requirement
-    :title "canon reads F#, parsing F# source files by its offside rule, taking namespaces, modules, bindings, types, members, fields, and cases as units, binding /// to the declaration below its attributes, local lets included, requiring a comment on what is not private or internal, and on a signature file rather than its implementation, reading every branch of an"
-    :locator "README.md"
+    :kind :documentation
+    :title "edn, the extensible data notation: the specification of its elements, tags and comments"
+    :locator "https://github.com/edn-format/edn"
   }
-  :ref/apache-groovy-grammar
-  {
-    :kind :package
-    :title "Apache Groovy's ANTLR 4 grammar, GroovyLexer.g4 and GroovyParser.g4, Apache-2.0, at commit 84b0d5072e2d8d02d10720b8a337493af1bda9fe"
-    :locator "https://github.com/apache/groovy/tree/84b0d5072e2d8d02d10720b8a337493af1bda9fe/src/antlr"
-  }
-  :ref/groovydoc
+  :ref/edoc-user-guide
   {
     :kind :article
-    :title "The Groovydoc documentation tool, on /** comments and the declarations they document"
-    :locator "https://groovy-lang.org/groovydoc.html"
-  }
-  :req/groovy-support
-  {
-    :kind :requirement
-    :title "canon reads Groovy, parsing every Groovy source file with Apache Groovy's own grammar, taking classes, interfaces, traits, enums and their constants, annotation types, records, constructors, methods, and fields as units, binding /** Groovydoc to the declaration below its annotations, requiring a comment on every declaration that is not private, and recognising JUnit test methods by their annotation and Spock feature methods by their string names"
-    :locator "README.md"
-  }
-  :req/java-support
-  {
-    :kind :requirement
-    :title "canon reads Java, parsing every Java source file of widely used projects through the grammars-v4 Java grammar and its canonically commented dialect, Java 21 to 25 syntax included, taking packages, modules, types, members, enum constants, and compact constructors as units and binding Javadoc to the declaration below it"
-    :locator "README.md"
-  }
-  :ref/swi-prolog-pldoc
-  {
-    :kind :article
-    :title "SWI-Prolog, PlDoc, on structured comments, %! and %% line comments and /** block comments, before the clauses they document, and the <module> comment"
-    :locator "https://www.swi-prolog.org/pldoc/doc_for?object=section(%27packages/pldoc.html%27)"
-  }
-  :req/prolog-support
-  {
-    :kind :requirement
-    :title "canon reads Prolog, parsing every Prolog file of the marelle sample, taking a predicate's clauses as one unit named name/arity, binding a PlDoc comment to the clauses below it and a <module> comment to the file, requiring a comment on what a module exports, and on every predicate of a file that is no module, and recognising plunit tests"
-    :locator "README.md"
-  }
-  :req/make-support
-  {
-    :kind :requirement
-    :title "canon reads GNU make, parsing every makefile make accepts in the Linux, CPython, and git trees and GNU make's own test suite, taking rules and variables as units, binding"
-    :locator "README.md"
-  }
-  :req/antlr4-support
-  {
-    :kind :requirement
-    :title "canon reads ANTLR 4 grammars, parsing every grammar of grammars-v4 the ANTLR tool accepts with the plain meta-grammar and its canonically commented dialect, taking the grammar, its parser rules, lexer rules, fragments, and modes as units, binding /** to the rule below it, and requiring a comment on every parser rule and non-fragment lexer rule"
-    :locator "README.md"
-  }
-  :req/folio-support
-  {
-    :kind :requirement
-    :title "canon reads a Folio page through a canonically commented dialect, taking the page as a unit of kind doc named by its id whose Why is its front matter, and each section with prose as a unit whose Why is that prose, and reporting front matter below the top of a page as misplaced"
-    :locator "README.md"
-  }
-  :ref/grammars-v4-elixir
-  {
-    :kind :package
-    :title "The grammars-v4 Elixir grammar, ElixirLexer.g4 and ElixirParser.g4, MIT, at commit 7df52be94698550d219d299d04105c6bafadd9c3, evaluated and not vendored"
-    :locator "https://github.com/antlr/grammars-v4/tree/7df52be94698550d219d299d04105c6bafadd9c3/elixir"
+    :title "The EDoc user's guide, on documentation comments and their tags"
+    :locator "https://www.erlang.org/doc/apps/edoc/chapter.html"
   }
   :ref/elixir-syntax-reference
   {
@@ -206,18 +316,71 @@
     :title "Writing documentation in Elixir, on @moduledoc, @doc, and @typedoc"
     :locator "https://hexdocs.pm/elixir/writing-documentation.html"
   }
-  ;; comment as no documentation
-  :req/elixir-support
-  {
-    :kind :requirement
-    :title "canon reads Elixir, parsing real Elixir source files, taking modules, protocols, implementations, functions, macros, guards, delegates, structs, exceptions, types, callbacks, and ExUnit tests and describe blocks as units, merging the clauses of a function, binding @doc and @typedoc to the definition below its attributes and @moduledoc to the enclosing module, and treating a"
-    :locator "README.md"
-  }
-  :ref/gleam-language-tour
+  :ref/erl-parse-otp-29
   {
     :kind :article
-    :title "The Gleam language tour, on the module-level syntax canon's Gleam grammar reads"
-    :locator "https://tour.gleam.run/"
+    :title "erl_parse.yrl, the grammar of Erlang/OTP's parser, at the commit the Erlang corpus pins, with native records and comprehensions of several values"
+    :locator "https://github.com/erlang/otp/blob/cfe4f037932061f9d82a2622cd9a9577ee4f0226/lib/stdlib/src/erl_parse.yrl"
+  }
+  :ref/erlang-documentation
+  {
+    :kind :article
+    :title "Documentation in Erlang/OTP 27, on the -doc and -moduledoc attributes"
+    :locator "https://www.erlang.org/doc/system/documentation.html"
+  }
+  :ref/erlang-preprocessor
+  {
+    :kind :article
+    :title "The Erlang preprocessor, on macros and conditional compilation"
+    :locator "https://www.erlang.org/doc/system/macros.html"
+  }
+  :ref/erlang-source-encoding
+  {
+    :kind :article
+    :title "The epp module of Erlang/OTP, on the encoding of a source file and its coding comment"
+    :locator "https://www.erlang.org/doc/apps/stdlib/epp.html#module-encoding"
+  }
+  :ref/eslint-jsdoc-require-jsdoc
+  {
+    :kind :article
+    :title "eslint-plugin-jsdoc, the require-jsdoc rule, whose publicOnly option asks for a JSDoc comment on what a module exports"
+    :locator "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md"
+  }
+  :ref/foundations-of-databases
+  {
+    :kind :documentation
+    :title "Foundations of Databases, by Abiteboul, Hull and Vianu, chapters 13 and 15"
+    :locator "http://webdam.inria.fr/Alice/"
+  }
+  :ref/fowler-refactoring
+  {
+    :kind :article
+    :title "Refactoring: Improving the Design of Existing Code, second edition (Martin Fowler, 2018), the catalogue of named refactorings"
+    :locator "https://refactoring.com/catalog/"
+  }
+  :ref/fsharp-offside-rule
+  {
+    :kind :article
+    :title "F# language specification, the offside rule for indentation-aware syntax"
+    :locator "https://fsharp.github.io/fslang-spec/lexical-filtering/"
+  }
+  :ref/fsharp-signature-files
+  {
+    :kind :article
+    :title "F# language guide, Signature files, on .fsi files and the documentation and accessibility they give an implementation"
+    :locator "https://learn.microsoft.com/dotnet/fsharp/language-reference/signature-files"
+  }
+  :ref/fsharp-xml-documentation
+  {
+    :kind :article
+    :title "F# language guide, XML documentation, on /// doc comments and where they attach"
+    :locator "https://learn.microsoft.com/dotnet/fsharp/language-reference/xml-documentation"
+  }
+  :ref/ghc-renamer
+  {
+    :kind :code
+    :title "GHC's renamer re-associates an infix expression after parsing, from the fixities in scope (GHC.Rename.Expr, mkOpAppRn and mkNegAppRn), so the parser produces a flat chain"
+    :locator "https://gitlab.haskell.org/ghc/ghc/-/blob/master/compiler/GHC/Rename/Expr.hs"
   }
   :ref/gleam-compiler-parser
   {
@@ -231,11 +394,101 @@
     :title "The Gleam language tour, Documentation comments, on /// and ////"
     :locator "https://tour.gleam.run/functions/documentation-comments/"
   }
-  :req/gleam-support
+  :ref/gleam-language-tour
   {
-    :kind :requirement
-    :title "canon reads Gleam, parsing every Gleam module, taking functions, types, constructors, labelled fields, and constants as units, requiring a comment on public functions, types, and constants, binding /// to the item below its attributes and //// to the file, and recognising gleeunit test functions by their _test suffix"
-    :locator "README.md"
+    :kind :article
+    :title "The Gleam language tour, on the module-level syntax canon's Gleam grammar reads"
+    :locator "https://tour.gleam.run/"
+  }
+  :ref/go-doc-comments
+  {
+    :kind :article
+    :title "Go Doc Comments, on the comments directly above a package clause or top-level declaration that go/doc reads"
+    :locator "https://go.dev/doc/comment"
+  }
+  :ref/grammars-v4
+  {
+    :kind :article
+    :title "The ANTLR grammars-v4 repository"
+    :locator "https://github.com/antlr/grammars-v4"
+  }
+  :ref/grammars-v4-csharp
+  {
+    :kind :package
+    :title "The grammars-v4 C# 7 grammar, CSharpLexer.g4 and CSharpParser.g4, MIT and EPL-1.0, at commit 7df52be94698550d219d299d04105c6bafadd9c3"
+    :locator "https://github.com/antlr/grammars-v4/tree/7df52be94698550d219d299d04105c6bafadd9c3/csharp/v7"
+  }
+  :ref/grammars-v4-elixir
+  {
+    :kind :package
+    :title "The grammars-v4 Elixir grammar, ElixirLexer.g4 and ElixirParser.g4, MIT, at commit 7df52be94698550d219d299d04105c6bafadd9c3, evaluated and not vendored"
+    :locator "https://github.com/antlr/grammars-v4/tree/7df52be94698550d219d299d04105c6bafadd9c3/elixir"
+  }
+  :ref/grammars-v4-erlang
+  {
+    :kind :package
+    :title "The grammars-v4 Erlang grammar, Erlang.g4, BSD, updated to Erlang/OTP 23.3, vendored under grammars/erlang"
+    :locator "https://github.com/antlr/grammars-v4/tree/master/erlang"
+  }
+  :ref/grammars-v4-rust
+  {
+    :kind :package
+    :title "The grammars-v4 Rust grammar, RustLexer.g4 and RustParser.g4, MIT, at commit 8af0d4c26c796ea27c15c3d85418f2d0f77c3adb"
+    :locator "https://github.com/antlr/grammars-v4/tree/8af0d4c26c796ea27c15c3d85418f2d0f77c3adb/rust"
+  }
+  :ref/grammars-v4-scala-license
+  {
+    :kind :discussion
+    :title "The pull request that added the grammars-v4 Scala 3 grammar, whose files, readme, and discussion state no licence, while grammars-v4's house rules leave each grammar to state its own, so canon may not vendor it"
+    :locator "https://github.com/antlr/grammars-v4/pull/4836"
+  }
+  :ref/grammars-v4-scala-page
+  {
+    :kind :article
+    :title "The grammars-v4 Scala grammars' directory, listed because the owner allowed consulting it for structure; it is unlicensed for Scala 3, is not vendored, and canon's grammar is not written from it"
+    :locator "https://github.com/antlr/grammars-v4/tree/master/scala"
+  }
+  :ref/grammars-v4-swift-license
+  {
+    :kind :article
+    :title "The grammars-v4 Swift 5 grammar at commit 89fd364, whose files, readme, and build files state no licence, while grammars-v4's house rules leave each grammar to state its own, so canon may not vendor it; its files were opened only to look for a licence"
+    :locator "https://github.com/antlr/grammars-v4/tree/89fd36482e8cb68a4e55df021a8adbc7541b52f2/swift/swift5"
+  }
+  :ref/grammars-v4-terraform
+  {
+    :kind :package
+    :title "The grammars-v4 Terraform grammar, terraform.g4, BSD-3-Clause, at commit 7df52be94698550d219d299d04105c6bafadd9c3, evaluated and not vendored"
+    :locator "https://github.com/antlr/grammars-v4/tree/7df52be94698550d219d299d04105c6bafadd9c3/terraform"
+  }
+  :ref/grampa-2017
+  {
+    :kind :paper
+    :title "Grampa: a packrat parser combinator library with left recursion and grammar composition"
+    :locator "https://hackage.haskell.org/package/grammatical-parsers"
+  }
+  :ref/groovydoc
+  {
+    :kind :article
+    :title "The Groovydoc documentation tool, on /** comments and the declarations they document"
+    :locator "https://groovy-lang.org/groovydoc.html"
+  }
+  :ref/gumtree-2014
+  {
+    :kind :paper
+    :title "Fine-grained and accurate source code differencing (Falleri, Morandat, Blanc, Martinez, Monperrus; ASE 2014)"
+    :locator "https://doi.org/10.1145/2642937.2642982"
+  }
+  :ref/haskell-report-2010
+  {
+    :kind :documentation
+    :title "Haskell 2010 Language Report, section 10.6, Fixity Resolution (the algorithm, and its errors for operators of one precedence that differ in associativity, for non-associative operators chained, and for a prefix minus after an operator of precedence 6 or more)"
+    :locator "https://www.haskell.org/onlinereport/haskell2010/haskellch10.html#x17-18100010.6"
+  }
+  :ref/hcl-native-syntax-spec
+  {
+    :kind :article
+    :title "The HCL native syntax specification, on the bodies, blocks, expressions, templates, and comments canon's HCL grammar reads"
+    :locator "https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md"
   }
   :ref/jsdoc
   {
@@ -249,53 +502,41 @@
     :title "Use JSDoc, the @file tag, on a comment that documents a file, with its synonyms @fileoverview and @overview"
     :locator "https://jsdoc.app/tags-file"
   }
-  :ref/eslint-jsdoc-require-jsdoc
+  :ref/kelley-practical-dod
+  {
+    :kind :documentation
+    :title "Practical Data Oriented Design, Andrew Kelley, on the Zig compiler's struct-of-arrays tokens, AST, ZIR and AIR"
+    :locator "https://vimeo.com/649009599"
+  }
+  :ref/kotlin-coding-conventions
   {
     :kind :article
-    :title "eslint-plugin-jsdoc, the require-jsdoc rule, whose publicOnly option asks for a JSDoc comment on what a module exports"
-    :locator "https://github.com/gajus/eslint-plugin-jsdoc/blob/main/docs/rules/require-jsdoc.md"
+    :title "Kotlin coding conventions, Documentation comments"
+    :locator "https://kotlinlang.org/docs/coding-conventions.html#documentation-comments"
   }
-  :req/javascript-support
-  {
-    :kind :requirement
-    :title "canon reads JavaScript, parsing every file of a real package, taking functions, classes, methods, accessors, fields, module-level bindings, and export default as units, binding a JSDoc comment to the declaration below it and a file's first one, when tagged @file, @module, or @license, set apart by a blank line, or above the imports, to the file, requiring a comment on what a module exports and on the members of an exported class other than"
-    :locator "README.md"
-  }
-  :ref/tsdoc
+  :ref/kotlin-explicit-api
   {
     :kind :article
-    :title "TSDoc, the doc comment standard for TypeScript, on /** comments, their tags, and the exported API they document"
-    :locator "https://tsdoc.org"
+    :title "Kotlin KEEP, Explicit API mode, on requiring explicit visibility on the public API of a library"
+    :locator "https://github.com/Kotlin/KEEP/blob/master/proposals/explicit-api-mode.md"
   }
-  :ref/tsdoc-package-documentation
+  :ref/kotlin-kdoc
   {
     :kind :article
-    :title "TSDoc, the @packageDocumentation tag, on a comment that documents a package or file rather than a declaration"
-    :locator "https://tsdoc.org/pages/tags/packagedocumentation/"
+    :title "Kotlin documentation, Document Kotlin code with KDoc, on /** comments, block tags, and where they attach"
+    :locator "https://kotlinlang.org/docs/kotlin-doc.html"
   }
-  :req/typescript-support
-  {
-    :kind :requirement
-    :title "canon reads TypeScript, parsing every file of a real package in seconds, taking functions, classes, interfaces, type aliases, enums, namespaces, module-level bindings, export default, class members, enum members, and the members of object types as units, binding a TSDoc comment to the declaration or member below it and a file's first one, when tagged @packageDocumentation, @module, or @license, set apart by a blank line, or above the imports, to the file, requiring a comment on what a module exports and on the members of an exported class, interface, object type, or enum other than private, protected, and"
-    :locator "README.md"
-  }
-  :ref/go-doc-comments
+  :ref/matklad-pratt
   {
     :kind :article
-    :title "Go Doc Comments, on the comments directly above a package clause or top-level declaration that go/doc reads"
-    :locator "https://go.dev/doc/comment"
+    :title "Simple but Powerful Pratt Parsing"
+    :locator "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html"
   }
-  :ref/revive-exported
+  :ref/matklad-resilient-ll
   {
     :kind :article
-    :title "The exported rule of revive, the Go linter, on comments required on exported declarations"
-    :locator "https://github.com/mgechev/revive/blob/master/RULES_DESCRIPTIONS.md#exported"
-  }
-  :req/go-support
-  {
-    :kind :requirement
-    :title "canon reads Go, parsing every Go source file, taking functions, methods, types, constants, variables, grouped declarations, struct fields, and interface elements as units, binding the comment directly above a declaration as go/doc does, requiring a comment on exported names as revive's exported rule does, and recognising Test, Benchmark, Example, and Fuzz functions in _test.go files as tests"
-    :locator "README.md"
+    :title "Resilient LL Parsing Tutorial"
+    :locator "https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html"
   }
   :ref/pep-257
   {
@@ -309,23 +550,83 @@
     :title "PEP 8, Style Guide for Python Code, on a leading underscore marking a name internal"
     :locator "https://peps.python.org/pep-0008/#descriptive-naming-styles"
   }
-  :req/python-support
-  {
-    :kind :requirement
-    :title "canon reads Python, parsing every Python 3 source file, taking functions and classes as units with their decorators, binding the docstring that opens a module, class, or function body, requiring one on public names as PEP 257 asks, and recognising pytest and unittest tests by their test_ and Test names"
-    :locator "README.md"
-  }
-  :ref/grammars-v4-scala-license
-  {
-    :kind :discussion
-    :title "The pull request that added the grammars-v4 Scala 3 grammar, whose files, readme, and discussion state no licence, while grammars-v4's house rules leave each grammar to state its own, so canon may not vendor it"
-    :locator "https://github.com/antlr/grammars-v4/pull/4836"
-  }
-  :ref/scala3-syntax
+  :ref/pldb-scala
   {
     :kind :article
-    :title "Scala 3 reference, Scala 3 Syntax Summary, the lexical syntax and the EBNF context-free syntax whose productions canon's Scala grammar follows rule by rule"
-    :locator "https://docs.scala-lang.org/scala3/reference/syntax.html"
+    :title "PLDB's Scala entry, consulted for Scala's keywords and comment forms"
+    :locator "https://pldb.io/concepts/scala.html"
+  }
+  :ref/pratt-1973
+  {
+    :kind :paper
+    :title "Top down operator precedence"
+    :locator "https://doi.org/10.1145/512927.512931"
+  }
+  :ref/pulumi-project-file
+  {
+    :kind :article
+    :title "The Pulumi project file reference, on Pulumi.yaml, its config declarations with type, default, and description, and the main option that names a Main.yaml"
+    :locator "https://www.pulumi.com/docs/iac/concepts/projects/project-file/"
+  }
+  :ref/pulumi-yaml-reference
+  {
+    :kind :article
+    :title "The Pulumi YAML language reference, on the resources, variables, outputs, and config sections of a Pulumi YAML program"
+    :locator "https://www.pulumi.com/docs/iac/languages-sdks/yaml/yaml-language-reference/"
+  }
+  :ref/refactoringminer
+  {
+    :kind :paper
+    :title "RefactoringMiner 2.0 (Tsantalis, Ketkar, Danilov; IEEE TSE 2022), detecting refactorings by comparing a method with the inlined form of the methods the change adds"
+    :locator "https://github.com/tsantalis/RefactoringMiner"
+  }
+  :ref/revive-exported
+  {
+    :kind :article
+    :title "The exported rule of revive, the Go linter, on comments required on exported declarations"
+    :locator "https://github.com/mgechev/revive/blob/master/RULES_DESCRIPTIONS.md#exported"
+  }
+  :ref/rewrite-clj
+  {
+    :kind :code
+    :title "rewrite-clj, a lossless tree of EDN and Clojure source that keeps whitespace and comments beside the forms"
+    :locator "https://github.com/clj-commons/rewrite-clj"
+  }
+  :ref/rices-tax
+  {
+    :kind :discussion
+    :title "Rice's Tax, the review tool over canon's vetting and wavelet's mutation review"
+    :locator "../ricestax/README.md"
+  }
+  :ref/roslyn-red-green-trees
+  {
+    :kind :article
+    :title "Roslyn's red-green trees: immutable position-free green nodes with trivia attached to tokens, and red views computed on demand"
+    :locator "https://ericlippert.com/2012/06/08/red-green-trees/"
+  }
+  :ref/rowan
+  {
+    :kind :code
+    :title "rowan, the green and red syntax tree library of rust-analyzer, by matklad"
+    :locator "https://github.com/rust-analyzer/rowan"
+  }
+  :ref/rust-analyzer-syntax
+  {
+    :kind :documentation
+    :title "Syntax in rust-analyzer: the parser emits events, which a separate step turns into a rowan green tree"
+    :locator "https://github.com/rust-lang/rust-analyzer/blob/master/docs/book/src/contributing/syntax.md"
+  }
+  :ref/rust-missing-docs
+  {
+    :kind :article
+    :title "The rustc book, the missing_docs lint, on which public items need documentation"
+    :locator "https://doc.rust-lang.org/rustc/lints/listing/allowed-by-default.html#missing-docs"
+  }
+  :ref/rust-reference-comments
+  {
+    :kind :article
+    :title "The Rust Reference, Comments, on outer and inner doc comments"
+    :locator "https://doc.rust-lang.org/reference/comments.html"
   }
   :ref/scala3-compiler-parser
   {
@@ -339,23 +640,17 @@
     :title "The Scala 3 compiler's scanner and token sets, dotty.tools.dotc.parsing.Scanners and Tokens, Apache-2.0, whose regions and newline, indent, and outdent insertion canon's Scala lexer hook follows"
     :locator "https://github.com/scala/scala3/blob/39f42801b17af4a49df3ae37f35ce65ab874e2a9/compiler/src/dotty/tools/dotc/parsing/Scanners.scala"
   }
-  :ref/pldb-scala
-  {
-    :kind :article
-    :title "PLDB's Scala entry, consulted for Scala's keywords and comment forms"
-    :locator "https://pldb.io/concepts/scala.html"
-  }
-  :ref/grammars-v4-scala-page
-  {
-    :kind :article
-    :title "The grammars-v4 Scala grammars' directory, listed because the owner allowed consulting it for structure; it is unlicensed for Scala 3, is not vendored, and canon's grammar is not written from it"
-    :locator "https://github.com/antlr/grammars-v4/tree/master/scala"
-  }
   :ref/scala3-indentation
   {
     :kind :article
     :title "Scala 3 reference, Optional Braces, on significant indentation and where the compiler inserts indent, outdent, and newline tokens"
     :locator "https://docs.scala-lang.org/scala3/reference/other-new-features/indentation.html"
+  }
+  :ref/scala3-syntax
+  {
+    :kind :article
+    :title "Scala 3 reference, Scala 3 Syntax Summary, the lexical syntax and the EBNF context-free syntax whose productions canon's Scala grammar follows rule by rule"
+    :locator "https://docs.scala-lang.org/scala3/reference/syntax.html"
   }
   :ref/scaladoc
   {
@@ -363,17 +658,42 @@
     :title "Scala style guide, Scaladoc, on /** comments placed before a definition, above its annotations and modifiers"
     :locator "https://docs.scala-lang.org/style/scaladoc.html"
   }
-  :req/scala-support
-  {
-    :kind :requirement
-    :title "canon reads Scala 3, parsing Scala source files by their optional braces and significant indentation, taking objects, package objects, classes, case classes, traits, enums and their cases, defs, vals, vars, givens, extensions, and type aliases as units, binding /** to the definition below its annotations and modifiers, requiring a comment on what is neither private, protected, nor an override, and recognising JUnit tests by their annotation and munit, ScalaTest, and utest suites by their file"
-    :locator "README.md"
-  }
-  :ref/grammars-v4-swift-license
+  :ref/semver-2
   {
     :kind :article
-    :title "The grammars-v4 Swift 5 grammar at commit 89fd364, whose files, readme, and build files state no licence, while grammars-v4's house rules leave each grammar to state its own, so canon may not vendor it; its files were opened only to look for a licence"
-    :locator "https://github.com/antlr/grammars-v4/tree/89fd36482e8cb68a4e55df021a8adbc7541b52f2/swift/swift5"
+    :title "Semantic Versioning 2.0.0"
+    :locator "https://semver.org/spec/v2.0.0.html"
+  }
+  :ref/souffle-docs
+  {
+    :kind :documentation
+    :title "The Soufflé language and its documentation"
+    :locator "https://souffle-lang.github.io/"
+  }
+  :ref/stardust-reference
+  {
+    :kind :documentation
+    :title "Stardust reference, Formats and conversion (the fidelity table by value kind and format)"
+    :locator "https://www.stardustdb.com/reference/formats"
+  }
+  :ref/swi-prolog-pldoc
+  {
+    :kind :article
+    :title "SWI-Prolog, PlDoc, on structured comments, %! and %% line comments and /** block comments, before the clauses they document, and the <module> comment"
+    :locator "https://www.swi-prolog.org/pldoc/doc_for?object=section(%27packages/pldoc.html%27)"
+  }
+  :ref/swift-access-control
+  {
+    :kind :article
+    :title "The Swift Programming Language, Access Control, on open, public, package, internal, fileprivate, and private, internal as the default, and the access of enum cases, protocol requirements, and extension members"
+    :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/accesscontrol/"
+  }
+  ;; if, #elseif, #else, and #endif and their compilation conditions
+  :ref/swift-compiler-control
+  {
+    :kind :article
+    :title "The Swift Programming Language, Compiler Control Statements, on"
+    :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/statements/#Compiler-Control-Statements"
   }
   :ref/swift-grammar-summary
   {
@@ -387,25 +707,6 @@
     :title "The Swift Programming Language, Lexical Structure, on comments, identifiers, keywords, literals with their interpolations and raw delimiters, and operators and the whitespace that makes one prefix, postfix, or binary"
     :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/lexicalstructure/"
   }
-  :ref/swift-statements
-  {
-    :kind :article
-    :title "The Swift Programming Language, Statements, on statements separated by line breaks or semicolons"
-    :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/statements/"
-  }
-  ;; if, #elseif, #else, and #endif and their compilation conditions
-  :ref/swift-compiler-control
-  {
-    :kind :article
-    :title "The Swift Programming Language, Compiler Control Statements, on"
-    :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/statements/#Compiler-Control-Statements"
-  }
-  :ref/swift-access-control
-  {
-    :kind :article
-    :title "The Swift Programming Language, Access Control, on open, public, package, internal, fileprivate, and private, internal as the default, and the access of enum cases, protocol requirements, and extension members"
-    :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/accesscontrol/"
-  }
   ;; /.../# forms and where a slash starts one
   :ref/swift-regex-literals
   {
@@ -413,162 +714,17 @@
     :title "Swift Evolution SE-0354, Regex Literals, on the bare /.../ and extended"
     :locator "https://github.com/swiftlang/swift-evolution/blob/main/proposals/0354-regex-literals.md"
   }
+  :ref/swift-statements
+  {
+    :kind :article
+    :title "The Swift Programming Language, Statements, on statements separated by line breaks or semicolons"
+    :locator "https://docs.swift.org/swift-book/documentation/the-swift-programming-language/statements/"
+  }
   :ref/swift-syntax-parser
   {
     :kind :package
     :title "The Swift compiler's parser and lexer, swift-syntax's SwiftParser, Apache-2.0 with the Runtime Library Exception, the authority canon's Swift grammar follows where the grammar summary and the compiler differ"
     :locator "https://github.com/swiftlang/swift-syntax/tree/09b1d91451c5a0277600cee849fd968d5302460b/Sources/SwiftParser"
-  }
-  :ref/docc
-  {
-    :kind :article
-    :title "DocC, Writing Symbol Documentation in Your Source Files, on /// and /** comments above a declaration and the symbols DocC documents"
-    :locator "https://www.swift.org/documentation/docc/writing-symbol-documentation-in-your-source-files"
-  }
-  :req/path-ids
-  {
-    :kind :requirement
-    :title "canon gives every file a unit id that its vetting files can be read back with, a path holding whitespace included, without changing the id of any path that holds none"
-    :locator "README.md"
-  }
-  ;; if branches each build compiles, taking structs, classes, actors, enums and their cases, protocols and their requirements, extensions, functions, initializers, deinitializers, subscripts, variables, constants, type aliases, associated types, macros, operators, and precedence groups as units, binding /// and /** to the declaration below its attributes and modifiers, requiring a comment on what is public or open, hiding what is private, fileprivate, or @_spi, and recognising Swift Testing tests by @Test and @Suite and XCTest tests by their test* names in test targets
-  :req/swift-support
-  {
-    :kind :requirement
-    :title "canon reads Swift 6, parsing Swift source files by the line breaks that end their statements and the"
-    :locator "README.md"
-  }
-  :ref/rices-tax
-  {
-    :kind :discussion
-    :title "Rice's Tax, the review tool over canon's vetting and wavelet's mutation review"
-    :locator "../ricestax/README.md"
-  }
-  :ref/diataxis
-  {
-    :kind :article
-    :title "Diátaxis, a systematic approach to technical documentation authoring"
-    :locator "https://diataxis.fr"
-  }
-  :req/lawspec-parity
-  {
-    :kind :requirement
-    :title "canon reads every language LawSpec targets, now or by plan, each with a grammar, a profile, a canonically commented dialect, and a sample, and reads no language outside that list"
-    :locator "README.md"
-  }
-  :ref/calm-1-2
-  {
-    :kind :article
-    :title "FINOS CALM 1.2, the Common Architecture Language Model meta-schema for nodes, relationships, and flows"
-    :locator "https://calm.finos.org/release/1.2/meta/calm.json"
-  }
-  :req/calm-ingestion
-  {
-    :kind :requirement
-    :title "canon reads a CALM 1.2 architecture description through a JSON grammar as units for its nodes, relationships, and flows, each required to carry its description as a Why, and refuses a description with a dangling reference or a repeated id"
-    :locator "README.md"
-  }
-  :ref/kotlin-kdoc
-  {
-    :kind :article
-    :title "Kotlin documentation, Document Kotlin code with KDoc, on /** comments, block tags, and where they attach"
-    :locator "https://kotlinlang.org/docs/kotlin-doc.html"
-  }
-  :ref/kotlin-explicit-api
-  {
-    :kind :article
-    :title "Kotlin KEEP, Explicit API mode, on requiring explicit visibility on the public API of a library"
-    :locator "https://github.com/Kotlin/KEEP/blob/master/proposals/explicit-api-mode.md"
-  }
-  :ref/kotlin-coding-conventions
-  {
-    :kind :article
-    :title "Kotlin coding conventions, Documentation comments"
-    :locator "https://kotlinlang.org/docs/coding-conventions.html#documentation-comments"
-  }
-  :req/kotlin-support
-  {
-    :kind :requirement
-    :title "canon reads Kotlin, parsing every Kotlin source file, taking classes, interfaces, objects, companion objects, functions, properties, constructor properties, secondary constructors, enum entries, and type aliases as units, binding KDoc to the declaration below its annotations and modifiers, requiring it on what is public or protected, a member as its class does, but not on an override or an actual declaration, and recognising kotlin.test and JUnit tests by their annotation or their source set"
-    :locator "README.md"
-  }
-  :ref/clojure-reader
-  {
-    :kind :article
-    :title "Clojure reference, The Reader, on symbols, keywords, strings, and metadata"
-    :locator "https://clojure.org/reference/reader"
-  }
-  :ref/clojure-docstrings
-  {
-    :kind :article
-    :title "Clojure API, defn, on the docstring after a function's name and the attribute map after it"
-    :locator "https://clojure.github.io/clojure/clojure.core-api.html#clojure.core/defn"
-  }
-  :ref/clojure-special-forms
-  {
-    :kind :article
-    :title "Clojure reference, Special Forms, on def with a docstring and the :doc and :private metadata of a var"
-    :locator "https://clojure.org/reference/special_forms#def"
-  }
-  :ref/clj-kondo-misplaced-docstring
-  {
-    :kind :article
-    :title "clj-kondo linters, Misplaced docstring, on a string after a function's parameters"
-    :locator "https://github.com/clj-kondo/clj-kondo/blob/master/doc/linters.md#misplaced-docstring"
-  }
-  :req/clojure-support
-  {
-    :kind :requirement
-    :title "canon reads Clojure, parsing every Clojure source file the reader accepts, taking each function, macro, multimethod, protocol and its methods, record, type, def, and deftest as a unit, binding the docstring after its name or its :doc metadata and the ns docstring to the file, requiring one on public functions, macros, multimethods, and protocols but not on private ones, reporting a docstring after the parameters, and recognising deftest units as tests"
-    :locator "README.md"
-  }
-  :ref/grammars-v4-erlang
-  {
-    :kind :package
-    :title "The grammars-v4 Erlang grammar, Erlang.g4, BSD, updated to Erlang/OTP 23.3, vendored under grammars/erlang"
-    :locator "https://github.com/antlr/grammars-v4/tree/master/erlang"
-  }
-  :ref/erlang-documentation
-  {
-    :kind :article
-    :title "Documentation in Erlang/OTP 27, on the -doc and -moduledoc attributes"
-    :locator "https://www.erlang.org/doc/system/documentation.html"
-  }
-  :ref/edoc-user-guide
-  {
-    :kind :article
-    :title "The EDoc user's guide, on documentation comments and their tags"
-    :locator "https://www.erlang.org/doc/apps/edoc/chapter.html"
-  }
-  :ref/erlang-source-encoding
-  {
-    :kind :article
-    :title "The epp module of Erlang/OTP, on the encoding of a source file and its coding comment"
-    :locator "https://www.erlang.org/doc/apps/stdlib/epp.html#module-encoding"
-  }
-  :ref/erl-parse-otp-29
-  {
-    :kind :article
-    :title "erl_parse.yrl, the grammar of Erlang/OTP's parser, at the commit the Erlang corpus pins, with native records and comprehensions of several values"
-    :locator "https://github.com/erlang/otp/blob/cfe4f037932061f9d82a2622cd9a9577ee4f0226/lib/stdlib/src/erl_parse.yrl"
-  }
-  :ref/erlang-preprocessor
-  {
-    :kind :article
-    :title "The Erlang preprocessor, on macros and conditional compilation"
-    :locator "https://www.erlang.org/doc/system/macros.html"
-  }
-  :req/erlang-support
-  {
-    :kind :requirement
-    :title "canon reads Erlang, parsing real Erlang files with their macros and the syntax of OTP 24 to 28, taking functions, types, records, and callbacks as units, binding EDoc comments and -doc strings to the unit below its -spec and attributes and -moduledoc to the file, and hiding what -doc false hides"
-    :locator "README.md"
-  }
-  :ref/hcl-native-syntax-spec
-  {
-    :kind :article
-    :title "The HCL native syntax specification, on the bodies, blocks, expressions, templates, and comments canon's HCL grammar reads"
-    :locator "https://github.com/hashicorp/hcl/blob/main/hclsyntax/spec.md"
   }
   :ref/terraform-language-docs
   {
@@ -582,89 +738,17 @@
     :title "The Terraform test documentation, on .tftest.hcl files and their run blocks"
     :locator "https://developer.hashicorp.com/terraform/language/tests"
   }
-  :ref/grammars-v4-terraform
-  {
-    :kind :package
-    :title "The grammars-v4 Terraform grammar, terraform.g4, BSD-3-Clause, at commit 7df52be94698550d219d299d04105c6bafadd9c3, evaluated and not vendored"
-    :locator "https://github.com/antlr/grammars-v4/tree/7df52be94698550d219d299d04105c6bafadd9c3/terraform"
-  }
-  :req/hcl-support
-  {
-    :kind :requirement
-    :title "canon reads HCL, parsing Terraform configurations, variable files, and other .hcl files, taking each top-level block as a unit named by its labels joined with a dot and each entry of a locals block as a unit, binding a comment to the block directly below it, reading the description of a variable or an output as its Why, requiring a Why on variables and outputs, and recognising the run blocks of a Terraform test file as tests"
-    :locator "README.md"
-  }
-  :ref/yaml-1-2-spec
+  :ref/tsdoc
   {
     :kind :article
-    :title "YAML Ain't Markup Language version 1.2.2, the specification canon's YAML grammar reads the block structure of"
-    :locator "https://yaml.org/spec/1.2.2/"
+    :title "TSDoc, the doc comment standard for TypeScript, on /** comments, their tags, and the exported API they document"
+    :locator "https://tsdoc.org"
   }
-  :ref/pulumi-yaml-reference
+  :ref/tsdoc-package-documentation
   {
     :kind :article
-    :title "The Pulumi YAML language reference, on the resources, variables, outputs, and config sections of a Pulumi YAML program"
-    :locator "https://www.pulumi.com/docs/iac/languages-sdks/yaml/yaml-language-reference/"
-  }
-  :ref/pulumi-project-file
-  {
-    :kind :article
-    :title "The Pulumi project file reference, on Pulumi.yaml, its config declarations with type, default, and description, and the main option that names a Main.yaml"
-    :locator "https://www.pulumi.com/docs/iac/concepts/projects/project-file/"
-  }
-  :req/pulumi-yaml-support
-  {
-    :kind :requirement
-    :title "canon reads Pulumi YAML programs, owning Pulumi.yaml, Main.yaml, and stack files by name, taking each resource, variable, output, and config key as a unit named by its key, binding a comment to the entry directly below it, reading the description of a config key as its Why, and requiring a Why on outputs and on config keys that declare a type or a default"
-    :locator "README.md"
-  }
-  :req/haskell-support
-  {
-    :kind :requirement
-    :title "canon reads Haskell, parsing every module GHC accepts under the layout rule, including the blocks its parse-error rule closes, taking the declarations of a module as units, binding -- | and {-| to the declaration below, requiring a comment on what the export list exports, and reporting a Haddock comment that documents nothing"
-    :locator "README.md"
-  }
-  :req/human-vetting
-  {
-    :kind :requirement
-    :title "canon records every piece of canonical material for a human verdict, keeps each verdict as a signed record, reports material whose verdict is missing, stale, or overdue, and keeps its records in step with the material as it is renamed or removed"
-    :locator "README.md"
-  }
-  :ref/souffle-docs
-  {
-    :kind :documentation
-    :title "The Soufflé language and its documentation"
-    :locator "https://souffle-lang.github.io/"
-  }
-  :ref/foundations-of-databases
-  {
-    :kind :documentation
-    :title "Foundations of Databases, by Abiteboul, Hull and Vianu, chapters 13 and 15"
-    :locator "http://webdam.inria.fr/Alice/"
-  }
-  :ref/apt-blair-walker-1988
-  {
-    :kind :paper
-    :title "Towards a Theory of Declarative Knowledge"
-    :locator "https://doi.org/10.1016/B978-0-934613-40-8.50006-3"
-  }
-  :ref/blake3sum
-  {
-    :kind :package
-    :title "blake3sum: BLAKE3 library and b3sum-compatible CLI with a batch HashMany API"
-    :locator "https://goforge.dev/blake3sum"
-  }
-  :ref/blake3-spec
-  {
-    :kind :article
-    :title "The BLAKE3 specification and official test vectors"
-    :locator "https://github.com/BLAKE3-team/BLAKE3"
-  }
-  :ref/roslyn-red-green-trees
-  {
-    :kind :article
-    :title "Roslyn's red-green trees: immutable position-free green nodes with trivia attached to tokens, and red views computed on demand"
-    :locator "https://ericlippert.com/2012/06/08/red-green-trees/"
+    :title "TSDoc, the @packageDocumentation tag, on a comment that documents a package or file rather than a declaration"
+    :locator "https://tsdoc.org/pages/tags/packagedocumentation/"
   }
   :ref/unison-hashing
   {
@@ -672,106 +756,22 @@
     :title "Unison: the big idea (content-addressed code) and unison-hashing-v2 ABT cycle hashing"
     :locator "https://www.unison-lang.org/docs/the-big-idea/"
   }
-  :ref/gumtree-2014
+  :ref/warth-2008
   {
     :kind :paper
-    :title "Fine-grained and accurate source code differencing (Falleri, Morandat, Blanc, Martinez, Monperrus; ASE 2014)"
-    :locator "https://doi.org/10.1145/2642937.2642982"
+    :title "Packrat Parsers Can Support Left Recursion"
+    :locator "https://doi.org/10.1145/1328408.1328424"
   }
-  :ref/fowler-refactoring
+  :ref/yaml-1-2-spec
   {
     :kind :article
-    :title "Refactoring: Improving the Design of Existing Code, second edition (Martin Fowler, 2018), the catalogue of named refactorings"
-    :locator "https://refactoring.com/catalog/"
-  }
-  :ref/refactoringminer
-  {
-    :kind :paper
-    :title "RefactoringMiner 2.0 (Tsantalis, Ketkar, Danilov; IEEE TSE 2022), detecting refactorings by comparing a method with the inlined form of the methods the change adds"
-    :locator "https://github.com/tsantalis/RefactoringMiner"
-  }
-  :ref/pratt-1973
-  {
-    :kind :paper
-    :title "Top down operator precedence"
-    :locator "https://doi.org/10.1145/512927.512931"
-  }
-  :ref/matklad-pratt
-  {
-    :kind :article
-    :title "Simple but Powerful Pratt Parsing"
-    :locator "https://matklad.github.io/2020/04/13/simple-but-powerful-pratt-parsing.html"
-  }
-  :ref/haskell-report-2010
-  {
-    :kind :documentation
-    :title "Haskell 2010 Language Report, section 10.6, Fixity Resolution (the algorithm, and its errors for operators of one precedence that differ in associativity, for non-associative operators chained, and for a prefix minus after an operator of precedence 6 or more)"
-    :locator "https://www.haskell.org/onlinereport/haskell2010/haskellch10.html#x17-18100010.6"
-  }
-  :ref/ghc-renamer
-  {
-    :kind :code
-    :title "GHC's renamer re-associates an infix expression after parsing, from the fixities in scope (GHC.Rename.Expr, mkOpAppRn and mkNegAppRn), so the parser produces a flat chain"
-    :locator "https://gitlab.haskell.org/ghc/ghc/-/blob/master/compiler/GHC/Rename/Expr.hs"
-  }
-  :ref/rust-analyzer-syntax
-  {
-    :kind :documentation
-    :title "Syntax in rust-analyzer: the parser emits events, which a separate step turns into a rowan green tree"
-    :locator "https://github.com/rust-lang/rust-analyzer/blob/master/docs/book/src/contributing/syntax.md"
-  }
-  :ref/rowan
-  {
-    :kind :code
-    :title "rowan, the green and red syntax tree library of rust-analyzer, by matklad"
-    :locator "https://github.com/rust-analyzer/rowan"
-  }
-  :ref/acton-data-oriented-design
-  {
-    :kind :documentation
-    :title "Data-Oriented Design and C++, Mike Acton, CppCon 2014: lay data out for the passes that read it"
-    :locator "https://www.youtube.com/watch?v=rX0ItVEVjHc"
-  }
-  :ref/kelley-practical-dod
-  {
-    :kind :documentation
-    :title "Practical Data Oriented Design, Andrew Kelley, on the Zig compiler's struct-of-arrays tokens, AST, ZIR and AIR"
-    :locator "https://vimeo.com/649009599"
+    :title "YAML Ain't Markup Language version 1.2.2, the specification canon's YAML grammar reads the block structure of"
+    :locator "https://yaml.org/spec/1.2.2/"
   }
   :ref/zig-ast
   {
     :kind :code
     :title "std.zig.Ast, the Zig compiler's tree: node tags, token indexes and extra data in flat arrays"
     :locator "https://github.com/ziglang/zig/blob/master/lib/std/zig/Ast.zig"
-  }
-  :ref/carbon-toolchain
-  {
-    :kind :code
-    :title "The Carbon toolchain's lexer and parse tree, stored as flat arrays indexed by node id"
-    :locator "https://github.com/carbon-language/carbon-lang/tree/trunk/toolchain"
-  }
-  :ref/matklad-resilient-ll
-  {
-    :kind :article
-    :title "Resilient LL Parsing Tutorial"
-    :locator "https://matklad.github.io/2023/05/21/resilient-ll-parsing-tutorial.html"
-  }
-  :ref/edn-format-spec
-  {
-    :kind :documentation
-    :title "edn, the extensible data notation: the specification of its elements, tags and comments"
-    :locator "https://github.com/edn-format/edn"
-  }
-  :ref/clojure-tools-reader
-  {
-    :kind :code
-    :title "clojure/tools.reader, the Clojure reader and its EDN reader in Clojure, which read the same forms the grammar does"
-    :locator "https://github.com/clojure/tools.reader"
-  }
-  :ref/rewrite-clj
-  {
-    :kind :code
-    :title "rewrite-clj, a lossless tree of EDN and Clojure source that keeps whitespace and comments beside the forms"
-    :locator "https://github.com/clj-commons/rewrite-clj"
   }
 }

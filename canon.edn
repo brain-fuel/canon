@@ -1,6 +1,4 @@
 {
-  :version "0.3.0"
-  :registry "canonical_refs.edn"
   :decisions "canonical_decisions.edn"
   :exemptions "canonical_exemptions.edn"
   :ignore
@@ -126,4 +124,6 @@
     :planned ["folio"]
     :internal ["edn"]
   }
+  :registry "canonical_refs.edn"
+  :version "0.3.0"
 }
