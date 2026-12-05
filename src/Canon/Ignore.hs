@@ -7,6 +7,7 @@ module Canon.Ignore
   , defaultIgnorePatterns
   , isIgnored
   , validateIncludePattern
+  , validateIgnorePattern
   , isIncluded
   , mayIncludeBelow
   , matchesPattern
@@ -101,13 +102,22 @@ isIgnored patterns isDirectory segments = any ancestorIgnored (drop 1 (inits seg
       [] -> False
       verdicts -> not (last verdicts)
 
--- | Parses one pattern of an include list, which unlike an ignore list says what is wrong with a
--- pattern rather than leave it out: a blank or comment line, a negation of nothing, an unclosed
--- character class and a backslash with nothing to escape are each a reason. ref:dec/include-opt-in
+-- | Parses one pattern of an include list, saying what is wrong with a pattern rather than leave
+-- it out: a blank or comment line, a negation of nothing, an unclosed character class and a
+-- backslash with nothing to escape are each a reason. ref:dec/include-opt-in
 validateIncludePattern :: Text -> Either Text IgnorePattern
-validateIncludePattern raw
-  | T.null trimmed = Left "an empty pattern includes nothing"
-  | T.isPrefixOf "#" trimmed = Left "a pattern that starts with # is a comment in gitignore and includes nothing; write \\# for a path that starts with #"
+validateIncludePattern = validatePattern "includes"
+
+-- | Parses one pattern of canon.edn's :ignore by the same rules as :include, so a pattern that
+-- can name nothing is an error at its place rather than dropped. A .gitignore file keeps git's
+-- own leniency; only canon's config is checked. ref:dec/include-opt-in
+validateIgnorePattern :: Text -> Either Text IgnorePattern
+validateIgnorePattern = validatePattern "ignores"
+
+validatePattern :: Text -> Text -> Either Text IgnorePattern
+validatePattern verb raw
+  | T.null trimmed = Left ("an empty pattern " <> verb <> " nothing")
+  | T.isPrefixOf "#" trimmed = Left ("a pattern that starts with # is a comment in gitignore and " <> verb <> " nothing; write \\# for a path that starts with #")
   | otherwise = case parseIgnorePattern trimmed of
       Nothing -> Left (T.concat ["the pattern ", trimmed, " names no path"])
       Just p

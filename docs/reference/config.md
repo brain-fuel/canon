@@ -78,7 +78,7 @@ The syntax is gitignore's, read by the same matcher as `:ignore`: a pattern with
 
 A tracked file under `vendor` is not git ignored, so `:include` is what makes canon read it. A skipped directory is read only when a pattern could name something in it, and each file in it is then judged alone, so `["vendor/acme/lib.go"]` reads that file and none of its neighbours. A pattern with no slash, such as `"*.proto"`, could name a file in any skipped directory and so makes canon list them all.
 
-A pattern that cannot be read is an error at its own line and column, as every error in `canon.edn` is: an empty pattern, one that is a lone `!`, one that starts with `#` (a comment in gitignore; write `\#` for a path that does), an unclosed `[`, and a trailing backslash. `:ignore` drops such patterns silently, as it always did.
+A pattern that cannot be read is an error at its own line and column, as every error in `canon.edn` is: an empty pattern, one that is a lone `!`, one that starts with `#` (a comment in gitignore; write `\#` for a path that does), an unclosed `[`, and a trailing backslash. `:ignore` is checked by the same rules, so a bad pattern there is an error at its place too rather than dropped; a `.gitignore` file keeps git's own leniency.
 
 ## A language profile
 

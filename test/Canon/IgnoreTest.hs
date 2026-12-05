@@ -191,4 +191,8 @@ includeBadPatterns = withTests 1 . property $ do
   located "{:include [\"# note\"]}" === "canon.edn:1:12: a pattern that starts with # is a comment in gitignore and includes nothing; write \\# for a path that starts with #"
   located "{:include \"vendor/\"}" === "canon.edn:1:11: expected a vector, found a string"
   located "{:include [3]}" === "canon.edn:1:12: expected a string, found an integer"
+  located "{:ignore [\"dist/\" \"!dist/keep\"]}" === "ok"
+  located "{:ignore [\"\"]}" === "canon.edn:1:11: an empty pattern ignores nothing"
+  located "{:ignore [\"!\"]}" === "canon.edn:1:11: the pattern ! names no path"
+  located "{:ignore [\"# note\"]}" === "canon.edn:1:11: a pattern that starts with # is a comment in gitignore and ignores nothing; write \\# for a path that starts with #"
   assert (isIncluded (parseIgnorePatterns ["vendor/", "!vendor/gen/"]) False (T.splitOn "/" "vendor/lib/a.txt"))

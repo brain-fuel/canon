@@ -12,7 +12,7 @@ module Canon.Config.Read
 
 import Canon.Config
 import Canon.Edn.Decode
-import Canon.Ignore (validateIncludePattern)
+import Canon.Ignore (validateIgnorePattern, validateIncludePattern)
 import Canon.Edn.Value (Loc (..), Problem (..), readEdnLocated)
 import Canon.Profile.Edn (decodeProfile)
 import qualified Data.Map.Strict as Map
@@ -51,7 +51,7 @@ decodeConfig loc = do
   registry <- optional r "registry" string
   decisions <- optional r "decisions" string
   vetting <- optional r "vetting" string
-  ignore <- optional r "ignore" (sequenceOf string)
+  ignore <- optional r "ignore" (sequenceOf ignorePattern)
   include <- optional r "include" (sequenceOf includePattern)
   root <- optional r "root" string
   languages <- optional r "languages" (named decodeProfile)
@@ -90,6 +90,12 @@ includePattern :: Loc -> Either DecodeError Text
 includePattern loc = do
   text <- string loc
   either (failAt loc) (const (Right text)) (validateIncludePattern text)
+
+-- | One pattern of :ignore, checked as :include is. ref:dec/include-opt-in
+ignorePattern :: Loc -> Either DecodeError Text
+ignorePattern loc = do
+  text <- string loc
+  either (failAt loc) (const (Right text)) (validateIgnorePattern text)
 
 decodeDisposition :: Loc -> Either DecodeError Disposition
 decodeDisposition loc = do
