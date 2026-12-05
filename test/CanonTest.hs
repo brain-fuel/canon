@@ -48,8 +48,8 @@ tests =
           parseCommand ["merge", "a", "b"] === CommandUsage
     , testProperty "fmt takes files and a check flag" $
         withTests 1 $ property $ do
-          parseCommand ["fmt"] === CommandFmt False []
-          parseCommand ["fmt", "--check", "a.hs", "src"] === CommandFmt True ["a.hs", "src"]
+          parseCommand ["fmt"] === CommandFmt False Nothing []
+          parseCommand ["fmt", "--check", "a.hs", "src"] === CommandFmt True Nothing ["a.hs", "src"]
           parseCommand ["fmt", "--write"] === CommandUsage
     , testProperty "check and vet take the two sides of a diff" $
         withTests 1 $ property $ do

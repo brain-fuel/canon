@@ -24,7 +24,7 @@ import System.Directory (doesFileExist)
 
 -- | The keys of the configuration.
 configKeys :: [Text]
-configKeys = ["version", "registry", "decisions", "vetting", "ignore", "include", "root", "languages", "kinds", "exemptions", "runs", "runtime", "canon", "taxes", "releases", "ledger-order", "parity"]
+configKeys = ["version", "registry", "decisions", "vetting", "ignore", "include", "root", "languages", "kinds", "exemptions", "runs", "runtime", "canon", "taxes", "releases", "ledger-order", "parity", "adopt"]
 
 -- | Reads and validates a configuration file.
 readConfigFile :: FilePath -> IO (Either ConfigError Config)
@@ -64,6 +64,7 @@ decodeConfig loc = do
   releases <- optional r "releases" string
   ledgerOrder <- optional r "ledger-order" decodeLedgerOrder
   parity <- optional r "parity" (named (sequenceOf name))
+  adopt <- optional r "adopt" (sequenceOf (adoptedName (maybe [] (map fst) languages)))
   pure
     Config
       { configVersion = version
@@ -83,7 +84,16 @@ decodeConfig loc = do
       , configReleases = fromMaybe defaultReleases releases
       , configLedgerOrder = fromMaybe LedgerFanIn ledgerOrder
       , configParity = maybe Map.empty Map.fromList parity
+      , configAdopt = fromMaybe [] adopt
       }
+
+-- | A language named under :adopt, which must be one the project declares.
+adoptedName :: [Text] -> Loc -> Either DecodeError Text
+adoptedName languages loc = do
+  word <- name loc
+  if word `elem` languages
+    then Right word
+    else failAt loc ("adopt names the language " <> word <> ", which :languages does not declare" <> maybe "" (\n -> "; did you mean " <> n <> "?") (nearestOf word languages))
 
 -- | One pattern of :include, which says what is wrong with it at its own place. ref:dec/include-opt-in
 includePattern :: Loc -> Either DecodeError Text

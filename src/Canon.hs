@@ -20,7 +20,8 @@ import Canon.Decisions
 import Canon.Diff (Scoped (..), scopedSurvey)
 import Canon.Snapshot (SideSpec (..), parseSide, resolveSideNamed)
 import Canon.Extract.Grammar (Extraction (..))
-import Canon.Config (Config (..), Tax (..), Taxes (..), configFileName)
+import Canon.Config (Config (..), LedgerOrder (..), Tax (..), Taxes (..), configFileName, parseLedgerOrder)
+import Canon.Format (Form (..))
 import Canon.Edn.Decode (renderDecodeError)
 import Canon.Edn.Value (readEdnLocated)
 import Canon.Fidelity (ReorderEntry (..), reorderableNameText)
@@ -62,7 +63,7 @@ import qualified Data.Text.IO as TIO
 import System.Environment (getArgs)
 import System.Exit (ExitCode (..), exitWith)
 import System.Directory (createDirectoryIfMissing, doesFileExist, getCurrentDirectory)
-import System.FilePath (takeDirectory, takeFileName, (</>))
+import System.FilePath (normalise, takeDirectory, takeFileName, (</>))
 import System.IO (stderr, stdout)
 
 -- | One constructor per subcommand so that parsing arguments and running them are separate steps
@@ -85,7 +86,7 @@ data Command
   | CommandSlurp FilePath
   | CommandLineage LineageCommand
   | CommandNameRefactor Text Text
-  | CommandFmt Bool [FilePath]
+  | CommandFmt Bool (Maybe LedgerOrder) [FilePath]
   | CommandMigrate Bool FilePath
   | CommandMigrateLedgers Bool [Text] FilePath
   | CommandDescribeFidelity Text FidelityFormat
@@ -129,7 +130,7 @@ parseCommand arguments = case arguments of
   ["slurp", "--view", "ir", path] -> CommandSlurp path
   ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
-  ("fmt" : rest) | all (== "--check") (filter isFlag rest) -> CommandFmt ("--check" `elem` rest) (filter (not . isFlag) rest)
+  ("fmt" : rest) | Just (check, order, paths) <- fmtArguments rest -> CommandFmt check order paths
   ("migrate" : rest) | Just (ledgers, check, skips, directory) <- migrateArguments rest -> if ledgers then CommandMigrateLedgers check (map T.pack skips) directory else CommandMigrate check directory
   ["describe", "--fidelity", lang] -> CommandDescribeFidelity (T.pack lang) FidelityText
   ["describe", "--fidelity", lang, "--json"] -> CommandDescribeFidelity (T.pack lang) FidelityJson
@@ -137,6 +138,15 @@ parseCommand arguments = case arguments of
   _ -> CommandUsage
   where
     isFlag = ("--" `isPrefixOf`)
+    -- fmt: --check, --order fan-in|recency, and files or directories
+    fmtArguments = goFmt False Nothing []
+      where
+        goFmt check order paths arguments' = case arguments' of
+          [] -> Just (check, order, reverse paths)
+          ("--check" : more) -> goFmt True order paths more
+          ("--order" : word : more) | Just o <- parseLedgerOrder (T.pack word) -> goFmt check (Just o) paths more
+          (flag : _) | isFlag flag -> Nothing
+          (path : more) -> goFmt check order (path : paths) more
     known f = f `elem` ["--check", "--manifest"]
     -- migrate: --ledgers, --check, any number of --skip patterns, and at most one directory
     migrateArguments = goMigrate False False [] []
@@ -203,7 +213,7 @@ usage =
     , "  canon split <old-unit> <new-unit>...                  assert that the old unit ended and the new ones came from it"
     , "  canon merge <old-unit>... into <new-unit>             assert that the first old unit continues as the new one and the rest end into it"
     , "  canon name-refactor <signature> <name>                record your name for a refactor shape, such as inline·params, in canonical_registry/names/refactors.edn"
-    , "  canon fmt [--check] [<file or directory>...]          report the syntax errors of the files, each with its line, column and the tokens expected there, and fail if any; formatting itself is not adopted yet"
+    , "  canon fmt [--check] [--order fan-in|recency] [<file or directory>...]  write each file of an adopted family in its canonical form: the ledgers and canon.edn always, and the languages canon.edn names under :adopt, reordering only the sets of siblings the language's fidelity table declares reorderable (newspaper order, section 5 of the repository IR). A ledger is ordered by most cited first and then by key (fan-in, the default), or open first and then newest decided (recency); --order overrides :ledger-order. A file whose canonical form cannot be written safely is refused and left as it is, and a file that does not parse is reported with its syntax errors. With --check nothing is written and the exit is non-zero if any file would change. canon check fails on an adopted file that is not in canonical form, naming the file and this command"
     , "  canon migrate [--check] [<directory>]                 convert the directory's canon.yaml to canon.edn, which canon 0.4.0 reads instead, and remove canon.yaml once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
     , "  canon migrate --ledgers [--check] [--skip <pattern>]... [<directory>]  convert the YAML ledgers and verdict files to EDN, each key a keyword (dec/x, req/x, ref/x), remove the YAML, and write the ids that cite a decision or a requirement in the new form, DEC-name as dec/name, in every tracked text file, apart from those a pattern skips; run it again after a rebase to carry what a branch added"
     , "  canon describe --fidelity <language> [--json|--edn]   print the fidelity table of a language: what each kind of value does in the format and which sets of siblings may be reordered, the default of its grammar merged with the project's own, and fail if a reorderable set names a rule the grammar does not have"
@@ -288,16 +298,7 @@ runCommand command = case command of
       Left err -> report err >> pure (ExitFailure 1)
       Right Nothing -> report (T.pack path <> ": binary file, not part of the IR") >> pure (ExitFailure 1)
       Right (Just green) -> BS.putStr (TE.encodeUtf8 (printIr green)) >> pure ExitSuccess
-  CommandFmt _ targets -> withProject $ \project -> do
-    -- Formatting families are not adopted yet, so this is the path that reads each file and says
-    -- where and why it does not parse; --check changes nothing because nothing is written.
-    files <- if null targets then walkedFiles <$> projectFiles project Nothing else concat <$> mapM (\t -> walkedFiles <$> projectFiles project (Just t)) targets
-    skipped <- if null targets then projectBinaryFiles project Nothing else concat <$> mapM (projectBinaryFiles project . Just) targets
-    mapM_ (TIO.hPutStrLn stderr . renderSkippedBinary) skipped
-    results <- mapM (syntaxErrorsOfProjectFile project) files
-    let problems = concat [either pure id r | r <- results]
-    mapM_ (TIO.hPutStrLn stderr) problems
-    pure (if null problems then ExitSuccess else ExitFailure 1)
+  CommandFmt check order targets -> withProject $ \project -> runFmt project check order targets
   CommandMigrateLedgers check skips directory -> do
     migration <- migrateLedgers check skips directory
     case migrationProblems migration of
@@ -339,6 +340,38 @@ runCommand command = case command of
         signed = Map.mapMaybe signOffText (Map.fromList [(k, a) | (LedgerKey k, a) <- Map.toList assessments])
     TIO.putStr (renderLedger (projectLedger project) (Map.union states signed))
     pure ExitSuccess
+
+-- | Gives each file of an adopted family its canonical form. With --check nothing is written. An
+-- adopted file that does not parse is reported with its syntax errors, and a file whose
+-- canonical form cannot be written safely is refused and left as it is. The exit is non-zero when a
+-- file has errors, is refused, or under --check would change. ref:dec/fmt-reorder
+runFmt :: Project -> Bool -> Maybe LedgerOrder -> [FilePath] -> IO ExitCode
+runFmt project check order targets = do
+  files <- if null targets then walkedFiles <$> projectFiles project Nothing else concat <$> mapM (\t -> walkedFiles <$> projectFiles project (Just t)) targets
+  skipped <- if null targets then projectBinaryFiles project Nothing else concat <$> mapM (projectBinaryFiles project . Just) targets
+  mapM_ (TIO.hPutStrLn stderr . renderSkippedBinary) skipped
+  adopted <- fmap concat (if null targets then (\a -> [a]) <$> adoptedFiles project Nothing files else mapM (\t -> adoptedFiles project (Just t) files) targets)
+  let unique = Map.toList (Map.fromList [(normalise p, (p, f)) | (p, f) <- adopted])
+  results <- mapM (syntaxErrorsOfProjectFile project . fst . snd) unique
+  let problems = concat [either pure id r | r <- results]
+  mapM_ (TIO.hPutStrLn stderr) problems
+  counts <- if any (\(_, (_, f)) -> isLedgerFile f) unique then projectCitationCounts project else pure Map.empty
+  context <- newFormContext project order counts
+  forms <- mapM (\(_, (p, f)) -> (,) p <$> formOfFile False context (p, f)) unique
+  outcomes <- mapM apply forms
+  pure (if null problems && and outcomes then ExitSuccess else ExitFailure 1)
+  where
+    isLedgerFile f = case f of
+      LedgerFile _ -> True
+      _ -> False
+    apply (path, form) = case form of
+      FormCanonical -> pure True
+      FormUnparsed -> pure True
+      FormUnsupported why -> TIO.hPutStrLn stderr (T.concat ["info: ", T.pack path, ": not reordered: ", why]) >> pure True
+      FormRefused why -> TIO.hPutStrLn stderr (T.concat [T.pack path, ": refused, left as it is: ", why]) >> pure False
+      FormReordered text
+        | check -> TIO.hPutStrLn stderr (T.concat [T.pack path, ": would be reordered"]) >> pure False
+        | otherwise -> BS.writeFile path (TE.encodeUtf8 text) >> TIO.hPutStrLn stderr (T.concat ["info: ", T.pack path, ": reordered"]) >> pure True
 
 -- | Prints the fidelity table of a language and checks that each set of siblings its configuration
 -- declares reorderable names a rule of the language's grammar, reporting a name that is not one at its
