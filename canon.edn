@@ -1,30 +1,5 @@
 {
-  :decisions "canonical_decisions.edn"
-  :exemptions "canonical_exemptions.edn"
-  :ignore
-  [
-    "grammars/*/*.g4"
-    "!grammars/antlr4/*.g4"
-    "!grammars/java/*.g4"
-    "!grammars/haskell/*.g4"
-    "grammars/rust/canonically_commented/"
-    "grammars/csharp/canonically_commented/"
-    "grammars/fsharp/canonically_commented/"
-    "grammars/scala/canonically_commented/"
-    "grammars/groovy/canonically_commented/"
-    "grammars/kotlin/canonically_commented/"
-    "grammars/clojure/canonically_commented/"
-    "grammars/prolog/canonically_commented/"
-    "grammars/javascript/canonically_commented/"
-    "grammars/typescript/canonically_commented/"
-    "grammars/golang/canonically_commented/"
-    "grammars/python/canonically_commented/"
-    "grammars/swift/canonically_commented/"
-    "!grammars/folio/*.g4"
-    "!grammars/make/canonically_commented/*.g4"
-    "*.md"
-    "!docs/**/*.md"
-  ]
+  :version "0.3.0"
   :languages
   {
     :folio
@@ -94,6 +69,33 @@
       :start "ednFile"
     }
   }
+  :ignore
+  [
+    "grammars/*/*.g4"
+    "!grammars/antlr4/*.g4"
+    "!grammars/java/*.g4"
+    "!grammars/haskell/*.g4"
+    "grammars/rust/canonically_commented/"
+    "grammars/csharp/canonically_commented/"
+    "grammars/fsharp/canonically_commented/"
+    "grammars/scala/canonically_commented/"
+    "grammars/groovy/canonically_commented/"
+    "grammars/kotlin/canonically_commented/"
+    "grammars/clojure/canonically_commented/"
+    "grammars/prolog/canonically_commented/"
+    "grammars/javascript/canonically_commented/"
+    "grammars/typescript/canonically_commented/"
+    "grammars/golang/canonically_commented/"
+    "grammars/python/canonically_commented/"
+    "grammars/swift/canonically_commented/"
+    "!grammars/folio/*.g4"
+    "!grammars/make/canonically_commented/*.g4"
+    "*.md"
+    "!docs/**/*.md"
+  ]
+  :registry "canonical_refs.edn"
+  :decisions "canonical_decisions.edn"
+  :exemptions "canonical_exemptions.edn"
   :parity
   {
     :current
@@ -124,6 +126,4 @@
     :planned ["folio"]
     :internal ["edn"]
   }
-  :registry "canonical_refs.edn"
-  :version "0.3.0"
 }
