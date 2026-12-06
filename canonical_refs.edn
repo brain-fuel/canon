@@ -382,6 +382,18 @@
     :title "GHC's renamer re-associates an infix expression after parsing, from the fixities in scope (GHC.Rename.Expr, mkOpAppRn and mkNegAppRn), so the parser produces a flat chain"
     :locator "https://gitlab.haskell.org/ghc/ghc/-/blob/master/compiler/GHC/Rename/Expr.hs"
   }
+  :ref/git-attributes-merge
+  {
+    :kind :documentation
+    :title "gitattributes, defining a custom merge driver for a path: the built-in `true` driver keeps our side without a conflict"
+    :locator "https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver"
+  }
+  :ref/git-filter-branch
+  {
+    :kind :documentation
+    :title "git filter-branch, rewriting each commit of a range by a filter run on its tree, and git rebase --onto, which replays a range onto another base"
+    :locator "https://git-scm.com/docs/git-filter-branch"
+  }
   :ref/gleam-compiler-parser
   {
     :kind :package
@@ -774,17 +786,4 @@
     :title "std.zig.Ast, the Zig compiler's tree: node tags, token indexes and extra data in flat arrays"
     :locator "https://github.com/ziglang/zig/blob/master/lib/std/zig/Ast.zig"
   }
-  :ref/git-attributes-merge
-  {
-    :kind :documentation
-    :title "gitattributes, defining a custom merge driver for a path: the built-in `true` driver keeps our side without a conflict"
-    :locator "https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver"
-  }
-  :ref/git-filter-branch
-  {
-    :kind :documentation
-    :title "git filter-branch, rewriting each commit of a range by a filter run on its tree, and git rebase --onto, which replays a range onto another base"
-    :locator "https://git-scm.com/docs/git-filter-branch"
-  }
-}
 }
