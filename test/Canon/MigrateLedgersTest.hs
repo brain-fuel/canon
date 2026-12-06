@@ -356,7 +356,7 @@ mergesIntoExisting = withTests 1 $ property $ do
   let (checked, untouched, done, text, yamlLeft, again, after) = found
   untouched === (edn, True)
   migrationProblems checked === []
-  migratedMerges checked === [("canonical_decisions.yaml", "canonical_decisions.edn", 1, 1)]
+  migratedMerges checked === [MergeSummary "canonical_decisions.yaml" "canonical_decisions.edn" 1 1 True]
   done === checked
   migrationProblems done === []
   assert (T.isPrefixOf (T.dropEnd 2 edn) text)
@@ -498,6 +498,6 @@ mergesVerdicts = withTests 1 $ property $ do
   map (T.takeWhile (/= ';')) (migrationProblems conflicted) === ["canonical_vetting/ledger/canonical_decisions.edn:2: \"ledger/dec/a\" is not what canonical_vetting/ledger/canonical_decisions.yaml:1 converts to"]
   untouched === edn
   migrationProblems done === []
-  migratedMerges done === [("canonical_vetting/ledger/canonical_decisions.yaml", "canonical_vetting/ledger/canonical_decisions.edn", 1, 1)]
+  migratedMerges done === [MergeSummary "canonical_vetting/ledger/canonical_decisions.yaml" "canonical_vetting/ledger/canonical_decisions.edn" 1 1 True]
   assert (T.isPrefixOf (T.dropEnd 2 edn) text && T.isInfixOf "\"ledger/dec/b\"" text)
   assert (not yamlLeft)

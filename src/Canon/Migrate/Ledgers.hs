@@ -26,6 +26,7 @@
 module Canon.Migrate.Ledgers
   ( LedgersMigration (..)
   , Rewrite (..)
+  , MergeSummary (..)
   , migrateLedgers
   , migrateLedgersFrom
   , renderLedgersMigration
@@ -58,7 +59,7 @@ import Data.Char (isAlphaNum, isAscii)
 import Data.List (isPrefixOf, sort)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (catMaybes, fromMaybe, isJust, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -85,8 +86,19 @@ data LedgersMigration = LedgersMigration
   , migratedConfig :: Bool
   , migratedFiles :: [(FilePath, [Rewrite])]
   , migrationProblems :: [Text]
-  , migratedMerges :: [(FilePath, FilePath, Int, Int)]
-  -- ^ the YAML ledgers and verdict files merged into an EDN file that was there, each with that file, the entries added and the entries already there
+  , migratedMerges :: [MergeSummary]
+  -- ^ the YAML ledgers and verdict files merged into an EDN file that was there
+  }
+  deriving (Eq, Show)
+
+-- | One YAML file merged into the EDN file that was there: the entries added to it, the entries it
+-- already had, and whether the YAML is removed, which it is not when it is read at a revision.
+data MergeSummary = MergeSummary
+  { mergeSource :: FilePath
+  , mergeTarget :: FilePath
+  , mergeAdded :: Int
+  , mergeSame :: Int
+  , mergeRemoves :: Bool
   }
   deriving (Eq, Show)
 
@@ -100,9 +112,9 @@ renderLedgersMigration check m
   | not (null (migrationProblems m)) = migrationProblems m
   | nothing = ["nothing to migrate: the ledgers are EDN and no id is written the old way"]
   | otherwise =
-      [T.concat [verb "convert" "converted", " ", T.pack from, " to ", T.pack to] | (from, to) <- migratedLedgers m, to `notElem` [t | (_, t, _, _) <- migratedMerges m]]
-        ++ [ T.concat [verb "merge" "merged", " ", T.pack from, " into ", T.pack to, ": ", T.pack (show added), " entries added, ", T.pack (show same), " already there; ", T.pack from, if check then " would be removed" else " removed"]
-           | (from, to, added, same) <- migratedMerges m
+      [T.concat [verb "convert" "converted", " ", T.pack from, " to ", T.pack to] | (from, to) <- migratedLedgers m, to `notElem` map mergeTarget (migratedMerges m)]
+        ++ [ T.concat [verb "merge" "merged", " ", T.pack (mergeSource g), " into ", T.pack (mergeTarget g), ": ", T.pack (show (mergeAdded g)), " entries added, ", T.pack (show (mergeSame g)), " already there", if mergeRemoves g then "; " <> T.pack (mergeSource g) <> (if check then " would be removed" else " removed") else ""]
+           | g <- migratedMerges m
            ]
         ++ [T.concat [verb "convert" "converted", " ", T.pack (show (migratedVerdictFiles m)), " verdict files of the vetting directory"] | migratedVerdictFiles m > 0]
         ++ [T.concat [verb "update" "updated", " ", T.pack configFileName, " to name the EDN ledgers"] | migratedConfig m]
@@ -265,7 +277,7 @@ migrateLedgersFrom from check skips directory = do
         { migratedLedgers = [(d </> a, d </> b) | (a, b) <- migratedLedgers m]
         , migratedFiles = [(d </> p, rs) | (p, rs) <- migratedFiles m]
         , migrationProblems = migrationProblems m
-        , migratedMerges = [(d </> a, d </> b, n, k) | (a, b, n, k) <- migratedMerges m]
+        , migratedMerges = [g {mergeSource = if mergeRemoves g then d </> mergeSource g else mergeSource g, mergeTarget = d </> mergeTarget g} | g <- migratedMerges m]
         }
     combine a b =
       LedgersMigration
@@ -362,7 +374,7 @@ migrateOne from check skips excluded directory = do
               let outcomes' = [(s, m) | Right (s, m, idle) <- outcomes, not (idle || maybe False (\x -> isJust from && null (mergedAdded x)) m)]
                   textOf (s, m) = maybe (convertedText s) mergedText m
                   active = map fst outcomes'
-                  merges = [(convertedFrom s, convertedTo s, length (mergedAdded m), mergedSame m) | (s, Just m) <- outcomes']
+                  merges = [MergeSummary (convertedLabel s) (convertedTo s) (length (mergedAdded m)) (mergedSame m) (isNothing from) | (s, Just m) <- outcomes']
                   mergedTargets = Set.fromList [convertedTo s | (s, Just _) <- outcomes']
               -- the runs file is written by the tools that record runs, not by canon; once the file
               -- an explicit YAML name stands for has been converted by one, canon.edn names the EDN file
