@@ -19,7 +19,7 @@ module Canon.Format
   ) where
 
 import Canon.Antlr4.Interpret (Interpreter)
-import Canon.Config (LedgerOrder (..))
+import Canon.Config (LedgerOrder (..), configKeyOrder)
 import Canon.Decisions (DecisionEntry (..), DecisionStatus (..), Ledger (..))
 import Canon.Edn.Grammar (ednInterpreter, ednProfile)
 import Canon.Extract.Grammar (Extraction (..))
@@ -119,10 +119,10 @@ ledgerSets = [(bareReorderable "topMap") {reorderableItems = Movable [[plainStep
 
 -- | A ledger file's text in the canonical form of its family, or why that cannot be written.
 formatLedger :: Family -> LedgerOrder -> Map Text Int -> Map Text Recency -> Text -> Either Text Text
-formatLedger family order counts recency = reorderWith Keep (Nothing, Nothing) ledgerSets ranker parse
+formatLedger family order counts recency = reorderWith (Style False False) (Nothing, Nothing) ledgerSets ranker parse
   where
     ranker = case family of
-      FamilyConfig -> \items -> map snd (sortOn fst [(keyOf i, n) | (n, i) <- zip [0 :: Int ..] items])
+      FamilyConfig -> \items -> map snd (sortOn fst [(configRank (keyOf i), n) | (n, i) <- zip [0 :: Int ..] items])
       FamilyExemptions -> ledgerRanker LedgerFanIn Map.empty Map.empty
       _ -> ledgerRanker order counts recency
     keyOf i = if T.null (itemName i) then itemFirst i else itemName i
@@ -131,9 +131,13 @@ formatLedger family order counts recency = reorderWith Keep (Nothing, Nothing) l
       (built, _, errors) <- greenAndUnits interpreter "edn" ednProfile "<edn>" "<edn>" source
       pure (builtGreen built, errors)
 
+-- A key of canon.edn by its place in the schema; a key the schema does not know goes after them, by key.
+configRank :: Text -> (Int, Text)
+configRank k = (length (takeWhile (/= k) configKeyOrder), k)
+
 -- | The text of a source file in newspaper order for the sets its table declares.
 formatSource :: Interpreter -> Text -> Profile -> FilePath -> FilePath -> [Reorderable] -> Text -> Either Text Text
-formatSource interpreter lang profile idPath path sets = reorderWith Tidy (commentMarks lang profile) sets newspaperRanker parse
+formatSource interpreter lang profile idPath path sets = reorderWith (Style True (lang `elem` ["go", "golang"])) (commentMarks lang profile) sets newspaperRanker parse
   where
     parse source = do
       (built, _, errors) <- greenAndUnits interpreter lang profile idPath path source

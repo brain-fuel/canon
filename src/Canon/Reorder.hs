@@ -18,7 +18,7 @@ module Canon.Reorder
   , findRuns
   , newspaperRanker
   , applyRuns
-  , Separators (..)
+  , Style (..)
   , selectRuns
   , runOrder
   , reorderWith
@@ -30,7 +30,7 @@ import Canon.IR.Green (Green (..), render)
 import Canon.IR.Tree (NodeId, Role (..), Tree, Unit (..))
 import qualified Canon.IR.Tree as T
 import Data.ByteString (ByteString)
-import Data.Char (isSpace)
+import Data.Char (isSpace, isUpper)
 import qualified Data.ByteString as BS
 import qualified Data.ByteString.Char8 as BC
 import Canon.Blake3 (blake3Hex)
@@ -100,24 +100,24 @@ data Class = Moves | Stays | Attaches
 -- | The runs of every set the table declares, in a tree, given the comment syntax of the language
 -- (the opening and closing of a block comment) so that a blank line inside a comment is not taken for
 -- one between units. The text is the file's bytes.
-findRuns :: Marks -> [Reorderable] -> ByteString -> Green -> [Run]
-findRuns marks sets bytes (Green t root) = concat [setRuns marks bytes t root set | set <- sets]
+findRuns :: Style -> Marks -> [Reorderable] -> ByteString -> Green -> [Run]
+findRuns style marks sets bytes (Green t root) = concat [setRuns style marks bytes t root set | set <- sets]
 
-setRuns :: Marks -> ByteString -> Tree s -> NodeId s -> Reorderable -> [Run]
-setRuns marks bytes t root set = concatMap runsOf instances
+setRuns :: Style -> Marks -> ByteString -> Tree s -> NodeId s -> Reorderable -> [Run]
+setRuns style marks bytes t root set = concatMap runsOf instances
   where
     rule = reorderableRule set
     instances = [n | n <- T.preorder t root, T.kindName (T.kind t n) == rule, withinOk n]
     withinOk n = case reorderableWithinText set of
       Nothing -> True
       Just w -> maybe False (\p -> T.kindName (T.kind t p) == w) (T.parent t n)
-    note n = T.isComment t n || commentToken marks t n
+    note = T.isComment t
     exportsOf = exportPositions note t root
     realStarts = Set.fromList [T.textStart t tok | tok <- realTokens note t root]
     runsOf n =
       let kids = concatMap expand (T.children t n)
           members = attach (zip kids (map classify kids))
-       in map mkRun (runsOfMembers members)
+       in map mkRun (concatMap groupsOf (runsOfMembers members))
     -- A unit that spans several siblings, as the package of a Java file spans its imports, is a node of
     -- its own kind that holds them. When the set does not move it as a whole, its children are the
     -- siblings the set is about.
@@ -146,6 +146,20 @@ setRuns marks bytes t root set = concatMap runsOf instances
     runsOfMembers ms = case dropWhile (not . moves) ms of
       [] -> []
       rest -> let (run, after) = span moves rest in [(k, as) | (k, _, as) <- run] : runsOfMembers after
+    -- A run is cut where a blank line, or anything but whitespace, stands between two units, as gofmt
+    -- sorts the imports of each block apart: what the author set apart stays set apart.
+    groupsOf members
+      | styleGroups style = cut (map (\m -> (m, itemOf m)) members)
+      | otherwise = [members]
+      where
+        itemOf = item
+        cut [] = []
+        cut (x : xs) = let (same, rest) = spanGroup x xs in (map fst (x : same)) : cut rest
+        spanGroup _ [] = ([], [])
+        spanGroup (_, a) (y@(_, b) : ys)
+          | together a b = let (more, rest) = spanGroup y ys in (y : more, rest)
+          | otherwise = ([], y : ys)
+        together a b = let gap = BS.take (itemStart b - itemEnd a) (BS.drop (itemEnd a) bytes) in BS.all (`elem` [32, 9, 10, 13]) gap && BS.count 10 gap < 2
     mkRun members =
       let items = limitEnds (map item members)
           from = maybe 0 itemStart (listToMaybe items)
@@ -178,7 +192,7 @@ setRuns marks bytes t root set = concatMap runsOf instances
           plain = fromMaybe (plainName name) own
           exported = case exportsOf of
             Just m -> Map.lookup plain m
-            Nothing -> if hasVisibility note t plain nodes then Just 0 else Nothing
+            Nothing -> if hasVisibility note t plain nodes || (styleCapitalExports style && capitalised plain) then Just 0 else Nothing
           semantic = Tx.pack (T.hashHex (T.semanticHash t k))
           column = maybe 0 (snd . T.position t) (listToMaybe reals)
        in Item start end end0 name (if Tx.null name then "" else plain) column (headOr toks) kindOfUnit (Tx.unwords toks) idents exported semantic
@@ -232,15 +246,6 @@ matchStep t n s =
     && maybe True (\tok -> any (\c -> T.isToken t c && T.tokenText t c == atText tok) (T.children t n)) (stepToken s)
     && maybe True (\path -> any (\c -> matchPath t c path) (T.children t n)) (stepHas s)
 
--- Whether a token is a comment by how the language writes comments: a language whose profile declares
--- no comment syntax reads its comments as tokens the tree keeps, as it keeps a pragma, so what a
--- token starts with is what tells them apart. A Haskell pragma, {-# ... #-}, is not a comment.
-commentToken :: Marks -> Tree s -> NodeId s -> Bool
-commentToken (line, block) t n = T.isToken t n && any (`Tx.isPrefixOf` text) openers && not ("{-#" `Tx.isPrefixOf` text)
-  where
-    text = T.tokenText t n
-    openers = maybe [] pure line ++ maybe [] (pure . fst) block
-
 -- The tokens of a node that say something: not a comment, and not blank, which a language that reads
 -- its whitespace as tokens, or its layout as virtual ones, has between its declarations.
 realTokens :: (NodeId s -> Bool) -> Tree s -> NodeId s -> [NodeId s]
@@ -255,6 +260,11 @@ identifiers note t n
   | note n = []
   | T.isToken t n = [T.tokenText t n | T.tokenRole t n == Identifier]
   | otherwise = concatMap (identifiers note t) (T.children t n)
+
+capitalised :: Text -> Bool
+capitalised w = case Tx.uncons w of
+  Just (c, _) -> isUpper c
+  Nothing -> False
 
 -- Whether a unit is marked public in the way most languages do: a visibility word among the tokens
 -- before its own name.
@@ -339,21 +349,20 @@ selectRuns ranker runs = go [] (sortOn (\r -> (runFrom r, negate (runTo r))) run
           overlaps = any (\(c, _) -> runFrom r < runTo c && runFrom c < runTo r) chosen
        in if changes && not overlaps then go ((r, order) : chosen) rest else go chosen rest
 
--- | What is written between the units of a run that was reordered: separators made afresh from the
--- units on either side, as source files have them, or the separators the run had, as a ledger's
--- entries have them, one to a line with no blank line.
-data Separators = Tidy | Keep
+-- | How a language is reordered: whether a run is cut at a blank line, as gofmt sorts the imports of
+-- each block apart (source files are, a ledger is not), and whether the capitalised names of the
+-- file are its exports, as Go has it.
+data Style = Style
+  { styleGroups :: Bool
+  , styleCapitalExports :: Bool
+  }
   deriving (Eq, Show)
 
--- | The bytes with each run written again in its new order. The separators of a run whose units are
--- all set apart by whitespace and line breaks are written afresh from the units on either side:
--- one line break between two units that each fit on one line, and a blank line where either is more
--- than one line, with the line break the run had, so a reordered block is as tidy as the block that
--- was written, and the same wherever its units stood. A run that is separated by anything else, a
--- comment set apart by a blank line or a unit written on the line of another, keeps the separators
--- where they were. ref:dec/fmt-reorder
-applyRuns :: Separators -> ByteString -> [(Run, [Int])] -> ByteString
-applyRuns style bytes chosen = BS.concat (go 0 (sortOn (runFrom . fst) chosen))
+-- | The bytes with each run written again in its new order: the units permuted among the places the
+-- run's units stood, the separators between them where they were, so that the grouping of the file is
+-- the author's. ref:dec/fmt-reorder
+applyRuns :: ByteString -> [(Run, [Int])] -> ByteString
+applyRuns bytes chosen = BS.concat (go 0 (sortOn (runFrom . fst) chosen))
   where
     go pos [] = [BS.drop pos bytes]
     go pos ((run, order) : rest) =
@@ -361,15 +370,7 @@ applyRuns style bytes chosen = BS.concat (go 0 (sortOn (runFrom . fst) chosen))
           pieces = [slice (itemStart i) (itemEnd i) | i <- items]
           gaps = [slice (itemEnd a) (itemStart b) | (a, b) <- zip items (drop 1 items)]
           ordered = [pieces !! i | i <- order]
-          indents = [BS.takeWhileEnd (`elem` [32, 9]) g | g <- gaps]
-          tidy = style == Tidy && all (\g -> BS.all (`elem` [32, 9, 10, 13]) g && BS.elem 10 g) gaps && length (Set.toList (Set.fromList indents)) <= 1
-          nl = if any (BS.isInfixOf "\r\n") gaps then "\r\n" else "\n"
-          indent = case indents of
-            (i : _) -> i
-            [] -> ""
-          separator a b = (if BS.elem 10 a || BS.elem 10 b then nl <> nl else nl) <> indent
-          gaps' = if tidy then zipWith separator ordered (drop 1 ordered) else gaps
-          body = BS.concat (interleave ordered gaps')
+          body = BS.concat (interleave ordered gaps)
        in BS.take (runFrom run - pos) (BS.drop pos bytes) : body : go (runTo run) rest
     slice a b = BS.take (b - a) (BS.drop a bytes)
     interleave (p : ps) (g : gs) = p : g : interleave ps gs
@@ -416,7 +417,7 @@ syntaxErrorsMessage = "the file has syntax errors"
 -- again with no syntax error, prints back as the bytes it is, holds the same units with the same
 -- semantic hashes and the same bytes as the original, and a further pass changes nothing, which is
 -- idempotence. A refusal says why and leaves the original as it was. ref:dec/fmt-reorder
-reorderWith :: Separators -> Marks -> [Reorderable] -> Ranker -> (Text -> Either Text (Green, Int)) -> Text -> Either Text Text
+reorderWith :: Style -> Marks -> [Reorderable] -> Ranker -> (Text -> Either Text (Green, Int)) -> Text -> Either Text Text
 reorderWith style marks sets ranker parse original = do
   start <- parse original
   if snd start > 0 then Left syntaxErrorsMessage else Right ()
@@ -425,21 +426,21 @@ reorderWith style marks sets ranker parse original = do
     then Left "the reordered file does not hold the same characters"
     else Right final
   where
-    passes 0 text (green, _) = Left ("the order does not settle after 64 passes" <> unsettled (selectRuns ranker (findRuns marks sets (TE.encodeUtf8 text) green)))
+    passes 0 text (green, _) = Left ("the order does not settle after 64 passes" <> unsettled (selectRuns ranker (findRuns style marks sets (TE.encodeUtf8 text) green)))
     passes n text (green, _) = do
       let bytes = TE.encodeUtf8 text
-          chosen = selectRuns ranker (findRuns marks sets bytes green)
+          chosen = selectRuns ranker (findRuns style marks sets bytes green)
       if null chosen
         then Right text
         else do
-          let text' = TE.decodeUtf8 (applyRuns style bytes chosen)
+          let text' = TE.decodeUtf8 (applyRuns bytes chosen)
           next@(after, errors) <- parse text'
           check green (map fst chosen) after errors text'
           passes (n - 1) text' next
     check before runs after errors text'
       | errors > 0 = Left "the reordered file does not parse"
       | render after /= text' = Left "the reordered file does not print back as it is"
-      | otherwise = units' marks before runs after
+      | otherwise = units' before runs after
     histogram bs = Map.toList (Map.fromListWith (+) [(w, 1 :: Int) | w <- BS.unpack bs, w `notElem` [32, 9, 10, 13]])
 
 -- The set and the units of the first run that still moves, to say what does not settle.
@@ -451,13 +452,11 @@ unsettled chosen = case chosen of
     name i = if Tx.null (itemName i) then Tx.take 20 (itemText i) else itemName i
 
 -- The units of the file after a pass are the units of the file before it. A unit that holds none of
--- the runs that moved keeps its semantic hash; where the language keeps its comments as tokens the
--- semantic hash includes the comment that stands just before a unit, and a comment that stays where
--- it is, as one set apart by a blank line does, is then the next unit's whatever that is, so such a
--- unit is held to the tokens it has, apart from comments, in the order it has them. A unit that holds a
--- run keeps the tokens it has, in any order. No unit is gained or lost.
-units' :: Marks -> Green -> [Run] -> Green -> Either Text ()
-units' marks (Green tb nb) runs (Green ta na) = case (length unitsBefore == length unitsAfter, missing) of
+-- the runs that moved keeps its exact semantic hash, comments being no part of it in any language. A
+-- unit that holds a run keeps the tokens it has, in any order, since its own order is what changed
+-- and a Merkle hash must change with it. No unit is gained or lost.
+units' :: Green -> [Run] -> Green -> Either Text ()
+units' (Green tb nb) runs (Green ta na) = case (length unitsBefore == length unitsAfter, missing) of
   (False, _) -> Left ("the reordered file does not hold the same units (" <> Tx.pack (show (length unitsBefore)) <> " before and " <> Tx.pack (show (length unitsAfter)) <> " after" <> countDifference <> ")")
   (_, []) -> Right ()
   (_, (k, n) : _) -> Left ("the reordered file does not hold the same units with the same semantic hashes (" <> k <> " " <> n <> " does not stand in the result as it was)")
@@ -468,7 +467,7 @@ units' marks (Green tb nb) runs (Green ta na) = case (length unitsBefore == leng
       (gone : _, _) -> "; " <> gone <> " is gone"
       (_, new : _) -> "; " <> new <> " is new"
       _ -> ""
-    note t n = T.isComment t n || commentToken marks t n
+    note t = T.isComment t
     tokensOf t m = [T.tokenText t tok | tok <- realTokens (note t) t m]
     digest = Tx.pack . blake3Hex . TE.encodeUtf8 . Tx.intercalate "\0"
     describe t (u, m) = (unitKind u, plain (unitName u), Tx.pack (T.hashHex (T.semanticHash t m)), digest (tokensOf t m), digest (sort (tokensOf t m)))
@@ -480,15 +479,12 @@ units' marks (Green tb nb) runs (Green ta na) = case (length unitsBefore == leng
     go [] _ = []
     go (((k, n, h, o, m), container) : rest) afters =
       let exact (k', n', h', _, _) = not container && (k', n', h') == (k, n, h)
-          ordered (k', n', _, o', _) = not container && (k', n') == (k, n) && o' == o
           multiset (k', n', _, _, m') = container && (k', n') == (k, n) && m' == m
           pick f = case break f afters of
             (_, []) -> Nothing
             (pre, _ : post) -> Just (pre ++ post)
        in case pick exact of
             Just left -> go rest left
-            Nothing -> case pick ordered of
+            Nothing -> case pick multiset of
               Just left -> go rest left
-              Nothing -> case pick multiset of
-                Just left -> go rest left
-                Nothing -> (k, n) : go rest afters
+              Nothing -> (k, n) : go rest afters

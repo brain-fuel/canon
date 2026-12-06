@@ -119,7 +119,7 @@ refSemantic :: View -> Hash
 refSemantic v = Hash (fromMaybe refEmpty (refMerkle Nothing v))
 
 refEmpty :: B.ByteString
-refEmpty = blake3 (BL.toStrict (BB.toLazyByteString (refString "canon-ir-semantic-2")))
+refEmpty = blake3 (BL.toStrict (BB.toLazyByteString (refString "canon-ir-semantic-3")))
 
 -- | The digest of a node under the name of the unit around it, none when the form leaves the node out.
 refMerkle :: Maybe (Text, Text) -> View -> Maybe B.ByteString
@@ -133,7 +133,7 @@ refMerkle outer v
       VError _ _ kids -> branch kids (BB.word8 6 <> refLabelsB v)
   where
     self = refSelf outer v
-    dig form = blake3 (BL.toStrict (BB.toLazyByteString (refString "canon-ir-semantic-2" <> form)))
+    dig form = blake3 (BL.toStrict (BB.toLazyByteString (refString "canon-ir-semantic-3" <> form)))
     branch kids opening = case [d | Just d <- map (refMerkle self) kids] of
       [] | not (null kids) -> Nothing
       parts -> Just (dig (opening <> foldMap BB.byteString parts <> BB.word8 2))

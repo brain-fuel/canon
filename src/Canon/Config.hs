@@ -16,6 +16,7 @@ module Canon.Config
   , LedgerOrder (..)
   , ledgerOrderText
   , parseLedgerOrder
+  , configKeyOrder
   , ConfigError (..)
   , defaultConfig
   , defaultReleases
@@ -74,6 +75,14 @@ ledgerOrderText :: LedgerOrder -> Text
 ledgerOrderText o = case o of
   LedgerFanIn -> "fan-in"
   LedgerRecency -> "recency"
+
+-- | The keys of canon.edn in the order canon fmt writes them (dec/fmt-reorder): who the project is
+-- (version, canon, root), what canon reads (languages, adopt, ignore, include), where its ledgers are
+-- (registry, decisions, exemptions, runs, vetting), what it asks of the check (releases, taxes,
+-- ledger-order, kinds), and what other tools carry (runtime, parity). A reader finds what the project
+-- is, then what is read, then what is owed.
+configKeyOrder :: [Text]
+configKeyOrder = ["version", "canon", "root", "languages", "adopt", "ignore", "include", "registry", "decisions", "exemptions", "runs", "vetting", "releases", "taxes", "ledger-order", "kinds", "runtime", "parity"]
 
 -- | Parses a ledger order from its text.
 parseLedgerOrder :: Text -> Maybe LedgerOrder

@@ -206,11 +206,17 @@ roleFor :: BuildOptions -> Token -> Text -> Role
 roleFor options t text
   | hidden && T.all isSpace text = Code
   | hidden && any (\(s, e) -> s <= tokenStart t && tokenEnd t <= e) (buildComments options) = Comment
+  | hidden && namedComment = Comment
   | hidden = Directive
   | buildIsIdentifier options (tokenType t) text = Identifier
   | otherwise = Code
   where
     hidden = tokenChannel t /= defaultChannelName
+    -- A dialect profile declares no comment syntax, so its comments are the hidden tokens its lexer
+    -- names as comments (LINE_COMMENT, BLOCK_COMMENT, MultiLineComment). Such a token is a comment
+    -- whatever the profile says, so it stays out of the semantic hash of the unit it stands before.
+    Name typeName = tokenType t
+    namedComment = "comment" `T.isInfixOf` T.toLower typeName
 
 -- Moves a byte cursor on by some characters, returning the new cursor and the characters it passed.
 advance :: Bool -> Text -> Int -> Int -> (Int, Int)

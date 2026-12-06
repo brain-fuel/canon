@@ -24,7 +24,7 @@ import System.Directory (doesFileExist)
 
 -- | The keys of the configuration.
 configKeys :: [Text]
-configKeys = ["version", "registry", "decisions", "vetting", "ignore", "include", "root", "languages", "kinds", "exemptions", "runs", "runtime", "canon", "taxes", "releases", "ledger-order", "parity", "adopt"]
+configKeys = configKeyOrder
 
 -- | Reads and validates a configuration file.
 readConfigFile :: FilePath -> IO (Either ConfigError Config)

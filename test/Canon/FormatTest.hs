@@ -37,12 +37,13 @@ tests =
     , testProperty "a ledger by recency has what is open first by its revisit, then the newest decided" prop_ledgerRecency
     , testProperty "a ledger's canonical text is the same whatever order its entries were written in, and writing it again changes nothing" prop_ledgerOrderIsAFunctionOfTheEntries
     , testProperty "a reordered ledger holds the same lines, a comment above an entry goes with it, and a ledger that does not parse is left alone" prop_ledgerKeepsItsLines
-    , testProperty "canon.edn is in key order and the exemptions are in key order whatever the order asked for" prop_configAndExemptions
+    , testProperty "canon.edn is in the order of its schema and the exemptions are in key order whatever the order asked for" prop_configAndExemptions
     , testProperty "fmt reads --check, --order and paths" prop_fmtArguments
     , testProperty ":adopt names a language the project declares, and says where when it does not" prop_adoptIsChecked
     , testProperty "a Java class is written methods in newspaper order with what stays in place, comments with their units, and again changes nothing" prop_javaReorder
     , testProperty "the canonical text of a Java class is the same whatever order its methods were written in, is never refused, and is written once" prop_javaOrderIsAFunctionOfTheUnits
     , testProperty "a Haskell module is written main first and then what it calls, and the units keep their hashes" prop_haskellReorder
+    , testProperty "a Go file is written with its capitalised functions, the exports, ahead of the rest" prop_goExports
     , testProperty "check fails on an adopted file out of canonical form, names the file and fmt, and passes once it is written" prop_checkEnforces
     , testProperty "a language that is not adopted is not reordered and not enforced" prop_notAdoptedIsLeftAlone
     ]
@@ -128,7 +129,8 @@ prop_ledgerKeepsItsLines = withTests 1 . property $ do
 prop_configAndExemptions :: Property
 prop_configAndExemptions = withTests 1 . property $ do
   let config = "{\n  :version \"0.3.0\"\n  :registry \"r.edn\"\n  :decisions \"d.edn\"\n}\n"
-  format FamilyConfig LedgerRecency Map.empty Map.empty config === Right "{\n  :decisions \"d.edn\"\n  :registry \"r.edn\"\n  :version \"0.3.0\"\n}\n"
+  -- the order of the schema: version first, then what is read, then where the ledgers are
+  format FamilyConfig LedgerRecency Map.empty Map.empty config === Right "{\n  :version \"0.3.0\"\n  :registry \"r.edn\"\n  :decisions \"d.edn\"\n}\n"
   let exemptions = "{\n  \"/src/\"\n  {\n    :reason \"x\"\n  }\n  \"/app/\"\n  {\n    :reason \"y\"\n  }\n}\n"
   orderOf (format FamilyExemptions LedgerRecency (Map.fromList [("/src/", 9)]) Map.empty exemptions) === ["\"/app/\"", "\"/src/\""]
 
@@ -184,22 +186,23 @@ javaSource =
     , "import java.util.List;"
     , "import java.io.File;"
     , ""
+    , "import java.awt.Color;"
+    , "import java.applet.Applet;"
+    , ""
     , "public class A {"
     , "  private int count = 0;"
     , ""
+    , "  // trails alpha"
+    , "  public void alpha() {} // trailing"
     , "  /** Second by name. */"
     , "  public void zeta() {"
     , "    alpha();"
     , "  }"
     , ""
-    , "  // trails alpha"
-    , "  public void alpha() {} // trailing"
-    , ""
-    , "  private int mid = 1;"
-    , ""
     , "  public void beta() {}"
     , ""
-    , "  public void aardvark() {}"
+    , "  public void gamma() {}"
+    , "  public void delta() {}"
     , "}"
     ]
 
@@ -217,18 +220,13 @@ prop_javaReorder = withTests 1 . property $ do
         again <- mapM (formOfFile False ctx) [f | f@(p, _) <- files, "A.java" `T.isSuffixOf` T.pack p]
         pure (out, again, javaSource)
       other -> fail ("unexpected " ++ show other)
-  -- imports in order, tightly; the field with an initialiser stays and ends the run it is in, so zeta, alpha and
-  -- the methods after the second field are each ordered among their own side; a comment above a method goes
-  -- with it, and so does one that trails it
   let out = T.unpack first
-  assert ("import java.io.File;\nimport java.util.List;\n" `isIn` out)
-  assert ("  // trails alpha\n  public void alpha() {} // trailing\n" `isIn` out)
-  assert ("  private int mid = 1;" `isIn` out)
-  -- after the field mid stay beta and aardvark in newspaper order: nothing calls either, so by name
-  -- the two that fit on a line stand one to a line; those that are more are set apart by a blank line
-  assert ("  private int mid = 1;\n\n  public void aardvark() {}\n  public void beta() {}\n" `isIn` out)
-  -- zeta calls alpha, so zeta first and alpha after it, above the field
-  assert ("  /** Second by name. */\n  public void zeta() {\n    alpha();\n  }\n\n  // trails alpha\n" `isIn` out)
+  -- each block of imports is sorted apart, as gofmt does, and the blank line between them stays
+  assert ("import java.io.File;\nimport java.util.List;\n\nimport java.applet.Applet;\nimport java.awt.Color;\n" `isIn` out)
+  -- zeta calls alpha, so zeta first; the comment above a unit and the one that trails it go with it
+  assert ("  /** Second by name. */\n  public void zeta() {\n    alpha();\n  }\n  // trails alpha\n  public void alpha() {} // trailing\n" `isIn` out)
+  -- a method set apart by blank lines is a group of its own and stays; the last two are sorted
+  assert ("  public void beta() {}\n\n  public void delta() {}\n  public void gamma() {}\n" `isIn` out)
   -- idempotent
   second === [FormCanonical]
   assert (sort (filter (not . null . trim) (lines written)) /= [])
@@ -246,9 +244,7 @@ haskellSource =
     , ""
     , "clamp :: Int -> Int -> Int -> Int"
     , "clamp lo hi = max lo . min hi"
-    , ""
     , "data Range = Range Int Int"
-    , ""
     , "normalise :: Range -> Int -> Int"
     , "normalise (Range lo hi) = clamp lo hi"
     ]
@@ -268,7 +264,7 @@ prop_haskellReorder = withTests 1 . property $ do
         pure (text, again')
       other -> fail ("unexpected " ++ show other)
   -- the exported normalise first, then Range which its signature mentions, then clamp, which it calls
-  assert ("normalise :: Range -> Int -> Int\nnormalise (Range lo hi) = clamp lo hi\n\ndata Range = Range Int Int\n\nclamp :: Int -> Int -> Int -> Int\nclamp lo hi = max lo . min hi\n" `T.isInfixOf` out)
+  assert ("normalise :: Range -> Int -> Int\nnormalise (Range lo hi) = clamp lo hi\ndata Range = Range Int Int\nclamp :: Int -> Int -> Int -> Int\nclamp lo hi = max lo . min hi\n" `T.isInfixOf` out)
   -- imports in order
   assert ("import Data.Char (toUpper)\nimport Data.List (sort)\n" `T.isInfixOf` out)
   again === [FormCanonical]
@@ -315,8 +311,7 @@ classOf methods =
     )
   where
     method (n, calls, commented) =
-      [""]
-        ++ ["  /** Method " ++ show n ++ ". */" | commented]
+      ["  /** Method " ++ show n ++ ". */" | commented]
         ++ ["  public void m" ++ show n ++ "() {"]
         ++ ["    m" ++ show c ++ "();" | c <- calls]
         ++ ["  }"]
@@ -345,3 +340,16 @@ prop_javaOrderIsAFunctionOfTheUnits = withTests 25 . property $ do
     pure (a, b, c)
   fromGiven === fromUnits
   again === fromGiven
+
+prop_goExports :: Property
+prop_goExports = withTests 1 . property $ do
+  out <- evalIO $ withScratch "fmt-go" $ \root -> do
+    writeAll root [("a.go", "package p\n\nfunc c() {}\nfunc b() {}\nfunc A() {\n\tb()\n}\n")]
+    project <- adopting root [("go", ".go", "golang", "Go", "sourceFile")] ["go"]
+    ctx <- newFormContext project Nothing Map.empty
+    files <- adoptedOf project
+    forms <- mapM (formOfFile False ctx) [f | f@(p, _) <- files, ".go" `T.isSuffixOf` T.pack p]
+    pure forms
+  case out of
+    [FormReordered t] -> assert ("func A() {\n\tb()\n}\nfunc b() {}\nfunc c() {}\n" `T.isInfixOf` t)
+    other -> annotate (show other) >> assert False
