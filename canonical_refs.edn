@@ -774,4 +774,16 @@
     :title "rewrite-clj, a lossless tree of EDN and Clojure source that keeps whitespace and comments beside the forms"
     :locator "https://github.com/clj-commons/rewrite-clj"
   }
+  :ref/git-attributes-merge
+  {
+    :kind :documentation
+    :title "gitattributes, defining a custom merge driver for a path: the built-in `true` driver keeps our side without a conflict"
+    :locator "https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver"
+  }
+  :ref/git-filter-branch
+  {
+    :kind :documentation
+    :title "git filter-branch, rewriting each commit of a range by a filter run on its tree, and git rebase --onto, which replays a range onto another base"
+    :locator "https://git-scm.com/docs/git-filter-branch"
+  }
 }

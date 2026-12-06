@@ -2193,4 +2193,27 @@ The gate is not a formatter and does not reorder or rewrite anything; the exit s
       :dec/round-trip-gate
     ]
   }
+  :dec/migrate-rebase
+  {
+    :status :decided
+    :question "A downstream project adopts canon 0.4.0 in one commit on main, and branches made before it have added decisions, registry entries and citations to the YAML ledgers, which main deleted. What does canon migrate --ledgers do where the YAML and the EDN ledger are both there, and what is the recipe that brings such a branch across without a hand merge?"
+    :answer "Merge, and a recipe built on git's own mechanisms (owner brief, 2026-12-05).
+
+canon migrate --ledgers, where a YAML ledger or verdict file and the EDN file it converts to both exist, converts the YAML as it does alone and merges the result into the EDN in place of refusing (Canon.Migrate.Merge). Entries are found by key, as the located values of the lossless tree, with the fields of a map compared in one order. An entry only the YAML has is appended after the last entry of the EDN as the converter wrote it, with the comments above it, and the EDN's own text, its order, comments and layout, is not touched: the order is canon fmt's to settle, and a branch that is rebased onto a main whose ledger fmt has sorted by fan-in finds its entries at the end until the next fmt. An entry in both whose values are equal after conversion is already there. An entry in both whose values differ is a conflict, reported as ledger.edn:LINE: KEY is not what ledger.yaml:LINE converts to, one line for each, with nothing written, nothing removed and exit status 1; the way out is stated in the line, to edit the EDN entry to the one to keep, or delete it there to take the YAML's. Verdict files merge by the same rules, their keys being strings. The YAML is removed after a merge, as after a conversion, and a check writes nothing and says what it would. The summary names each merge with the entries added and the entries already there; a conflict is a problem line, not a count. The new path adds no trust: the YAML still has to convert and read back as the ledger it holds before it is merged, the existing text is kept byte for byte, and what is appended is the converted text.
+
+--from REV reads the YAML ledgers and verdict files at a revision, as git shows them, in place of the working tree, and leaves the working tree's YAML alone. It exists because a branch rebased onto a migrated main has no YAML left to merge, and its earlier tip has. Because the YAML is not in the tree, nothing is removed, so a second run must find nothing: a revision whose YAML adds nothing to its EDN is nothing to do, and the run says so. The ids of keys that only the merged-in YAML has are rewritten wherever they stand as words, as the ids of any ledger are, since the known keys are taken from the YAML that is read and from the EDN.
+
+The recipe (docs/reference/ledgers.md, tested by an integration test that runs it in a repository of its own) is not the first one tried, which was to run the migration on the branch's tip before rebasing: the rebase replays the branch's commits one by one over main, and the first of them, whose parent is still the old base, differs from main on every line main rewrote, so a line the branch edited that holds a citation conflicts, and so does the line next to it. The recipe makes each commit of the branch the same commit written the new way, with the base commit itself migrated, so that the diff of the first branch commit is against a parent main also has: git filter-branch, with canon migrate and canon migrate --ledgers as the tree filter, over the range that starts at the base commit; then git rebase --onto main from the migrated base, which replays only the branch's own changes. The EDN ledgers are the one file a branch and main both append to, so they are taken from main by git's built-in ours merge driver, set for the one command with core.attributesFile and merge.ours.driver and left in no configuration, and canon migrate --ledgers --from at the branch's earlier tip puts the branch's entries back. Precedent: gitattributes merge drivers, filter-branch and rebase --onto (ref:git-attributes-merge, ref:git-filter-branch); a custom canon merge driver that merged EDN ledgers entry by entry during the rebase was the alternative, and was not built because it needs configuration in every clone and the merge mode already is that merge.
+
+Known limits: an entry that main edited after the branch point, and that the branch's YAML still holds in its old form, is a conflict on the rerun, because the two differ and canon cannot tell which side changed; the line says where, and deleting the entry from the EDN or editing it settles it. The recipe rewrites the branch's commits, so it is for a branch that has not been shared, or whose owner will force-push, as any rebase is, and filter-branch is git's deprecated command for this, kept because it needs nothing installed beside git. The base commit must have a parent.
+"
+    :opened "0.4.0"
+    :decided "0.4.0"
+    :refs
+    [
+      :dec/edn-ledgers
+      :ref/git-attributes-merge
+      :ref/git-filter-branch
+    ]
+  }
 }

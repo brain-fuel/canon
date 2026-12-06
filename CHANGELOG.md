@@ -18,6 +18,19 @@ and this project adheres to
 
 ### Added
 
+- `canon migrate --ledgers` merges where a YAML ledger and its EDN ledger both exist, instead of refusing (dec/migrate-rebase). The YAML is converted and merged into the EDN by key: entries the EDN lacks are appended in the printer's layout, with the EDN's own order, comments and layout untouched; entries equal after conversion are left; entries that differ are a conflict reported as `ledger.edn:LINE: :dec/x is not what ledger.yaml:LINE converts to`, with nothing written and exit status 1. The YAML is removed afterwards, and verdict files merge by the same rules. The summary says `merged X into Y: N entries added, M already there`. `--from REV` reads the YAML ledgers and verdict files at a revision in place of the working tree, which carries a branch's entries onto a tree that has lost its YAML, and a second run finds nothing. The recipe for a branch made before the migration is in docs/reference/ledgers.md and is tested end to end in a temporary repository:
+
+  ```sh
+  git tag pre-migrate
+  base=$(git merge-base main HEAD)
+  n=$(git rev-list --count $base..HEAD)
+  git filter-branch --tree-filter 'canon migrate && canon migrate --ledgers' $base^..HEAD
+  printf 'canonical_*.edn merge=ours\ncanonical_vetting/** merge=ours\n' > .git/canon-attrs
+  git -c core.attributesFile=$PWD/.git/canon-attrs -c merge.ours.driver=true rebase --onto main HEAD~$n
+  rm .git/canon-attrs
+  canon migrate --ledgers --from pre-migrate
+  git add -A && git commit -m "Carry the branch's ledger entries"
+  ```
 - `:include` in `canon.edn` opts vendored code back in (dec/include-opt-in): a vector of gitignore-style patterns, the opposite of a gitignore, that name paths canon reads although its built-in list skips them (`vendor`, `third_party`, `node_modules`, `.stack-work`, `build` and the like), at any depth: a directory, a subtree, one file deep in `vendor/`, a glob. `!` opts a part out again, the last pattern that names a path decides, and a deeper one wins over a shallower one. It applies to canon's whole walk, the extraction, the comment check and the round-trip gate alike, uses the same matcher as `:ignore`, and does not reach what git ignores, what the project's `:ignore` names, nested projects or submodules. A pattern that cannot be read is an error at its line and column, in `:include` and now in `:ignore` too, which used to drop it silently. See docs/reference/config.md.
 - `canon check` round-trips every text file of the project (dec/round-trip-gate, P1 step 6 of the plan). Each file is read into the repository IR through the profile that owns it, or as one opaque node when none does, printed back and compared byte for byte; a file whose tree prints differently is a failing finding at `file:line:column` of the first differing byte with an excerpt of what was expected and what was printed, and a file no tree could be built for is a failing finding too. A file with a syntax error is not a round-trip failure, since its bytes are kept in error nodes, and is reported once, by its extraction. Binary files are left out and counted, and a line says how many files were read. The files are git's own: the project's `:ignore` does not apply, nested projects and submodules are left to their own check. The gate runs in scoped checks and in `--all`, its outcomes are cached under the file's bytes, grammar and canon version, and the new findings are `RoundTripDiffers` and `RoundTripNoTree`. See docs/reference/check.md.
 - `Canon.Migrate.jsonConfigToEdn` writes a configuration held as JSON, in the shape `canon.yaml` had, as the text of a `canon.edn`, with the keys, names and keyword words written as `canon migrate` writes them, and returns it only if canon reads it back as a configuration. A tool that makes a new project's configuration (Rice's Tax's `init`) renders it through this instead of writing YAML (dec/canon-edn-config).

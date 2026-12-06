@@ -69,7 +69,9 @@ import qualified Canon.RegistryTest
 import qualified Canon.VettingTest
 import qualified Canon.TestingTest
 import qualified CanonTest
+import Canon (parseCommand, runCommand)
 import System.Environment (getArgs)
+import System.Exit (exitWith)
 import Test.Tasty (defaultMain, testGroup)
 
 -- | Runs the whole suite.
@@ -78,6 +80,8 @@ main = do
   args <- getArgs
   case args of
     ["--memory-probe", path] -> Canon.MemoryTest.probe path
+    -- the test executable stands in for canon where a test runs git, which runs commands by name
+    ("--as-canon" : rest) -> runCommand (parseCommand rest) >>= exitWith
     _ -> suite
 
 -- The tests, run when the executable was not asked to measure a file.

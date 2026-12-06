@@ -9,6 +9,8 @@ import Canon.Project (Project (..), ProjectError (..), loadProject, loadProjectW
 import Canon.Decisions (DecisionEntry (..), Ledger (..), legacyDecision, parseLedger, readLedgerFile)
 import Canon.Exemptions (Exemption (..), Exemptions (..), parseExemptions)
 import Canon.Migrate.Ledgers
+import Canon.Migrate.Merge (Conflict (..), Merged (..), mergeLedgerText)
+import Canon.Edn.Value (Value (..))
 import Canon.Model.Gen (genLedger, genRegistry)
 import Canon.Model.Id (ReferenceKey (..), legacyCitations)
 import Canon.Model.Yaml (encodeSorted)
@@ -26,8 +28,12 @@ import qualified Data.Text.IO as TIO
 import Hedgehog (Property, annotate, assert, evalIO, forAll, property, withTests, (===))
 import qualified Hedgehog.Gen as Gen
 import qualified Hedgehog.Range as Range
-import System.Directory (createDirectoryIfMissing, doesFileExist)
+import Data.List (isInfixOf)
+import System.Directory (createDirectoryIfMissing, doesFileExist, getPermissions, setOwnerExecutable, setPermissions)
+import System.Environment (getExecutablePath, getEnvironment)
+import System.Exit (ExitCode (..))
 import System.FilePath ((</>))
+import System.Process (CreateProcess (..), proc, readCreateProcessWithExitCode)
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testProperty)
 
@@ -42,6 +48,11 @@ tests =
     , testProperty "the file part of a locator in an EDN registry is migrated once, in place, and no verdict's digest changes" locatorFilePartIsMigrated
     , testProperty "a working tree with a YAML ledger is told to migrate, and an earlier revision's is read as it was" legacyLedgersAreReadOnEarlierSides
     , testProperty "a check changes nothing and a ledger that is generated decodes to the same values" valuesArePreserved
+    , testProperty "a converted ledger is merged into the EDN there: entries added, equal ones left, differing ones a conflict" mergeCases
+    , testProperty "a YAML ledger beside its EDN is merged, the YAML is removed, and a second run finds nothing" mergesIntoExisting
+    , testProperty "a verdict file is merged by the same rules, its entries added and its conflicts located" mergesVerdicts
+    , testProperty "entries that differ are reported at both lines, nothing is written and the YAML stays" conflictsChangeNothing
+    , testProperty "the recipe for a branch rebased onto a migrated main leaves no conflict, carries its entries and citations, and checks" branchRecipe
     ]
 
 -- A citation as the ids of before canon 0.4.0 wrote it, built apart so that this file's own
@@ -209,8 +220,8 @@ migratesAProject = withTests 1 $ property $ do
   assert (T.isInfixOf ":dec/n" nested && T.isInfixOf "ref:dec/n" nested)
   yamlGone === [True, True, True, True, True]
   -- a second run finds nothing, and a check of it passes
-  again === LedgersMigration [] 0 False [] []
-  checkedAgain === LedgersMigration [] 0 False [] []
+  again === LedgersMigration [] 0 False [] [] []
+  checkedAgain === LedgersMigration [] 0 False [] [] []
   decisionsAgain === decisions
 
 -- | A project whose ledgers are EDN already, with locators that name a YAML ledger: the file part is
@@ -236,7 +247,7 @@ locatorFilePartIsMigrated = withTests 1 $ property $ do
   migratedFiles checked === migratedFiles done
   map fst (migratedFiles done) === ["canonical_refs.edn"]
   text === T.replace "canonical_decisions.yaml#dec/a" "canonical_decisions.edn#dec/a" registry
-  again === LedgersMigration [] 0 False [] []
+  again === LedgersMigration [] 0 False [] [] []
   -- the digest a verdict was signed over is the digest of the migrated row
   Map.map registryDigest after === Map.map registryDigest before
   Map.size after === 2
@@ -282,3 +293,211 @@ legacyLedgersAreReadOnEarlierSides = withTests 1 $ property $ do
       Map.keys (ledgerEntries (projectLedger project)) === [ReferenceKey "dec/a", ReferenceKey "dec/b"]
       Map.keys (registryEntries (projectRegistry project)) === [ReferenceKey "BSD-3-Clause", ReferenceKey "paper-1", ReferenceKey "req/1"]
       fmap (Map.keys . vettingEntries) (projectVetting project) === Just [LedgerKey (ReferenceKey "dec/a"), LedgerKey (ReferenceKey "dec/b")]
+
+-- The EDN of a ledger as main has it: entries in an order of its own, a comment above one, and its
+-- fields not in the order the converter writes them.
+mainLedger :: Text
+mainLedger = "{\n  ;; kept above b\n  :dec/b\n  {\n    :answer \"b\"\n    :status :decided\n    :question \"b?\"\n  }\n  :dec/a\n  {\n    :status :decided\n    :question \"a?\"\n    :answer \"a\"\n  }\n}\n"
+
+-- What a branch's YAML converts to: a and b as they are, and a new entry with a comment.
+branchLedger :: Text
+branchLedger = "{\n  :dec/a\n  {\n    :status :decided\n    :question \"a?\"\n    :answer \"a\"\n  }\n  :dec/b\n  {\n    :status :decided\n    :question \"b?\"\n    :answer \"b\"\n  }\n  ;; added on the branch\n  :dec/new\n  {\n    :status :decided\n    :question \"new?\"\n    :answer \"n\"\n  }\n}\n"
+
+mergeCases :: Property
+mergeCases = withTests 1 $ property $ do
+  let newEntry = "  ;; added on the branch\n  :dec/new\n  {\n    :status :decided\n    :question \"new?\"\n    :answer \"n\"\n  }\n"
+  -- the entry that is only on the branch is added after the last, its comment with it, and the
+  -- existing text is not touched: its order, its comment and its field order stay
+  case mergeLedgerText mainLedger branchLedger of
+    Right (Right merged) -> do
+      mergedText merged === T.dropEnd 2 mainLedger <> newEntry <> "}\n"
+      mergedAdded merged === [EKeyword "dec/new"]
+      mergedSame merged === 2
+      assert (mainLedger `seq` T.isPrefixOf (T.dropEnd 2 mainLedger) (mergedText merged))
+      -- a second merge of the same text adds nothing and changes nothing
+      case mergeLedgerText (mergedText merged) branchLedger of
+        Right (Right again) -> (mergedText again, mergedAdded again, mergedSame again) === (mergedText merged, [], 3)
+        other -> annotate (show other) >> assert False
+    other -> annotate (show other) >> assert False
+  -- an entry in both with another value is a conflict, found at its line on both sides
+  let changed = T.replace ":answer \"a\"" ":answer \"a, changed\"" branchLedger
+  case mergeLedgerText mainLedger changed of
+    Right (Left conflicts) -> conflicts === [Conflict (EKeyword "dec/a") 9 2]
+    other -> annotate (show other) >> assert False
+  -- a ledger with no entries takes them all
+  case mergeLedgerText "{}\n" branchLedger of
+    Right (Right merged) -> (mergedAdded merged, mergedSame merged) === ([EKeyword "dec/a", EKeyword "dec/b", EKeyword "dec/new"], 0)
+    other -> annotate (show other) >> assert False
+
+yamlWith :: [(Text, Text)] -> Text
+yamlWith entries = T.concat [T.unlines [k <> ":", "  status: decided", "  question: " <> k <> "?", "  answer: " <> a, "  opened: 0.1.0", "  decided: 0.1.0"] | (k, a) <- entries]
+
+-- A project whose decisions are EDN on one side and YAML on the other.
+withBoth :: String -> Text -> Text -> (FilePath -> IO a) -> IO a
+withBoth name yaml edn act = withScratch name $ \root -> do
+  TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+  TIO.writeFile (root </> "canonical_decisions.yaml") yaml
+  TIO.writeFile (root </> "canonical_decisions.edn") edn
+  act root
+
+mergesIntoExisting :: Property
+mergesIntoExisting = withTests 1 $ property $ do
+  let yaml = yamlWith [("DEC-a", "\"a\""), ("DEC-new", "\"see " <> old "DEC-a" <> "\"")]
+      edn = "{\n  :dec/a\n  {\n    :status :decided\n    :question \"dec/a?\"\n    :answer \"a\"\n    :opened \"0.1.0\"\n    :decided \"0.1.0\"\n  }\n}\n"
+  found <- evalIO $ withBoth "migrate-merge" yaml edn $ \root -> do
+    checked <- migrateLedgers True [] root
+    untouched <- (,) <$> TIO.readFile (root </> "canonical_decisions.edn") <*> doesFileExist (root </> "canonical_decisions.yaml")
+    done <- migrateLedgers False [] root
+    text <- TIO.readFile (root </> "canonical_decisions.edn")
+    yamlLeft <- doesFileExist (root </> "canonical_decisions.yaml")
+    again <- migrateLedgers False [] root
+    after <- TIO.readFile (root </> "canonical_decisions.edn")
+    pure (checked, untouched, done, text, yamlLeft, again, after)
+  let (checked, untouched, done, text, yamlLeft, again, after) = found
+  untouched === (edn, True)
+  migrationProblems checked === []
+  migratedMerges checked === [("canonical_decisions.yaml", "canonical_decisions.edn", 1, 1)]
+  done === checked
+  migrationProblems done === []
+  assert (T.isPrefixOf (T.dropEnd 2 edn) text)
+  fmap (Map.keys . ledgerEntries) (parseLedger text) === Right [ReferenceKey "dec/a", ReferenceKey "dec/new"]
+  assert (T.isInfixOf "\"see ref:dec/a\"" text)
+  assert (not yamlLeft)
+  again === LedgersMigration [] 0 False [] [] []
+  after === text
+  assert (any (T.isInfixOf "1 entries added, 1 already there") (renderLedgersMigration False done))
+
+conflictsChangeNothing :: Property
+conflictsChangeNothing = withTests 1 $ property $ do
+  let yaml = yamlWith [("DEC-a", "\"other\""), ("DEC-new", "\"n\"")]
+      edn = "{\n  :dec/a\n  {\n    :status :decided\n    :question \"dec/a?\"\n    :answer \"a\"\n    :opened \"0.1.0\"\n    :decided \"0.1.0\"\n  }\n}\n"
+  found <- evalIO $ withBoth "migrate-conflict" yaml edn $ \root -> do
+    done <- migrateLedgers False [] root
+    text <- TIO.readFile (root </> "canonical_decisions.edn")
+    yamlLeft <- doesFileExist (root </> "canonical_decisions.yaml")
+    pure (done, text, yamlLeft)
+  let (done, text, yamlLeft) = found
+  text === edn
+  assert yamlLeft
+  migrationProblems done === ["canonical_decisions.edn:2: :dec/a is not what canonical_decisions.yaml:1 converts to; nothing was changed. Edit the entry in canonical_decisions.edn to the one to keep, or delete it there to take the YAML's, then run the command again"]
+
+-- The recipe of docs/reference/ledgers.md for a branch that was made before main moved to EDN,
+-- run in a repository of its own: a base with YAML ledgers and citations, an adoption commit made
+-- by the migration, a decision of main's own, and a branch that adds a decision, a reference and a
+-- citation and edits a line that holds a citation. The commands are the documented ones, with the
+-- test executable standing for canon.
+branchRecipe :: Property
+branchRecipe = withTests 1 $ property $ do
+  found <- evalIO $ withScratch "migrate-recipe" $ \scratch -> do
+    let root = scratch </> "repo"
+        bin = scratch </> "bin"
+    createDirectoryIfMissing True bin
+    createDirectoryIfMissing True (root </> "src")
+    self <- getExecutablePath
+    writeFile (bin </> "canon") ("#!/bin/sh\nexec '" ++ self ++ "' --as-canon \"$@\"\n")
+    permissions <- getPermissions (bin </> "canon")
+    setPermissions (bin </> "canon") (setOwnerExecutable True permissions)
+    environment <- getEnvironment
+    let sh dir script = do
+          (code, out, err) <- readCreateProcessWithExitCode ((proc "sh" ["-e", "-c", script]) {cwd = Just dir, env = Just ([("PATH", bin ++ ":" ++ maybe "" id (lookup "PATH" environment)), ("FILTER_BRANCH_SQUELCH_WARNING", "1"), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CONFIG_GLOBAL", "/dev/null"), ("HOME", scratch), ("GIT_AUTHOR_NAME", "T"), ("GIT_AUTHOR_EMAIL", "t@example.invalid"), ("GIT_COMMITTER_NAME", "T"), ("GIT_COMMITTER_EMAIL", "t@example.invalid"), ("GIT_CONFIG_COUNT", "1"), ("GIT_CONFIG_KEY_0", "commit.gpgsign"), ("GIT_CONFIG_VALUE_0", "false")] ++ [e | e@(k, _) <- environment, k `notElem` ["PATH", "HOME"], not ("GIT_" `isPrefixOfS` k)])}) ""
+          pure (code, out ++ err)
+        isPrefixOfS p x = take (length p) x == p
+        git' = "git "
+        write p t = TIO.writeFile (root </> p) t
+    _ <- sh root (git' ++ "init -q -b main && " ++ git' ++ "commit -q --allow-empty -m root")
+    write "canon.yaml" "version: 0.1.0\ndecisions: canonical_decisions.yaml\nregistry: canonical_refs.yaml\n"
+    write "canonical_decisions.yaml" (yamlWith [("DEC-a", "\"a\""), ("DEC-b", "see " <> old "DEC-a")])
+    write "canonical_refs.yaml" "paper-1:\n  kind: paper\n  title: One\n  locator: https://example.test/1\n"
+    write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 1; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n")
+    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m base && git checkout -q -b feat")
+    -- the branch
+    write "canonical_decisions.yaml" (yamlWith [("DEC-a", "\"a\""), ("DEC-b", "see " <> old "DEC-a"), ("DEC-new", "see " <> old "DEC-b")])
+    write "canonical_refs.yaml" "paper-1:\n  kind: paper\n  title: One\n  locator: https://example.test/1\npaper-2:\n  kind: paper\n  title: Two\n  locator: https://example.test/2\n"
+    write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 100; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n// Why: " <> old "DEC-new" <> "\nint h() { return 3; }\n")
+    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m 'branch one'")
+    write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 100; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n// Why: " <> old "DEC-new" <> "\nint h() { return 3; }\n// two\n")
+    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m 'branch two'")
+    -- main: the adoption, then a decision of its own appended to the EDN ledger
+    adopted <- sh root ("git checkout -q main && canon migrate && canon migrate --ledgers && git add -A && " ++ git' ++ "commit -q -m adoption")
+    ledger <- TIO.readFile (root </> "canonical_decisions.edn")
+    write "canonical_decisions.edn" (T.dropEnd 2 ledger <> "  :dec/main-own\n  {\n    :status :decided\n    :question \"main?\"\n    :answer \"m\"\n    :opened \"0.1.0\"\n    :decided \"0.1.0\"\n  }\n}\n")
+    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m 'main decision'")
+    -- the recipe, on the branch
+    ran <- sh root ("git checkout -q feat && " ++ unlines' recipe)
+    status <- sh root "git status --porcelain && git ls-files -u"
+    files <- sh root "git ls-files"
+    ledgerAfter <- TIO.readFile (root </> "canonical_decisions.edn")
+    refsAfter <- TIO.readFile (root </> "canonical_refs.edn")
+    source <- TIO.readFile (root </> "src/A.java")
+    yamlGone <- mapM (fmap not . doesFileExist . (root </>)) ["canonical_decisions.yaml", "canonical_refs.yaml", "canon.yaml"]
+    checked <- sh root "canon check --all"
+    again <- sh root "canon migrate --ledgers --from pre-migrate && canon migrate --ledgers --check"
+    documented <- TIO.readFile "docs/reference/ledgers.md"
+    changelog <- TIO.readFile "CHANGELOG.md"
+    pure (adopted, ran, status, files, ledgerAfter, refsAfter, source, yamlGone, checked, again, documented, changelog)
+  let (adopted, ran, status, files, ledgerAfter, refsAfter, source, yamlGone, checked, again, documented, changelog) = found
+  annotate (snd ran)
+  fst adopted === ExitSuccess
+  fst ran === ExitSuccess
+  -- no conflict is left, and nothing is unmerged or uncommitted
+  snd status === ""
+  assert (not ("<<<<<<<" `isInfixOf` T.unpack source))
+  -- the branch's entries are in the EDN beside main's own
+  fmap (Map.keys . ledgerEntries) (parseLedger ledgerAfter) === Right (map ReferenceKey ["dec/a", "dec/b", "dec/main-own", "dec/new"])
+  fmap (Map.keys . registryEntries) (parseRegistry refsAfter) === Right (map ReferenceKey ["paper-1", "paper-2"])
+  -- every citation is in the new form, and the branch's edit of a cited line is kept
+  source === "// Why: ref:dec/a\nint f() { return 100; } // ref:dec/b\nint g() { return 2; }\n// Why: ref:dec/new\nint h() { return 3; }\n// two\n"
+  assert (not ("DEC-" `isInfixOf` T.unpack ledgerAfter) && T.isInfixOf "see ref:dec/b" ledgerAfter)
+  -- no YAML is left
+  yamlGone === [True, True, True]
+  assert (not (any (\f -> ".yaml" `isInfixOf` f) (lines (snd files))))
+  -- canon check passes, and a second run of the commands finds nothing
+  fst checked === ExitSuccess
+  fst again === ExitSuccess
+  -- the commands run are the ones the reference and the changelog give
+  assert (T.isInfixOf (T.pack recipe) documented)
+  assert (T.isInfixOf (T.unlines (map ("  " <>) (T.lines (T.pack recipe)))) changelog)
+  where
+    unlines' = foldr1 (\a b -> a ++ " && " ++ b) . lines
+
+-- | The branch owner's commands, as docs/reference/ledgers.md gives them, one to a line. They run on
+-- the branch, with main the branch that adopted 0.4.0.
+recipe :: String
+recipe =
+  unlines
+    [ "git tag pre-migrate"
+    , "base=$(git merge-base main HEAD)"
+    , "n=$(git rev-list --count $base..HEAD)"
+    , "git filter-branch --tree-filter 'canon migrate && canon migrate --ledgers' $base^..HEAD"
+    , "printf 'canonical_*.edn merge=ours\\ncanonical_vetting/** merge=ours\\n' > .git/canon-attrs"
+    , "git -c core.attributesFile=$PWD/.git/canon-attrs -c merge.ours.driver=true rebase --onto main HEAD~$n"
+    , "rm .git/canon-attrs"
+    , "canon migrate --ledgers --from pre-migrate"
+    , "git add -A && git commit -m \"Carry the branch's ledger entries\""
+    ]
+
+-- Verdict files merge as ledgers do: a verdict only the YAML has is added, one both have is left,
+-- and one that differs is a conflict at its line on both sides.
+mergesVerdicts :: Property
+mergesVerdicts = withTests 1 $ property $ do
+  let edn = "{\n  \"ledger/dec/a\" {:digest \"sha256:b0cf632ed0a4a605\" :verdict :good}\n}\n"
+      differing = T.replace "verdict: good" "verdict: bad" yamlVetting
+  found <- evalIO $ withScratch "migrate-verdicts" $ \root -> do
+    createDirectoryIfMissing True (root </> "canonical_vetting/ledger")
+    TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+    TIO.writeFile (root </> "canonical_vetting/ledger/canonical_decisions.edn") edn
+    TIO.writeFile (root </> "canonical_vetting/ledger/canonical_decisions.yaml") differing
+    conflicted <- migrateLedgers False [] root
+    untouched <- TIO.readFile (root </> "canonical_vetting/ledger/canonical_decisions.edn")
+    TIO.writeFile (root </> "canonical_vetting/ledger/canonical_decisions.yaml") yamlVetting
+    done <- migrateLedgers False [] root
+    text <- TIO.readFile (root </> "canonical_vetting/ledger/canonical_decisions.edn")
+    yamlLeft <- doesFileExist (root </> "canonical_vetting/ledger/canonical_decisions.yaml")
+    pure (conflicted, untouched, done, text, yamlLeft)
+  let (conflicted, untouched, done, text, yamlLeft) = found
+  map (T.takeWhile (/= ';')) (migrationProblems conflicted) === ["canonical_vetting/ledger/canonical_decisions.edn:2: \"ledger/dec/a\" is not what canonical_vetting/ledger/canonical_decisions.yaml:1 converts to"]
+  untouched === edn
+  migrationProblems done === []
+  migratedMerges done === [("canonical_vetting/ledger/canonical_decisions.yaml", "canonical_vetting/ledger/canonical_decisions.edn", 1, 1)]
+  assert (T.isPrefixOf (T.dropEnd 2 edn) text && T.isInfixOf "\"ledger/dec/b\"" text)
+  assert (not yamlLeft)
