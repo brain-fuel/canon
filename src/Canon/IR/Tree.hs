@@ -600,7 +600,7 @@ enclosingName t n = case parent t n of
     Nothing -> enclosingName t p
 
 semanticDomain :: Text
-semanticDomain = "canon-ir-semantic-2"
+semanticDomain = "canon-ir-semantic-3"
 
 -- The hash of a form with nothing in it.
 emptyDigest :: B.ByteString

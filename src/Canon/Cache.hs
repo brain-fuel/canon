@@ -46,7 +46,7 @@ cacheDirectoryName = ".canon-cache"
 -- | Digests the parts of a key in order.
 cacheKey :: [LBS.ByteString] -> CacheKey
 cacheKey parts =
-  CacheKey (TE.decodeUtf8 (Base16.encode (hashlazy (LBS.concat ("extraction-6:" : LBS.pack (map (fromIntegral . fromEnum) (show schemaVersion)) : parts)))))
+  CacheKey (TE.decodeUtf8 (Base16.encode (hashlazy (LBS.concat ("extraction-7:" : LBS.pack (map (fromIntegral . fromEnum) (show schemaVersion)) : parts)))))
 
 newtype CachedExtraction = CachedExtraction (Either Text Extraction)
 

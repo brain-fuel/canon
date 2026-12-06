@@ -16,7 +16,7 @@ A project's decisions, its registry of references, its exemptions and its verdic
 | `canonical_exemptions.edn` | the subjects not owed until a version | a string, the subject |
 | `canonical_vetting/<kind>/<path>.edn` | the verdicts of one subject | a string, the key of the material |
 
-The names are the defaults of `:decisions`, `:registry` and `:exemptions` in [`canon.edn`](config.md). Each file is one map, and its entries stay in the order they are written. ref:dec/edn-ledgers
+The names are the defaults of `:decisions`, `:registry` and `:exemptions` in [`canon.edn`](config.md). Each file is one map. Its entries are written in the order `canon fmt` gives them, which `canon check` enforces: most cited first and then by key, or open first and then newest decided under `:ledger-order :recency` ([config](config.md#the-canonical-form)); the exemptions are by key. A comment above an entry goes with it. ref:dec/edn-ledgers ref:dec/ledger-order
 
 ## Keys and citations
 

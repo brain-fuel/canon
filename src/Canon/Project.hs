@@ -35,6 +35,13 @@ module Canon.Project
   , projectInterpreters
   , loadProjectInterpreter
   , grammarFingerprint
+  , FormContext (..)
+  , FileFamily (..)
+  , formContext
+  , newFormContext
+  , projectCitationCounts
+  , adoptedFiles
+  , formOfFile
   ) where
 
 import Canon.Antlr4.Interpret
@@ -42,6 +49,12 @@ import Canon.Antlr4.Resilient (renderSyntaxError)
 import Canon.Cache
 import Canon.Config
 import Canon.Config.Read (readConfigFile)
+import Canon.Edn.Decode (renderDecodeError)
+import Canon.Fidelity (Reorderable (..), reorderableNameText)
+import Canon.Fidelity.Defaults (Default (..), defaultTables)
+import Canon.Fidelity.Describe (Effective (..), Source (..), applicableSet, effectiveTable, parserRules)
+import Canon.Format (Family (..), Form (..), Recency, citationCounts, formatLedger, formatSource, recencyOf)
+import Canon.Reorder (syntaxErrorsMessage)
 import Canon.Decisions
 import Canon.Edn.Decode (nearestOf)
 import Canon.Ledger.Edn (LedgerCitation (..), isLegacyFile, ledgerCitations)
@@ -64,7 +77,7 @@ import qualified Data.Text.Encoding as TE
 import qualified Data.Text.Encoding.Error as TEE
 import System.FilePath (takeDirectory)
 import Canon.Ignore (IgnorePattern, defaultIgnorePatterns, parseIgnorePatterns)
-import Data.Maybe (isJust)
+import Data.Maybe (fromMaybe, isJust)
 import Canon.Model.Check (checkFile, checkProjectWide, requirementsCitedByTests)
 import Canon.Model
 import Canon.Model.Finding (Finding (..), Severity (..), findingKey, findingPending, findingSeverity, renderFinding)
@@ -333,6 +346,7 @@ surveyProject unread target = do
   grammarBytes <- Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> profileBytes project profile) (Map.toList (configLanguages (projectConfig project)))
   extracted <- map (quietLedger project) . linkSignatures (configLanguages (projectConfig project)) <$> extractAllShared facts project interpreters grammarBytes walked
   (roundTrip, roundSummary) <- roundTripFiles project target interpreters grammarBytes extracted
+  canonical <- canonicalFormFindings project target walked extracted interpreters grammarBytes
   -- Each file is checked on its own, so the files are checked at once, each result forced where
   -- it is made rather than where it is read.
   checked <- mapConcurrently (forced . checkExtraction project assessments) extracted
@@ -343,7 +357,7 @@ surveyProject unread target = do
       known = Set.fromList [unitId u | (_, Right e) <- extracted, u <- modelAllUnits (extractionModel e)]
       -- Each file's own findings, then the project's, which are answered once from what every
       -- file cites, tests, and defines. ref:dec/decision-ledger
-      own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ ledgerProse ++ roundTrip ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
+      own = distinct (concat [fs | (fs, _, _, _) <- checked]) ++ ledgerProse ++ roundTrip ++ canonical ++ checkProjectWide (configVersion config) (projectRegistry project) (projectLedger project) citedSomewhere tested known
       live = Set.unions [seen, Set.map LedgerKey (Map.keysSet (ledgerEntries (projectLedger project))), Set.map RegistryKey (Map.keysSet (registryEntries (projectRegistry project)))]
       signOff = case projectVetting project of
         Nothing -> []
@@ -969,3 +983,158 @@ extractAndRoundTrip project provider config lang profile interpreter path bytes 
         extractWithProfileTextFrom (Just units) provider config lang profile interpreter idPath path source
       _ -> plain bytes
     _ -> plain bytes
+
+-- | Which family a file of the project belongs to for its canonical form: a ledger or canon.edn,
+-- whose form canon owns and every project has, or a source file of a language the project adopts.
+data FileFamily
+  = LedgerFile Family
+  | SourceFile Text Profile
+
+-- | What giving files their canonical form needs: the project, the order of its ledgers, how often
+-- each key is cited, how recent each decision is, and the interpreters the adopted languages are read
+-- by. ref:dec/fmt-reorder
+data FormContext = FormContext
+  { formProject :: Project
+  , formOrder :: LedgerOrder
+  , formCounts :: Map.Map Text Int
+  , formRecency :: Map.Map Text Recency
+  , formInterpreters :: Map.Map Text (IO (Either InterpretError Interpreter))
+  , formGrammarBytes :: Map.Map Text LBS.ByteString
+  }
+
+-- | A context, with the ledger order the command line asks for or else the project's.
+formContext :: Project -> Maybe LedgerOrder -> Map.Map Text Int -> Map.Map Text (IO (Either InterpretError Interpreter)) -> Map.Map Text LBS.ByteString -> FormContext
+formContext project override counts interpreters grammarBytes =
+  FormContext project (fromMaybe (configLedgerOrder (projectConfig project)) override) counts (recencyOf (projectLedger project)) interpreters grammarBytes
+
+-- | A context that makes its own interpreters, for fmt.
+newFormContext :: Project -> Maybe LedgerOrder -> Map.Map Text Int -> IO FormContext
+newFormContext project override counts = do
+  interpreters <- lazyInterpreters project
+  grammarBytes <- Map.fromList <$> mapM (\(lang, profile) -> (,) lang <$> profileBytes project profile) (Map.toList (configLanguages (projectConfig project)))
+  pure (formContext project override counts interpreters grammarBytes)
+
+-- | How often each key is cited by the comments of every file of the project, as the check counts
+-- them, which the order of a ledger by citations needs whole. ref:dec/ledger-order
+projectCitationCounts :: Project -> IO (Map.Map Text Int)
+projectCitationCounts unread = do
+  (project, facts) <- withFacts unread
+  walked <- projectFiles project Nothing
+  extracted <- map (quietLedger project) <$> extractAllWith facts project walked
+  pure (citationCounts extracted)
+
+-- | The files of the project that have a canonical form under a target: the ledgers and canon.edn
+-- that exist, and the files of the languages the project adopts among those walked.
+adoptedFiles :: Project -> Maybe FilePath -> [FilePath] -> IO [(FilePath, FileFamily)]
+adoptedFiles project target walked = do
+  let config = projectConfig project
+      named = [(configDecisions config, FamilyDecisions), (configRegistry config, FamilyRegistry), (configExemptions config, FamilyExemptions), (configFileName, FamilyConfig)]
+      inScope p = case target of
+        Nothing -> True
+        Just t -> normalise (resolvePath project t) `isPrefixOf` p
+      ledgers = [(normalise (resolvePath project f), fam) | (f, fam) <- named]
+  present <- filterM (doesFileExist . fst) [l | l@(p, _) <- ledgers, inScope p]
+  let owned = Set.fromList (map (normalise . fst) ledgers)
+      sources = [(p, SourceFile lang profile) | p <- walked, normalise p `Set.notMember` owned, Just (lang, profile) <- [profileForPath (configLanguages config) p], lang `elem` configAdopt config]
+  pure ([(p, LedgerFile fam) | (p, fam) <- present] ++ sources)
+
+-- | The form of one adopted file: its canonical text when it is not already in it, with the reason
+-- when it cannot be written. A refusal leaves the file as it is. With a cache, the outcome of a
+-- file is kept under its bytes, its grammar, the sets that apply, and for a ledger the counts and
+-- recency that order it. ref:dec/fmt-reorder
+formOfFile :: Bool -> FormContext -> (FilePath, FileFamily) -> IO Form
+formOfFile cached ctx (path, family) = do
+  bytes <- BS.readFile path
+  case classifyBytes bytes of
+    Binary -> pure (FormUnsupported "the file is binary")
+    Textual text -> case family of
+      LedgerFile fam -> do
+        let key = formKey ctx Nothing ["ledger", T.pack (show fam), T.pack (show (formOrder ctx)), T.pack (show (Map.toList (formCounts ctx))), T.pack (show (Map.toList (fmap show (formRecency ctx))))] path bytes
+        through key (pure (decide text (formatLedger fam (formOrder ctx) (formCounts ctx) (formRecency ctx) text)))
+      SourceFile lang profile -> do
+        let single = lang /= "folio" && Map.null (profileEmbeds profile)
+        loaded <- sequence (Map.lookup lang (formInterpreters ctx))
+        case loaded of
+          _ | not single -> pure (FormUnsupported "the language embeds other languages, which fmt does not read yet")
+          Just (Right interpreter)
+            | interpreterPreprocesses interpreter, Just line <- directiveLine text -> pure (FormUnsupported ("line " <> T.pack (show line) <> " is a preprocessor directive, which can make the file several programs, so fmt does not reorder it"))
+            | otherwise -> case setsOf project lang interpreter of
+                Left why -> pure (FormRefused why)
+                Right sets
+                  | null sets -> pure FormCanonical
+                  | otherwise -> do
+                      let key = formKey ctx (Just lang) ["source", lang, T.pack (show sets), renderFixities (interpreterFixities interpreter path)] path bytes
+                      through key (pure (decide text (formatSource interpreter lang profile (idPathOf project path) path sets text)))
+          Just (Left err) -> pure (FormRefused (renderInterpretError err))
+          Nothing -> pure (FormRefused ("no interpreter for " <> lang))
+  where
+    project = formProject ctx
+    decide text result = case result of
+      Left why | why == syntaxErrorsMessage -> FormUnparsed
+      Left why -> FormRefused why
+      Right out -> if out == text then FormCanonical else FormReordered out
+    through key compute
+      | not cached = compute
+      | otherwise = do
+          hit <- lookupEntry (projectDirectory project) key
+          case hit of
+            Just form -> pure form
+            Nothing -> do
+              form <- compute
+              let kept = case form of
+                    FormReordered _ -> FormReordered ""
+                    other -> other
+              _ <- evaluate (length (show form))
+              storeEntry (projectDirectory project) key kept
+              pure form
+
+-- The first line of a text that is a preprocessor directive: a line that starts with a hash.
+directiveLine :: Text -> Maybe Int
+directiveLine text = case [n | (n, l) <- zip [1 :: Int ..] (T.lines text), "#" `T.isPrefixOf` T.stripStart l, not ("#!" `T.isPrefixOf` T.stripStart l)] of
+  (n : _) -> Just n
+  [] -> Nothing
+
+-- The key a file's form is cached under: its bytes and path, what decides its order, and the canon
+-- that read it.
+formKey :: FormContext -> Maybe Text -> [Text] -> FilePath -> BS.ByteString -> CacheKey
+formKey ctx lang parts path bytes =
+  cacheKey
+    ( projectCacheParts
+        ++ ["fmt-1", LBS.fromStrict bytes, LBS.fromStrict (TE.encodeUtf8 (T.pack (sharedPath (projectDirectory (formProject ctx)) path)))]
+        ++ [LBS.fromStrict (TE.encodeUtf8 p) | p <- parts]
+        ++ [maybe LBS.empty (\l -> Map.findWithDefault LBS.empty l (formGrammarBytes ctx)) lang]
+    )
+
+-- The reorderable sets that apply to a language: its table's sets, the project's own over the
+-- default, leaving out a default that names a rule the project's grammar lacks and a set that is
+-- held. ref:dec/fidelity-tables
+setsOf :: Project -> Text -> Interpreter -> Either Text [Reorderable]
+setsOf project lang interpreter = case defaultTables of
+  Left err -> Left (renderDecodeError "defaults/fidelity.edn" err)
+  Right defaults -> do
+    effective <- effectiveTable defaults (projectConfig project) lang
+    let grammar = parserRules interpreter
+        held = Map.keysSet (effectiveHeld effective)
+    pure [r' | (r, source) <- effectiveReorderable effective, reorderableNameText r `Set.notMember` held, Just r' <- [if source == FromDefault then applicableSet grammar r else Just r]]
+
+-- | The findings of the files of adopted families that are not in their canonical form, which fail the
+-- check, and the files whose form cannot be written. The ledgers and canon.edn are every project's;
+-- the source languages are the ones the project adopts. Under a target the citation counts that order
+-- a ledger are still the whole project's. ref:dec/fmt-reorder
+canonicalFormFindings :: Project -> Maybe FilePath -> Walked -> [(FilePath, Either Text Extraction)] -> Map.Map Text (IO (Either InterpretError Interpreter)) -> Map.Map Text LBS.ByteString -> IO [Finding]
+canonicalFormFindings project target walked extracted interpreters grammarBytes = do
+  files <- adoptedFiles project target (walkedFiles walked)
+  counts <- case target of
+    Nothing -> pure (citationCounts extracted)
+    Just _ | any isLedger files -> projectCitationCounts project
+    Just _ -> pure Map.empty
+  let ctx = formContext project Nothing counts interpreters grammarBytes
+  forms <- mapM (\f -> (,) (fst f) <$> formOfFile True ctx f) files
+  pure (concat [finding p form | (p, form) <- forms])
+  where
+    isLedger (_, LedgerFile _) = True
+    isLedger _ = False
+    finding p form = case form of
+      FormReordered _ -> [NotCanonicalForm p]
+      FormRefused why -> [CanonicalFormRefused p why]
+      _ -> []

@@ -15,6 +15,8 @@ module Canon.Config
   , parseDisposition
   , LedgerOrder (..)
   , ledgerOrderText
+  , parseLedgerOrder
+  , configKeyOrder
   , ConfigError (..)
   , defaultConfig
   , defaultReleases
@@ -59,6 +61,7 @@ data Config = Config
   , configReleases :: Text
   , configLedgerOrder :: LedgerOrder
   , configParity :: Map Text [Text]
+  , configAdopt :: [Text]
   }
   deriving (Eq, Show)
 
@@ -72,6 +75,20 @@ ledgerOrderText :: LedgerOrder -> Text
 ledgerOrderText o = case o of
   LedgerFanIn -> "fan-in"
   LedgerRecency -> "recency"
+
+-- | The keys of canon.edn in the order canon fmt writes them (dec/fmt-reorder): who the project is
+-- (version, canon, root), what canon reads (languages, adopt, ignore, include), where its ledgers are
+-- (registry, decisions, exemptions, runs, vetting), what it asks of the check (releases, taxes,
+-- ledger-order, kinds), and what other tools carry (runtime, parity). A reader finds what the project
+-- is, then what is read, then what is owed.
+configKeyOrder :: [Text]
+configKeyOrder = ["version", "canon", "root", "languages", "adopt", "ignore", "include", "registry", "decisions", "exemptions", "runs", "vetting", "releases", "taxes", "ledger-order", "kinds", "runtime", "parity"]
+
+-- | Parses a ledger order from its text.
+parseLedgerOrder :: Text -> Maybe LedgerOrder
+parseLedgerOrder t = case [o | o <- [minBound .. maxBound], ledgerOrderText o == t] of
+  (o : _) -> Just o
+  [] -> Nothing
 
 -- | Whether a project pays each tax: whether material still owed a human verdict fails the
 -- check. A project opts out to adopt canon before its backlog is vetted; the opt-out is a line
@@ -169,7 +186,7 @@ defaultVettingDirectory = "canonical_vetting"
 
 -- | The configuration of a directory without canon.edn.
 defaultConfig :: Config
-defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases LedgerFanIn Map.empty
+defaultConfig = Config Nothing defaultRegistryFileName defaultDecisionsFileName defaultVettingDirectory [] [] "." Map.empty builtinKinds defaultExemptionsFileName defaultRunsFileName Nothing Nothing defaultTaxes defaultReleases LedgerFanIn Map.empty []
 
 -- | The tags a project's releases carry, as a git glob: a check with no --base is scoped to what
 -- changed since the newest one HEAD holds. ref:dec/check-since-release
@@ -188,9 +205,10 @@ renderConfigError (ConfigUnreadable path message) = T.concat [T.pack path, ":", 
 renderConfigError (ConfigLegacy path) = T.concat [T.pack path, " is no longer read: canon 0.4.0 reads canon.edn. Run `canon migrate` in its directory to convert it"]
 
 instance ToJSON Config where
-  toJSON (Config version registry decisions vetting ignore include root languages kinds exemptions runs runtime canon taxes releases _ parity) =
+  toJSON (Config version registry decisions vetting ignore include root languages kinds exemptions runs runtime canon taxes releases _ parity adopt) =
     object
-      [ "canon" .= canon
+      [ "adopt" .= adopt
+      , "canon" .= canon
       , "decisions" .= decisions
       , "exemptions" .= exemptions
       , "vetting" .= vetting
@@ -255,4 +273,5 @@ instance FromJSON Config where
       <*> (fromMaybe defaultReleases <$> o .:? "releases")
       <*> pure LedgerFanIn
       <*> (fromMaybe Map.empty <$> o .:? "parity")
+      <*> pure []
 

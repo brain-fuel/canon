@@ -257,6 +257,7 @@ genConfig =
     <*> Gen.element ["v*", "release-*", "hosts/go/v*"]
     <*> pure LedgerFanIn
     <*> (Map.fromList <$> Gen.list (Range.linear 0 2) ((,) <$> genIdSegment <*> Gen.list (Range.linear 1 2) genIdSegment))
+    <*> pure []
 
 -- | A kind or verdict word: lower-case letters, digits, and hyphens, never one of canon's prefixes.
 genKindWord :: Gen Text

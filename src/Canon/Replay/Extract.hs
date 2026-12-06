@@ -153,10 +153,12 @@ cacheWeight path = do
 -- each unit's semantic hash, and 5 since the table is run as a Pratt loop with the Report's negation
 -- and errors, and recovery keeps declarations apart (ref:dec/resilient-recovery), and 6 since the
 -- semantic hash is a Merkle hash in the domain canon-ir-semantic-2, which changes every address
--- (ref:dec/ir-hash-encoding). The key also holds digests of the grammars and of the parser source as
+-- (ref:dec/ir-hash-encoding), and 7 since the domain is canon-ir-semantic-3, in which a dialect
+-- profile's comment tokens, which its lexer names as comments, are comments and leave the hash
+-- (ref:dec/fmt-reorder). The key also holds digests of the grammars and of the parser source as
 -- they are on disk, which cover the parser's own changes. ref:dec/replay-tuning
 replayExtractVersion :: Int
-replayExtractVersion = 6
+replayExtractVersion = 7
 
 -- | The fixities the imports of a file bring, as part of its cache key, since they decide how its
 -- operators group. They are those of the revision the extractor was made for

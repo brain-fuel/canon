@@ -72,6 +72,8 @@ data Finding
   | VideoKeyNotVideo FilePath ReferenceKey
   | RoundTripDiffers FilePath Int Int Text Text
   | RoundTripNoTree FilePath Text
+  | NotCanonicalForm FilePath
+  | CanonicalFormRefused FilePath Text
   deriving (Eq, Ord, Show)
 
 -- | Failing findings fail the check; informational ones do not.
@@ -157,6 +159,8 @@ renderFinding f = case f of
   RoundTripDiffers path line column expected got ->
     T.concat [T.pack path, ":", T.pack (show line), ":", T.pack (show column), ": round trip: the tree prints back differently, expected ", expected, " but got ", got]
   RoundTripNoTree path message -> T.concat [T.pack path, ": round trip: no tree was built for the file, so its bytes are not in the repository IR: ", message]
+  NotCanonicalForm path -> T.concat [T.pack path, ": not in canonical form; run `canon fmt ", T.pack path, "`"]
+  CanonicalFormRefused path why -> T.concat [T.pack path, ": canon fmt cannot write the canonical form of this file: ", why]
   VideoKeyNotVideo path k -> T.pack path <> ": video names " <> referenceKeyText k <> ", which is not a reference of kind video"
   where
     materialName k = case k of
@@ -222,6 +226,8 @@ instance ToJSON Finding where
     DocIdDuplicate i a b -> object ["id" .= i, "kind" .= ("docIdDuplicate" :: Text), "path" .= a, "second" .= b]
     RoundTripDiffers path line column expected got -> object ["column" .= column, "expected" .= expected, "got" .= got, "kind" .= ("roundTripDiffers" :: Text), "line" .= line, "path" .= path]
     RoundTripNoTree path message -> object ["kind" .= ("roundTripNoTree" :: Text), "message" .= message, "path" .= path]
+    NotCanonicalForm path -> object ["kind" .= ("notCanonicalForm" :: Text), "path" .= path]
+    CanonicalFormRefused path why -> object ["kind" .= ("canonicalFormRefused" :: Text), "path" .= path, "why" .= why]
     VideoKeyNotVideo path k -> object ["key" .= k, "kind" .= ("videoKeyNotVideo" :: Text), "path" .= path]
 
 instance FromJSON Finding where
@@ -256,6 +262,8 @@ instance FromJSON Finding where
       "docIdDuplicate" -> DocIdDuplicate <$> o .: "id" <*> o .: "path" <*> o .: "second"
       "roundTripDiffers" -> RoundTripDiffers <$> o .: "path" <*> o .: "line" <*> o .: "column" <*> o .: "expected" <*> o .: "got"
       "roundTripNoTree" -> RoundTripNoTree <$> o .: "path" <*> o .: "message"
+      "notCanonicalForm" -> NotCanonicalForm <$> o .: "path"
+      "canonicalFormRefused" -> CanonicalFormRefused <$> o .: "path" <*> o .: "why"
       "videoKeyNotVideo" -> VideoKeyNotVideo <$> o .: "path" <*> o .: "key"
       "decisionSuccessorNotDecided" -> DecisionSuccessorNotDecided <$> o .: "key" <*> o .: "by"
       "decisionCitedWhileOpen" -> DecisionCitedWhileOpen <$> o .: "decision" <*> o .: "where" <*> o .: "key"
@@ -354,6 +362,8 @@ findingLocation f = case f of
   VideoKeyNotVideo path _ -> file path
   RoundTripDiffers path _ _ _ _ -> file path
   RoundTripNoTree path _ -> file path
+  NotCanonicalForm path -> file path
+  CanonicalFormRefused path _ -> file path
   _ -> Nothing
   where
     at w = Just (wherePath w, Just (spanLines (whereSpan w)))

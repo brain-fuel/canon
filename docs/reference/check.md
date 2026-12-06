@@ -36,6 +36,16 @@ The column is a byte column. An excerpt is at most 24 bytes, written as Haskell 
 
 A failure is a bug in canon's grammar or printer and is fixed there. A finding is exempted like any other, by an entry of the exemptions ledger that names the file, until a version.
 
+## The canonical form
+
+A file of an adopted family that is not in its canonical form is a failing finding that names the file and the command that writes it (dec/fmt-reorder):
+
+```
+canonical_decisions.edn: not in canonical form; run `canon fmt canonical_decisions.edn`
+```
+
+The ledgers and `canon.edn` are adopted for every project; a source language is adopted by [`:adopt`](config.md#the-canonical-form). A file whose canonical form cannot be written safely is a failing finding with the reason, `canon fmt cannot write the canonical form of this file: ...`, and fmt leaves it as it is. A file that does not parse is the extraction's finding and is not reported again. A scoped check keeps the finding for a file the diff touches, like the round-trip gate's. Where a ledger is ordered by citations, adding a citation anywhere in the project can put a ledger out of its order, and the check finds that when it reads the ledger; `:ledger-order :recency` changes only when an entry does.
+
 ## Scope and cost
 
 The gate is part of the survey every check reads, so a scoped check reads both sides and keeps the round-trip findings of the files the diff touches or adds, as it keeps every finding about a whole file. Each file's outcome is cached in `.canon-cache` under a key made of its bytes, its path, the grammar and fixities that read it and the version of canon, so a file that has not changed is not parsed again, and the two sides of a diff share entries. A file that is extracted is parsed once for both: the extraction reads its units from the same parse the gate prints the tree of, and keeps the gate's outcome under that key as it goes. Only a file with conditional builds, a Folio page or tangled file, a file with a syntax error and a file the extraction does not walk (one the project's `:ignore` names, or no profile owns) is parsed on its own for the gate.
