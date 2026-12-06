@@ -15,11 +15,20 @@
 -- no more changed than its ids, which is what makes the conversion a change of how a ledger is
 -- written and nothing it says; the YAML is removed last. A second run finds nothing to do, so a
 -- branch that was rebased on a migrated one can run it again to carry what it added.
+--
+-- Where a ledger is YAML and its EDN is there too, which is a branch that added to the YAML while
+-- main moved to EDN, the two are merged (ref:dec/migrate-rebase): the entries the EDN lacks are
+-- appended to it as they stand, the entries in both that read the same are left, and entries in
+-- both that differ are a conflict reported at their line on both sides, with nothing written.
+-- With a revision, the YAML ledgers are read at that revision in place of the working tree, which
+-- is how a branch's entries are carried onto a tree that has lost the YAML.
 -- ref:dec/edn-ledgers
 module Canon.Migrate.Ledgers
   ( LedgersMigration (..)
   , Rewrite (..)
+  , MergeSummary (..)
   , migrateLedgers
+  , migrateLedgersFrom
   , renderLedgersMigration
   , rewriteText
   , citationCounts
@@ -34,22 +43,23 @@ import Canon.Decisions
 import Canon.Edn.Print (printMapWithComments)
 import Canon.Edn.Value (Value (..))
 import Canon.Exemptions
-import Canon.Git.Shell (runGitBytes)
+import Canon.Git.Shell (runGit, runGitBytes)
 import Canon.IR.Classify (Classified (..), classifyBytes)
 import Canon.Ignore (isIgnored, parseIgnorePattern)
 import Canon.Ledger.Edn (isLegacyFile, keyValue)
 import Canon.Migrate (yamlComments)
+import Canon.Migrate.Merge (Conflict (..), Merged (..), mergeLedgerText)
 import Canon.Model.Id (ReferenceKey (..), ledgerPrefixes, legacyKey, normalizeKey)
 import Canon.Registry
 import Canon.Vetting (VettingEntry (..), parseVetting, readLegacyVettingFile, renderVetting)
-import Control.Exception (SomeException, try)
+import Control.Exception (SomeException, bracket, throwIO, try)
 import Control.Monad (forM)
 import qualified Data.ByteString as BS
 import Data.Char (isAlphaNum, isAscii)
 import Data.List (isPrefixOf, sort)
 import Data.Map.Strict (Map)
 import qualified Data.Map.Strict as Map
-import Data.Maybe (catMaybes, fromMaybe, mapMaybe)
+import Data.Maybe (catMaybes, fromMaybe, isJust, isNothing, mapMaybe)
 import Data.Set (Set)
 import qualified Data.Set as Set
 import Data.Text (Text)
@@ -57,7 +67,9 @@ import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import qualified Data.Text.IO as TIO
 import Data.Yaml.Parser (YamlValue (..), readYamlFile)
-import System.Directory (doesDirectoryExist, doesFileExist, listDirectory, pathIsSymbolicLink, removeFile)
+import System.Directory (createDirectory, createDirectoryIfMissing, doesDirectoryExist, doesFileExist, getTemporaryDirectory, listDirectory, pathIsSymbolicLink, removeDirectoryRecursive, removeFile)
+import System.FilePath (takeDirectory)
+import System.IO.Error (isAlreadyExistsError, tryIOError)
 import System.FilePath (dropExtension, normalise, replaceExtension, takeExtension, (<.>), (</>))
 
 -- | One id that was rewritten: whether it was a citation, written after ref:, and the id as it was.
@@ -74,6 +86,19 @@ data LedgersMigration = LedgersMigration
   , migratedConfig :: Bool
   , migratedFiles :: [(FilePath, [Rewrite])]
   , migrationProblems :: [Text]
+  , migratedMerges :: [MergeSummary]
+  -- ^ the YAML ledgers and verdict files merged into an EDN file that was there
+  }
+  deriving (Eq, Show)
+
+-- | One YAML file merged into the EDN file that was there: the entries added to it, the entries it
+-- already had, and whether the YAML is removed, which it is not when it is read at a revision.
+data MergeSummary = MergeSummary
+  { mergeSource :: FilePath
+  , mergeTarget :: FilePath
+  , mergeAdded :: Int
+  , mergeSame :: Int
+  , mergeRemoves :: Bool
   }
   deriving (Eq, Show)
 
@@ -87,7 +112,10 @@ renderLedgersMigration check m
   | not (null (migrationProblems m)) = migrationProblems m
   | nothing = ["nothing to migrate: the ledgers are EDN and no id is written the old way"]
   | otherwise =
-      [T.concat [verb "convert" "converted", " ", T.pack from, " to ", T.pack to] | (from, to) <- migratedLedgers m]
+      [T.concat [verb "convert" "converted", " ", T.pack from, " to ", T.pack to] | (from, to) <- migratedLedgers m, to `notElem` map mergeTarget (migratedMerges m)]
+        ++ [ T.concat [verb "merge" "merged", " ", T.pack (mergeSource g), " into ", T.pack (mergeTarget g), ": ", T.pack (show (mergeAdded g)), " entries added, ", T.pack (show (mergeSame g)), " already there", if mergeRemoves g then "; " <> T.pack (mergeSource g) <> (if check then " would be removed" else " removed") else ""]
+           | g <- migratedMerges m
+           ]
         ++ [T.concat [verb "convert" "converted", " ", T.pack (show (migratedVerdictFiles m)), " verdict files of the vetting directory"] | migratedVerdictFiles m > 0]
         ++ [T.concat [verb "update" "updated", " ", T.pack configFileName, " to name the EDN ledgers"] | migratedConfig m]
         ++ [ T.concat [verb "rewrite" "rewrote", " ", T.pack (show (length rs)), " ids and locators in ", T.pack (show (length (migratedFiles m))), " files, ", T.intercalate ", " [T.pack (show n) <> " ref:" <> T.toLower p <> "/ citations" | (p, n) <- Map.toList (citationCounts m)]]
@@ -96,7 +124,7 @@ renderLedgersMigration check m
            ]
   where
     verb future past = if check then "would " <> future else past
-    nothing = null (migratedLedgers m) && migratedVerdictFiles m == 0 && not (migratedConfig m) && null (migratedFiles m)
+    nothing = null (migratedLedgers m) && null (migratedMerges m) && migratedVerdictFiles m == 0 && not (migratedConfig m) && null (migratedFiles m)
 
 -- The characters an id is made of after its prefix and dash.
 isKeyChar :: Char -> Bool
@@ -217,19 +245,30 @@ data Conversion = Conversion
   { convertedFrom :: FilePath
   , convertedTo :: FilePath
   , convertedText :: Text
+  , convertedLabel :: FilePath
+  -- ^ how the YAML is named in a message: its path, or the revision and its path
+  , convertedYaml :: FilePath
+  -- ^ where the YAML is read from, which is a copy of it when it comes from a revision
   }
 
 -- | Migrates the ledgers of a directory and of the projects nested below it, each of which has a
 -- canon.edn or canon.yaml of its own and answers for its own ledgers and ids, skipping the files
 -- that match a pattern when it rewrites ids. With a check, nothing is written or removed.
 migrateLedgers :: Bool -> [Text] -> FilePath -> IO LedgersMigration
-migrateLedgers check skips directory = do
+migrateLedgers = migrateLedgersFrom Nothing
+
+-- | The same, with the YAML ledgers and verdict files read at a revision of the repository in place
+-- of the working tree, and left where they are in it. A branch that has been rebased onto a migrated
+-- main has no YAML left, and this carries what it added to the YAML at its earlier tip.
+-- ref:dec/migrate-rebase
+migrateLedgersFrom :: Maybe String -> Bool -> [Text] -> FilePath -> IO LedgersMigration
+migrateLedgersFrom from check skips directory = do
   tracked <- trackedFilesOf directory
   let nested = sort [T.unpack (T.dropEnd (T.length name + 1) path) | path <- map T.pack tracked, name <- ["canon.edn", "canon.yaml"], ("/" <> name) `T.isSuffixOf` path]
       nestedDirs = Set.toAscList (Set.fromList nested)
-  root <- migrateOne check skips nestedDirs directory
+  root <- migrateOne from check skips nestedDirs directory
   inner <- forM nestedDirs $ \d -> do
-    m <- migrateOne check skips [n | n <- nestedDirs, (d ++ "/") `isPrefixOf` n] (directory </> d)
+    m <- migrateOne from check skips [n | n <- nestedDirs, (d ++ "/") `isPrefixOf` n] (directory </> d)
     pure (relocate d m)
   pure (foldl combine root inner)
   where
@@ -238,6 +277,7 @@ migrateLedgers check skips directory = do
         { migratedLedgers = [(d </> a, d </> b) | (a, b) <- migratedLedgers m]
         , migratedFiles = [(d </> p, rs) | (p, rs) <- migratedFiles m]
         , migrationProblems = migrationProblems m
+        , migratedMerges = [g {mergeSource = if mergeRemoves g then d </> mergeSource g else mergeSource g, mergeTarget = d </> mergeTarget g} | g <- migratedMerges m]
         }
     combine a b =
       LedgersMigration
@@ -246,10 +286,11 @@ migrateLedgers check skips directory = do
         (migratedConfig a || migratedConfig b)
         (migratedFiles a ++ migratedFiles b)
         (migrationProblems a ++ migrationProblems b)
+        (migratedMerges a ++ migratedMerges b)
 
 -- The ledgers of one directory, leaving the nested projects under the given directories alone.
-migrateOne :: Bool -> [Text] -> [FilePath] -> FilePath -> IO LedgersMigration
-migrateOne check skips excluded directory = do
+migrateOne :: Maybe String -> Bool -> [Text] -> [FilePath] -> FilePath -> IO LedgersMigration
+migrateOne from check skips excluded directory = do
   present <- doesFileExist ednPath
   legacy <- doesFileExist (directory </> legacyConfigFileName)
   config <-
@@ -265,25 +306,51 @@ migrateOne check skips excluded directory = do
     Right c -> run c
   where
     ednPath = directory </> configFileName
-    failed problems = LedgersMigration [] 0 False [] problems
+    failed problems = LedgersMigration [] 0 False [] problems []
 
     -- the YAML file a ledger name stands for and the EDN file that replaces it
     pair name
       | isLegacyFile name = (name, replaceExtension name ".edn")
       | otherwise = (replaceExtension name ".yaml", name)
 
-    run config = do
+    run config = case from of
+      Nothing -> go directory config
+      Just rev -> do
+        valid <- runGit directory ["rev-parse", "--verify", "--quiet", rev ++ "^{commit}"]
+        case valid of
+          Left _ -> pure (failed [T.pack ("--from " ++ rev ++ ": no such commit in the repository of " ++ directory)])
+          Right _ -> withTempDirectory $ \copy -> do
+            fetchYaml rev copy config
+            go copy config
+
+    -- how a YAML file is named in a message
+    labelOf name = maybe name (\rev -> rev ++ ":" ++ name) from
+
+    -- copies the YAML ledgers and verdict files as a revision has them
+    fetchYaml rev copy config = do
+      let put name = do
+            got <- runGitBytes directory ["show", rev ++ ":./" ++ name]
+            case got of
+              Right bytes -> createDirectoryIfMissing True (takeDirectory (copy </> name)) >> BS.writeFile (copy </> name) bytes
+              Left _ -> pure ()
+      mapM_ (put . fst . pair) [configDecisions config, configRegistry config, configExemptions config]
+      listed <- runGitBytes directory ["ls-tree", "-r", "--name-only", "-z", rev, "--", configVetting config]
+      case listed of
+        Right bytes -> mapM_ put [p | p <- map T.unpack (T.splitOn "\0" (TE.decodeUtf8 bytes)), takeExtension p == ".yaml"]
+        Left _ -> pure ()
+
+    go srcDir config = do
       let ledgers = [(configDecisions config, convertDecisions), (configRegistry config, convertRegistry), (configExemptions config, convertExemptions)]
-      known <- knownIds config
+      known <- knownIds srcDir config
       converted <- forM ledgers $ \(name, convert) -> do
         let (old, new) = pair name
-        exists <- doesFileExist (directory </> old)
+        exists <- doesFileExist (srcDir </> old)
         if not exists
           then pure (Right Nothing)
           else do
-            result <- convert known (directory </> old)
-            pure (either (\e -> Left [T.pack (directory </> old) <> ": " <> e]) (Right . Just . Conversion old new) result)
-      verdicts <- convertVetting config known
+            result <- convert known (srcDir </> old)
+            pure (either (\e -> Left [T.pack (labelOf old) <> ": " <> e]) (Right . Just . (\t -> Conversion old new t (labelOf old) (srcDir </> old))) result)
+      verdicts <- convertVetting srcDir config known
       let problems = concat [p | Left p <- converted] ++ either id (const []) verdicts
       if not (null problems)
         then pure (failed problems)
@@ -293,11 +360,22 @@ migrateOne check skips excluded directory = do
               allSteps = steps ++ verdictSteps
           existing <- forM allSteps $ \s -> do
             here <- doesFileExist (directory </> convertedTo s)
-            if here then Just . (,) s <$> TIO.readFile (directory </> convertedTo s) else pure Nothing
-          let clashes = [T.pack (directory </> convertedTo s) <> " exists and is not what " <> T.pack (convertedFrom s) <> " converts to; remove one of them by hand" | Just (s, t) <- existing, t /= convertedText s]
+            if here then Just <$> TIO.readFile (directory </> convertedTo s) else pure Nothing
+          -- where the EDN is there already and is not what the YAML converts to, the YAML is merged into it
+          outcomes <- forM (zip allSteps existing) $ \(s, there) -> case there of
+            Just t | t /= convertedText s -> mergeStep s t
+            Just _ | isJust from -> pure (Right (s, Nothing, True))
+            _ -> pure (Right (s, Nothing, False))
+          let clashes = concat [p | Left p <- outcomes]
           if not (null clashes)
             then pure (failed clashes)
             else do
+              -- from a revision, a YAML that adds nothing to its EDN is nothing to do, so that a second run finds none
+              let outcomes' = [(s, m) | Right (s, m, idle) <- outcomes, not (idle || maybe False (\x -> isJust from && null (mergedAdded x)) m)]
+                  textOf (s, m) = maybe (convertedText s) mergedText m
+                  active = map fst outcomes'
+                  merges = [MergeSummary (convertedLabel s) (convertedTo s) (length (mergedAdded m)) (mergedSame m) (isNothing from) | (s, Just m) <- outcomes']
+                  mergedTargets = Set.fromList [convertedTo s | (s, Just _) <- outcomes']
               -- the runs file is written by the tools that record runs, not by canon; once the file
               -- an explicit YAML name stands for has been converted by one, canon.edn names the EDN file
               let runsOld = configRuns config
@@ -307,22 +385,23 @@ migrateOne check skips excluded directory = do
                   then (\oldHere newHere -> not oldHere && newHere) <$> doesFileExist (directory </> runsOld) <*> doesFileExist (directory </> runsNew)
                   else pure False
               configText <- configUpdate ([(n, snd (pair n)) | n <- [configDecisions config, configRegistry config, configExemptions config], isLegacyFile n] ++ [(runsOld, runsNew) | runsConverted])
-              let doomed = Set.fromList (map (normalise . convertedFrom) allSteps)
-                  overrides = maybe Map.empty (Map.singleton configFileName) configText
+              let doomed = if isJust from then Set.empty else Set.fromList (map (normalise . convertedFrom) allSteps)
+                  overrides = Map.fromList ([(convertedTo s, textOf o) | o@(s, Just _) <- outcomes'] ++ [(configFileName, t) | Just t <- [configText]])
               rewrites <- citations (snd (pair (configRegistry config))) known overrides doomed
               let writes =
                     Map.toList . Map.fromList $
-                      [(convertedTo s, convertedText s) | s <- allSteps]
+                      [(convertedTo s, textOf o) | o@(s, _) <- outcomes']
                         ++ maybe [] (\t -> [(configFileName, t)]) configText
                         ++ [(p, t) | (p, t, _) <- rewrites]
-                  deletes = map convertedFrom allSteps
+                  deletes = if isJust from then [] else map convertedFrom active
                   summary =
                     LedgersMigration
-                      [(convertedFrom s, convertedTo s) | s <- steps]
-                      (length verdictSteps)
+                      [(convertedFrom s, convertedTo s) | s <- active, s `isIn` steps]
+                      (length [() | s <- active, s `isIn` verdictSteps, convertedTo s `Set.notMember` mergedTargets])
                       (configText /= Nothing)
                       [(p, rs) | (p, _, rs) <- rewrites, not (null rs)]
                       []
+                      merges
               if check
                 then pure summary
                 else do
@@ -330,11 +409,39 @@ migrateOne check skips excluded directory = do
                   mapM_ (removeFile . (directory </>)) deletes
                   pure summary
 
+    isIn s xs = convertedTo s `elem` map convertedTo xs
+
+    -- the merge of one converted file into the EDN file that is there
+    mergeStep s there = case mergeLedgerText there (convertedText s) of
+      Left problem -> pure (Left [T.pack (convertedTo s) <> ": cannot merge " <> T.pack (convertedLabel s) <> " into it: " <> problem])
+      Right (Right merged) -> pure (Right (s, Just merged, False))
+      Right (Left conflicts) -> do
+        yaml <- either (const "") id <$> try' (TIO.readFile (convertedYaml s))
+        pure (Left (map (describeConflict s yaml) conflicts))
+
+    try' :: IO a -> IO (Either SomeException a)
+    try' = try
+
+    describeConflict s yaml c =
+      T.concat
+        [ T.pack (convertedTo s)
+        , ":"
+        , T.pack (show (conflictExistingLine c))
+        , ": "
+        , keyName (conflictKey c)
+        , " is not what "
+        , T.pack (convertedLabel s)
+        , maybe "" (\n -> ":" <> T.pack (show n)) (yamlLineOf yaml (conflictKey c))
+        , " converts to; nothing was changed. Edit the entry in "
+        , T.pack (convertedTo s)
+        , " to the one to keep, or delete it there to take the YAML's, then run the command again"
+        ]
+
     -- every id the ledgers have, in the old form, from the YAML ledgers and the EDN ones
-    knownIds config = do
+    knownIds srcDir config = do
       lists <- forM [configDecisions config, configRegistry config] $ \name -> do
         let (old, new) = pair name
-        fromOld <- keysOfYaml (directory </> old)
+        fromOld <- keysOfYaml (srcDir </> old)
         fromNew <- keysOfEdn (directory </> new)
         pure (fromOld ++ fromNew)
       pure (Set.fromList [legacyKey k | k <- concat lists, k /= legacyKey k])
@@ -364,22 +471,22 @@ migrateOne check skips excluded directory = do
           pure (if updated == text then Nothing else Just updated)
 
     -- every file of the vetting directory, converted
-    convertVetting config known = do
+    convertVetting srcDir config known = do
       let root = configVetting config
-      exists <- doesDirectoryExist (directory </> root)
+      exists <- doesDirectoryExist (srcDir </> root)
       if not exists
         then pure (Right [])
         else do
-          files <- yamlFilesUnder (directory </> root) ""
+          files <- yamlFilesUnder (srcDir </> root) ""
           results <- forM files $ \p -> do
-            read' <- readLegacyVettingFile (directory </> root </> p)
+            read' <- readLegacyVettingFile (srcDir </> root </> p)
             pure $ case read' of
               Left err -> Left (T.pack (directory </> root </> p) <> ": cannot be read as the YAML it is: " <> T.pack (show err))
               Right entries ->
                 let converted = Map.map (\e -> e {entryNote = (fst . rewriteText known) <$> entryNote e}) entries
                     text = renderVetting converted
                  in if parseVetting text == Right converted
-                      then Right (Conversion (root </> p) (root </> dropExtension p <.> "edn") text)
+                      then Right (Conversion (root </> p) (root </> dropExtension p <.> "edn") text (labelOf (root </> p)) (srcDir </> root </> p))
                       else Left (T.pack (directory </> root </> p) <> ": the converted file does not read back as the verdicts the YAML holds, so nothing was written")
           pure (if null [() | Left _ <- results] then Right [c | Right c <- results] else Left [e | Left e <- results])
 
@@ -447,3 +554,44 @@ yamlFilesUnder dir rel = do
           isDirectory <- doesDirectoryExist (dir </> here)
           if isDirectory then yamlFilesUnder dir here else pure [here | takeExtension name == ".yaml"]
       )
+
+-- The line of the YAML at which the entry of a key begins, if it can be found: the key as the YAML
+-- wrote it, a decision DEC-x for dec/x, at the start of a line, in quotes or not.
+-- ref:dec/migrate-rebase
+yamlLineOf :: Text -> Value -> Maybe Int
+yamlLineOf yaml key = case [n | (n, l) <- zip [1 ..] (T.lines yaml), any (startsWithKey (T.dropWhile (`elem` ("\"'" :: String)) l)) names] of
+  (n : _) -> Just n
+  [] -> Nothing
+  where
+    names = case key of
+      EKeyword k -> [legacyKey k, fromMaybe k (T.stripPrefix "ref/" k)]
+      EStr t -> t : [p <> legacyKey r | p <- ["ledger/", "registry/"], Just r <- [T.stripPrefix p t]]
+      _ -> []
+    startsWithKey l name = case T.stripPrefix name l of
+      Just rest -> case T.uncons rest of
+        Just (c, _) -> c `elem` ("\"':" :: String)
+        Nothing -> False
+      Nothing -> False
+
+-- A key as a message names it. ref:dec/migrate-rebase
+keyName :: Value -> Text
+keyName key = case key of
+  EKeyword k -> ":" <> k
+  EStr t -> "\"" <> t <> "\""
+  _ -> "an entry"
+
+-- A directory no other run holds, removed afterwards, for the copy of the YAML a revision had.
+-- ref:dec/migrate-rebase
+withTempDirectory :: (FilePath -> IO a) -> IO a
+withTempDirectory = bracket make removeDirectoryRecursive
+  where
+    make = do
+      base <- getTemporaryDirectory
+      let attempt n = do
+            let dir = base </> ("canon-migrate-from-" ++ show (n :: Int))
+            made <- tryIOError (createDirectory dir)
+            case made of
+              Right () -> pure dir
+              Left e | isAlreadyExistsError e -> attempt (n + 1)
+              Left e -> throwIO e
+      attempt 0

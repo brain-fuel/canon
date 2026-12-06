@@ -97,6 +97,43 @@ The key is the key of the material: a decision id for a comment, `ledger/` and t
 
 - Each ledger is written in the order the YAML had, with its comments above the entry they belong to, and is read back with the reader every command uses; if it does not read back as the ledger the YAML held, with the old ids put back, nothing is written.
 - An id after `ref:` is rewritten whether or not a ledger has it. An id written without it is rewritten only when it is the key of an entry of the ledgers, so an example of a key in prose is left alone. A binary file, a symbolic link, a submodule and a file a `--skip` pattern matches are not read; a pattern is in gitignore form, relative to the directory.
-- A second run changes nothing, and `--check` writes nothing, says what would change and exits with failure if anything would. A branch rebased onto a migrated one runs the command again to carry what it added.
+- A second run changes nothing, and `--check` writes nothing, says what would change and exits with failure if anything would.
+- Where a YAML ledger and the EDN ledger it converts to are both there, the command merges instead of refusing: see below.
 
-ref:dec/edn-ledgers
+### Merging into an EDN ledger
+
+When `canonical_decisions.yaml` and `canonical_decisions.edn` both exist (and likewise the registry, the exemptions and each verdict file), `canon migrate --ledgers` converts the YAML as usual and merges the result into the EDN, by key:
+
+- An entry only the YAML has is appended after the last entry of the EDN, written as the converter writes it, with the comments above it. The EDN's own text, its order, its comments and its layout, is not touched; `canon fmt` puts the new entries in order.
+- An entry in both that is the same after conversion is already there. The order of the fields does not matter.
+- An entry in both that differs is a conflict, reported once for each as `ledger.edn:LINE: :dec/x is not what ledger.yaml:LINE converts to; ...`, the line of the entry in the EDN and in the YAML. Nothing is written or removed and the exit status is 1. Edit the entry in the EDN to the one to keep, or delete it there to take the YAML's, and run the command again.
+- The YAML is removed afterwards. The summary says `merged ledger.yaml into ledger.edn: N entries added, M already there; ledger.yaml removed`, with `would` forms under `--check`.
+
+`--from REV` reads the YAML ledgers and verdict files as the repository had them at `REV`, in place of the working tree, and removes nothing. It is for a tree that has lost its YAML. A revision whose YAML adds nothing to the EDN is nothing to do, so a second run reports nothing to migrate.
+
+### A branch made before the migration
+
+A branch that added decisions, references or citations while main moved to EDN is carried across with these commands, run on the branch with `main` the branch that migrated. The `filter-branch` rewrites each commit of the branch the same way main was rewritten, starting from the commit the branch left main at, so that git sees the rewrites as the changes main made already and only the branch's own changes are replayed; the EDN ledgers, which the branch and main both append to, are taken from main, and the last step puts the branch's entries back from the branch as it was.
+
+```sh
+git tag pre-migrate
+base=$(git merge-base main HEAD)
+n=$(git rev-list --count $base..HEAD)
+git filter-branch --tree-filter 'canon migrate && canon migrate --ledgers' $base^..HEAD
+printf 'canonical_*.edn merge=ours\ncanonical_vetting/** merge=ours\n' > .git/canon-attrs
+git -c core.attributesFile=$PWD/.git/canon-attrs -c merge.ours.driver=true rebase --onto main HEAD~$n
+rm .git/canon-attrs
+canon migrate --ledgers --from pre-migrate
+git add -A && git commit -m "Carry the branch's ledger entries"
+```
+
+No conflict is left to resolve by hand. If the branch changed nothing in the ledgers, the last command has nothing to commit. Notes:
+
+- Migrating the branch's tip and then rebasing is not enough. The rebase replays the branch's commits one at a time over main, the first of them against the old base, so a line of the branch that holds a citation, or stands next to one, conflicts with main's rewrite of it.
+- `git filter-branch` rewrites the branch's commits, so this is for a branch that is not shared, or whose owner will force-push it. git warns that it is deprecated and waits; set `FILTER_BRANCH_SQUELCH_WARNING=1` to skip that. It leaves the old commits under `refs/original/`, which a second run needs removed (`git update-ref -d refs/original/refs/heads/BRANCH`) or `-f`.
+- `base^` must exist: the base commit needs a parent.
+- `merge=ours` is git's built-in merge driver that keeps the side already there, here main's. The attribute file is passed for the one command, so no configuration is left behind. If `canon.edn` names ledgers or a vetting directory other than the defaults, change the two patterns to match.
+- An entry that main edited after the branch left it, and that the branch's YAML holds in its old form, conflicts in the last step, as any two different entries do. Delete it from the EDN, or edit it, and run the command again.
+- A branch with no new citations in the code and no ledger changes needs only `canon migrate && canon migrate --ledgers` after the rebase.
+
+ref:dec/edn-ledgers ref:dec/migrate-rebase
