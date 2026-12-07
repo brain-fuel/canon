@@ -218,6 +218,26 @@ startOf' n = case n of
   Branch _ at kids -> maybe at id (firstToken kids)
   Failure at _ -> at
 
+-- The first key a map writes a second time: where it was first written and where it is written
+-- again. A key twice is two entries of which a reader could keep either, so it is refused at the
+-- second, naming the key and the place of the first; the path is put before the message by whoever
+-- reads the file. ref:dec/ledger-merge-driver
+duplicateKey :: [(Loc, Loc)] -> Maybe (Loc, Loc)
+duplicateKey = go []
+  where
+    go _ [] = Nothing
+    go seen ((k, _) : rest) = case [first | (v, first) <- seen, v == forget k] of
+      (first : _) -> Just (first, k)
+      [] -> go ((forget k, k) : seen) rest
+
+duplicateMessage :: Loc -> Loc -> Text
+duplicateMessage first again = T.concat ["the key ", keyText (forget again), " is defined twice: first at line ", T.pack (show (locLine first)), ", column ", T.pack (show (locColumn first)), " of this file, and again here; remove one of the two"]
+  where
+    keyText v = case v of
+      EKeyword k -> ":" <> k
+      EStr t -> T.pack (show t)
+      _ -> "of a map"
+
 -- The values a run of sibling nodes stand for, in order. A keyword is a colon and its name, which
 -- are siblings wherever the keyword stands, so they are read together.
 sequenceOf :: (Int -> (Int, Int)) -> Text -> [Node] -> Either Problem [Loc]
@@ -259,7 +279,7 @@ valuesOf at source node = case node of
       case toPairs vs of
         Nothing -> failAt source start "a map needs a value for every key"
         Just ps
-          | length (nub (map (forget . fst) ps)) /= length ps -> failAt source start "a map holds a key twice"
+          | Just (first, again) <- duplicateKey ps -> Left (Problem (locLine again) (locColumn again) (duplicateMessage first again))
           | otherwise -> Right [locate at start (LMap ps)]
     toPairs vs = case vs of
       [] -> Just []

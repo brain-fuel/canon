@@ -32,6 +32,9 @@ module Canon.Migrate.Ledgers
   , renderLedgersMigration
   , rewriteText
   , citationCounts
+  , ledgersChanged
+  , withTempDirectory
+  , yamlDuplicates
   , convertDecisions
   , convertRegistry
   , convertExemptions
@@ -46,6 +49,7 @@ import Canon.Exemptions
 import Canon.Git.Shell (runGit, runGitBytes)
 import Canon.IR.Classify (Classified (..), classifyBytes)
 import Canon.Ignore (isIgnored, parseIgnorePattern)
+import Canon.Git.Attributes (extendAttributes, ledgerAttributeLines)
 import Canon.Ledger.Edn (isLegacyFile, keyValue)
 import Canon.Migrate (yamlComments)
 import Canon.Migrate.Merge (Conflict (..), Merged (..), mergeLedgerText)
@@ -88,6 +92,8 @@ data LedgersMigration = LedgersMigration
   , migrationProblems :: [Text]
   , migratedMerges :: [MergeSummary]
   -- ^ the YAML ledgers and verdict files merged into an EDN file that was there
+  , migratedAttributes :: Bool
+  -- ^ whether the lines that give the ledgers the merge driver were added to .gitattributes
   }
   deriving (Eq, Show)
 
@@ -101,6 +107,11 @@ data MergeSummary = MergeSummary
   , mergeRemoves :: Bool
   }
   deriving (Eq, Show)
+
+-- | Whether the migration changed the ledgers, the configuration or any id, apart from adding the
+-- lines of the merge driver to .gitattributes.
+ledgersChanged :: LedgersMigration -> Bool
+ledgersChanged m = not (null (migratedLedgers m) && null (migratedMerges m) && migratedVerdictFiles m == 0 && not (migratedConfig m) && null (migratedFiles m))
 
 -- | The citations rewritten, counted by the prefix of the id.
 citationCounts :: LedgersMigration -> Map Text Int
@@ -118,13 +129,14 @@ renderLedgersMigration check m
            ]
         ++ [T.concat [verb "convert" "converted", " ", T.pack (show (migratedVerdictFiles m)), " verdict files of the vetting directory"] | migratedVerdictFiles m > 0]
         ++ [T.concat [verb "update" "updated", " ", T.pack configFileName, " to name the EDN ledgers"] | migratedConfig m]
+        ++ [T.concat [verb "add" "added", " the merge driver canon-ledger to .gitattributes for the ledgers; `canon setup-git` sets it in this clone's git configuration"] | migratedAttributes m]
         ++ [ T.concat [verb "rewrite" "rewrote", " ", T.pack (show (length rs)), " ids and locators in ", T.pack (show (length (migratedFiles m))), " files, ", T.intercalate ", " [T.pack (show n) <> " ref:" <> T.toLower p <> "/ citations" | (p, n) <- Map.toList (citationCounts m)]]
            | let rs = concatMap snd (migratedFiles m)
            , not (null rs)
            ]
   where
     verb future past = if check then "would " <> future else past
-    nothing = null (migratedLedgers m) && null (migratedMerges m) && migratedVerdictFiles m == 0 && not (migratedConfig m) && null (migratedFiles m)
+    nothing = null (migratedLedgers m) && null (migratedMerges m) && migratedVerdictFiles m == 0 && not (migratedConfig m) && null (migratedFiles m) && not (migratedAttributes m)
 
 -- The characters an id is made of after its prefix and dash.
 isKeyChar :: Char -> Bool
@@ -287,6 +299,7 @@ migrateLedgersFrom from check skips directory = do
         (migratedFiles a ++ migratedFiles b)
         (migrationProblems a ++ migrationProblems b)
         (migratedMerges a ++ migratedMerges b)
+        (migratedAttributes a || migratedAttributes b)
 
 -- The ledgers of one directory, leaving the nested projects under the given directories alone.
 migrateOne :: Maybe String -> Bool -> [Text] -> [FilePath] -> FilePath -> IO LedgersMigration
@@ -306,7 +319,7 @@ migrateOne from check skips excluded directory = do
     Right c -> run c
   where
     ednPath = directory </> configFileName
-    failed problems = LedgersMigration [] 0 False [] problems []
+    failed problems = LedgersMigration [] 0 False [] problems [] False
 
     -- the YAML file a ledger name stands for and the EDN file that replaces it
     pair name
@@ -339,7 +352,15 @@ migrateOne from check skips excluded directory = do
         Right bytes -> mapM_ put [p | p <- map T.unpack (T.splitOn "\0" (TE.decodeUtf8 bytes)), takeExtension p == ".yaml"]
         Left _ -> pure ()
 
+    -- a YAML ledger that defines a key twice is refused, naming both places, before anything is converted
     go srcDir config = do
+      duplicates <- fmap concat . forM [configDecisions config, configRegistry config, configExemptions config] $ \name -> do
+        let (old, _) = pair name
+        exists <- doesFileExist (srcDir </> old)
+        if exists then yamlDuplicates (labelOf old) (srcDir </> old) else pure []
+      if null duplicates then convertAll srcDir config else pure (failed duplicates)
+
+    convertAll srcDir config = do
       let ledgers = [(configDecisions config, convertDecisions), (configRegistry config, convertRegistry), (configExemptions config, convertExemptions)]
       known <- knownIds srcDir config
       converted <- forM ledgers $ \(name, convert) -> do
@@ -388,11 +409,17 @@ migrateOne from check skips excluded directory = do
               let doomed = if isJust from then Set.empty else Set.fromList (map (normalise . convertedFrom) allSteps)
                   overrides = Map.fromList ([(convertedTo s, textOf o) | o@(s, Just _) <- outcomes'] ++ [(configFileName, t) | Just t <- [configText]])
               rewrites <- citations (snd (pair (configRegistry config))) known overrides doomed
-              let writes =
+              -- a project that has converted ledgers gives them the merge driver, in a .gitattributes
+              -- that keeps every line it had
+              attributesHere <- doesFileExist (directory </> ".gitattributes")
+              attributesOld <- if attributesHere then TIO.readFile (directory </> ".gitattributes") else pure ""
+              let attributesNew = if null active || isJust from then Nothing else extendAttributes (ledgerAttributeLines config) attributesOld
+                  writes =
                     Map.toList . Map.fromList $
                       [(convertedTo s, textOf o) | o@(s, _) <- outcomes']
                         ++ maybe [] (\t -> [(configFileName, t)]) configText
                         ++ [(p, t) | (p, t, _) <- rewrites]
+                        ++ maybe [] (\t -> [(".gitattributes", t)]) attributesNew
                   deletes = if isJust from then [] else map convertedFrom active
                   summary =
                     LedgersMigration
@@ -402,6 +429,7 @@ migrateOne from check skips excluded directory = do
                       [(p, rs) | (p, _, rs) <- rewrites, not (null rs)]
                       []
                       merges
+                      (isJust attributesNew)
               if check
                 then pure summary
                 else do
@@ -480,7 +508,9 @@ migrateOne from check skips excluded directory = do
           files <- yamlFilesUnder (srcDir </> root) ""
           results <- forM files $ \p -> do
             read' <- readLegacyVettingFile (srcDir </> root </> p)
+            duplicated <- yamlDuplicates (labelOf (root </> p)) (srcDir </> root </> p)
             pure $ case read' of
+              _ | (d : _) <- duplicated -> Left d
               Left err -> Left (T.pack (directory </> root </> p) <> ": cannot be read as the YAML it is: " <> T.pack (show err))
               Right entries ->
                 let converted = Map.map (\e -> e {entryNote = (fst . rewriteText known) <$> entryNote e}) entries
@@ -554,6 +584,30 @@ yamlFilesUnder dir rel = do
           isDirectory <- doesDirectoryExist (dir </> here)
           if isDirectory then yamlFilesUnder dir here else pure [here | takeExtension name == ".yaml"]
       )
+
+-- | The mistakes of a YAML file that defines a key twice at its top level, one for each key, naming
+-- the key and every line it is defined at, as the file is named in a message. The YAML reader
+-- keeps both and a conversion cannot tell which was meant, so the file is refused until one is
+-- removed. ref:dec/ledger-merge-driver
+yamlDuplicates :: FilePath -> FilePath -> IO [Text]
+yamlDuplicates label path = do
+  order <- yamlOrder path
+  source <- TIO.readFile path
+  pure $ case order of
+    Left _ -> []
+    Right keys ->
+      [ T.concat [T.pack label, ":", T.pack (show first), ": the key ", key, " is defined twice, at ", T.intercalate " and " [T.pack label <> ":" <> T.pack (show n) | n <- found], "; remove one of the two entries and run the command again"]
+      | key <- uniq [k | (i, k) <- zip [0 :: Int ..] keys, k `elem` take i keys]
+      , let found = [n | (n, l) <- zip [1 :: Int ..] (T.lines source), isKeyLine key l]
+      , first <- take 1 found
+      ]
+  where
+    uniq = foldr (\x acc -> if x `elem` acc then acc else x : acc) [] . reverse
+    isKeyLine key l = case T.uncons l of
+      Just (c, _) | c /= ' ' && c /= '#' && c /= '-' -> case T.stripPrefix key (T.dropWhile (`elem` ("\"'" :: String)) l) of
+        Just rest -> T.take 1 (T.dropWhile (`elem` ("\"'" :: String)) rest) == ":"
+        Nothing -> False
+      _ -> False
 
 -- The line of the YAML at which the entry of a key begins, if it can be found: the key as the YAML
 -- wrote it, a decision DEC-x for dec/x, at the start of a line, in quotes or not.

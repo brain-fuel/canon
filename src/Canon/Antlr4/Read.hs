@@ -11,9 +11,11 @@ module Canon.Antlr4.Read
 import Canon.Antlr4.Comment (Comment, scanComments)
 import Canon.Antlr4.Grammar (ParseError (..), parseGrammarText)
 import Canon.Antlr4.Syntax (Grammar, Located, Position (..), Span)
+import Control.Exception (IOException, try)
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.IO as TIO
+import System.IO.Error (isDoesNotExistError, isPermissionError)
 
 -- | The grammar and its comments together, since both come from one read.
 data ReadResult = ReadResult
@@ -26,6 +28,8 @@ data ReadResult = ReadResult
 data ReadError
   = ReadParseError FilePath ParseError
   | ReadImportCycle FilePath
+  | ReadFileUnreadable FilePath Text
+  -- ^ the grammar file cannot be read, with the reason the system gave
   deriving (Eq, Show)
 
 -- | Reads grammar text, with the path kept for messages.
@@ -36,10 +40,26 @@ readGrammar path source = case parseGrammarText source of
 
 -- | Reads a grammar file from disk.
 readGrammarFile :: FilePath -> IO (Either ReadError ReadResult)
-readGrammarFile path = readGrammar path <$> TIO.readFile path
+readGrammarFile path = do
+  text <- try (TIO.readFile path)
+  pure $ case text of
+    Left (e :: IOException) -> Left (ReadFileUnreadable path (T.pack (ioeReason e)))
+    Right source -> readGrammar path source
+  where
+    ioeReason e
+      | isDoesNotExistError e = "the file does not exist"
+      | isPermissionError e = "permission denied"
+      | otherwise = show e
 
 -- | Renders a read failure as path, line, and column.
 renderReadError :: ReadError -> Text
+renderReadError (ReadFileUnreadable path why) =
+  T.concat
+    [ T.pack path
+    , ":1:1: the grammar file cannot be read: "
+    , why
+    , ". A grammar named under .canon/ belongs to a checkout of canon (https://github.com/brain-fuel/canon), whose grammars/ directory the path mirrors: clone it and link it as .canon (ln -s /path/to/canon .canon; a project that wires this itself, as lawspec-dev canon does with CANON_HOME, does it from its own setup), or name a grammar that exists under :languages in canon.edn"
+    ]
 renderReadError (ReadImportCycle path) = T.pack path <> ": imports itself, directly or through another grammar"
 renderReadError (ReadParseError path err) =
   T.concat

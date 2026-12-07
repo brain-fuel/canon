@@ -388,11 +388,11 @@
     :title "gitattributes, defining a custom merge driver for a path: the built-in `true` driver keeps our side without a conflict"
     :locator "https://git-scm.com/docs/gitattributes#_defining_a_custom_merge_driver"
   }
-  :ref/git-filter-branch
+  :ref/git-read-tree
   {
     :kind :documentation
-    :title "git filter-branch, rewriting each commit of a range by a filter run on its tree, and git rebase --onto, which replays a range onto another base"
-    :locator "https://git-scm.com/docs/git-filter-branch"
+    :title "git read-tree -m, the three-way merge of three trees into an index that leaves the paths the trees disagree on unmerged, and git merge-file"
+    :locator "https://git-scm.com/docs/git-read-tree#_3_way_merge"
   }
   :ref/gleam-compiler-parser
   {

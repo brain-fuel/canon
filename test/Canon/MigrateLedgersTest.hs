@@ -11,6 +11,8 @@ import Canon.Exemptions (Exemption (..), Exemptions (..), parseExemptions)
 import Canon.Migrate.Ledgers
 import Canon.Migrate.Merge (Conflict (..), Merged (..), mergeLedgerText)
 import Canon.Edn.Value (Value (..))
+import Canon.Ledger.Merge (EntryConflict (..), LedgerMerge (..), mergeLedger)
+import Control.Monad (void)
 import Canon.Model.Gen (genLedger, genRegistry)
 import Canon.Model.Id (ReferenceKey (..), legacyCitations)
 import Canon.Model.Yaml (encodeSorted)
@@ -52,7 +54,13 @@ tests =
     , testProperty "a YAML ledger beside its EDN is merged, the YAML is removed, and a second run finds nothing" mergesIntoExisting
     , testProperty "a verdict file is merged by the same rules, its entries added and its conflicts located" mergesVerdicts
     , testProperty "entries that differ are reported at both lines, nothing is written and the YAML stays" conflictsChangeNothing
-    , testProperty "the recipe for a branch rebased onto a migrated main leaves no conflict, carries its entries and citations, and checks" branchRecipe
+    , testProperty "canon migrate --rebase replays a branch made before the migration onto a migrated main, in the new notation, and checks" branchRebase
+    , testProperty "a rebase that conflicts on a decision both changed changes nothing, and a dirty tree or a branch already on main is not rebased" rebaseConflict
+    , testProperty "the ledger merge driver merges two branches by entry, keeps comments, conflicts at one entry, and setup-git is idempotent" mergeDriver
+    , testProperty "a ledger is merged three ways by entry: adds, deletes, one-sided changes, identical changes and conflicts" mergeLedgerCases
+    , testProperty "a rebase moves the branch once, after the ordering commit exists: stopped just before, the branch and tree are unchanged" rebaseIsAtomic
+    , testProperty "a grammar file that does not exist is a located message and a failure from fmt and check, never an uncaught exception" missingGrammar
+    , testProperty "a key defined twice in a YAML or an EDN ledger is an error that names the key and both places" duplicateKeys
     ]
 
 -- A citation as the ids of before canon 0.4.0 wrote it, built apart so that this file's own
@@ -220,8 +228,8 @@ migratesAProject = withTests 1 $ property $ do
   assert (T.isInfixOf ":dec/n" nested && T.isInfixOf "ref:dec/n" nested)
   yamlGone === [True, True, True, True, True]
   -- a second run finds nothing, and a check of it passes
-  again === LedgersMigration [] 0 False [] [] []
-  checkedAgain === LedgersMigration [] 0 False [] [] []
+  again === LedgersMigration [] 0 False [] [] [] False
+  checkedAgain === LedgersMigration [] 0 False [] [] [] False
   decisionsAgain === decisions
 
 -- | A project whose ledgers are EDN already, with locators that name a YAML ledger: the file part is
@@ -247,7 +255,7 @@ locatorFilePartIsMigrated = withTests 1 $ property $ do
   migratedFiles checked === migratedFiles done
   map fst (migratedFiles done) === ["canonical_refs.edn"]
   text === T.replace "canonical_decisions.yaml#dec/a" "canonical_decisions.edn#dec/a" registry
-  again === LedgersMigration [] 0 False [] [] []
+  again === LedgersMigration [] 0 False [] [] [] False
   -- the digest a verdict was signed over is the digest of the migrated row
   Map.map registryDigest after === Map.map registryDigest before
   Map.size after === 2
@@ -363,7 +371,7 @@ mergesIntoExisting = withTests 1 $ property $ do
   fmap (Map.keys . ledgerEntries) (parseLedger text) === Right [ReferenceKey "dec/a", ReferenceKey "dec/new"]
   assert (T.isInfixOf "\"see ref:dec/a\"" text)
   assert (not yamlLeft)
-  again === LedgersMigration [] 0 False [] [] []
+  again === LedgersMigration [] 0 False [] [] [] False
   after === text
   assert (any (T.isInfixOf "1 entries added, 1 already there") (renderLedgersMigration False done))
 
@@ -381,65 +389,78 @@ conflictsChangeNothing = withTests 1 $ property $ do
   assert yamlLeft
   migrationProblems done === ["canonical_decisions.edn:2: :dec/a is not what canonical_decisions.yaml:1 converts to; nothing was changed. Edit the entry in canonical_decisions.edn to the one to keep, or delete it there to take the YAML's, then run the command again"]
 
--- The recipe of docs/reference/ledgers.md for a branch that was made before main moved to EDN,
--- run in a repository of its own: a base with YAML ledgers and citations, an adoption commit made
--- by the migration, a decision of main's own, and a branch that adds a decision, a reference and a
--- citation and edits a line that holds a citation. The commands are the documented ones, with the
--- test executable standing for canon.
-branchRecipe :: Property
-branchRecipe = withTests 1 $ property $ do
-  found <- evalIO $ withScratch "migrate-recipe" $ \scratch -> do
-    let root = scratch </> "repo"
-        bin = scratch </> "bin"
-    createDirectoryIfMissing True bin
-    createDirectoryIfMissing True (root </> "src")
-    self <- getExecutablePath
-    writeFile (bin </> "canon") ("#!/bin/sh\nexec '" ++ self ++ "' --as-canon \"$@\"\n")
-    permissions <- getPermissions (bin </> "canon")
-    setPermissions (bin </> "canon") (setOwnerExecutable True permissions)
-    environment <- getEnvironment
-    let sh dir script = do
-          (code, out, err) <- readCreateProcessWithExitCode ((proc "sh" ["-e", "-c", script]) {cwd = Just dir, env = Just ([("PATH", bin ++ ":" ++ maybe "" id (lookup "PATH" environment)), ("FILTER_BRANCH_SQUELCH_WARNING", "1"), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CONFIG_GLOBAL", "/dev/null"), ("HOME", scratch), ("GIT_AUTHOR_NAME", "T"), ("GIT_AUTHOR_EMAIL", "t@example.invalid"), ("GIT_COMMITTER_NAME", "T"), ("GIT_COMMITTER_EMAIL", "t@example.invalid"), ("GIT_CONFIG_COUNT", "1"), ("GIT_CONFIG_KEY_0", "commit.gpgsign"), ("GIT_CONFIG_VALUE_0", "false")] ++ [e | e@(k, _) <- environment, k `notElem` ["PATH", "HOME"], not ("GIT_" `isPrefixOfS` k)])}) ""
-          pure (code, out ++ err)
-        isPrefixOfS p x = take (length p) x == p
-        git' = "git "
-        write p t = TIO.writeFile (root </> p) t
-    _ <- sh root (git' ++ "init -q -b main && " ++ git' ++ "commit -q --allow-empty -m root")
-    write "canon.yaml" "version: 0.1.0\ndecisions: canonical_decisions.yaml\nregistry: canonical_refs.yaml\n"
-    write "canonical_decisions.yaml" (yamlWith [("DEC-a", "\"a\""), ("DEC-b", "see " <> old "DEC-a")])
-    write "canonical_refs.yaml" "paper-1:\n  kind: paper\n  title: One\n  locator: https://example.test/1\n"
-    write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 1; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n")
-    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m base && git checkout -q -b feat")
-    -- the branch
-    write "canonical_decisions.yaml" (yamlWith [("DEC-a", "\"a\""), ("DEC-b", "see " <> old "DEC-a"), ("DEC-new", "see " <> old "DEC-b")])
-    write "canonical_refs.yaml" "paper-1:\n  kind: paper\n  title: One\n  locator: https://example.test/1\npaper-2:\n  kind: paper\n  title: Two\n  locator: https://example.test/2\n"
-    write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 100; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n// Why: " <> old "DEC-new" <> "\nint h() { return 3; }\n")
-    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m 'branch one'")
-    write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 100; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n// Why: " <> old "DEC-new" <> "\nint h() { return 3; }\n// two\n")
-    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m 'branch two'")
-    -- main: the adoption, then a decision of its own appended to the EDN ledger
-    adopted <- sh root ("git checkout -q main && canon migrate && canon migrate --ledgers && git add -A && " ++ git' ++ "commit -q -m adoption")
-    ledger <- TIO.readFile (root </> "canonical_decisions.edn")
-    write "canonical_decisions.edn" (T.dropEnd 2 ledger <> "  :dec/main-own\n  {\n    :status :decided\n    :question \"main?\"\n    :answer \"m\"\n    :opened \"0.1.0\"\n    :decided \"0.1.0\"\n  }\n}\n")
-    _ <- sh root ("git add -A && " ++ git' ++ "commit -q -m 'main decision'")
-    -- the recipe, on the branch
-    ran <- sh root ("git checkout -q feat && " ++ unlines' recipe)
-    status <- sh root "git status --porcelain && git ls-files -u"
+-- A scratch directory with a canon on its PATH, the test executable standing for it, and a shell
+-- that runs a command in a directory of it with git's identity and configuration fixed.
+withSandbox :: String -> (FilePath -> (FilePath -> String -> IO (ExitCode, String)) -> IO a) -> IO a
+withSandbox name act = withScratch name $ \scratch -> do
+  let bin = scratch </> "bin"
+  createDirectoryIfMissing True bin
+  self <- getExecutablePath
+  writeFile (bin </> "canon") ("#!/bin/sh\nexec '" ++ self ++ "' --as-canon \"$@\"\n")
+  permissions <- getPermissions (bin </> "canon")
+  setPermissions (bin </> "canon") (setOwnerExecutable True permissions)
+  environment <- getEnvironment
+  let sh dir script = do
+        (code, out, err) <- readCreateProcessWithExitCode ((proc "sh" ["-c", script]) {cwd = Just dir, env = Just ([("PATH", bin ++ ":" ++ maybe "" id (lookup "PATH" environment)), ("GIT_CONFIG_NOSYSTEM", "1"), ("GIT_CONFIG_GLOBAL", "/dev/null"), ("HOME", scratch), ("GIT_AUTHOR_NAME", "T"), ("GIT_AUTHOR_EMAIL", "t@example.invalid"), ("GIT_COMMITTER_NAME", "T"), ("GIT_COMMITTER_EMAIL", "t@example.invalid"), ("GIT_CONFIG_COUNT", "1"), ("GIT_CONFIG_KEY_0", "commit.gpgsign"), ("GIT_CONFIG_VALUE_0", "false")] ++ [e | e@(k, _) <- environment, k `notElem` ["PATH", "HOME"], not (take 4 k == "GIT_")])}) ""
+        pure (code, out ++ err)
+  act scratch sh
+
+-- A repository with a base that has YAML ledgers and citations, a branch `feat` of two commits that
+-- adds a decision, a reference and a citation and edits a line that holds a citation, and a main that
+-- edits DEC-a first when given, then adopts 0.4.0 (migrates, migrates the ledgers, formats). Its
+-- root is returned with the shell.
+buildRepo :: FilePath -> (FilePath -> String -> IO (ExitCode, String)) -> Maybe Text -> [(Text, Text)] -> IO (FilePath, ExitCode)
+buildRepo scratch sh mainEdit branchEntries = do
+  let root = scratch </> "repo"
+      write p t = TIO.writeFile (root </> p) t
+  createDirectoryIfMissing True (root </> "src")
+  _ <- sh root "git init -q -b main && git commit -q --allow-empty -m root"
+  write "canon.yaml" "version: 0.1.0\ndecisions: canonical_decisions.yaml\nregistry: canonical_refs.yaml\n"
+  write "canonical_decisions.yaml" (yamlWith [("DEC-a", "\"a\""), ("DEC-b", "see " <> old "DEC-a")])
+  write "canonical_refs.yaml" "paper-1:\n  kind: paper\n  title: One\n  locator: https://example.test/1\n"
+  write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 1; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n")
+  _ <- sh root "git add -A && git commit -q -m base && git checkout -q -b feat"
+  write "canonical_decisions.yaml" (yamlWith ([("DEC-a", "\"a\""), ("DEC-b", "see " <> old "DEC-a")] ++ branchEntries))
+  write "canonical_refs.yaml" "paper-1:\n  kind: paper\n  title: One\n  locator: https://example.test/1\npaper-2:\n  kind: paper\n  title: Two\n  locator: https://example.test/2\n"
+  write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 100; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n// Why: " <> old "DEC-new" <> "\nint h() { return 3; }\n")
+  _ <- sh root "git add -A && git commit -q -m 'branch one' --author='Branch Author <branch@example.invalid>' --date='2020-01-02T03:04:05+0100'"
+  write "src/A.java" ("// Why: " <> old "DEC-a" <> "\nint f() { return 100; } // " <> old "DEC-b" <> "\nint g() { return 2; }\n// Why: " <> old "DEC-new" <> "\nint h() { return 3; }\n// two\n")
+  _ <- sh root "git add -A && git commit -q -m 'branch two'"
+  _ <- sh root "git checkout -q main"
+  case mainEdit of
+    Just edit -> write "canonical_decisions.yaml" edit >> void (sh root "git add -A && git commit -q -m 'main edits a'")
+    Nothing -> pure ()
+  adopted <- sh root "canon migrate && canon migrate --ledgers && canon fmt && git add -A && git commit -q -m adoption"
+  ledger <- TIO.readFile (root </> "canonical_decisions.edn")
+  write "canonical_decisions.edn" (T.dropEnd 2 ledger <> "  :dec/main-own\n  {\n    :status :decided\n    :question \"main?\"\n    :answer \"m\"\n    :opened \"0.1.0\"\n    :decided \"0.1.0\"\n  }\n}\n")
+  _ <- sh root "git add -A && git commit -q -m 'main decision'"
+  pure (root, fst adopted)
+
+-- canon migrate --rebase main on a branch made before the migration: the branch's own changes are
+-- replayed in the new notation, a decision of main's own is kept beside the branch's, the commits
+-- keep their authors, dates and messages, and check and fmt pass afterwards.
+branchRebase :: Property
+branchRebase = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "migrate-rebase" $ \scratch sh -> do
+    (root, adopted) <- buildRepo scratch sh Nothing [("DEC-new", "see " <> old "DEC-b")]
+    before <- sh root "git checkout -q feat && git rev-parse HEAD"
+    ran <- sh root "canon migrate --rebase main"
+    status <- sh root "git status --porcelain"
     files <- sh root "git ls-files"
+    history <- sh root "git log --format='%an|%ae|%aI|%s' main..HEAD"
     ledgerAfter <- TIO.readFile (root </> "canonical_decisions.edn")
     refsAfter <- TIO.readFile (root </> "canonical_refs.edn")
     source <- TIO.readFile (root </> "src/A.java")
-    yamlGone <- mapM (fmap not . doesFileExist . (root </>)) ["canonical_decisions.yaml", "canonical_refs.yaml", "canon.yaml"]
+    attributes <- TIO.readFile (root </> ".gitattributes")
+    again <- sh root "canon migrate --rebase main"
     checked <- sh root "canon check --all"
-    again <- sh root "canon migrate --ledgers --from pre-migrate && canon migrate --ledgers --check"
-    documented <- TIO.readFile "docs/reference/ledgers.md"
-    changelog <- TIO.readFile "CHANGELOG.md"
-    pure (adopted, ran, status, files, ledgerAfter, refsAfter, source, yamlGone, checked, again, documented, changelog)
-  let (adopted, ran, status, files, ledgerAfter, refsAfter, source, yamlGone, checked, again, documented, changelog) = found
+    formatted <- sh root "canon fmt --check"
+    pure (adopted, before, ran, status, files, history, ledgerAfter, refsAfter, source, attributes, checked, formatted, again)
+  let (adopted, before, ran, status, files, history, ledgerAfter, refsAfter, source, attributes, checked, formatted, again) = found
   annotate (snd ran)
-  fst adopted === ExitSuccess
+  adopted === ExitSuccess
   fst ran === ExitSuccess
-  -- no conflict is left, and nothing is unmerged or uncommitted
+  assert (fst before == ExitSuccess)
   snd status === ""
   assert (not ("<<<<<<<" `isInfixOf` T.unpack source))
   -- the branch's entries are in the EDN beside main's own
@@ -447,34 +468,143 @@ branchRecipe = withTests 1 $ property $ do
   fmap (Map.keys . registryEntries) (parseRegistry refsAfter) === Right (map ReferenceKey ["paper-1", "paper-2"])
   -- every citation is in the new form, and the branch's edit of a cited line is kept
   source === "// Why: ref:dec/a\nint f() { return 100; } // ref:dec/b\nint g() { return 2; }\n// Why: ref:dec/new\nint h() { return 3; }\n// two\n"
-  assert (not ("DEC-" `isInfixOf` T.unpack ledgerAfter) && T.isInfixOf "see ref:dec/b" ledgerAfter)
-  -- no YAML is left
-  yamlGone === [True, True, True]
+  assert (not ("DEC-" `isInfixOf` T.unpack ledgerAfter))
   assert (not (any (\f -> ".yaml" `isInfixOf` f) (lines (snd files))))
-  -- canon check passes, and a second run of the commands finds nothing
+  -- the commits keep their author, date and message, and the ledgers are given the driver
+  assert (T.isInfixOf "Branch Author|branch@example.invalid|2020-01-02T03:04:05+01:00|branch one" (T.pack (snd history)))
+  assert (T.isInfixOf "|branch two" (T.pack (snd history)))
+  assert (T.isInfixOf "canonical_decisions.edn merge=canon-ledger" attributes)
+  -- check and fmt pass, and a branch that has been moved is refused a second time
   fst checked === ExitSuccess
-  fst again === ExitSuccess
-  -- the commands run are the ones the reference and the changelog give
-  assert (T.isInfixOf (T.pack recipe) documented)
-  assert (T.isInfixOf (T.unlines (map ("  " <>) (T.lines (T.pack recipe)))) changelog)
-  where
-    unlines' = foldr1 (\a b -> a ++ " && " ++ b) . lines
+  fst formatted === ExitSuccess
+  annotate (snd again)
+  fst again === ExitFailure 1
+  assert (T.isInfixOf "migrated already" (T.pack (snd again)))
 
--- | The branch owner's commands, as docs/reference/ledgers.md gives them, one to a line. They run on
--- the branch, with main the branch that adopted 0.4.0.
-recipe :: String
-recipe =
-  unlines
-    [ "git tag pre-migrate"
-    , "base=$(git merge-base main HEAD)"
-    , "n=$(git rev-list --count $base..HEAD)"
-    , "git filter-branch --tree-filter 'canon migrate && canon migrate --ledgers' $base^..HEAD"
-    , "printf 'canonical_*.edn merge=ours\\ncanonical_vetting/** merge=ours\\n' > .git/canon-attrs"
-    , "git -c core.attributesFile=$PWD/.git/canon-attrs -c merge.ours.driver=true rebase --onto main HEAD~$n"
-    , "rm .git/canon-attrs"
-    , "canon migrate --ledgers --from pre-migrate"
-    , "git add -A && git commit -m \"Carry the branch's ledger entries\""
-    ]
+-- Where main and the branch changed the same decision in different ways, the rebase stops and names
+-- the commit and the decision, and nothing has moved: the branch and its working tree are as they
+-- were. Where the working tree is not clean it refuses, and where the branch is already on main it
+-- says there is nothing to replay.
+rebaseConflict :: Property
+rebaseConflict = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "migrate-rebase-conflict" $ \scratch sh -> do
+    (root, _) <- buildRepo scratch sh (Just (yamlWith [("DEC-a", "\"changed on main\""), ("DEC-b", "see " <> old "DEC-a")])) [("DEC-new", "see " <> old "DEC-b")]
+    -- the branch edits DEC-a differently, in its second commit
+    _ <- sh root "git checkout -q feat"
+    TIO.writeFile (root </> "canonical_decisions.yaml") (yamlWith [("DEC-a", "\"changed on the branch\""), ("DEC-b", "see " <> old "DEC-a"), ("DEC-new", "see " <> old "DEC-b")])
+    _ <- sh root "git add -A && git commit -q -m 'branch edits a'"
+    tip <- sh root "git rev-parse HEAD"
+    ran <- sh root "canon migrate --rebase main"
+    after <- sh root "git rev-parse HEAD && git status --porcelain"
+    TIO.writeFile (root </> "stray") "x"
+    dirty <- sh root "canon migrate --rebase main"
+    _ <- sh root "rm stray"
+    noop <- sh root "git checkout -q main && canon migrate --rebase main"
+    pure (tip, ran, after, dirty, noop)
+  let (tip, ran, after, dirty, noop) = found
+  fst ran === ExitFailure 1
+  annotate (snd ran)
+  assert (T.isInfixOf "branch edits a" (T.pack (snd ran)))
+  assert (T.isInfixOf ":dec/a was changed differently on both sides" (T.pack (snd ran)))
+  assert (T.isInfixOf "canonical_decisions.edn" (T.pack (snd ran)))
+  snd after === snd tip ++ ""
+  fst dirty === ExitFailure 1
+  assert (T.isInfixOf "not clean" (T.pack (snd dirty)))
+  fst noop === ExitSuccess
+
+-- The merge driver, as git runs it: two branches that each add a decision to the EDN ledger merge
+-- with no conflict and keep a comment above an entry; two that change one decision differently
+-- conflict at that entry alone, with the rest merged; and canon check says to run canon setup-git
+-- until the clone has the driver set, which setup-git does again without change.
+mergeDriver :: Property
+mergeDriver = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "merge-driver" $ \scratch sh -> do
+    let root = scratch </> "repo"
+        entry k q = "  " <> k <> "\n  {\n    :status :decided\n    :question \"" <> q <> "\"\n    :answer \"x\"\n    :opened \"0.1.0\"\n    :decided \"0.1.0\"\n  }\n"
+        ledger entries = "{\n" <> T.concat entries <> "}\n"
+    createDirectoryIfMissing True root
+    TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+    TIO.writeFile (root </> "canonical_decisions.edn") (ledger [";; about a\n" <> entry ":dec/a" "a?", entry ":dec/b" "b?"])
+    _ <- sh root "git init -q -b main && git commit -q --allow-empty -m root"
+    hintBefore <- sh root "git add -A && git commit -q -m base && printf 'canonical_decisions.edn merge=canon-ledger\\n' > .gitattributes && canon check --all"
+    hintAfterAdd <- sh root "canon check --all"
+    setup <- sh root "canon setup-git && canon setup-git && git config --get merge.canon-ledger.driver"
+    quiet <- sh root "canon check --all"
+    attributes1 <- TIO.readFile (root </> ".gitattributes")
+    _ <- sh root "canon setup-git"
+    attributes2 <- TIO.readFile (root </> ".gitattributes")
+    _ <- sh root "git add -A && git commit -q -m attrs && git checkout -q -b one && git checkout -q -b two"
+    TIO.writeFile (root </> "canonical_decisions.edn") (ledger [";; about a\n" <> entry ":dec/a" "a?", entry ":dec/b" "b?", ";; from two\n" <> entry ":dec/two" "two?"])
+    _ <- sh root "git commit -q -am two && git checkout -q one"
+    TIO.writeFile (root </> "canonical_decisions.edn") (ledger [";; about a\n" <> entry ":dec/a" "a one?", entry ":dec/b" "b?", entry ":dec/one" "one?"])
+    _ <- sh root "git commit -q -am one"
+    merged <- sh root "git merge two -m merge"
+    -- a decision both changed differently conflicts at its entry alone
+    _ <- sh root "git checkout -q -b three main"
+    TIO.writeFile (root </> "canonical_decisions.edn") (ledger [";; about a\n" <> entry ":dec/a" "a three?", entry ":dec/b" "b?", entry ":dec/three" "three?"])
+    _ <- sh root "git commit -q -am three"
+    conflicted <- sh root "git merge one -m merge"
+    inConflict <- TIO.readFile (root </> "canonical_decisions.edn")
+    onlyAdded <- sh root "git checkout -q -f one && git merge two -m again"
+    mergedText <- TIO.readFile (root </> "canonical_decisions.edn")
+    pure (hintBefore, hintAfterAdd, setup, quiet, attributes1, attributes2, merged, conflicted, inConflict, onlyAdded, mergedText)
+  let (hintBefore, hintAfterAdd, setup, quiet, attributes1, attributes2, merged, conflicted, inConflict, _, mergedText) = found
+  annotate (snd hintBefore)
+  -- the lines are written by the migration, and canon check says the clone lacks the driver
+  assert (T.isInfixOf "run `canon setup-git`" (T.pack (snd hintAfterAdd)))
+  fst setup === ExitSuccess
+  assert (not (T.isInfixOf "setup-git" (T.pack (snd quiet))))
+  attributes2 === attributes1
+  -- the merge by entry has the entries of both sides and the comments above them
+  annotate (snd merged)
+  fst merged === ExitSuccess
+  fmap (Map.keys . ledgerEntries) (parseLedger mergedText) === Right (map ReferenceKey ["dec/a", "dec/b", "dec/one", "dec/two"])
+  assert (T.isInfixOf ";; about a" mergedText && T.isInfixOf ";; from two" mergedText)
+  -- the conflict is around dec/a alone and the other entries are merged
+  fst conflicted === ExitFailure 1
+  assert (T.isInfixOf "<<<<<<< ours" inConflict && T.isInfixOf ">>>>>>> theirs" inConflict)
+  assert (T.count "<<<<<<<" inConflict == 1)
+  assert (T.isInfixOf "a three?" inConflict && T.isInfixOf "a one?" inConflict && T.isInfixOf ":dec/two" inConflict && T.isInfixOf ":dec/one" inConflict && T.isInfixOf ":dec/three" inConflict)
+
+-- The merge of a ledger by entry, on its text: what each rule gives, with comments and notes at the
+-- end of a line kept, the order of our side kept and the entries only theirs has appended.
+mergeLedgerCases :: Property
+mergeLedgerCases = withTests 1 $ property $ do
+  let entry k v = "  " <> k <> "\n  {:v " <> v <> "} ;; note " <> k <> "\n"
+      ledger es = "{\n" <> T.concat es <> "}\n"
+      base = ledger [entry ":dec/a" "1", entry ":dec/b" "1", entry ":dec/c" "1"]
+      merge o t = fmap (\m -> (mergeText m, map conflictEntry (mergeConflicts m))) (mergeLedger base o t)
+  -- added on one side, changed on one side, deleted on one side and unchanged on the other
+  merge (ledger [entry ":dec/a" "2", entry ":dec/b" "1", entry ":dec/c" "1"]) (ledger [entry ":dec/a" "1", entry ":dec/b" "1", entry ":dec/c" "1", entry ":dec/d" "1"])
+    === Right (ledger [entry ":dec/a" "2", entry ":dec/b" "1", entry ":dec/c" "1", entry ":dec/d" "1"], [])
+  merge (ledger [entry ":dec/a" "2", entry ":dec/b" "1", entry ":dec/c" "1"]) (ledger [entry ":dec/a" "1", entry ":dec/c" "1"])
+    === Right (ledger [entry ":dec/a" "2", entry ":dec/c" "1"], [])
+  -- changed identically on both sides is taken; both sides added the same entry is one
+  merge (ledger [entry ":dec/a" "2", entry ":dec/b" "1", entry ":dec/c" "1", entry ":dec/e" "5"]) (ledger [entry ":dec/a" "2", entry ":dec/b" "1", entry ":dec/c" "1", entry ":dec/e" "5"])
+    === Right (ledger [entry ":dec/a" "2", entry ":dec/b" "1", entry ":dec/c" "1", entry ":dec/e" "5"], [])
+  -- changed differently, and deleted against changed, conflict at that entry only, with a note kept
+  let Right (text, conflicts) = merge (ledger [entry ":dec/a" "2", entry ":dec/b" "2", entry ":dec/c" "1"]) (ledger [entry ":dec/a" "3", entry ":dec/c" "1"])
+  conflicts === [EKeyword "dec/a", EKeyword "dec/b"]
+  assert (T.isInfixOf ("<<<<<<< ours\n" <> entry ":dec/a" "2" <> "=======\n" <> entry ":dec/a" "3" <> ">>>>>>> theirs\n") text)
+  assert (T.isInfixOf ("<<<<<<< ours\n" <> entry ":dec/b" "2" <> "=======\n>>>>>>> theirs\n") text)
+  assert (T.isInfixOf (entry ":dec/c" "1") text)
+  -- nothing in the base: two sides that add different entries merge, an empty file standing for none
+  fmap mergeText (mergeLedger "" (ledger [entry ":dec/a" "1"]) (ledger [entry ":dec/b" "1"])) === Right (ledger [entry ":dec/a" "1", entry ":dec/b" "1"])
+  -- a file that is not in the layout is refused, so that the whole of it is the conflict
+  assert (either (const True) (const False) (mergeLedger base "{:a 1 :b 2}\n" base))
+
+-- A key defined twice is an error that names the key and both places, in a YAML ledger that
+-- canon migrate --ledgers reads and in an EDN ledger every command reads.
+duplicateKeys :: Property
+duplicateKeys = withTests 1 $ property $ do
+  let yaml = yamlWith [("DEC-a", "\"a\""), ("DEC-b", "\"b\""), ("DEC-a", "\"again\"")]
+      edn = "{\n  :dec/a\n  {:status :open :question \"q\" :opened \"0.1.0\" :revisit \"1.0.0\"}\n  :dec/a\n  {:status :open :question \"q\" :opened \"0.1.0\" :revisit \"1.0.0\"}\n}\n"
+  done <- evalIO $ withScratch "migrate-duplicates" $ \root -> do
+    TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\"}\n"
+    TIO.writeFile (root </> "canonical_decisions.yaml") yaml
+    migrateLedgers False [] root
+  migrationProblems done === ["canonical_decisions.yaml:1: the key DEC-a is defined twice, at canonical_decisions.yaml:1 and canonical_decisions.yaml:13; remove one of the two entries and run the command again"]
+  fmap (const ()) (parseLedger edn) === Left (T.pack "4:3: the key :dec/a is defined twice: first at line 2, column 3 of this file, and again here; remove one of the two")
 
 -- Verdict files merge as ledgers do: a verdict only the YAML has is added, one both have is left,
 -- and one that differs is a conflict at its line on both sides.
@@ -501,3 +631,53 @@ mergesVerdicts = withTests 1 $ property $ do
   migratedMerges done === [MergeSummary "canonical_vetting/ledger/canonical_decisions.yaml" "canonical_vetting/ledger/canonical_decisions.edn" 1 1 True]
   assert (T.isPrefixOf (T.dropEnd 2 edn) text && T.isInfixOf "\"ledger/dec/b\"" text)
   assert (not yamlLeft)
+
+-- A language whose grammar is named under .canon, which is a checkout of canon the project has not
+-- linked, is reported at the grammar's path with how to restore it, and fmt and check fail.
+missingGrammar :: Property
+missingGrammar = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "missing-grammar" $ \scratch sh -> do
+    let root = scratch </> "proj"
+    createDirectoryIfMissing True root
+    TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\" :adopt [\"haskell\"] :languages {:haskell {:extensions [\".hs\"] :lexer \".canon/grammars/haskell/HaskellLexer.g4\" :parser \".canon/grammars/haskell/HaskellParser.g4\" :start \"module\"}}}\n"
+    TIO.writeFile (root </> "A.hs") "module A where\n"
+    _ <- sh root "git init -q -b main && git add -A && git commit -q -m i"
+    formatted <- sh root "canon fmt"
+    checked <- sh root "canon check --all"
+    pure (formatted, checked)
+  let (formatted, checked) = found
+  mapM_
+    ( \(code, out) -> do
+        annotate out
+        assert (code /= ExitSuccess)
+        assert (T.isInfixOf ".canon/grammars/haskell/HaskellLexer.g4:1:1: the grammar file cannot be read: the file does not exist" (T.pack out))
+        assert (T.isInfixOf "ln -s /path/to/canon .canon" (T.pack out))
+        assert (not (T.isInfixOf "Uncaught exception" (T.pack out)))
+    )
+    [formatted, checked]
+
+-- The end of a rebase is atomic: with the test hook that stops it just before the branch ref moves,
+-- which is after the commit that orders the ledgers is built, the branch, the working tree and the
+-- worktree list are as they were; without it the ref moves once and the history ends with that commit.
+rebaseIsAtomic :: Property
+rebaseIsAtomic = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "migrate-rebase-atomic" $ \scratch sh -> do
+    (root, _) <- buildRepo scratch sh Nothing [("DEC-new", "see " <> old "DEC-b"), ("DEC-aaa", "\"uncited, so first of the uncited\"")]
+    _ <- sh root "git checkout -q feat"
+    before <- sh root "git rev-parse HEAD && git status --porcelain"
+    stopped <- sh root "CANON_TEST_FAIL_BEFORE_UPDATE_REF=1 canon migrate --rebase main"
+    after <- sh root "git rev-parse HEAD && git status --porcelain"
+    worktrees <- sh root "git worktree list | wc -l"
+    done <- sh root "canon migrate --rebase main"
+    subjects <- sh root "git log --format=%s main..HEAD"
+    clean <- sh root "git status --porcelain"
+    pure (before, stopped, after, worktrees, done, subjects, clean)
+  let (before, stopped, after, worktrees, done, subjects, clean) = found
+  annotate (snd stopped)
+  fst stopped === ExitFailure 1
+  assert (T.isInfixOf "the branch is as it was" (T.pack (snd stopped)))
+  after === before
+  assert (T.strip (T.pack (snd worktrees)) == "1")
+  fst done === ExitSuccess
+  assert (T.isPrefixOf "Put the ledgers in canonical order" (T.pack (snd subjects)))
+  snd clean === ""
