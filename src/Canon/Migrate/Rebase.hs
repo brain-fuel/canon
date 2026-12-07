@@ -131,7 +131,7 @@ rebaseOnto skips format repo onto = do
           case sequence migrated of
             Left problems -> pure (Refused problems)
             Right ms
-              | not (snd (last ms)) -> pure (Refused [T.pack "the branch is migrated already, so it needs no help: use `git rebase " <> T.pack onto <> "`"])
+              | not (snd (last ms)) -> pure (Refused [T.pack "the branch is migrated already, so it needs no migration: use `git rebase " <> T.pack onto <> "`, and `canon fmt` if its ledgers are not in canonical order"])
               | otherwise -> do
                   ontoTree <- treeOf ontoCommit
                   case ontoTree of
