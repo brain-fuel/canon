@@ -345,7 +345,7 @@ runCommand command = case command of
         when written (TIO.putStrLn "added the merge driver canon-ledger to .gitattributes for the ledgers; `canon setup-git` sets it in this clone's git configuration")
         pure (if check then ExitFailure 1 else ExitSuccess)
   CommandMigrateRebase skips onto directory -> do
-    outcome <- withCurrentDirectory directory (rebaseOnto skips (withProject (\project -> runFmt project False Nothing []) >>= \code -> pure (code == ExitSuccess)) "." onto)
+    outcome <- withCurrentDirectory directory (rebaseOnto skips (\dir -> withCurrentDirectory dir (withProject (\project -> runFmt project False Nothing []) >>= \code -> pure (code == ExitSuccess))) "." onto)
     mapM_ (\l -> (case outcome of { Stopped _ -> report; Refused _ -> report; _ -> TIO.putStrLn }) l) (renderRebase outcome)
     pure (case outcome of { Rebased {} -> ExitSuccess; NothingToRebase _ -> ExitSuccess; _ -> ExitFailure 1 })
   CommandMergeLedger ancestor ours theirs _ -> runMergeLedger ancestor ours theirs

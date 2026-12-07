@@ -58,6 +58,8 @@ tests =
     , testProperty "a rebase that conflicts on a decision both changed changes nothing, and a dirty tree or a branch already on main is not rebased" rebaseConflict
     , testProperty "the ledger merge driver merges two branches by entry, keeps comments, conflicts at one entry, and setup-git is idempotent" mergeDriver
     , testProperty "a ledger is merged three ways by entry: adds, deletes, one-sided changes, identical changes and conflicts" mergeLedgerCases
+    , testProperty "a rebase moves the branch once, after the ordering commit exists: stopped just before, the branch and tree are unchanged" rebaseIsAtomic
+    , testProperty "a grammar file that does not exist is a located message and a failure from fmt and check, never an uncaught exception" missingGrammar
     , testProperty "a key defined twice in a YAML or an EDN ledger is an error that names the key and both places" duplicateKeys
     ]
 
@@ -629,3 +631,53 @@ mergesVerdicts = withTests 1 $ property $ do
   migratedMerges done === [MergeSummary "canonical_vetting/ledger/canonical_decisions.yaml" "canonical_vetting/ledger/canonical_decisions.edn" 1 1 True]
   assert (T.isPrefixOf (T.dropEnd 2 edn) text && T.isInfixOf "\"ledger/dec/b\"" text)
   assert (not yamlLeft)
+
+-- A language whose grammar is named under .canon, which is a checkout of canon the project has not
+-- linked, is reported at the grammar's path with how to restore it, and fmt and check fail.
+missingGrammar :: Property
+missingGrammar = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "missing-grammar" $ \scratch sh -> do
+    let root = scratch </> "proj"
+    createDirectoryIfMissing True root
+    TIO.writeFile (root </> "canon.edn") "{:version \"0.1.0\" :adopt [\"haskell\"] :languages {:haskell {:extensions [\".hs\"] :lexer \".canon/grammars/haskell/HaskellLexer.g4\" :parser \".canon/grammars/haskell/HaskellParser.g4\" :start \"module\"}}}\n"
+    TIO.writeFile (root </> "A.hs") "module A where\n"
+    _ <- sh root "git init -q -b main && git add -A && git commit -q -m i"
+    formatted <- sh root "canon fmt"
+    checked <- sh root "canon check --all"
+    pure (formatted, checked)
+  let (formatted, checked) = found
+  mapM_
+    ( \(code, out) -> do
+        annotate out
+        assert (code /= ExitSuccess)
+        assert (T.isInfixOf ".canon/grammars/haskell/HaskellLexer.g4:1:1: the grammar file cannot be read: the file does not exist" (T.pack out))
+        assert (T.isInfixOf "ln -s /path/to/canon .canon" (T.pack out))
+        assert (not (T.isInfixOf "Uncaught exception" (T.pack out)))
+    )
+    [formatted, checked]
+
+-- The end of a rebase is atomic: with the test hook that stops it just before the branch ref moves,
+-- which is after the commit that orders the ledgers is built, the branch, the working tree and the
+-- worktree list are as they were; without it the ref moves once and the history ends with that commit.
+rebaseIsAtomic :: Property
+rebaseIsAtomic = withTests 1 $ property $ do
+  found <- evalIO $ withSandbox "migrate-rebase-atomic" $ \scratch sh -> do
+    (root, _) <- buildRepo scratch sh Nothing [("DEC-new", "see " <> old "DEC-b"), ("DEC-aaa", "\"uncited, so first of the uncited\"")]
+    _ <- sh root "git checkout -q feat"
+    before <- sh root "git rev-parse HEAD && git status --porcelain"
+    stopped <- sh root "CANON_TEST_FAIL_BEFORE_UPDATE_REF=1 canon migrate --rebase main"
+    after <- sh root "git rev-parse HEAD && git status --porcelain"
+    worktrees <- sh root "git worktree list | wc -l"
+    done <- sh root "canon migrate --rebase main"
+    subjects <- sh root "git log --format=%s main..HEAD"
+    clean <- sh root "git status --porcelain"
+    pure (before, stopped, after, worktrees, done, subjects, clean)
+  let (before, stopped, after, worktrees, done, subjects, clean) = found
+  annotate (snd stopped)
+  fst stopped === ExitFailure 1
+  assert (T.isInfixOf "the branch is as it was" (T.pack (snd stopped)))
+  after === before
+  assert (T.strip (T.pack (snd worktrees)) == "1")
+  fst done === ExitSuccess
+  assert (T.isPrefixOf "Put the ledgers in canonical order" (T.pack (snd subjects)))
+  snd clean === ""

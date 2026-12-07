@@ -35,14 +35,15 @@ import qualified Data.ByteString.Lazy as LBS
 import qualified Data.ByteString.Char8 as BC
 import Data.Char (isSpace)
 import Data.List (isPrefixOf)
-import Data.Maybe (listToMaybe)
+import Data.Maybe (isJust, listToMaybe)
 import qualified Data.Map.Strict as Map
 import Data.Text (Text)
 import qualified Data.Text as T
 import qualified Data.Text.Encoding as TE
 import Data.Text.Encoding.Error (lenientDecode)
-import System.Directory (createDirectoryIfMissing, doesDirectoryExist, listDirectory, pathIsSymbolicLink)
-import System.Environment (getEnvironment)
+import System.Directory (canonicalizePath, createDirectoryIfMissing, doesDirectoryExist, doesPathExist, getCurrentDirectory, listDirectory, pathIsSymbolicLink)
+import System.Directory (createFileLink)
+import System.Environment (getEnvironment, lookupEnv)
 import System.Exit (ExitCode (..))
 import System.FilePath (normalise, replaceExtension, takeExtension, (</>))
 import System.Process.Typed (byteStringInput, proc, readProcess, setEnv, setStdin)
@@ -86,7 +87,7 @@ gitText directory env arguments = fmap (T.strip . TE.decodeUtf8With lenientDecod
 -- | Replays the commits of the current branch that are not in <onto> onto it, each migrated, with
 -- the format step run in the repository at the end, which returns whether it succeeded. The
 -- repository is the directory, which must be its top. ref:dec/migrate-rebase
-rebaseOnto :: [Text] -> IO Bool -> FilePath -> String -> IO RebaseOutcome
+rebaseOnto :: [Text] -> (FilePath -> IO Bool) -> FilePath -> String -> IO RebaseOutcome
 rebaseOnto skips format repo onto = do
   prefix <- gitText repo [] ["rev-parse", "--show-prefix"]
   dirty <- gitText repo [] ["status", "--porcelain"]
@@ -161,22 +162,55 @@ rebaseOnto skips format repo onto = do
                 Left e -> pure (Left [e])
                 Right new -> pure (Right (new, tree, theirsTree, n + 1, dropped))
 
+    -- The end is atomic: the ledgers are put in order in a scratch checkout of the new tip, the
+    -- commit for that is built with plumbing, and only then does the branch move, once, by
+    -- update-ref guarded by the old tip, before the working tree is reset to it. A kill before
+    -- that leaves the branch and its working tree as they were; one after it leaves the branch
+    -- done and the tree to be reset. ref:dec/migrate-rebase
     finish headCommit tip n dropped = do
-      moved <- git repo [] BS.empty ["reset", "-q", "--hard", T.unpack tip]
-      case moved of
-        Left e -> pure (Refused [e])
+      final <- orderedTip tip
+      hook <- lookupEnv "CANON_TEST_FAIL_BEFORE_UPDATE_REF"
+      branch <- gitText repo [] ["symbolic-ref", "-q", "HEAD"]
+      case (final, branch) of
+        (Left e, _) -> pure (Refused [e])
+        (_, Left e) -> pure (Refused [e])
+        (Right _, _) | isJust hook -> pure (Refused ["stopped before the branch moved, as CANON_TEST_FAIL_BEFORE_UPDATE_REF asks; the branch is as it was"])
+        (Right new, Right ref) -> do
+          moved <- git repo [] BS.empty ["update-ref", "-m", "canon migrate --rebase", T.unpack ref, T.unpack new, T.unpack headCommit]
+          case moved of
+            Left e -> pure (Refused [e])
+            Right _ -> do
+              reset <- git repo [] BS.empty ["reset", "-q", "--hard", T.unpack new]
+              pure (either (\e -> Refused [T.concat ["the branch has moved to ", T.take 10 new, ", but its working tree could not be reset: ", e, "; run git reset --hard"]]) (const (Rebased n dropped headCommit new (new /= tip))) reset)
+
+    -- the new tip, followed by a commit that puts the ledgers in canonical order when they are not
+    orderedTip tip = withTempDirectory $ \scratch -> do
+      here <- getCurrentDirectory >>= \d -> canonicalizePath (if repo == "." then d else repo)
+      let work = scratch </> "tree"
+      added <- git repo [] BS.empty ["worktree", "add", "-q", "--detach", work, T.unpack tip]
+      case added of
+        Left e -> pure (Left e)
         Right _ -> do
-          formatted <- format
-          changed <- gitText repo [] ["status", "--porcelain", "--untracked-files=no"]
-          ordered <- case changed of
-            Right d | not (T.null d) -> do
-              added <- git repo [] BS.empty ["add", "-u"]
-              committed <- git repo [] BS.empty ["commit", "-q", "--no-verify", "-m", "Put the ledgers in canonical order"]
-              pure (either (const False) (const True) (added >> committed))
-            _ -> pure False
-          final <- gitText repo [] ["rev-parse", "HEAD"]
-          unless formatted (pure ())
-          pure (Rebased n dropped headCommit (either (const tip) id final) ordered)
+          -- what git ignores, the grammars of .canon for one, is not in a checkout but is read
+          names <- listDirectory here
+          mapM_ (\nm -> do
+                   present <- doesPathExist (work </> nm)
+                   unless (present || nm == ".git") (createFileLink (here </> nm) (work </> nm))) names
+          _ <- format work
+          changed <- git work [] BS.empty ["status", "--porcelain", "--untracked-files=no"]
+          result <- case changed of
+            Left e -> pure (Left e)
+            Right d
+              | BS.null d -> pure (Right tip)
+              | otherwise -> do
+                  staged <- git work [] BS.empty ["add", "-u"]
+                  tree <- either (pure . Left) (const (git work [] BS.empty ["write-tree"])) staged
+                  case tree of
+                    Left e -> pure (Left e)
+                    Right t -> fmap (T.strip . TE.decodeUtf8With lenientDecode) <$> git repo [] BS.empty ["commit-tree", T.unpack (T.strip (TE.decodeUtf8 t)), "-p", T.unpack tip, "-m", "Put the ledgers in canonical order"]
+          _ <- git repo [] BS.empty ["worktree", "remove", "--force", work]
+          _ <- git repo [] BS.empty ["worktree", "prune"]
+          pure result
 
     -- the configuration of the branch that was migrated, for the ledgers' paths
     ledgerConfig tree = do
