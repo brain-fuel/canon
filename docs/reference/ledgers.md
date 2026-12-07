@@ -113,27 +113,54 @@ When `canonical_decisions.yaml` and `canonical_decisions.edn` both exist (and li
 
 ### A branch made before the migration
 
-A branch that added decisions, references or citations while main moved to EDN is carried across with these commands, run on the branch with `main` the branch that migrated. The `filter-branch` rewrites each commit of the branch the same way main was rewritten, starting from the commit the branch left main at, so that git sees the rewrites as the changes main made already and only the branch's own changes are replayed; the EDN ledgers, which the branch and main both append to, are taken from main, and the last step puts the branch's entries back from the branch as it was.
+`canon migrate --rebase <onto>`, run at the top of the repository on the branch, brings a branch that added decisions, references or citations while main moved to EDN onto `<onto>`, the branch that migrated:
 
 ```sh
-git tag pre-migrate
-base=$(git merge-base main HEAD)
-n=$(git rev-list --count $base..HEAD)
-git filter-branch --tree-filter 'canon migrate && canon migrate --ledgers' $base^..HEAD
-printf 'canonical_*.edn merge=ours\ncanonical_vetting/** merge=ours\n' > .git/canon-attrs
-git -c core.attributesFile=$PWD/.git/canon-attrs -c merge.ours.driver=true rebase --onto main HEAD~$n
-rm .git/canon-attrs
-canon migrate --ledgers --from pre-migrate
-git add -A && git commit -m "Carry the branch's ledger entries"
+canon migrate --rebase main
 ```
 
-No conflict is left to resolve by hand. If the branch changed nothing in the ledgers, the last command has nothing to commit. Notes:
+It needs no history-rewriting tool and sets no merge driver. For each commit of the branch since it left `<onto>`, oldest first, it:
 
-- Migrating the branch's tip and then rebasing is not enough. The rebase replays the branch's commits one at a time over main, the first of them against the old base, so a line of the branch that holds a citation, or stands next to one, conflicts with main's rewrite of it.
-- `git filter-branch` rewrites the branch's commits, so this is for a branch that is not shared, or whose owner will force-push it. git warns that it is deprecated and waits; set `FILTER_BRANCH_SQUELCH_WARNING=1` to skip that. It leaves the old commits under `refs/original/`, which a second run needs removed (`git update-ref -d refs/original/refs/heads/BRANCH`) or `-f`.
-- `base^` must exist: the base commit needs a parent.
-- `merge=ours` is git's built-in merge driver that keeps the side already there, here main's. The attribute file is passed for the one command, so no configuration is left behind. If `canon.edn` names ledgers or a vetting directory other than the defaults, change the two patterns to match.
-- An entry that main edited after the branch left it, and that the branch's YAML holds in its old form, conflicts in the last step, as any two different entries do. Delete it from the EDN, or edit it, and run the command again.
-- A branch with no new citations in the code and no ledger changes needs only `canon migrate && canon migrate --ledgers` after the rebase.
+- migrates the commit's tree and its parent's tree the way `canon migrate` and `canon migrate --ledgers` do, in a scratch checkout, so that the difference between them is the branch's own change written in the new notation, and the rewrite of every cited line that `<onto>` already made is in both and is not a change;
+- merges three trees, the parent as the base, the commit as theirs and what the replay has built so far as ours, which starts at `<onto>`: a ledger by entry, as the [merge driver](#the-merge-driver) does, and every other file by git's own merge of text;
+- makes a commit with the original author, date and message. A commit that has nothing left to change is dropped, as `git rebase` drops it.
 
-ref:dec/edn-ledgers ref:dec/migrate-rebase
+At the end the branch is moved to the new tip, and the ledgers are put in canonical order (`canon fmt`), in a commit of their own, `Put the ledgers in canonical order`, when they were not, so `canon check` passes. `--skip PATTERN` is passed to the ledger migration of each commit as for `canon migrate --ledgers`.
+
+- It refuses a working tree that is not clean, a branch that is not on a branch (a detached `HEAD`), a branch that has migrated already (its tip needs no migration, so use `git rebase`), a branch with a merge commit, and an `<onto>` that still has a `canon.yaml`.
+- On a conflict it stops before anything has moved. It lists the commit and every conflict: a ledger entry both sides changed differently (`canonical_decisions.edn: :dec/a was changed differently on both sides`), or a file whose changes overlap. The branch, its working tree and its index are as they were, so there is no `--continue` or `--abort`: settle the conflict on the side that is wrong, in a commit on the branch or on `<onto>`, and run the command again. This is the simpler of the two ways a rebase can stop, and is deliberate (dec/migrate-rebase).
+- The old tip is printed and is in `ORIG_HEAD`. The commits are new commits, so a branch that was pushed needs a forced push, as after any rebase.
+- It runs at the top of the repository, and converts the `canon.yaml` and the ledgers of that directory and of the projects nested below it, as `canon migrate --ledgers` does.
+
+## The merge driver
+
+`canon merge-ledger <ancestor> <ours> <theirs> [<path>]` is a git merge driver for the ledgers, so that two branches that each add or change entries merge without a text conflict. It merges the three files by key, on the lossless tree:
+
+| What one side did | The merge |
+| --- | --- |
+| added an entry the other lacks | the entry is added |
+| deleted an entry the other left as it was | the entry is deleted |
+| changed an entry the other left as it was | the change is taken |
+| changed an entry the same way as the other | the change is taken |
+| changed an entry differently from the other, or deleted it where the other changed it | a conflict |
+
+An entry is its text from the comment above it to the end of its last line, so a comment above an entry and a note after a value go with it and are never dropped. A conflict is written as git writes one, `<<<<<<< ours`, the entry of our side, `=======`, the entry of theirs, `>>>>>>> theirs`, around that entry alone, with the rest of the ledger merged; the exit status is 1, so git reports the conflict, and `canon check` reports the file until the markers are gone. A file that is not in the layout canon writes (an entry to a line, the closing brace on a line of its own), is not EDN, or defines a key twice cannot be cut into entries, so the whole of both sides is the conflict, as for any text file.
+
+The result is in the order of our side, with the entries only theirs added appended after the last. It is not in fan-in order, which needs the citation counts of the whole project, and a driver run in the middle of a merge, in a tree with conflicted files, does not compute them: run `canon fmt` after the merge, and `canon check` names the file that is not in order ([dec/ledger-merge-driver](../../canonical_decisions.edn)).
+
+A repository cannot carry the driver's command, which git reads from configuration. It carries the `.gitattributes` lines, which `canon migrate --ledgers` and `canon migrate` add for the ledgers the configuration names, keeping every line the file had and adding a line only if it is missing:
+
+```
+canonical_decisions.edn merge=canon-ledger
+canonical_refs.edn merge=canon-ledger
+canonical_exemptions.edn merge=canon-ledger
+canonical_vetting/**/*.edn merge=canon-ledger
+```
+
+Each clone runs `canon setup-git` once, which sets `merge.canon-ledger.driver` to `canon merge-ledger %O %A %B %P` and `merge.canon-ledger.name` in the repository's own configuration, and adds the lines above to `.gitattributes` if a project that migrated earlier lacks them. It can be run again. `canon check` prints an `info:` line when `.gitattributes` names the driver and the clone's configuration does not set it. A tool that writes a project's first `canon.edn` through `Canon.Migrate.jsonConfigToEdn` writes the same lines with `Canon.Git.Attributes.ledgerAttributeLines`.
+
+## A key defined twice
+
+A ledger, and any other EDN file, that writes a key twice is refused at the second, naming the key and the line and column of the first: `canonical_decisions.edn:4:3: the key :dec/a is defined twice: first at line 2, column 3 of this file, and again here; remove one of the two`. `canon migrate --ledgers` refuses a YAML ledger or verdict file that defines a top-level key twice the same way, naming both places (`canonical_refs.yaml:369: the key quickcheck-state-machine is defined twice, at canonical_refs.yaml:369 and canonical_refs.yaml:1006; remove one of the two entries and run the command again`), before it converts anything.
+
+ref:dec/edn-ledgers ref:dec/migrate-rebase ref:dec/ledger-merge-driver

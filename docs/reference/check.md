@@ -7,6 +7,10 @@ title: What canon check reads and reports
 
 `canon check` reads a project and reports findings, and exits with failure when any is failing. By default it reports the findings on what changed since the last release; `canon check --all` reports every finding, and `--base`, `--head`, `--staged` and `--unstaged` choose the sides of the diff (dec/check-diff-scope).
 
+## The merge driver hint
+
+When `.gitattributes` gives the ledgers the merge driver `canon-ledger` and the clone's git configuration does not set `merge.canon-ledger.driver`, git would merge the ledgers as text, so the check prints one line, which does not fail it: `info: .gitattributes gives the ledgers the merge driver canon-ledger, and this clone's git configuration does not set it, so git merges them as text; run \`canon setup-git\``. See [the ledgers](ledgers.md#the-merge-driver) (dec/ledger-merge-driver).
+
 ## The round-trip gate
 
 Every text file of the project is read into the repository IR and printed back, and the bytes printed must be the bytes read (dec/round-trip-gate). A file a language profile owns is read by the grammar of that profile; a file no profile owns is one opaque node. The check prints one line, for example:

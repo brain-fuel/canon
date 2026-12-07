@@ -20,7 +20,14 @@ import Canon.Decisions
 import Canon.Diff (Scoped (..), scopedSurvey)
 import Canon.Snapshot (SideSpec (..), parseSide, resolveSideNamed)
 import Canon.Extract.Grammar (Extraction (..))
-import Canon.Config (Config (..), LedgerOrder (..), Tax (..), Taxes (..), configFileName, parseLedgerOrder)
+import Canon.Config (Config (..), LedgerOrder (..), Tax (..), Taxes (..), configFileName, defaultConfig, parseLedgerOrder)
+import Canon.Config.Read (readConfigFile)
+import Canon.Edn.Value (Value (..))
+import Canon.Git.Attributes (attributesNameDriver, driverConfigured, ledgerAttributeLines, setupGit, writeAttributes)
+import Canon.Ledger.Merge (EntryConflict (..), LedgerMerge (..), mergeLedger, wholeFileConflict)
+import Canon.Migrate.Rebase (RebaseOutcome (..), rebaseOnto, renderRebase)
+import Control.Monad (when)
+import System.Directory (withCurrentDirectory)
 import Canon.Format (Form (..))
 import Canon.Edn.Decode (renderDecodeError)
 import Canon.Edn.Value (readEdnLocated)
@@ -89,6 +96,9 @@ data Command
   | CommandFmt Bool (Maybe LedgerOrder) [FilePath]
   | CommandMigrate Bool FilePath
   | CommandMigrateLedgers Bool [Text] (Maybe String) FilePath
+  | CommandMigrateRebase [Text] String FilePath
+  | CommandMergeLedger FilePath FilePath FilePath (Maybe FilePath)
+  | CommandSetupGit
   | CommandDescribeFidelity Text FidelityFormat
   | CommandUsage
   deriving (Eq, Show)
@@ -131,7 +141,14 @@ parseCommand arguments = case arguments of
   ["name-refactor", signature, name] -> CommandNameRefactor (T.pack signature) (T.pack name)
   (word : _) | word `elem` ["lineage", "move", "split", "merge"], Just c <- parseLineage arguments -> CommandLineage c
   ("fmt" : rest) | Just (check, order, paths) <- fmtArguments rest -> CommandFmt check order paths
+  ("migrate" : rest) | Just (onto, rest') <- rebaseArguments rest -> case migrateArguments rest' of
+    Just (False, False, skips, Nothing, directory) -> CommandMigrateRebase (map T.pack skips) onto directory
+    Just (True, False, skips, Nothing, directory) -> CommandMigrateRebase (map T.pack skips) onto directory
+    _ -> CommandUsage
   ("migrate" : rest) | Just (ledgers, check, skips, revision, directory) <- migrateArguments rest -> if ledgers then CommandMigrateLedgers check (map T.pack skips) revision directory else CommandMigrate check directory
+  [ "merge-ledger", ancestor, ours, theirs ] -> CommandMergeLedger ancestor ours theirs Nothing
+  [ "merge-ledger", ancestor, ours, theirs, path ] -> CommandMergeLedger ancestor ours theirs (Just path)
+  ["setup-git"] -> CommandSetupGit
   ["describe", "--fidelity", lang] -> CommandDescribeFidelity (T.pack lang) FidelityText
   ["describe", "--fidelity", lang, "--json"] -> CommandDescribeFidelity (T.pack lang) FidelityJson
   ["describe", "--fidelity", lang, "--edn"] -> CommandDescribeFidelity (T.pack lang) FidelityEdn
@@ -148,6 +165,10 @@ parseCommand arguments = case arguments of
           (flag : _) | isFlag flag -> Nothing
           (path : more) -> goFmt check order (path : paths) more
     known f = f `elem` ["--check", "--manifest"]
+    -- migrate --rebase <onto>: the revision, and the other arguments without it
+    rebaseArguments arguments' = case break (== "--rebase") arguments' of
+      (before, "--rebase" : onto : after) | not (isFlag onto) -> Just (onto, before ++ after)
+      _ -> Nothing
     -- migrate: --ledgers, --check, any number of --skip patterns, and at most one directory
     migrateArguments = goMigrate False False [] Nothing []
       where
@@ -217,6 +238,9 @@ usage =
     , "  canon fmt [--check] [--order fan-in|recency] [<file or directory>...]  write each file of an adopted family in its canonical form: the ledgers and canon.edn always, and the languages canon.edn names under :adopt, reordering only the sets of siblings the language's fidelity table declares reorderable (newspaper order, section 5 of the repository IR). A ledger is ordered by most cited first and then by key (fan-in, the default), or open first and then newest decided (recency); --order overrides :ledger-order. A file whose canonical form cannot be written safely is refused and left as it is, and a file that does not parse is reported with its syntax errors. With --check nothing is written and the exit is non-zero if any file would change. canon check fails on an adopted file that is not in canonical form, naming the file and this command"
     , "  canon migrate [--check] [<directory>]                 convert the directory's canon.yaml to canon.edn, which canon 0.4.0 reads instead, and remove canon.yaml once canon.edn reads back as the same configuration; with --check report what would change and fail if anything would"
     , "  canon migrate --ledgers [--check] [--skip <pattern>]... [--from <rev>] [<directory>]  convert the YAML ledgers and verdict files to EDN, each key a keyword (dec/x, req/x, ref/x), remove the YAML, and write the ids that cite a decision or a requirement in the new form, DEC-name as dec/name, in every tracked text file, apart from those a pattern skips; where an EDN ledger is there already merge the YAML into it, and with --from read the YAML at a revision, which carries what a branch added after a rebase (docs/reference/ledgers.md)"
+    , "  canon migrate --rebase <onto> [--skip <pattern>]... [<directory>]  bring the current branch, made before the migration, onto <onto>, which has migrated: each commit since they diverged is replayed with its tree and its parent's migrated the same way, the ledgers merged by entry, and the author, date and message kept; the ledgers are then put in canonical order. It refuses a working tree that is not clean, a branch that has migrated already and a merge commit, and on a conflict lists every one and changes nothing (docs/reference/ledgers.md)"
+    , "  canon merge-ledger <ancestor> <ours> <theirs> [<path>]   git's merge driver for the ledgers, which merges by entry, writes the result to <ours> and exits 1 when an entry conflicts, with markers around it; `canon setup-git` sets it up in a clone (docs/reference/ledgers.md)"
+    , "  canon setup-git                                       set the merge driver canon-ledger in this clone's git configuration, and add the lines that use it to .gitattributes, idempotently"
     , "  canon describe --fidelity <language> [--json|--edn]   print the fidelity table of a language: what each kind of value does in the format and which sets of siblings may be reordered, the default of its grammar merged with the project's own, and fail if a reorderable set names a rule the grammar does not have"
     , "  canon site <directory>                                render the project's Folio pages under docs/ to a static site in the directory"
     ]
@@ -249,6 +273,7 @@ runCommand command = case command of
     (mistakes, infos) <- reorderableProblems project
     mapM_ report mistakes
     mapM_ report infos
+    mapM_ report =<< mergeDriverHint
     pure (if null mistakes then exit else ExitFailure 1)
   CommandCheckScoped scope target -> withScope scope target $ \project scoped -> do
     skipped <- projectBinaryFiles project target
@@ -313,7 +338,26 @@ runCommand command = case command of
     case migration of
       Failed {} -> report (renderMigration check migration) >> pure (ExitFailure 1)
       NothingToMigrate -> TIO.putStrLn (renderMigration check migration) >> pure ExitSuccess
-      _ -> TIO.putStrLn (renderMigration check migration) >> pure (if check then ExitFailure 1 else ExitSuccess)
+      _ -> do
+        TIO.putStrLn (renderMigration check migration)
+        -- the ledgers get the merge driver of git, which keeps them merged by entry
+        written <- if check then pure False else addDriverLines directory
+        when written (TIO.putStrLn "added the merge driver canon-ledger to .gitattributes for the ledgers; `canon setup-git` sets it in this clone's git configuration")
+        pure (if check then ExitFailure 1 else ExitSuccess)
+  CommandMigrateRebase skips onto directory -> do
+    outcome <- withCurrentDirectory directory (rebaseOnto skips (withProject (\project -> runFmt project False Nothing []) >>= \code -> pure (code == ExitSuccess)) "." onto)
+    mapM_ (\l -> (case outcome of { Stopped _ -> report; Refused _ -> report; _ -> TIO.putStrLn }) l) (renderRebase outcome)
+    pure (case outcome of { Rebased {} -> ExitSuccess; NothingToRebase _ -> ExitSuccess; _ -> ExitFailure 1 })
+  CommandMergeLedger ancestor ours theirs _ -> runMergeLedger ancestor ours theirs
+  CommandSetupGit -> do
+    done <- setupGit "."
+    case done of
+      Left problem -> report problem >> pure (ExitFailure 1)
+      Right () -> do
+        written <- addDriverLines "."
+        TIO.putStrLn "set merge.canon-ledger.driver and merge.canon-ledger.name in this repository's git configuration"
+        when written (TIO.putStrLn "added the merge driver canon-ledger to .gitattributes for the ledgers")
+        pure ExitSuccess
   CommandDescribeFidelity lang format -> runDescribeFidelity lang format
   CommandSlurp path -> do
     bytes <- BS.readFile path
@@ -341,6 +385,53 @@ runCommand command = case command of
         signed = Map.mapMaybe signOffText (Map.fromList [(k, a) | (LedgerKey k, a) <- Map.toList assessments])
     TIO.putStr (renderLedger (projectLedger project) (Map.union states signed))
     pure ExitSuccess
+
+-- | The hint `canon check` gives when .gitattributes gives the ledgers the merge driver and this
+-- clone's git configuration does not say what the driver runs, so that git would merge them as text.
+-- ref:dec/ledger-merge-driver
+mergeDriverHint :: IO [Text]
+mergeDriverHint = do
+  named <- attributesNameDriver "."
+  configured <- if named then driverConfigured "." else pure True
+  pure ["info: .gitattributes gives the ledgers the merge driver canon-ledger, and this clone's git configuration does not set it, so git merges them as text; run `canon setup-git`" | not configured]
+
+-- | The lines of .gitattributes that give the ledgers of the directory's project the merge driver,
+-- added to the file, and whether any was added. A directory with no configuration has the
+-- defaults. ref:dec/ledger-merge-driver
+addDriverLines :: FilePath -> IO Bool
+addDriverLines directory = do
+  present <- doesFileExist (directory </> configFileName)
+  config <- if present then either (const defaultConfig) id <$> readConfigFile (directory </> configFileName) else pure defaultConfig
+  writeAttributes False directory (ledgerAttributeLines config)
+
+-- | git's merge driver for a ledger: the three files git gives, merged by entry into the second,
+-- which is where git reads the result. Exit 0 when every entry merged, 1 when an entry conflicts or
+-- a file cannot be merged by entry, in which case the second file holds the conflict as markers,
+-- around the entries that conflict or, for a file that is not in the layout canon writes, around the
+-- whole of both. ref:dec/ledger-merge-driver
+runMergeLedger :: FilePath -> FilePath -> FilePath -> IO ExitCode
+runMergeLedger ancestor ours theirs = do
+  [b, o, t] <- mapM readText [ancestor, ours, theirs]
+  case mergeLedger b o t of
+    Right merged -> do
+      TIO.writeFile ours (mergeText merged)
+      case mergeConflicts merged of
+        [] -> pure ExitSuccess
+        cs -> do
+          mapM_ (\c -> report (T.concat [T.pack ours, ": conflict in ", conflictName (conflictEntry c), if conflictOurs c && conflictTheirs c then ", changed differently on both sides" else ", deleted on one side and changed on the other"])) cs
+          pure (ExitFailure 1)
+    Left reason -> do
+      TIO.writeFile ours (wholeFileConflict o t)
+      report (T.concat [T.pack ours, ": cannot merge by entry (", reason, "); the whole file is a conflict"])
+      pure (ExitFailure 1)
+  where
+    readText path = do
+      bytes <- BS.readFile path
+      pure (either (const T.empty) id (TE.decodeUtf8' bytes))
+    conflictName v = case v of
+      EKeyword k -> ":" <> k
+      EStr s -> T.pack (show s)
+      _ -> "an entry"
 
 -- | Gives each file of an adopted family its canonical form. With --check nothing is written. An
 -- adopted file that does not parse is reported with its syntax errors, and a file whose
