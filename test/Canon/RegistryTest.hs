@@ -8,7 +8,9 @@ import Canon.Model.Id (ReferenceKey (..))
 import Canon.Edn.Print (printEdn)
 import Canon.Model.Yaml (decodeSorted, encodeSorted)
 import Canon.Registry
+import Canon.Version (canonVersion)
 import qualified Data.Map.Strict as Map
+import qualified Data.Text as T
 import Hedgehog (Property, assert, evalIO, forAll, property, withTests, (===))
 import Test.Tasty (TestTree, testGroup)
 import Test.Tasty.Hedgehog (testProperty)
@@ -65,4 +67,5 @@ repositoryConfigLoads = withTests 1 $ property $ do
     Left err -> fail (show err)
     Right config -> do
       configRegistry config === defaultRegistryFileName
-      configVersion config === Just "0.3.0"
+      -- canon assesses itself at its own version
+      configVersion config === Just (T.pack canonVersion)
