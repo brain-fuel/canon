@@ -25,6 +25,8 @@ flags:
 
 # GHC 9.14.1's Float inwards pass can capture an exit join point and build ill-typed
 # Core that computes wrong results at -O1, so it is off for every package, dependencies
-# included, until a fixed GHC ships. ref:dec/ghc-9-14
+# included, until a fixed GHC ships. Reported upstream as GHC #28346:
+# https://gitlab.haskell.org/ghc/ghc/-/work_items/28346
+# ref:dec/ghc-9-14
 ghc-options:
   "$everything": -fno-float-in
